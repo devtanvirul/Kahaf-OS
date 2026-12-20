@@ -16,3 +16,6 @@ GET only serves the fixed page, stylesheet and script. POST JSON under /api requ
 
 ## Limits
 Host-only tests cover origin rejection, TLS, cookies, CSRF, rotation, read isolation, real browser login, Bengali rendering and unchanged database. Loopback applications share a host trust boundary. No hostile local process isolation, hardware exposure test, durable throttling or authenticated mutation audit. Resource limits and HTTP parsing must be reviewed in the target adapter. Do not enable the host server for other interfaces. Stop the worker and remove the isolated lab directory to discard this experiment. No migration is needed.
+
+## External service mode
+Run bash tests/https.sh to reproduce tests/panel.py. In this mode the lab root contains server.crt, server.key, private state and a private run directory. A separate unprivileged process runs native/kahaf-admin service ROOT/state ROOT/run with absolute paths. Start python3 host/server.py panel ROOT as the same dedicated user and group. Each request checks the private runtime, socket and peer credentials. This adapter never starts a replacement worker. It returns 503 when unavailable. On the next request after a restart, an invalid session requires sign-in again. Chrome tests deliberately cycle the worker while keeping the adapter and browser alive. Stop both processes and discard the fixture to roll back.

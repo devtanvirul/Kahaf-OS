@@ -28,3 +28,6 @@ Pinned Filogic SDK validation and C worker APK recipe with QEMU smoke check. No 
 
 ## Native service 0.2.0
 Opt-in UCI and procd integration, local Unix socket, lifecycle and APK payload checks. No customer portal or router-side HTTPS listener.
+
+## Service recovery and panel lab
+Added a disposable OpenWrt ARM64 procd crash test and an independent host HTTPS client for the service socket. The browser discards stale cards on service errors and requires fresh login. No APK, schema or emulator changes in this checkpoint.

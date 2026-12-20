@@ -53,6 +53,7 @@ until ubus -t 1 list service | grep -q '^service$'; do
     sleep 1
 done
 /etc/init.d/kahaf start
+ubus -t 2 call service list >/dev/null || fail supervisor
 [ -z "$(pid)" ] || fail disabled
 uci set kahaf.main.enabled=1 && uci commit kahaf || fail config
 before="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
@@ -67,8 +68,10 @@ kill -0 "$supervisor" || fail supervisor
 echo "KAHAF_AUTO_RESPAWN old=$original new=$running supervisor=$supervisor"
 /etc/init.d/kahaf stop || fail stop
 sleep 8
+kill -0 "$supervisor" && ubus -t 2 call service list >/dev/null || fail supervisor
+if kill -0 "$running" 2>/dev/null; then fail still_running; fi
 [ -z "$(pid)" ] && [ ! -S /var/run/kahaf-admin/control.sock ] || fail unwanted_restart
 [ "$before" = "$(sha256sum /etc/kahaf/state/billing.db)" ] || fail changed
 echo KAHAF_LAB_PASS
 # With -no-reboot the runner exits on guest termination.
-poweroff -f
+reboot -f
