@@ -1,4 +1,4 @@
-# Phase 2 — host billing library
-Phase 1 merged in PR #1 (3817e6e). Frozen v7.3 and host C model are separate. Local model tests and 12,960 state/quote comparisons passed. Local ptrace prevents LeakSanitizer, so CI explicitly enables leak checks. Verify latest branch Actions before relying on a checkpoint.
-Production persistence, HTTP API, OpenWrt service, UI wiring, actual MAC enforcement, lab tests and firmware remain pending.
+# Phase 3 — host SQLite billing ledger
+PR #2 merged at fc1d367. Task 05 implemented on phase-3/sqlite. Local GCC release and ASan/UBSan passed storage, billing and 12,960 reference comparisons per build. Node baseline passed. Local system SQLite 3.46.1 used temporary API declarations outside the repo because development headers were absent. Local leak checks disabled under ptrace. Check hosted GCC/Clang with distribution headers, leak checks and Chrome on this exact commit.
+No hardware reboot or power-loss evidence. Only billing revisions persist through this library. Device registry, traffic counters, backup/restore, trusted clock, HTTP API, service, real UI, enforcement, lab tests and firmware remain pending.
 Target observed in LuCI: Cudy WR3000S v1, mediatek/filogic, ARMv8, OpenWrt 25.12.6, kernel 6.12.112. Exact board identifier, flash layout, package ABI and recovery method still need verification. No router credentials, personal data or live configuration belong here.
