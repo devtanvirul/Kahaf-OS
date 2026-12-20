@@ -1,35 +1,19 @@
 """Loopback-only HTTPS evaluation adapter. No production router listener."""
-import ctypes as ct
-import datetime as dt
-import fcntl
 import getpass
 import http.server
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import ssl
 import stat
 import sys
-import tempfile
 import threading
-import time
-from zoneinfo import ZoneInfo
+import worker
 
 ROOT = Path(__file__).resolve().parent
-LIB = ct.CDLL(str(ROOT / "kahaf.so"))
-P, I, S = ct.c_void_p, ct.c_int64, ct.c_char_p
-for function, types in {
-    "host_provision": [S, P], "host_open": [S, P], "host_close": [],
-    "host_login": [S, I, P], "host_logout": [P, I],
-    "host_customer": [P, I, I, ct.c_int, P, P, P],
-    "host_device": [P, I, I, I, P, P],
-}.items():
-    getattr(LIB, function).argtypes = types
-LIB.host_close.restype = None
 LOCK = threading.Lock()
-DHAKA = ZoneInfo("Asia/Dhaka")
-STATES = ("Invalid", "Blocked", "Expired", "Free", "Active", "Grace")
 COOKIE = "__Host-kahaf"
 SEAL = "; Path=/; Secure; HttpOnly; SameSite=Strict"
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -44,62 +28,7 @@ def private(path):
 
 
 def provision(folder, password, rotate=False):
-    target = folder / "admin.verifier"
-    if rotate:
-        if len(private(target)) != 48:
-            raise ValueError("Bad verifier")
-    elif target.exists():
-        raise ValueError("Already provisioned")
-    data = ct.create_string_buffer(48)
-    if b"\0" in password or LIB.host_provision(password, data):
-        raise ValueError("Expected 12 to 256 password bytes")
-    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
-        tmp.write(data.raw)
-        tmp.flush()
-        os.fsync(tmp.fileno())
-    os.replace(tmp.name, target)
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def cursor(value):
-    if not isinstance(value, str) or not re.fullmatch(r"0|[1-9][0-9]{0,18}", value):
-        raise ValueError
-    number = int(value)
-    if number >= 2**63:
-        raise ValueError
-    return number
-
-
-def read_record(route, body, ticket, now):
-    after = cursor(body["after"])
-    if route == "/api/customers":
-        if set(body) != {"after"}:
-            raise ValueError
-        fields = (I * 6)()
-        name, phone = ct.create_string_buffer(129), ct.create_string_buffer(33)
-        day = int(dt.datetime.now(DHAKA).strftime("%Y%m%d"))
-        rc = LIB.host_customer(ticket, now, after, day, fields, name, phone)
-        if not rc:
-            ident, count, cap, fee, end, state = fields
-            return 200, dict(id=str(ident), name=name.value.decode(), phone=phone.value.decode(),
-                             devices=count, cap=cap, fee=str(fee), end=str(end), state=STATES[state])
-    else:
-        if set(body) != {"after", "owner"}:
-            raise ValueError
-        ident, mac = I(), ct.create_string_buffer(13)
-        owner = cursor(body["owner"])
-        if not owner:
-            raise ValueError
-        rc = LIB.host_device(ticket, now, owner, after, ct.byref(ident), mac)
-        if not rc:
-            return 200, dict(id=str(ident.value), mac=mac.value.decode())
-    if rc == -2:
-        return 200, None
-    return (403 if rc == -5 else 503), {}
+    worker.credentials(folder, password, "rotate" if rotate else "init")
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -151,33 +80,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if len(raw) != size or not isinstance(body, dict):
                 raise ValueError
             with LOCK:
-                response = self.dispatch(body, int(time.monotonic()))
+                response = self.dispatch(body)
         except (ValueError, KeyError, RecursionError):
             return self.reply(400, {})
         self.reply(*response)
 
-    def dispatch(self, body, now):
+    def dispatch(self, body):
+        sock = self.server.worker
         if self.path == "/api/login":
             password = body["password"]
             if set(body) != {"password"} or not isinstance(password, str) or "\0" in password:
                 raise ValueError
-            ticket = ct.create_string_buffer(64)
-            rc = LIB.host_login(password.encode(), now, ticket)
+            raw = password.encode()
+            if len(raw) > 256:
+                raise ValueError
+            rc, ticket = worker.exchange(sock, b"\x01\x01" + raw, 64)
             if rc:
-                return {-5: 403, -6: 429}.get(rc, 503), {}
-            return 200, {"csrf": ticket.raw[32:].hex()}, COOKIE + "=" + ticket.raw[:32].hex()
+                return {2:403, 3:429, 4:400}.get(rc, 503), {}
+            return 200, {"csrf": ticket[32:].hex()}, COOKIE + "=" + ticket[:32].hex()
         values = [item.strip()[len(COOKIE)+1:] for line in self.headers.get_all("Cookie", [])
                   for item in line.split(";") if item.strip().startswith(COOKIE + "=")]
         tokens = self.headers.get_all("X-Kahaf-CSRF", [])
         if len(values) != 1 or len(tokens) != 1 or not all(
                 re.fullmatch("[0-9a-f]{64}", item) for item in values + tokens):
             return 403, {}
-        ticket = ct.create_string_buffer(bytes.fromhex(values[0] + tokens[0]))
+        ticket = bytes.fromhex(values[0] + tokens[0])
         if self.path == "/api/logout":
-            if body or LIB.host_logout(ticket, now):
-                return 403, {}
+            if body:
+                raise ValueError
+            rc, _ = worker.exchange(sock, b"\x01\x02" + ticket, 0)
+            if rc:
+                return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
-        return read_record(self.path, body, ticket, now)
+        return worker.read_record(sock, self.path, body, ticket)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -192,21 +127,17 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def serve(folder, port):
-    verifier = private(folder / "admin.verifier")
     private(folder / "server.key")
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / "server.crt", folder / "server.key")
-    if len(verifier) != 48 or LIB.host_open(os.fsencode(folder / "billing.db"), verifier):
-        raise ValueError("Expected private verifier and existing v2 database")
-    try:
+    with worker.start(folder) as channel:
         with Server(("127.0.0.1", port), Handler) as server:
+            server.worker = channel
             server.tls = tls
             server.host = "127.0.0.1:" + str(server.server_port)
             print("https://" + server.host, flush=True)
             server.serve_forever()
-    finally:
-        LIB.host_close()
 
 
 if __name__ == "__main__":
@@ -215,14 +146,15 @@ if __name__ == "__main__":
     info = root.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         sys.exit("Use an owner-only directory")
-    with (root / ".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if action == "serve":
-            serve(root, int(args[0]) if args else 8443)
-        elif action in ("init", "rotate"):
-            first = getpass.getpass("New admin password: ")
-            if first != getpass.getpass("Repeat: "):
-                sys.exit("Passwords differ")
-            provision(root, first.encode(), action == "rotate")
-        else:
-            sys.exit("Expected init, rotate or serve")
+    if action == "serve":
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        serve(root, int(args[0]) if args else 8443)
+    elif action in ("init", "rotate", "recover"):
+        if not sys.stdin.isatty():
+            sys.exit("Use a private terminal")
+        first = getpass.getpass("New admin password: ")
+        if first != getpass.getpass("Repeat: "):
+            sys.exit("Passwords differ")
+        worker.credentials(root, first.encode(), action)
+    else:
+        sys.exit("Expected init, rotate, recover or serve")

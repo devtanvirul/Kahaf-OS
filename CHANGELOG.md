@@ -16,3 +16,6 @@ Host-only session lifecycle and private read API with OpenSSL, cursor tests and 
 
 ## Phase 5B
 Loopback-only HTTPS browser login and read-only C integration. Private offline verifier rotation and synthetic browser tests.
+
+## Phase 5C · native worker checkpoint
+Separate Linux C process with authenticated read operations, supervisor-only IPC and offline verifier recovery. No changes to router configuration, v2 schema or emulator.
