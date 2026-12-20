@@ -34,3 +34,6 @@ Added a disposable OpenWrt ARM64 procd crash test and an independent host HTTPS 
 
 ## Native panel 0.3.0
 Staged private UI and C CGI, guest authenticated customer and device reads across service recovery, separate Chrome CGI test. No router listener, schema or emulator changes.
+
+## Native HTTPS 0.4.0-r1
+Separate disabled-by-default procd listener on a configured management IP and device. Reuse the panel request handlers, private worker and authentication. Add two-link ARM64 guest Chrome and customer ingress tests, IPv4 and IPv6 Linux listener checks and service restart coverage. No emulator, database schema, network configuration or firmware migration.
