@@ -1,0 +1,11 @@
+emulator/v7.3/*.html
+!emulator/v7.3/shell.html
+.env*
+*.key
+*.pem
+*.db*
+*.sqlite*
+*.bin
+*.tar.gz
+node_modules/
+private/

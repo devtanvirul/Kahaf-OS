@@ -1,0 +1,73 @@
+.attention {margin-top:6px}
+.attention>.between {margin-bottom:10px}
+.attention .tagJump {min-height:30px}
+.attention .clientGrid {grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.deviceTabs {margin-bottom:14px}
+.deviceTabs .tabs {border:1px solid var(--line)}
+.deviceTabs button {min-height:35px;font-size:13px}
+.deviceCard .initial svg {width:22px;height:22px}
+.viaLine {display:flex;align-items:center;gap:7px;color:var(--label);padding:11px 0 5px;font-size:13px}
+.viaLine>svg {color:var(--deep)}
+.viaLine>span {flex:1;overflow-wrap:anywhere}
+.viaLine b {color:var(--ink)}
+.viaLine .text {font-size:12px;gap:2px;padding:4px}
+.viaLine .text svg {width:14px}
+.deviceCard .macShortcut {display:flex;padding:0 0 10px;min-height:46px}
+.deviceCard .clientActions button,.billActions button {padding:6px 4px;font-size:12px}
+.billTotals {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:var(--inset);overflow-wrap:anywhere}
+.billTotals .readout:last-child {text-align:right}
+.billTotals .readout:last-child strong {font-size:18px;letter-spacing:-.35px}
+.planLine .between+.between {margin-top:5px}
+.billActions {grid-template-columns:1fr 1.15fr 2.1fr auto}
+.receiptActions {grid-template-columns:1fr 1fr auto}
+.receiptActions button.remove {grid-column:3}
+.billStats .metric {line-height:1.25}
+.billStats .stats>div {min-width:0;overflow-wrap:anywhere}
+.billStats .stats {grid-template-columns:repeat(4,minmax(0,1fr))}
+.author {font-size:12px;line-height:1.65;color:var(--gray);text-align:center;margin:22px 0 0}
+.author b {font-weight:650;color:var(--label);white-space:nowrap}
+.author a {color:var(--deep);text-decoration:none;font-weight:600;white-space:nowrap}
+.author a:hover {text-decoration:underline}
+.foot .author,.phone .author {font-size:11px;padding-top:12px;margin:14px 0 0;border-top:1px solid var(--line)}
+.foot .author a,.phone .author a {display:block}
+.helpPhone {background:var(--mint);border-radius:11px;padding:12px 8px;color:var(--green);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;text-decoration:none;margin-top:10px;font-size:13px}
+.helpPhone b {margin-left:5px;overflow-wrap:anywhere}
+.helpPhone svg {width:17px;margin-right:4px}
+.helpPhone:focus-visible,.author a:focus-visible {outline:2px solid var(--focus);outline-offset:3px}
+.phone .note .between>b {overflow-wrap:anywhere}
+@media(min-width:801px) {
+ .content>.author {display:none}
+ .deviceTabs {float:right;width:fit-content;margin-left:14px}
+ .deviceTabs+.clientTools {grid-template-columns:minmax(0,1fr) 32%}
+ .listSummary {clear:both}
+}
+@media(min-width:801px) and (max-width:1120px) {
+ .deviceTabs {float:none;margin-left:0}
+}
+@media(max-width:1060px) {
+ .billStats .stats {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 6px;row-gap:12px}
+}
+@media(max-width:800px) {
+ .deviceTabs .tabs {width:100%}
+ .deviceTabs button {flex:1;padding:5px 4px;font-size:12px;min-height:35px}
+}
+@media(max-width:365px) {
+ .deviceTabs button {font-size:11px}
+ .billActions {gap:4px}
+ .billStats .stats {padding:12px 3px}
+ .billStats .metric {gap:4px}
+ .billStats .metric svg {width:15px}
+ .deviceCard .clientActions {gap:4px}
+ .deviceCard .clientActions button {font-size:11.5px;padding:7px 3px}
+ .clientGrid .clientName small {font-size:11.5px}
+}
+.moreCards {display:flex;margin:14px auto}
+.billTabs button {flex:auto}
+.billCard .planLine,.receiptCard .planLine {flex:1}
+.clientActions button:not(.remove) {white-space:normal;line-height:1.3}
+.clientActions button {min-height:40px}
+.client .planLine,.client .linkRow {overflow-wrap:anywhere}
+@media(max-width:400px) {
+ .billStats .stats strong {font-size:18px;margin-top:3px}
+ .billStats .metric {font-size:11px}
+}

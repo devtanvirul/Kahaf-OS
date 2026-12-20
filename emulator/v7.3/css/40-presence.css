@@ -1,0 +1,12 @@
+.linkRow {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;margin:-2px 0 11px;color:var(--gray);font-size:12px}
+.linkRow span,.liveLink {display:inline-flex;align-items:center}
+.linkRow svg {height:14px;width:14px;margin-right:5px}
+.linkRow b {color:var(--label);font-weight:550;font-variant-numeric:tabular-nums}
+.liveLink {color:var(--green);font-weight:600}
+.liveLink:before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;flex-shrink:0}
+.linkStamp {color:var(--label);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+.linkStamp small {font-size:11.5px}
+@media(max-width:365px) {
+  .linkRow {font-size:11px}
+  .linkRow svg {display:none}
+}
