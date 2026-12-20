@@ -43,6 +43,13 @@ for kind in duplicate_ip duplicate_mac; do
     apply_leases /tmp/leases
     sync_host "restored_$kind"
 done
+# Shorten only the renewed customer's lease in a test copy. Do not refresh
+# the rules between the positive control and the expiry probe.
+awk -v end="$(( $(date +%s) + 6 ))" '$3 == "10.90.3.23" { $1=end } { print }' /tmp/leases >/tmp/candidate
+apply_leases /tmp/candidate
+sync_host short_lease
+sleep 7
+sync_host timed_out
 echo 'incomplete' >/tmp/candidate
 apply_leases /tmp/candidate
 sync_host malformed

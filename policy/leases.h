@@ -22,5 +22,5 @@ enum LeaseResult { LEASE_OK, LEASE_STALE, LEASE_INVALID };
  * existing bindings. A replay cannot replace a newer complete snapshot. */
 enum LeaseResult lease_update(LeaseTable *table, FILE *source, uint32_t gateway,
                               uint64_t revision, uint64_t now);
-const Lease *lease_lookup(const LeaseTable *table, const uint8_t mac[6], uint64_t now);
+const Lease *lease_lookup(LeaseTable *table, const uint8_t mac[6], uint64_t now);
 #endif

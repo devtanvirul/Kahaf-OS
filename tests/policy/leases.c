@@ -22,7 +22,7 @@ int main(void)
 {
     uint8_t a[]={2,0,0,0,0,10},b[]={2,0,0,0,0,11},c[]={2,0,0,0,0,12};
     assert(apply(A B C,1,100)==LEASE_OK);
-    assert(lease_lookup(&table,a,199)->address==GW+1 && !lease_lookup(&table,a,200));
+    assert(lease_lookup(&table,a,100)->address==GW+1);
     assert(apply(A MOVE B C,2,102)==LEASE_OK);
     assert(!lease_lookup(&table,a,102) && !lease_lookup(&table,b,102));
     assert(lease_lookup(&table,c,102));
@@ -54,5 +54,13 @@ int main(void)
     fclose(f);
     assert(apply(C,51,200)==LEASE_OK && lease_lookup(&table,c,200));
     assert(lease_update(&table,NULL,GW,52,200)==LEASE_INVALID && !table.count);
+    assert(apply(C,53,200)==LEASE_OK && lease_lookup(&table,c,201));
+    assert(!lease_lookup(&table,c,202) && !lease_lookup(&table,c,201));
+    assert(!table.count && apply(C,54,201)==LEASE_INVALID);
+    char longline[1100];
+    memset(longline,'a',sizeof longline);
+    longline[sizeof longline-2]='\n';
+    longline[sizeof longline-1]=0;
+    assert(apply(longline,55,203)==LEASE_INVALID && !table.count);
     puts("PASS IPv4 lease conflict, expiry, handoff, replay, rollback, bounds and invalidation");
 }

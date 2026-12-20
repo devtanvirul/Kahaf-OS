@@ -28,3 +28,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - LAB-09 First hosted IPv6 baseline timed out before filtering at 23cd69d. Let virtual links settle and retry cold baseline reachability only. A failed baseline must abort the run.
 - NET-10 The 09b lab maps return traffic to dedicated customer links. Do not deploy this mapping on a shared AP. Real address churn and accelerated traffic remain open.
 - NET-11 Shared-bridge checks use controlled lease handoff. Real assignment event ordering, duplicate IPs, stale neighbors and delayed revocation still need dedicated testing. Do not deploy lab rules.
+- NET-12 The 09d reader assumes trusted complete IPv4 snapshots and synchronized time. Producer restart, delayed updates across boots, actual lease file ownership, DHCPv6 and SLAAC remain open.
