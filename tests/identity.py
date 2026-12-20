@@ -41,7 +41,12 @@ with tempfile.TemporaryDirectory() as folder:
     run()
     run("tls-rotate")
     tls.unlink()
-    run(good=True)
+    root.chmod(0o755)
+    run()
+    root.chmod(0o700)
+    # Only one of two competing first-use requests may publish a pair.
+    contenders = [subprocess.Popen([binary, "tls-init", root, ip]) for _ in range(2)]
+    assert sorted(p.wait(timeout=8) for p in contenders) == [0, 1]
     check(ip)
     before = pair()
     run()
@@ -49,6 +54,10 @@ with tempfile.TemporaryDirectory() as folder:
     key.chmod(0o644)
     run("tls-rotate")
     key.chmod(0o600)
+    alias = root / "key-copy"
+    os.link(key, alias)
+    run("tls-rotate")
+    alias.unlink()
     extra = tls / "unrelated"
     extra.touch()
     run("tls-rotate")
