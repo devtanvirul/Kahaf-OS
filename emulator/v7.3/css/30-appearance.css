@@ -1,0 +1,97 @@
+.themePicker {display:inline-flex;align-items:center;flex:none;border-radius:13px;padding:3px;border:1px solid var(--line);background:var(--inset);gap:2px}
+.themePicker button {background:transparent;border:1px solid transparent;color:var(--gray);border-radius:9px;min-width:36px;min-height:34px;padding:5px 9px;font-size:12px;gap:6px}
+.themePicker svg {height:17px;width:17px;flex-shrink:0}
+.themePicker button:hover {color:var(--ink)}
+.themePicker button[aria-pressed=true] {color:var(--deep);background:var(--surface);border-color:var(--line);box-shadow:0 1px 4px #1017230d}
+.top .themePicker span,.owHeader .themePicker span {display:none}
+.top .themePicker button,.owHeader .themePicker button {padding:4px}
+.themeSetting {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.themeSetting .themePicker {max-width:100%}
+.themeSetting small {margin-top:3px}
+.themeSetting button {padding:7px 10px}
+.top button.text {padding:0;border:0;background:transparent}
+.top .row {flex-wrap:nowrap}
+.demoLabel {letter-spacing:.06em;font-weight:650;text-transform:uppercase;font-size:10px;color:var(--gray);padding:0 12px;border-right:1px solid var(--line)}
+.launchTop .row {flex-wrap:nowrap}
+.usageLink {display:flex;align-items:center;gap:8px}
+.usageLink svg {height:16px;width:16px}
+.banner .glass:first-child svg {color:#d93718}
+.heroActions button {min-height:38px;border-radius:10px}
+.heroActions button:hover {transform:translateY(-1px)}
+.monitor .bar i {transition:width .4s}
+.count:focus-visible,.client:focus-within {outline:2px solid var(--focus);outline-offset:1px}
+button:focus-visible {outline-offset:2px}
+.text svg,.mini svg {flex-shrink:0}
+button:disabled {opacity:.65}
+:root[data-theme=dark] :is(.banner,.studio,.probe,.fwHero) {box-shadow:inset 0 0 0 1px var(--line)}
+input::placeholder,textarea::placeholder {color:var(--gray);opacity:1}
+button,summary,input,select {touch-action:manipulation}
+@supports not (inset:0) {
+ .themePicker button+button {margin-left:2px}
+ .themePicker button svg {margin:0}
+ .themePicker button span {margin-left:5px}
+}
+@media(max-width:1080px) {
+ .top .crumb,.top small.desktop {display:none}
+}
+@media(max-width:660px) {
+ .demoLabel,.launchTop .themePicker span,.setup .themePicker span {display:none}
+ .launchTop .themePicker button,.setup .themePicker button {padding:4px}
+ .top {padding:8px 12px}
+ .top .row {gap:7px}
+ .top input {max-width:130px;height:40px;padding:5px 6px;font-size:12px}
+ .top .chip {font-size:11px;padding:5px 8px}
+ .top .mobile {width:38px;height:40px;padding:0}
+ .owHeader>.between {gap:9px}
+ .heroActions button {padding:8px 11px}
+}
+@media(max-width:460px) {
+ .top .wanText {display:none}
+ .top .row,.top {gap:5px}
+ .heroActions button {font-size:12px}
+ .top .themePicker button {min-width:34px;padding:4px}
+ .themeSetting button {padding:6px 7px}
+}
+@media(max-width:365px) {
+ .top {padding:8px}
+ .top .chip {font-size:10px;padding:4px 5px}
+ .top .themePicker button {min-width:31px}
+ .top input {width:112px;max-width:112px;font-size:11px;padding:4px}
+ .themeSetting .themePicker button {padding:5px}
+ .entryActions button {padding:9px}
+ .heroActions button {padding:7px}
+}
+@media(max-width:340px) {
+ .top {padding:7px 6px;gap:2px;flex-wrap:nowrap}
+ .top .mobile {width:34px;margin-right:3px}
+ .top .row:last-child {min-width:0}
+ .top input {width:116px;flex:1 1 116px;min-width:0}
+ .top .chip {font-size:0;padding:4px;gap:0}
+ .top .chip:before {width:9px;height:9px}
+}
+@media(prefers-reduced-motion:reduce) {
+ .heroActions button:hover,button:active {transform:none}
+}
+.client {content-visibility:auto;contain-intrinsic-size:auto 280px}
+#toast {pointer-events:none;text-align:center}
+@supports not (inset:0) {
+ .wanText {margin-left:4px}
+ .crumb {margin-right:10px}
+ .top input {margin-right:7px}
+ .macShortcut span svg {margin-right:5px}
+ .usageLink svg {margin-right:6px}
+ .top .row>button:last-child {margin-right:0}
+}
+@media(max-width:800px) {
+ #toast {bottom:calc(77px + env(safe-area-inset-bottom))}
+}
+@media(min-width:1120px) {
+ .top .themePicker span {display:inline}
+ .top .themePicker button {padding:6px 10px}
+}
+@media(min-width:800px) {
+ .clientTools select {cursor:pointer}
+}
+@media(max-width:460px) {
+ .top input::-webkit-inner-spin-button,.top input::-webkit-clear-button {display:none}
+}
