@@ -16,6 +16,10 @@ int main(int argc,char **argv)
     struct passwd *pw=getpwnam("kahaf");
     if (!pw || !pw->pw_uid || !pw->pw_gid || setgid(pw->pw_gid) || setuid(pw->pw_uid))
         return 2;
+    if (!strcmp(argv[1],"panel")) {
+        execl("/usr/libexec/kahaf/panel.cgi","panel.cgi",(char *)NULL);
+        return 6;
+    }
     int fd=socket(AF_UNIX,SOCK_SEQPACKET,0);
     struct sockaddr_un addr={.sun_family=AF_UNIX,.sun_path="/var/run/kahaf-admin/control.sock"};
     if (fd<0 || connect(fd,(struct sockaddr *)&addr,sizeof addr)) return 3;

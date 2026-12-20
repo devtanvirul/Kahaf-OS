@@ -1,0 +1,11 @@
+# Native read-only panel · 0.3.0
+The APK stages index.html, app.js and style.css under /usr/share/kahaf/panel and the C adapter at /usr/libexec/kahaf/panel.cgi. The bundle combines transport.js with the same read UI used by the host. No shared web root, HTTP listener, firewall change, Python runtime or setup endpoint is installed.
+
+A dedicated trusted loopback TLS terminator must supply CGI variables from the actual connection, reject duplicate headers and ambiguous HTTP framing, enforce timeouts and size limits, serve only the three assets with CSP and no-store, and execute as kahaf:kahaf without inherited private descriptors. Never accept forwarded client metadata or run this behind the customer portal. The CGI checks loopback addresses, HTTPS, exact Host and Origin, POST, path and size. Only a dedicated cookie origin is supported. Private socket ownership and peer credentials are checked on each request. The adapter has the same trust level as the worker. Do not run untrusted extensions as this user.
+
+POST application/octet-stream bodies under /api are raw UTF-8 password for login, decimal cursor for customers, owner,cursor for devices and a single dash for logout. IDs stay decimal strings. Login returns CSRF in JSON and session in a Secure HttpOnly Strict cookie. Reads and logout require both. Invalid sessions and unavailable service clear the cookie. Only read operations and session control are mapped.
+
+## Evidence and rollback
+Run bash tests/https.sh on the disposable Linux runner. Chrome uses tests/cgi_server.py for TLS and invokes the staged C adapter with an isolated runtime path. Run bash openwrt/sdk.sh with the workflow dependencies for the actual Filogic build. The isolated ARM64 guest executes the packaged CGI as kahaf with synthetic CGI variables and synthetic state. It checks wrong login, pagination, large IDs, device lookup, stale session after procd respawn, fresh login, logout and stopped service. No HTTP traffic enters the guest. Never publish the temporary guest ramdisk. It contains a random lab password outside the APK. No physical deployment or package installation is tested.
+
+Discard fixtures and revert to the previous package source to remove this experiment. Database format and UCI settings are unchanged. Require a real isolated TLS test and hardware recovery plan before any deployment.
