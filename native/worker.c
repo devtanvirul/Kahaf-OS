@@ -180,6 +180,14 @@ int main(int argc,char **argv)
         ok=daemon ? (open_store(&w) && service_loop(argv[3],dispatch,&w)) : serve(&w);
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);
+    } else if (!strcmp(argv[1],"browser-recover")) {
+        /* The state lock excludes an active service. Require an intact v2
+         * store and existing verifier, never create recovery state. */
+        Worker w={0};
+        ok=open_store(&w);
+        if (w.db && sqlite3_close(w.db)!=SQLITE_OK) ok=false;
+        OPENSSL_cleanse(&w,sizeof w);
+        if (ok) ok=provision(dir,"rotate");
     } else if (tls) {
         ok=tls_identity(dir,argv[3],!strcmp(argv[1],"tls-rotate"));
     } else if (!strcmp(argv[1],"bootstrap")) ok=bootstrap(dir);

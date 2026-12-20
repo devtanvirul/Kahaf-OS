@@ -15,8 +15,8 @@ the physical board layout, kernel ABI, free flash, overlay behavior or recovery.
 
 ## Reproduction
 
-The workflow checks out the current PR and places PR #13's merge commit
-dd70ee855da325a8d6bd115fd8f4336ac19130f8 in previous/. With the workflow
+The workflow checks out the current PR and places PR #14's merge commit
+d54f119368755e41c16179536a7ecc4bbd2691b5 in previous/. With the workflow
 prerequisites, run bash openwrt/sdk.sh install. The SDK builds both versions
 from their own source. The job indexes local dependency APKs together with
 both admin APKs. The temporary signing key stays outside the guest. Only a
@@ -31,13 +31,13 @@ admin files, verifier, database or credentials directory should exist.
 
 1. Reject the feed without its test key. Resolve dependencies by package name
    using the isolated signed repository. Confirm both UCI gates are off.
-2. Test a fresh 0.5.0-r1 install and a separate 0.4.0-r1 to 0.5.0-r1 upgrade.
+2. Test a fresh 0.6.0-r1 install and a separate 0.5.0-r1 to 0.6.0-r1 upgrade.
    Bootstrap a private empty database via the existing password pipe. Reject
    short and repeated setup. Preserve the verifier, database and custom
    management setting across the disabled upgrade.
 3. Create and rotate a guest TLS identity. Verify the public leaf via the
    isolated serial channel. Only then enable the management listener in the VM.
-   Use TLS and Chrome to verify denied customer ingress, login, the empty
+   Run [browser setup or password recovery](ENROLLMENT.md). Verify customer denial, login, the empty
    registry and logout. No password or private key should appear in logs.
 4. Clear both enable flags and let package removal stop the live processes. Verify program,
    init, listener and socket removal while retaining private data and TLS identity.
@@ -46,7 +46,7 @@ admin files, verifier, database or credentials directory should exist.
 Require KAHAF_INSTALL_PASS fresh and KAHAF_INSTALL_PASS upgrade, along with
 KAHAF_UPGRADE_PASS and both browser passes. Preserve the independent Filogic
 and host regression checks. Discard both guests and all test keys to roll back.
-Reverting the branch to PR #13 removes the new offline commands and lab.
+Reverting to PR #14 removes browser enrollment and retains the offline lab.
 No production downgrade or automatic recovery is attempted.
 
 ## Offline identity contract

@@ -17,7 +17,7 @@ def test_tls(admin, customer, client):
         key, cert = root / "server.key", root / "server.crt"
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic",
                         "-DPANEL_LIBRARY", "-Inative", f'-DTLS_DIR="{root}/"',
-                        f'-DASSETS="{root}/"', "native/panel/https.c", "native/panel/adapter.c",
+                        f'-DASSETS="{root}/"', "native/panel/https.c", "native/panel/enroll.c", "native/panel/adapter.c",
                         "native/management.c", "-lssl", "-lcrypto", "-o", binary],
                        check=True, **user)
         subprocess.run(["openssl", "req", "-x509", "-nodes", "-days", "1", "-newkey", "ec",
