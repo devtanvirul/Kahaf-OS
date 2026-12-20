@@ -39,20 +39,21 @@ with socket.socket(int(sys.argv[1])) as s:
 
 
 def peer(name, i):
+    peer_name = f"peer{i}"
     proc = subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 90"],
                             stdout=subprocess.PIPE)
     assert proc.stdout.readline() == b"ready\n"
-    ip("link","add",name,"type","veth","peer","name","client"+name)
-    ip("link","set","client"+name,"netns",str(proc.pid))
+    ip("link","add",name,"type","veth","peer","name",peer_name)
+    ip("link","set",peer_name,"netns",str(proc.pid))
     ip("link","set",name,"up")
     ip("addr","add",f"10.23.{i}.1/24","dev",name)
     ip("-6","addr","add",f"fd42:{i}::1/64","dev",name,"nodad")
     def inside(*args):
         subprocess.run(["nsenter","-t",str(proc.pid),"-n","ip",*args],check=True,timeout=5)
     inside("link","set","lo","up")
-    inside("link","set","client"+name,"up")
-    inside("addr","add",f"10.23.{i}.2/24","dev","client"+name)
-    inside("-6","addr","add",f"fd42:{i}::2/64","dev","client"+name,"nodad")
+    inside("link","set",peer_name,"up")
+    inside("addr","add",f"10.23.{i}.2/24","dev",peer_name)
+    inside("-6","addr","add",f"fd42:{i}::2/64","dev",peer_name,"nodad")
     if i==2:
         inside("route","add","10.23.1.1/32","via","10.23.2.1")
         inside("-6","route","add","fd42:1::1/128","via","fd42:2::1")
