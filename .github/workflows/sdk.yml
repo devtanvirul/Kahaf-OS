@@ -36,3 +36,11 @@ jobs:
         env:
           SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst
         run: bash openwrt/sdk.sh
+  guest-inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash openwrt/lab/inspect.sh
