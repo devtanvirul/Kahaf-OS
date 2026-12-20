@@ -11,3 +11,6 @@ See [SQLite contract and recovery tests](STORAGE.md). Only the storage layer lin
 
 ## Phase 4
 See [registry API, migration and rollback](REGISTRY.md). The storage test script also runs the registry suite.
+
+## Phase 5A
+See [host authentication and read API](ADMIN.md).

@@ -1,0 +1,131 @@
+#include "admin.h"
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/rand.h>
+#include <string.h>
+
+enum { LIFETIME=900, COOLDOWN=60, MAX_FAILURES=5 };
+
+static int derive(const char *password, const unsigned char salt[16], unsigned char key[32])
+{
+    size_t len=password ? strlen(password) : 0;
+    if (len<12 || len>256) return BAD_INPUT;
+    return PKCS5_PBKDF2_HMAC(password,(int)len,salt,16,600000,EVP_sha256(),32,key)==1
+        ? OK : AUTH_ERROR;
+}
+
+int admin_provision(const char *password, Verifier *out)
+{
+    if (!out) return BAD_INPUT;
+    Verifier v={0};
+    int rc=RAND_bytes(v.salt,sizeof v.salt)==1 ? derive(password,v.salt,v.digest) : AUTH_ERROR;
+    if (!rc) *out=v;
+    OPENSSL_cleanse(&v,sizeof v);
+    return rc;
+}
+
+static void revoke(Admin *a)
+{
+    OPENSSL_cleanse(&a->live,sizeof a->live);
+    a->expires=0;
+}
+
+static bool tick(Admin *a, int64_t now)
+{
+    if (now<0 || now<a->last || now>INT64_MAX-LIFETIME) {
+        revoke(a);
+        return false;
+    }
+    a->last=now;
+    if (now>=a->expires) revoke(a);
+    return true;
+}
+
+int admin_login(Admin *a, const Verifier *v, const char *password,
+                int64_t now, Ticket *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Ticket){0};
+    if (!a || !v || !tick(a,now)) return FORBIDDEN;
+    if (now<a->retry) return THROTTLED;
+    unsigned char key[32]={0};
+    int rc=derive(password,v->salt,key);
+    int mismatch=CRYPTO_memcmp(key,v->digest,sizeof key);
+    OPENSSL_cleanse(key,sizeof key);
+    if (rc==AUTH_ERROR) return rc;
+    if (rc || mismatch) {
+        if (++a->failures>=MAX_FAILURES) {
+            a->retry=now+COOLDOWN;
+            a->failures=0;
+        }
+        return FORBIDDEN;
+    }
+    revoke(a);
+    if (RAND_bytes(a->live.session,32)!=1 || RAND_bytes(a->live.csrf,32)!=1) {
+        revoke(a);
+        return AUTH_ERROR;
+    }
+    a->expires=now+LIFETIME;
+    a->failures=0;
+    a->retry=0;
+    *out=a->live;
+    return OK;
+}
+
+static bool authorized(Admin *a, const Ticket *t, int64_t now)
+{
+    if (!a || !t || !tick(a,now) || !a->expires) return false;
+    int bad=CRYPTO_memcmp(t->session,a->live.session,32);
+    bad|=CRYPTO_memcmp(t->csrf,a->live.csrf,32);
+    return !bad;
+}
+
+int admin_logout(Admin *a, const Ticket *t, int64_t now)
+{
+    if (!authorized(a,t,now)) return FORBIDDEN;
+    revoke(a);
+    return OK;
+}
+
+/* One record per call, stable ID cursor. Profile and ledger share one snapshot. */
+int admin_next_customer(Admin *a, const Ticket *t, int64_t now,
+                        sqlite3 *db, sqlite3_int64 after, CustomerView *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(CustomerView){0};
+    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!db || after<0) return BAD_INPUT;
+    if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
+    sqlite3_stmt *s=NULL;
+    CustomerView view={0};
+    int rc=DB_ERROR;
+    const char *sql="SELECT id FROM customer WHERE retired=0 AND id>? ORDER BY id LIMIT 1";
+    if (!sqlite3_prepare_v2(db,sql,-1,&s,NULL) && !sqlite3_bind_int64(s,1,after)) {
+        int step=sqlite3_step(s);
+        if (step==SQLITE_DONE) rc=MISSING;
+        if (step==SQLITE_ROW) {
+            sqlite3_int64 id=sqlite3_column_int64(s,0);
+            Entry e;
+            if (!registry_profile(db,id,&view.profile) && !store_latest(db,id,&e)) {
+                view.account=e.account;
+                rc=OK;
+            }
+        }
+    }
+    sqlite3_finalize(s);
+    if (rc==DB_ERROR || sqlite3_exec(db,"COMMIT",NULL,NULL,NULL)) {
+        sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL);
+        return DB_ERROR;
+    }
+    if (!rc) *out=view;
+    return rc;
+}
+
+int admin_next_device(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
+                      sqlite3_int64 owner, sqlite3_int64 after, Binding *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Binding){0};
+    if (!authorized(a,t,now)) return FORBIDDEN;
+    return registry_next_device(db,owner,after,out);
+}
