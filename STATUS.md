@@ -1,3 +1,6 @@
+# Phase 09d · DHCPv4 lease validation
+PR #18 merged at 90225c691189a832e3c4496e4fc99df84259a50e. Branch phase-9/dhcp-bindings adds a C snapshot validator and a guest DHCPv4 lab. Local sanitizer and baseline, records, billing, storage and admin checks passed using the existing local SQLite declarations and ptrace limits. The [initial guest run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50671576742) passed conflict and reconnect tests. Verify both compiler jobs and openwrt-policy on HEAD including short_lease and timed_out. No APK or router changes.
+
 # Phase 09c · shared bridge lab
 PR #17 merged at 7c1c2161380708f2454c407eae597d6ac148cd03. PR #18 on phase-9/shared-bridge exercises three customers over one virtual OpenWrt interface. The guest uses synthetic assignments and billing decisions. The [initial TCP run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50670704505) passed. Check hosted openwrt-policy at HEAD for both boots and the added UDP reuse assertion. No APK, real DHCP, radio, AP or live network changes.
 

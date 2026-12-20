@@ -75,9 +75,14 @@ enum LeaseResult lease_update(LeaseTable *table, FILE *source, uint32_t gateway,
     return LEASE_OK;
 }
 
-const Lease *lease_lookup(const LeaseTable *table,const uint8_t mac[6],uint64_t now)
+const Lease *lease_lookup(LeaseTable *table,const uint8_t mac[6],uint64_t now)
 {
-    if (!table || !mac || now<table->clock) return NULL;
+    if (!table || !mac) return NULL;
+    if (now<table->clock) {
+        table->count=0;
+        return NULL;
+    }
+    table->clock=now;
     for (size_t i=0;i<table->count;i++) {
         const Lease *item=&table->items[i];
         if (!item->conflict && item->expires>now && !memcmp(item->mac,mac,6))

@@ -187,7 +187,8 @@ def dhcp_request(n, old):
 
 
 DHCP_STAGES = ("dhcp", "bound", "duplicate_ip", "restored_duplicate_ip",
-               "duplicate_mac", "restored_duplicate_mac", "malformed", "reconnect", "dhcp_pass")
+               "duplicate_mac", "restored_duplicate_mac", "short_lease", "timed_out",
+               "malformed", "reconnect", "dhcp_pass")
 
 
 def dhcp_checks(ready, ack):
@@ -201,7 +202,7 @@ def dhcp_checks(ready, ack):
             dhcp_request(3, 23)
         for n in (3, 4, 6, 7):
             denied = n == 4 or (stage == "malformed" and n != 7) or (
-                stage in ("duplicate_ip", "duplicate_mac") and n == 3)
+                stage in ("duplicate_ip", "duplicate_mac", "timed_out") and n == 3)
             if denied:
                 new_denied(n, socket.AF_INET)
             else:
