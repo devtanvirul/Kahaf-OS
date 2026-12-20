@@ -81,6 +81,8 @@ staging_dir/host/bin/apk extract --allow-untrusted --destination "$payload" "$ap
 binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
+test -x "$payload/etc/init.d/kahaf-https"
+readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"
 readelf -h "$payload/usr/libexec/kahaf/panel.cgi" | grep -E 'Machine:.*AArch64'
 for asset in index.html app.js style.css; do
   cmp "$payload/usr/share/kahaf/panel/$asset" "package/kahaf-admin/src/panel/$asset"
@@ -101,7 +103,7 @@ mkdir -p "$root/lib" "$work/lab"
 chmod 700 "$work/lab"
 cp -L staging_dir/toolchain-*/lib/libc.so "$root/lib/ld-musl-aarch64.so.1"
 ln -s ld-musl-aarch64.so.1 "$root/lib/libc.so"
-for lib in libcrypto.so.3 libsqlite3.so.0 libz.so.1 libgcc_s.so.1; do
+for lib in libssl.so.3 libcrypto.so.3 libsqlite3.so.0 libz.so.1 libgcc_s.so.1; do
   path=$(find staging_dir/target-*/usr/lib staging_dir/toolchain-*/lib -name "$lib" -print -quit)
   if [[ -n "$path" ]]; then cp -L "$path" "$root/lib/"; fi
 done

@@ -2,7 +2,7 @@
  * environment. Never install in a shared web root or run as root. */
 #define _GNU_SOURCE
 #include <inttypes.h>
-#include <stdio.h>
+#include "panel.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -17,32 +17,40 @@
 #define COOKIE "__Host-kahaf="
 #define SEAL "; Path=/; Secure; HttpOnly; SameSite=Strict\r\n"
 
+#ifndef PANEL_LIBRARY
 static const char *env(const char *key)
 {
     const char *v=getenv(key);
     return v ? v : "";
 }
 
-static void headers(int status, const uint8_t *session,int logout)
+#endif
+
+static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
         status==403?"Forbidden":status==429?"Too Many Requests":"Service Unavailable";
-    printf("Status: %d %s\r\nContent-Type: application/json; charset=utf-8\r\n"
+#ifdef PANEL_LIBRARY
+    fprintf(out,"HTTP/1.1 %d %s\r\n" SECURITY
+            "Content-Type: application/json; charset=utf-8\r\n",status,reason);
+#else
+    fprintf(out,"Status: %d %s\r\nContent-Type: application/json; charset=utf-8\r\n"
            "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n",status,reason);
+#endif
     if (session) {
-        printf("Set-Cookie: " COOKIE);
-        for (int i=0;i<32;i++) printf("%02x",session[i]);
-        printf(SEAL);
+        fprintf(out,"Set-Cookie: " COOKIE);
+        for (int i=0;i<32;i++) fprintf(out,"%02x",session[i]);
+        fprintf(out,SEAL);
     } else if (status==403 || status==503 || logout) {
-        printf("Set-Cookie: " COOKIE "; Max-Age=0" SEAL);
+        fprintf(out,"Set-Cookie: " COOKIE "; Max-Age=0" SEAL);
     }
-    printf("\r\n");
+    fprintf(out,"\r\n");
 }
 
-static int error_reply(int status)
+static int error_reply(FILE *out,int status)
 {
-    headers(status,NULL,0);
-    printf("{}");
+    headers(out,status,NULL,0);
+    fprintf(out,"{}");
     return 0;
 }
 
@@ -104,90 +112,100 @@ static uint64_t value(const uint8_t *p)
     return n;
 }
 
-static void string(const uint8_t *s,size_t n)
+static void string(FILE *out,const uint8_t *s,size_t n)
 {
-    putchar('"');
+    putc('"',out);
     for (size_t i=0;i<n && s[i];i++) {
-        if (s[i]<32 || s[i]=='"' || s[i]=='\\' || s[i]=='<') printf("\\u%04x",s[i]);
-        else putchar(s[i]);
+        if (s[i]<32 || s[i]=='"' || s[i]=='\\' || s[i]=='<') fprintf(out,"\\u%04x",s[i]);
+        else putc(s[i],out);
     }
-    putchar('"');
+    putc('"',out);
 }
 
+#ifndef PANEL_LIBRARY
 int main(void)
 {
+    FILE *out=stdout;
     alarm(30);
     uint64_t port,len;
     char origin[48],body[257];
-    if (!number(env("SERVER_PORT"),&port) || !port || port>65535) return error_reply(403);
+    if (!number(env("SERVER_PORT"),&port) || !port || port>65535) return error_reply(out,403);
     strcpy(origin,"https://127.0.0.1");
     if (port!=443) snprintf(origin,sizeof origin,"https://127.0.0.1:%" PRIu64,port);
     if (strcmp(env("HTTPS"),"on") || strcmp(env("REMOTE_ADDR"),"127.0.0.1") ||
         strcmp(env("SERVER_ADDR"),"127.0.0.1") || strcmp(env("HTTP_HOST"),origin+8) ||
         strcmp(env("HTTP_ORIGIN"),origin) || strcmp(env("REQUEST_METHOD"),"POST") ||
-        *env("HTTP_TRANSFER_ENCODING") || *env("QUERY_STRING")) return error_reply(403);
+        *env("HTTP_TRANSFER_ENCODING") || *env("QUERY_STRING")) return error_reply(out,403);
     if (strcmp(env("CONTENT_TYPE"),"application/octet-stream") ||
         !number(env("CONTENT_LENGTH"),&len) || !len || len>256 ||
-        fread(body,1,len,stdin)!=len || memchr(body,0,len)) return error_reply(400);
+        fread(body,1,len,stdin)!=len || memchr(body,0,len)) return error_reply(out,400);
+    return panel_request(out,env("REQUEST_URI"),env("HTTP_COOKIE"),
+                         env("HTTP_X_KAHAF_CSRF"),body,len);
+}
+#endif
+
+int panel_request(FILE *out,const char *route,const char *cookie,
+                  const char *csrf,char *body,size_t len)
+{
+    if (!len || len>256 || memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
     const char *routes[]={"","/api/login","/api/logout","/api/customers","/api/devices"};
     int op=1;
-    while (op<=4 && strcmp(env("REQUEST_URI"),routes[op])) op++;
-    if (op>4) return error_reply(400);
+    while (op<=4 && strcmp(route,routes[op])) op++;
+    if (op>4) return error_reply(out,400);
     uint8_t packet[258]={1,(uint8_t)op},reply[212];
     size_t bytes=66;
     if (op==1) {
         memcpy(packet+2,body,len);
         bytes=len+2;
     } else {
-        const char *cookie=env("HTTP_COOKIE");
         if (strncmp(cookie,COOKIE,strlen(COOKIE)) ||
             !unhex(cookie+strlen(COOKIE),packet+2) ||
-            !unhex(env("HTTP_X_KAHAF_CSRF"),packet+34)) return error_reply(403);
-        if (op==2 && strcmp(body,"-")) return error_reply(400);
+            !unhex(csrf,packet+34)) return error_reply(out,403);
+        if (op==2 && strcmp(body,"-")) return error_reply(out,400);
         if (op==3) {
-            if (!field(body,packet+66,0)) return error_reply(400);
+            if (!field(body,packet+66,0)) return error_reply(out,400);
             bytes=74;
         }
         if (op==4) {
             char *comma=strchr(body,',');
-            if (!comma) return error_reply(400);
+            if (!comma) return error_reply(out,400);
             *comma=0;
-            if (!field(body,packet+66,1) || !field(comma+1,packet+74,0)) return error_reply(400);
+            if (!field(body,packet+66,1) || !field(comma+1,packet+74,0)) return error_reply(out,400);
             bytes=82;
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
     const int expected[]={0,65,1,211,21};
-    if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(503);
+    if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
     if (reply[0]==1 && op>=3) {
-        headers(200,NULL,0);
-        printf("null");
+        headers(out,200,NULL,0);
+        fprintf(out,"null");
         return 0;
     }
-    if (reply[0]) return error_reply(reply[0]==2?403:reply[0]==3?429:reply[0]==4?400:503);
+    if (reply[0]) return error_reply(out,reply[0]==2?403:reply[0]==3?429:reply[0]==4?400:503);
     const uint8_t *data=reply+1;
     const char *states[]={"Invalid","Blocked","Expired","Free","Active","Grace"};
-    if (op==3 && value(data+40)>=6) return error_reply(503);
-    headers(200,op==1?data:NULL,op==2);
+    if (op==3 && value(data+40)>=6) return error_reply(out,503);
+    headers(out,200,op==1?data:NULL,op==2);
     if (op==1) {
-        printf("{\"csrf\":\"");
-        for (int i=32;i<64;i++) printf("%02x",data[i]);
-        printf("\"}");
-    } else if (op==2) printf("{}");
+        fprintf(out,"{\"csrf\":\"");
+        for (int i=32;i<64;i++) fprintf(out,"%02x",data[i]);
+        fprintf(out,"\"}");
+    } else if (op==2) fprintf(out,"{}");
     else if (op==3) {
         const char *keys[]={"id","devices","cap","fee","end"};
-        putchar('{');
-        for (int i=0;i<5;i++) printf("\"%s\":\"%" PRIu64 "\",",keys[i],value(data+8*i));
-        printf("\"state\":\"%s\",\"name\":",states[value(data+40)]);
-        string(data+48,129);
-        printf(",\"phone\":");
-        string(data+177,33);
-        putchar('}');
+        putc('{',out);
+        for (int i=0;i<5;i++) fprintf(out,"\"%s\":\"%" PRIu64 "\",",keys[i],value(data+8*i));
+        fprintf(out,"\"state\":\"%s\",\"name\":",states[value(data+40)]);
+        string(out,data+48,129);
+        fprintf(out,",\"phone\":");
+        string(out,data+177,33);
+        putc('}',out);
     } else {
-        printf("{\"id\":\"%" PRIu64 "\",\"mac\":",value(data));
-        string(data+8,12);
-        putchar('}');
+        fprintf(out,"{\"id\":\"%" PRIu64 "\",\"mac\":",value(data));
+        string(out,data+8,12);
+        putc('}',out);
     }
     return 0;
 }

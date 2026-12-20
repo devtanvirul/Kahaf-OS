@@ -1,0 +1,193 @@
+/* Single-origin HTTP/1.1 over TLS. One bounded request per child.
+ * No proxy headers, CGI execution, shared web root or cleartext port. */
+#define _GNU_SOURCE
+#include "panel.h"
+#include "management.h"
+#include <arpa/inet.h>
+#include <errno.h>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+#include <signal.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#ifndef ASSETS
+#define ASSETS "/usr/share/kahaf/panel/"
+#endif
+#ifndef TLS_DIR
+#define TLS_DIR "/etc/kahaf/tls/"
+#endif
+#define PORT 8443
+static void reject(SSL *tls)
+{
+    const char msg[]="HTTP/1.1 400 Bad Request\r\n" SECURITY "Content-Length: 0\r\n\r\n";
+    SSL_write(tls,msg,sizeof msg-1);
+}
+
+static void asset(SSL *tls,const char *path,const char *type)
+{
+    FILE *file=fopen(path,"rb");
+    if (!file) return reject(tls);
+    char buf[4096];
+    int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
+                   "Content-Type: %s; charset=utf-8\r\n\r\n",type);
+    if (SSL_write(tls,buf,n)==n) {
+        size_t len;
+        while ((len=fread(buf,1,sizeof buf,file)))
+            if (SSL_write(tls,buf,len)!=(int)len) break;
+    }
+    fclose(file);
+}
+
+struct request {
+    char *line, *host, *origin, *length, *type, *cookie, *csrf;
+};
+
+/* Split only CRLF lines. Reject folded fields, duplicates (even with
+ * different casing), unsupported framing and alternate routing metadata. */
+static int parse(char *s,struct request *r)
+{
+    char *end=strstr(s,"\r\n");
+    if (!end) return 0;
+    *end=0;
+    r->line=s;
+    char *names[48];
+    size_t count=0;
+    for (s=end+2; *s; s=end+2) {
+        end=strstr(s,"\r\n");
+        if (!end || count>=48) return 0;
+        *end=0;
+        char *colon=strchr(s,':');
+        if (!colon || colon==s) return 0;
+        *colon=0;
+        if (strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")!=strlen(s))
+            return 0;
+        for (size_t i=0;i<count;i++) if (!strcasecmp(names[i],s)) return 0;
+        names[count++]=s;
+        char *v=colon+1;
+        while (*v==' ') v++;
+        if (!strcasecmp(s,"Host")) r->host=v;
+        else if (!strcasecmp(s,"Origin")) r->origin=v;
+        else if (!strcasecmp(s,"Content-Length")) r->length=v;
+        else if (!strcasecmp(s,"Content-Type")) r->type=v;
+        else if (!strcasecmp(s,"Cookie")) r->cookie=v;
+        else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
+        else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Upgrade") ||
+                 !strcasecmp(s,"Expect") || !strcasecmp(s,"Content-Encoding") ||
+                 !strcasecmp(s,"Forwarded") || !strncasecmp(s,"X-Forwarded-",12)) return 0;
+    }
+    return 1;
+}
+
+static void serve(SSL *tls,const char *origin)
+{
+    char buf[8192+256+1];
+    size_t n=0, head=0;
+    while (!head && n<8192) {
+        int got=SSL_read(tls,buf+n,8192-n);
+        if (got<=0) return;
+        n+=got;
+        buf[n]=0;
+        char *split=strstr(buf,"\r\n\r\n");
+        if (split) head=(size_t)(split-buf)+4;
+    }
+    if (!head) return reject(tls);
+    for (size_t i=0;i<head;i++) {
+        if (buf[i]=='\r' && i+1<head && buf[i+1]=='\n') { i++; continue; }
+        if (buf[i]<' ' || (unsigned char)buf[i]>126) return reject(tls);
+    }
+    buf[head-2]=0;
+    struct request r={.cookie="",.csrf=""};
+    if (!parse(buf,&r) || !r.host || strcmp(r.host,origin+8) ||
+        (r.origin && strcmp(r.origin,origin))) return reject(tls);
+    if (!strncmp(r.line,"GET ",4)) {
+        if (r.length || head!=n) return reject(tls);
+        if (!strcmp(r.line,"GET / HTTP/1.1")) return asset(tls,ASSETS "index.html","text/html");
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) return asset(tls,ASSETS "app.js","text/javascript");
+        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) return asset(tls,ASSETS "style.css","text/css");
+        return reject(tls);
+    }
+    if (!r.origin || !r.type || strcmp(r.type,"application/octet-stream") ||
+        !r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
+        strspn(r.length,"0123456789")!=strlen(r.length)) return reject(tls);
+    size_t len=atoi(r.length);
+    if (len>256 || n>head+len) return reject(tls);
+    const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
+    const char *route=NULL;
+    for (size_t i=0;i<4;i++) {
+        char line[64];
+        snprintf(line,sizeof line,"POST %s HTTP/1.1",routes[i]);
+        if (!strcmp(line,r.line)) route=routes[i];
+    }
+    if (!route) return reject(tls);
+    while (n<head+len) {
+        int got=SSL_read(tls,buf+n,head+len-n);
+        if (got<=0) return;
+        n+=got;
+    }
+    char *response=NULL;
+    size_t size=0;
+    FILE *stream=open_memstream(&response,&size);
+    if (!stream) return;
+    panel_request(stream,route,r.cookie,r.csrf,buf+head,len);
+    if (!fclose(stream) && size && size<4096) SSL_write(tls,response,(int)size);
+    free(response);
+}
+
+int main(int argc,char **argv)
+{
+    if (argc!=4 || !geteuid() || !getegid()) return 1;
+    char ip[INET6_ADDRSTRLEN],origin[80];
+    unsigned char raw[16];
+    int family=strchr(argv[3],':')?AF_INET6:AF_INET;
+    if (inet_pton(family,argv[3],raw)!=1 || !inet_ntop(family,raw,ip,sizeof ip)) return 1;
+    snprintf(origin,sizeof origin,family==AF_INET6?"https://[%s]:%d":"https://%s:%d",ip,PORT);
+    struct stat st;
+    if (lstat(TLS_DIR "server.key",&st) || !S_ISREG(st.st_mode) ||
+        st.st_uid!=geteuid() || (st.st_mode&0077)) return 1;
+    SSL_CTX *ctx=SSL_CTX_new(TLS_server_method());
+    if (!ctx || !SSL_CTX_set_min_proto_version(ctx,TLS1_2_VERSION) ||
+        !SSL_CTX_use_certificate_chain_file(ctx,TLS_DIR "server.crt") ||
+        !SSL_CTX_use_PrivateKey_file(ctx,TLS_DIR "server.key",SSL_FILETYPE_PEM) ||
+        !SSL_CTX_check_private_key(ctx) ||
+        X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1) return 1;
+    SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
+    SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
+    int listener=management_socket(argv[1],argv[2],ip,PORT);
+    if (listener<0 || listen(listener,8)) return 1;
+    signal(SIGPIPE,SIG_IGN);
+    unsigned active=0;
+    for (;;) {
+        while (active) {
+            pid_t done=waitpid(-1,NULL,active>=4?0:WNOHANG);
+            if (!done) break;
+            if (done<0) { if (errno==EINTR) continue; return 1; }
+            active--;
+        }
+        struct pollfd p={.fd=listener,.events=POLLIN};
+        int ready=poll(&p,1,active?1000:-1);
+        if (!ready || (ready<0 && errno==EINTR)) continue;
+        if (ready<0) return 1;
+        int fd=accept4(listener,NULL,NULL,SOCK_CLOEXEC);
+        if (fd<0) { if (errno==EINTR) continue; return 1; }
+        pid_t pid=fork();
+        if (!pid) {
+            close(listener);
+            alarm(12);
+            SSL *tls=SSL_new(ctx);
+            if (tls && SSL_set_fd(tls,fd) && SSL_accept(tls)==1) {
+                serve(tls,origin);
+                SSL_shutdown(tls);
+            }
+            _exit(0);
+        }
+        close(fd);
+        if (pid<0) return 1;
+        active++;
+    }
+}
