@@ -10,3 +10,6 @@ Host SQLite v1 ledger and regression suite for persistence, concurrency and cras
 
 ## Phase 4
 Transactional v2 migration, customer profiles, multiple MACs, binding audit, retirement, billing policy events and customer-only access decisions. Added host migration, concurrency and rollback tests.
+
+## Phase 5A
+Host-only session lifecycle and private read API with OpenSSL, cursor tests and negative tests. No network listener or database migration.

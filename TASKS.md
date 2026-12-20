@@ -5,7 +5,8 @@
 - [ ] 04 Verify target and recovery independently. No flash needed for 02–03.
 - [x] 05 Host SQLite ledger, initial schema migration (0 to 1), interruption and retry tests. See backend/STORAGE.md.
 - [x] 06 Host customer profiles, bindings, MAC replacement, policy decisions and audit. See backend/REGISTRY.md for scope and remaining integration.
-- [ ] 07 Add authenticated local administration, read-only status first. Verify isolation.
+- [x] 07a Authenticated host customer/device reads, session lifecycle and negative tests.
+- [ ] 07b Private credential lifecycle and local HTTP adapter. Verify actual browser, interface and portal isolation before mutations.
 - [ ] 08 Integrate OpenWrt package on isolated hardware. Test uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
