@@ -1,3 +1,6 @@
+# Phase 09a · customer forwarding lab
+PR #15 merged at f19edabcc01ac9d71f84c54fadc0aa3609e67e11. Branch phase-9/customer-policy exercises C and SQLite decisions on disposable Linux links. Local baseline and records passed. Network namespaces are unavailable in the editing sandbox. Verify customer-policy in Actions at HEAD. No OpenWrt package or live network changes.
+
 # 08a.6 · private browser enrollment and password recovery
 PR #14 merged at d54f119368755e41c16179536a7ecc4bbd2691b5. [PR #15](https://github.com/devtanvirul/Kahaf-OS/pull/15) on phase-5/browser-enrollment adds 0.6.0-r1 with an explicit one-use listener, Bengali browser steps and recovery under the private state lock. See [enrollment](openwrt/ENROLLMENT.md). Normal login cannot activate this feature. No changes to v7.3, database schema, WAN, LAN4 or firmware.
 
