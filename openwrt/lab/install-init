@@ -70,8 +70,8 @@ check_disabled() {
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
 }
-version=0.5.0-r1
-[ "$mode" = upgrade ] && version=0.4.0-r1
+version=0.6.0-r1
+[ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
     fail unexpected_trust
@@ -87,31 +87,51 @@ echo KAHAF_CLEAN_INSTALL
 mkdir -m 700 /etc/kahaf && chown kahaf:kahaf /etc/kahaf || fail private
 if printf short | /probe bootstrap; then fail short; fi
 [ ! -e /etc/kahaf/state ] || fail partial
-cat /lab-password | /probe bootstrap || fail bootstrap
-if cat /lab-password | /probe bootstrap; then fail overwrite; fi
 fingerprint() {
     sha256sum /etc/kahaf/state/billing.db /etc/kahaf/state/admin.verifier
 }
-before="$(fingerprint)" || fail state
+action=setup
 if [ "$mode" = upgrade ]; then
+    action=recover
+    cat /lab-password | /probe bootstrap || fail bootstrap
+    if cat /lab-password | /probe bootstrap; then fail overwrite; fi
+    before="$(fingerprint)" || fail state
+    database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.5.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.6.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.5.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.6.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
 if /probe tls-init; then fail replace; fi
 [ "$first" = "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail changed_key
+cat /etc/kahaf/tls/server.crt || fail previous_cert
 /probe tls-rotate || fail rotate
 [ "$first" != "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail reused_key
 pair="$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" || fail identity
 check_disabled
 echo KAHAF_IDENTITY_PASS
+cat /etc/kahaf/tls/server.crt || fail cert
+echo "KAHAF_ENROLL_MODE $mode"
+# No UCI toggle opens this mode. Supply a dedicated lab grant only over stdin.
+cat "/lab-code-$mode" | /probe "$action" &
+enroller=$!
+sleep 2
+kill -0 "$enroller" || fail enrollment_start
+echo KAHAF_BROWSER_ENROLL
+wait "$enroller" || fail enrollment
+if [ "$mode" = upgrade ]; then
+    [ "$database" = "$(sha256sum /etc/kahaf/state/billing.db)" ] || fail recovery_db
+    [ "$before" != "$(fingerprint)" ] || fail recovery_verifier
+fi
+before="$(fingerprint)" || fail new_state
+if cat /lab-password | /probe bootstrap; then fail overwrite; fi
+echo KAHAF_ENROLLMENT_PASS
 uci set kahaf.main.enabled=1 && uci set kahaf.main.https=1 &&
     uci set kahaf.main.management=eth0 && uci set kahaf.main.customer=eth1 &&
     uci set kahaf.main.address=10.23.1.1 && uci commit kahaf || fail opt_in
@@ -119,8 +139,6 @@ uci set kahaf.main.enabled=1 && uci set kahaf.main.https=1 &&
 await_ready 0
 /etc/init.d/kahaf-https start || fail tls_start
 sleep 2
-# Export only the public leaf over the isolated serial control channel.
-cat /etc/kahaf/tls/server.crt || fail cert
 echo KAHAF_BROWSER_READY
 read -r ack && [ "$ack" = INSTALLED ] || fail browser
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&

@@ -40,3 +40,6 @@ Separate disabled-by-default procd listener on a configured management IP and de
 
 ## Native provisioning 0.5.0-r1
 Add offline creation and rotation of private IP certificates. Build matching ARM64 guest APKs from the current and previous source. Exercise package scripts, dependency resolution, disabled defaults, private bootstrap, browser login and removal separately from the Filogic build. Preserve the v7.3 reference, worker protocol and SQLite schema.
+
+## Private browser enrollment 0.6.0-r1
+Add a separate one-use HTTPS setup and recovery mode, Bengali step descriptions and buttons, a shared attempt limit and guarded verifier replacement. Test real browser enrollment in a clean guest and recovery after upgrading from PR #14. The regular read-only panel and frozen emulator keep their existing features.

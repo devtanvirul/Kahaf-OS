@@ -19,7 +19,10 @@ openssl ec -in "$tmp/lab-key.pem" -pubout >"$tmp/extra/lab-keys/lab-key.pem.pub"
 cd "$tmp"
 install -m 755 "$lab/install-init" extra/kahaf-install
 openssl rand -hex 24 | tr -d '\n' >extra/lab-password
-chmod 600 extra/lab-password
+for mode in fresh upgrade; do
+    openssl rand -hex 16 | tr -d '\n' >"extra/lab-code-$mode"
+done
+chmod 600 extra/lab-password extra/lab-code-*
 url=https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8
 for f in generic-kernel.bin rootfs.cpio.gz; do
     curl -fsSL --retry 3 --max-time 120 "$url-$f" -o "$f"
@@ -40,6 +43,7 @@ for mode in fresh upgrade; do
         exit 1
     }
     tail -75 console
+    grep -q '^KAHAF_ENROLLMENT_PASS' console
     grep -q '^KAHAF_IDENTITY_PASS' console
     if [[ "$mode" == upgrade ]]; then grep -q '^KAHAF_UPGRADE_PASS' console; fi
     grep -q "^KAHAF_INSTALL_PASS $mode" console

@@ -98,7 +98,7 @@ test ! -e "$payload/etc/kahaf"
 if find "$payload" -type f \( -name "*.key" -o -name "*.crt" -o -name "*.db" -o -name "*.verifier" \) | grep -q .; then exit 1; fi
 readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"
 readelf -h "$payload/usr/libexec/kahaf/panel.cgi" | grep -E 'Machine:.*AArch64'
-for asset in index.html app.js style.css; do
+for asset in index.html app.js style.css enroll.html enroll.js; do
   cmp "$payload/usr/share/kahaf/panel/$asset" "package/kahaf-admin/src/panel/$asset"
 done
 test -x "$payload/etc/init.d/kahaf"
@@ -121,7 +121,7 @@ if [[ ${1:-} == install ]]; then
   mv package/kahaf-admin "$work/current-source"
   bash "$repo/previous/openwrt/stage.sh" "$PWD/package/kahaf-admin"
   run make -j"$(nproc)" package/kahaf-admin/compile V=s
-  cp bin/packages/aarch64_generic/base/kahaf-admin-0.4.0-r1.apk "$work/feed/"
+  cp bin/packages/aarch64_generic/base/kahaf-admin-0.5.0-r1.apk "$work/feed/"
   bash "$repo/openwrt/lab/install.sh" "$work/feed"
   exit 0
 fi

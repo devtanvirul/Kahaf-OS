@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="bn">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahaf OS · অ্যাডমিন অ্যাকাউন্ট</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+<header><strong><span class="logo">K</span>Kahaf OS</strong></header>
+<main>
+<form id="setup" autocomplete="off">
+  <small id="progress">নিরাপদ সংযোগ</small>
+  <h1 id="heading" tabindex="-1">অ্যাডমিন অ্যাকাউন্ট</h1>
+  <p id="hint">সংযোগ যাচাই হচ্ছে…</p>
+  <section id="claim" hidden>
+    <label for="code">একবার ব্যবহারযোগ্য কোড</label>
+    <input id="code" type="password" autocomplete="off" maxlength="32" spellcheck="false" dir="ltr">
+  </section>
+  <section id="choose" hidden>
+    <label for="password">নতুন পাসওয়ার্ড</label>
+    <input id="password" type="password" autocomplete="new-password" maxlength="256">
+    <label for="confirm">পাসওয়ার্ড আবার লিখুন</label>
+    <input id="confirm" type="password" autocomplete="new-password" maxlength="256">
+  </section>
+  <p role="alert" id="error"></p>
+  <button id="next" class="primary" type="submit" disabled>পরের ধাপে যান</button>
+</form>
+</main>
+<footer>Developed by Tanvirul Islam · devtanvirul.com</footer>
+</html>

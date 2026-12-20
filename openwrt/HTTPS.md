@@ -34,9 +34,11 @@ components. Never reuse it for LuCI, customer traffic or extensions.
   It shares the C panel request function with the original CGI. No execution
   of CGI programs or interpretation of environment variables on the TLS path.
 * Login establishes a Secure HttpOnly SameSite=Strict cookie and a separate
-  CSRF token. Reads and logout require both. No mutation, setup, recovery,
+  CSRF token. Reads and logout require both. The normal server offers no mutation, setup, recovery,
   portal, billing write or general-purpose file API. Service failure clears
   displayed records and requires fresh authentication.
+
+See [browser enrollment](ENROLLMENT.md) for the separately launched one-use mode.
 
 ## Test and rollback
 

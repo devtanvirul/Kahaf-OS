@@ -4,6 +4,8 @@ import hashlib
 import base64
 from pathlib import Path
 import shutil
+import secrets
+import re
 import socket
 import ssl
 import subprocess
@@ -51,10 +53,16 @@ def isolation():
     print("PASS customer ingress denied on both addresses with routed ICMP control")
 
 
-def request(raw, expected):
+def request(raw, expected, split=False):
     with socket.create_connection((ip, 8443), timeout=12) as conn:
         with ctx.wrap_socket(conn, server_hostname=ip) as client:
-            client.sendall(raw.encode())
+            if split:
+                headers, body = raw.split("\r\n\r\n", 1)
+                client.sendall((headers+"\r\n\r\n").encode())
+                time.sleep(.05)
+                client.sendall(body.encode())
+            else:
+                client.sendall(raw.encode())
             response = client.makefile("rb").read()
     assert response.startswith(f"HTTP/1.1 {expected} ".encode()), expected
     assert b"Cache-Control: no-store" in response
@@ -75,8 +83,51 @@ def protocol():
         post.replace("Length: 1", "Length: 257"), post+"Content-Length: 1\r\n",
         post+"Transfer-Encoding: chunked\r\n", post.replace("Origin:", " Origin:"),
     ):
-        request(malformed+"\r\n", 400)
+        request(malformed+"\r\n"+("0" if malformed.startswith("POST ") else ""), 400)
     print("PASS verified TLS, restricted routes, framing, authority, origin and session checks")
+
+
+def enrollment_test(page):
+    code = Path("extra/lab-code-" + mode).read_text()
+    route = "setup" if mode == "fresh" else "recover"
+    expect(page.locator("#next")).to_be_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("""async () => (await fetch('/api/login', {
+        method:'POST', body:'bad', headers:{'Content-Type':'application/octet-stream'}
+    })).status""") == 400
+    # A cross-origin or wrong-mode submission must never reach a writer.
+    raw = (f"POST /api/{route} HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n"
+           "Content-Type: application/octet-stream\r\nContent-Length: 16\r\n"
+           "X-Kahaf-Code: " + "0"*32 + "\r\n\r\n" + "a"*16)
+    request(raw.replace(origin, "https://invalid.example"), 400, split=True)
+    request(raw.replace("/api/"+route, "/api/"+("setup" if route=="recover" else "recover")), 400)
+    for attempt in range(2):
+        page.locator("#code").fill("0"*32 if not attempt else code)
+        page.locator("#next").click()
+        page.locator("#password").fill(chosen)
+        page.locator("#confirm").fill("different")
+        page.locator("#next").click()
+        expect(page.locator("#error")).to_contain_text("মেলেনি")
+        page.locator("#confirm").fill(chosen)
+        with page.expect_response(origin+"/api/"+route) as result:
+            page.locator("#next").click()
+        assert result.value.status == (403 if not attempt else 201)
+        if not attempt:
+            expect(page.locator("#code")).to_be_visible()
+    expect(page.locator("#next")).to_have_text("সাইন ইন পৃষ্ঠা খুলুন")
+    assert not page.context.cookies()
+    wait_for("READY")
+    page.locator("#next").click()
+    expect(page.locator("#login")).to_be_visible()
+    assert page.evaluate("""async route => (await fetch('/api/' + route, {
+        method:'POST', body:'invalid', headers:{'Content-Type':'application/octet-stream'}
+    })).status""", route) == 400
+    if mode == "upgrade":
+        page.locator("#password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+        expect(page.locator("#message")).to_contain_text("sign in again")
+        assert not page.context.cookies()
+    print("PASS browser", route, "wrong code, password mismatch, single use and return to login")
 
 
 def browser_test():
@@ -92,7 +143,9 @@ def browser_test():
         expect.set_options(timeout=18000)
         page.goto(origin)
         if installed:
-            page.locator("#password").fill(password)
+            enrollment_test(page)
+            protocol()
+            page.locator("#password").fill(chosen)
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("#message")).to_have_text("No customers yet.")
             assert not page.locator("article").count()
@@ -148,14 +201,26 @@ def browser_test():
 with open("console", "wb") as out:
     guest = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=out, stderr=out)
     try:
-        wait_for("READY")
+        wait_for("ENROLL" if installed else "READY")
         if installed:
             log = Path("console").read_text(errors="replace")
-            start = log.index("-----BEGIN CERTIFICATE-----")
-            end = log.index("-----END CERTIFICATE-----", start)
-            Path(cert).write_text(log[start:end]+"-----END CERTIFICATE-----\n")
+            mode = re.search(r"KAHAF_ENROLL_MODE (fresh|upgrade)", log).group(1)
+            chosen = secrets.token_hex(24)
+            prior, current = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", log, re.S)
+            Path(cert).write_text(current+"\n")
+            for untrusted in (ssl.create_default_context(), ssl.create_default_context(cadata=prior)):
+                with socket.create_connection((ip, 8443), timeout=8) as raw:
+                    try:
+                        untrusted.wrap_socket(raw, server_hostname=ip)
+                    except ssl.SSLCertVerificationError:
+                        continue
+                    raise AssertionError("Unexpected enrollment trust")
+            print("PASS default trust and previous certificate rejected")
         ctx = ssl.create_default_context(cafile=cert)
-        protocol()
+        if installed:
+            request(f"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n", 200)
+        else:
+            protocol()
         isolation()
         browser_test()
         assert guest.wait(timeout=20) == 0

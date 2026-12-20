@@ -61,6 +61,7 @@ root.chmod(0o700)
 with worker.start(root) as channel:
     refuse("rotate", new)
     refuse("recover", new)
+    refuse("browser-recover", new)
     unavailable()
     for data in (b"x", b"\x02\x01"+pw, b"\x01\x05", b"\x01\x01"+pw+b"\0",
                  b"\x01\x01"+b"z"*257, b"\x01\x04"+bytes(79)):
@@ -98,6 +99,7 @@ with worker.start(root) as channel:
     packet(channel, b"\x01\x03"+ticket+bytes(8), 2)
     login(channel, pw)
 auth.write_bytes(b"damaged")
+refuse("browser-recover", new)
 unavailable()
 refuse("rotate", new)
 worker.credentials(root, new, "recover")
@@ -112,9 +114,11 @@ auth.unlink()
 worker.credentials(root, new, "recover")
 assert hashlib.sha256(db.read_bytes()).digest() == original
 db.rename(root / "saved.db")
+refuse("browser-recover", new)
 unavailable()
 assert not db.exists()
 with sqlite3.connect(db) as conn:
     conn.execute("CREATE TABLE unrelated(id INTEGER)")
 unavailable()
+refuse("browser-recover", new)
 print("PASS private worker, supervisor PID, invalid frames, restart, recovery, file checks and unchanged DB")
