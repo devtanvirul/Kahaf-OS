@@ -41,8 +41,8 @@ gzip -dc rootfs.cpio.gz > ramdisk
 sudo unshare --net -- bash "$lab/network.sh" timeout 190s "$(command -v python3)" -u "$lab/browser.py" \
     qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
     -display none -serial stdio -monitor none -no-reboot \
-    -nic tap,model=virtio-net-pci,ifname=tap1,script=no,downscript=no,mac=52:54:00:00:00:01 \
-    -nic tap,model=virtio-net-pci,ifname=tap2,script=no,downscript=no,mac=52:54:00:00:00:02 \
+    -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
+    -netdev tap,id=n2,ifname=tap2,script=no,downscript=no -device virtio-net-pci,netdev=n2,romfile=,mac=52:54:00:00:00:02 \
     -device virtio-rng-device -kernel generic-kernel.bin -initrd ramdisk \
     -append 'console=ttyAMA0 rdinit=/kahaf-lab kahaf_lab=1 panic=1 quiet' || {
     tail -100 console
