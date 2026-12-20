@@ -1,0 +1,25 @@
+name: OpenWrt SDK check
+on:
+  pull_request:
+    paths:
+      - 'openwrt/**'
+      - 'backend/**'
+      - 'native/**'
+      - '.github/workflows/sdk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  filogic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user zstd gawk gettext libncurses-dev libelf-dev libssl-dev rsync unzip file
+      - name: Check pinned release, compile APK and emulate worker
+        run: bash openwrt/sdk.sh

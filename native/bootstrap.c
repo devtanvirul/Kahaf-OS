@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <linux/fs.h>
 #include <unistd.h>
 
 /* state_lock already holds the private parent. Never initialize on normal boot.
@@ -32,7 +34,7 @@ bool bootstrap(int parent)
         registry_upgrade(db)==OK;
     if (db && sqlite3_close(db)!=SQLITE_OK) ready=false;
     if (ready && !fsync(dir) &&
-        !renameat2(parent,stage,parent,"state",RENAME_NOREPLACE)) {
+        !syscall(SYS_renameat2,parent,stage,parent,"state",RENAME_NOREPLACE)) {
         close(dir);
         return !fsync(parent);
     }

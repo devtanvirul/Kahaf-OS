@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${1:?absolute new package directory}
+[[ "$target" == /* ]]
+mkdir "$target"
+mkdir -p "$target"/src/{backend,native}
+cp openwrt/kahaf-admin/Makefile "$target/"
+cp backend/*.{c,h} "$target/src/backend/"
+cp native/{bootstrap.c,credentials.c,credentials.h,worker.c} "$target/src/native/"
