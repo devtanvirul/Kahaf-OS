@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09b
+## Current checkpoint · Phase 09c
+PR #17 merged at 7c1c2161380708f2454c407eae597d6ac148cd03. Continue phase-9/shared-bridge until PR #18 is merged. Read docs/TESTING.md, TASKS.md and BUGS.md. Changes are in tests/policy, the checks workflow and docs. Run bash tests/check.sh and bash tests/policy/openwrt.sh on a disposable runner. Require all eight checks at HEAD including both dedicated and shared modes in openwrt-policy. Look for withdrawn, reassigned and shared_pass.
+Next 09d should validate the source of live address bindings, stale updates and ownership conflicts in isolation before enabling any live policy. Keep hardware and personal networking gates intact. No PR merge without separate owner approval.
+
+## Phase 09b history
 PR #16 merged at d110364a177571fa40a2ff41cca01f5dd0152c68. Continue phase-9/openwrt-forwarding until PR #17 is merged. See docs/TESTING.md for tests/policy and .github/workflows/checks.yml. Run bash tests/check.sh and verify all eight PR checks including openwrt-policy on the latest SHA. Local records, billing, storage and admin tests passed with the existing SQLite and ptrace limits. Only the hosted job covers the guest.
 Next test shared customer interfaces and binding changes without trusting per-link reverse mapping. Keep hardware offload and recovery gated. No branch merge without owner approval.
 
@@ -40,7 +44,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the policy lab PR is open, use phase-9/openwrt-forwarding as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the policy lab PR is open, use phase-9/shared-bridge as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

@@ -113,6 +113,6 @@ jobs:
       - name: Install isolated ARM64 lab tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 libsqlite3-dev
+          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev
       - name: Verify established TCP revocation through OpenWrt firewall reload
         run: bash tests/policy/openwrt.sh
