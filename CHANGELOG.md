@@ -43,3 +43,6 @@ Add offline creation and rotation of private IP certificates. Build matching ARM
 
 ## Private browser enrollment 0.6.0-r1
 Add a separate one-use HTTPS setup and recovery mode, Bengali step descriptions and buttons, a shared attempt limit and guarded verifier replacement. Test real browser enrollment in a clean guest and recovery after upgrading from PR #14. The regular read-only panel and frozen emulator keep their existing features.
+
+## Phase 09a
+Added a dual-stack forwarding lab with C registry snapshots, expiry, payment recovery and personal and management controls. No production code changes.
