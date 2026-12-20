@@ -10,3 +10,5 @@ Build the two C sources with SQLite >= 3.37 (STRICT tables, foreign keys enabled
 
 ## Evidence
 Each test uses a disposable file. Reject a commit, kill the writer at the commit hook and after success, force dirty pages out before abrupt exit, reopen, verify receipt and retry. Exercise stale requests, invalid corrections, time reversal, chained corrections and undo. Race eight processes. Cap page count to cause a write failure, reopen and retry. Reject missing files, unknown versions and broken headers. Actual router power cuts, flash wear and recovery remain lab work.
+
+For v2 see [REGISTRY.md](REGISTRY.md). Use ENROLL instead of store_create after upgrade. Policy events use op 4.

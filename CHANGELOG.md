@@ -7,3 +7,6 @@ C11 calendar, access state, quotes, payments, corrections, reversal and duplicat
 
 ## Phase 3
 Host SQLite v1 ledger and regression suite for persistence, concurrency and crash recovery. No router or emulator changes.
+
+## Phase 4
+Transactional v2 migration, customer profiles, multiple MACs, binding audit, retirement, billing policy events and customer-only access decisions. Added host migration, concurrency and rollback tests.

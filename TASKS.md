@@ -4,7 +4,7 @@
 - [x] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.
 - [ ] 04 Verify target and recovery independently. No flash needed for 02–03.
 - [x] 05 Host SQLite ledger, initial schema migration (0 to 1), interruption and retry tests. See backend/STORAGE.md.
-- [ ] 06 Add accounts, devices, MAC replacement, access decisions and audit records.
+- [x] 06 Host customer profiles, bindings, MAC replacement, policy decisions and audit. See backend/REGISTRY.md for scope and remaining integration.
 - [ ] 07 Add authenticated local administration, read-only status first. Verify isolation.
 - [ ] 08 Integrate OpenWrt package on isolated hardware. Test uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
