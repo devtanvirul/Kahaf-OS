@@ -6,5 +6,6 @@
 int state_lock(const char *path);
 bool load_verifier(Verifier *v);
 bool bootstrap(int parent);
+bool tls_identity(int parent,const char *ip,bool rotate);
 bool provision(int dir, const char *action);
 #endif

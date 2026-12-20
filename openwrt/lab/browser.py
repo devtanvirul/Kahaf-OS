@@ -16,7 +16,10 @@ ip = "10.23.1.1"
 host = ip + ":8443"
 origin = "https://" + host
 cert = "extra/etc/kahaf/tls/server.crt"
-ctx = ssl.create_default_context(cafile=cert)
+installed = sys.argv[1] == "--installed"
+if installed:
+    sys.argv.pop(1)
+    cert = "guest.crt"
 password = Path("extra/lab-password").read_text()
 
 
@@ -88,6 +91,20 @@ def browser_test():
         page.set_default_timeout(18000)
         expect.set_options(timeout=18000)
         page.goto(origin)
+        if installed:
+            page.locator("#password").fill(password)
+            page.get_by_role("button", name="Sign in").click()
+            expect(page.locator("#message")).to_have_text("No customers yet.")
+            assert not page.locator("article").count()
+            cookie, = page.context.cookies()
+            assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"] == "Strict"
+            page.locator("#exit").click()
+            expect(page.locator("#login")).to_be_visible()
+            assert not page.context.cookies()
+            browser.close()
+            print("PASS installed APK, pinned TLS, private login, empty registry and logout")
+            ack("INSTALLED")
+            return
         button = page.get_by_role("button", name="Devices · 1 / 2")
 
         def login():
@@ -132,6 +149,12 @@ with open("console", "wb") as out:
     guest = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=out, stderr=out)
     try:
         wait_for("READY")
+        if installed:
+            log = Path("console").read_text(errors="replace")
+            start = log.index("-----BEGIN CERTIFICATE-----")
+            end = log.index("-----END CERTIFICATE-----", start)
+            Path(cert).write_text(log[start:end]+"-----END CERTIFICATE-----\n")
+        ctx = ssl.create_default_context(cafile=cert)
         protocol()
         isolation()
         browser_test()

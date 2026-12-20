@@ -1,7 +1,14 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · PR #13
+## Current checkpoint · PR #14
+PR #13 merged into main at dd70ee855da325a8d6bd115fd8f4336ac19130f8. Use phase-5/clean-install until merged. Review [PR #14](https://github.com/devtanvirul/Kahaf-OS/pull/14), HEAD and latest job logs. Owner approval is required before merge.
+
+Read openwrt/INSTALL.md, STATUS.md, TASKS.md and BUGS.md. Changes span the native TLS identity helper, worker CLI, host build, package staging, SDK workflow, guest installers and tests. Reproduce the existing regression commands below and run bash openwrt/sdk.sh install on a disposable runner with the previous checkout pinned by the workflow. Require both guest modes, browser checks, default-off checks, trust rejection and removal with data retention. Keep test credentials out of logs, commits and artifacts.
+
+Next, plan trusted browser-based initial enrollment and recovery on an isolated guest. Do not expose unauthenticated setup over a shared network. Keep task 04 and physical 08b gated. Do not touch LAN4, WAN, AX12, owner devices or firmware.
+
+## PR #13 history
 PR #12 merged at 037bf6b683c6e974a040d8234a56914c3aef450a. Work on phase-5/native-tls until merged. Verify HEAD, diff, approval and latest Actions on GitHub. Read openwrt/HTTPS.md and the latest STATUS first. Changes cover native/panel, management binding, OpenWrt package and guest, tests, SDK CI and documentation. The deployed paths are represented only inside the disposable guest. Require owner approval before merging.
 
 Reproduce on a disposable Actions runner with bash tests/check.sh, tests/browser.sh, tests/billing.sh, tests/storage.sh, tests/admin.sh, tests/native.sh, tests/https.sh and openwrt/sdk.sh using bash for each. Also run the management-isolation job in checks.yml. Require both native TLS address families on Linux, a verified certificate and routed customer denial in the guest, Chrome through guest HTTPS across worker recovery, KAHAF_PANEL_RECOVERY_PASS and KAHAF_LAB_PASS. Keep generated secrets, console fixtures and ramdisks private.
@@ -18,7 +25,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If PR #13 is open, use phase-5/native-tls as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If PR #14 is open, use phase-5/clean-install as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

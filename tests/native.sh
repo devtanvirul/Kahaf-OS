@@ -9,6 +9,7 @@ for mode in 0 1; do
   mkdir -m 700 "$tmp/$mode"
   "$tmp/create" "$tmp/$mode/billing.db"
   SANITIZE=$mode bash host/build.sh
+  python3 tests/identity.py "$PWD/native/kahaf-admin"
   PYTHONPATH=host python3 tests/interfaces.py
   PYTHONPATH=host python3 tests/native.py "$tmp/$mode"
   mkdir -m 700 "$tmp/bootstrap-$mode"

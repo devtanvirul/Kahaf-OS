@@ -2,6 +2,9 @@
 
 Scope: native admin worker and [opt-in procd service](SERVICE.md) for OpenWrt 25.12.6, mediatek/filogic. Requires a private pre-provisioned state and dedicated account. The [HTTPS listener](HTTPS.md) is separately opt-in. No customer records, firmware or Python dependency in the APK.
 
+The [0.5.0 package lifecycle lab](INSTALL.md) uses a separate SDK matching
+the generic guest. The target build remains pinned to Filogic.
+
 ## Release evidence
 
 The supplied LuCI screen reports Cudy WR3000S v1, ARMv8, mediatek/filogic, OpenWrt 25.12.6 r33311-981c978eff and kernel 6.12.112. Compare with the [official target directory](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/), [version](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/version.buildinfo), [profiles](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/profiles.json) and [kernel packages](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/kmods/). The directory lists standard and ubootmod images separately. A model name or screenshot does not distinguish the two. Never use this worker check to select a firmware image.

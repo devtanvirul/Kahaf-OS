@@ -1,4 +1,10 @@
-# Phase 5C · Linux read worker
+# Native administration
+
+The [package lifecycle lab](../openwrt/INSTALL.md) now exercises the native
+bootstrap and explicit offline TLS commands in a clean guest. The existing
+worker protocol is unchanged. These commands are never mapped to HTTP.
+
+## Phase 5C · Linux read worker
 
 This C11 process is the first native boundary for local administration. It opens an existing Kahaf v2 database read-only and reuses the C admin, billing and registry code. It has no bind, listen, DNS, DHCP, Wi-Fi or firewall operations. The reference HTTPS supervisor in host/ is still Python and runs only on loopback. There is no OpenWrt service, package, customer portal or device image in this change.
 
