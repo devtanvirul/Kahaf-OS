@@ -69,6 +69,7 @@ run make defconfig
 grep -E '^CONFIG_(TARGET_ARCH_PACKAGES|USE_APK|PACKAGE_(kahaf-admin|libopenssl|libsqlite3))=' .config
 grep -q '^CONFIG_PACKAGE_kahaf-admin=m' .config
 run make -j"$(nproc)" package/kahaf-admin/compile V=s
+find bin -name "*.apk" -printf "%f\n" | sort
 mapfile -t output < <(find bin -name 'kahaf-admin-*.apk')
 [[ ${#output[@]} == 1 ]]
 apk=${output[0]}
