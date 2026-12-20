@@ -13,3 +13,6 @@ Transactional v2 migration, customer profiles, multiple MACs, binding audit, ret
 
 ## Phase 5A
 Host-only session lifecycle and private read API with OpenSSL, cursor tests and negative tests. No network listener or database migration.
+
+## Phase 5B
+Loopback-only HTTPS browser login and read-only C integration. Private offline verifier rotation and synthetic browser tests.

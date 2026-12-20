@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahaf OS · Local administration</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+<header><strong><span class="logo">K</span>Kahaf OS</strong><button id="exit" hidden>Sign out</button></header>
+<main>
+<form id="login">
+  <small>LOCAL ADMINISTRATION</small>
+  <h1>Sign in</h1>
+  <p>View customers, billing status and registered devices.</p>
+  <label for="password">Admin password</label>
+  <input id="password" type="password" required autocomplete="current-password" maxlength="256">
+  <button class="primary">Sign in</button>
+</form>
+<section id="directory" hidden>
+  <small>READ ONLY · DHAKA TIME</small>
+  <h1>Customers</h1>
+  <div id="cards"></div>
+  <button id="more">Show more customers</button>
+</section>
+<p id="message" role="status"></p>
+</main>
+<footer>Developed by Tanvirul Islam · devtanvirul.com</footer>
+</html>
