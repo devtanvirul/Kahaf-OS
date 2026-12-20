@@ -1,0 +1,6 @@
+# Kahaf OS working agreement
+Read STATUS.md, HANDOFF.md, TASKS.md, BUGS.md, docs/ and firmware/README.md first. Inspect branch, latest commits, working changes and PR checks. Preserve incomplete work. Use a feature branch, never force-push or merge without approval.
+- Treat the approved emulator v7.3 as a frozen UX reference. Preserve all 11 screens, controls, filters and Bengali content. Implement real code separately. Never ship sample data, fake authentication, simulated network values or test bypasses in production.
+- Browser-only owner workflow. Never ask for access to a personal PC, port forwarding, secrets or raw backups. No live network changes or flashing without explicit approval, verified board and recovery plan. Keep management and personal traffic independent of customer policy.
+- Never claim hardware verification based on mocks. Run bash tests/check.sh and relevant new tests. Report failures and skipped tests. Include reproduction, regression test and rollback for fixes.
+- One small change per checkpoint. Update status, tasks, bugs, changelog and handoff when relevant. Save a branch commit and push when authorized. Report exact remote branch and SHA after verification. If push is unavailable, provide a patch and clearly state it is unpushed. Do not assume access to a previous chat.
