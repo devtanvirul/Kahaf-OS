@@ -1,6 +1,6 @@
 # Kahaf OS
 
-OpenWrt customer management project by [Tanvirul Islam](https://devtanvirul.com/). Current milestone: **Phase 5A · authenticated host reads**. See [API and tests](backend/README.md). The offline emulator remains separate. No router deployment.
+OpenWrt customer management project by [Tanvirul Islam](https://devtanvirul.com/). Current milestone: **Phase 5B · [local HTTPS host evaluation](host/README.md)**. See [API and tests](backend/README.md). The offline emulator remains separate. No router deployment.
 
 ## ব্রাউজার থেকে শুরু
 

@@ -9,3 +9,8 @@ emulator/v7.3/*.html
 *.tar.gz
 node_modules/
 private/
+
+host/*.so
+__pycache__/
+*.crt
+*.verifier

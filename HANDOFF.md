@@ -2,13 +2,13 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint
-Phase 5A branch phase-5/admin-reads builds on phase-4/customers (d278f1d48723996aba3a6871c4999260c3eb3b40, PR #4). Changes in backend/admin.{h,c}, tests/admin.{c,sh}, CI and docs. Read backend/ADMIN.md, REGISTRY.md and STORAGE.md. Run bash tests/check.sh, bash tests/billing.sh, bash tests/storage.sh and bash tests/admin.sh. Check latest hosted run and review base branch before merge. Keep task 04 open.
-Next task 07b: design private provisioning, rotation and a local read-only HTTP adapter, with browser, transport, interface and portal isolation tests. No deployment. Do not expose the customer directory to the portal or log tokens. Confirm retention rules and audit identities before administrative mutations.
+PRs #4 and #5 merged. Phase 5B branch phase-5/https-reads starts at main db604afb4804011ef7e7fcba3222ca1d7cc050c3. Read host/README.md, backend/ADMIN.md and backend/REGISTRY.md. Host adapter, HTTPS tests, workflow and docs only. Run bash tests/check.sh, bash tests/browser.sh, bash tests/billing.sh, bash tests/storage.sh, bash tests/admin.sh and bash tests/https.sh. Verify hosted results for latest SHA and PR conversation. No deployment.
+Next task 07c: design target-native local adapter boundaries and isolated test setup, retaining the Python harness as a host reference. Verify model, recovery and management path under task 04 before hardware work. Keep mutation routes and remote access disabled. Never forward loopback to a LAN or expose the directory to the portal.
 ## Record at each handoff
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the admin reads PR is open, use phase-5/admin-reads as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the HTTPS PR is open, use phase-5/https-reads as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 
