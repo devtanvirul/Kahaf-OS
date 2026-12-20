@@ -11,7 +11,7 @@ STATES = ("Invalid", "Blocked", "Expired", "Free", "Active", "Grace")
 
 
 def credentials(folder, password, action):
-    if action not in ("init", "rotate", "recover") or len(password) > 256:
+    if action not in ("init", "rotate", "recover", "bootstrap") or len(password) > 256:
         raise ValueError("Invalid offline operation")
     result = subprocess.run([BINARY, action, folder], input=password, timeout=10)
     if result.returncode:

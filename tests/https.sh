@@ -10,3 +10,6 @@ bash host/build.sh
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
   -addext 'subjectAltName=IP:127.0.0.1' -keyout "$tmp/server.key" -out "$tmp/server.crt" 2>/dev/null
 PYTHONPATH=host python3 tests/https_test.py "$tmp"
+mkdir -m 700 "$tmp/first"
+cp "$tmp/server.key" "$tmp/server.crt" "$tmp/first/"
+PYTHONPATH=host python3 tests/setup_https.py "$tmp/first"

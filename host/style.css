@@ -26,3 +26,4 @@ article button{width:100%;text-align:left}
 code{display:block;padding:8px 0;letter-spacing:1px}
 footer,#message{text-align:center;font-size:13px;padding:12px}
 #message{color:var(--accent)}
+#setup input{margin-bottom:16px}

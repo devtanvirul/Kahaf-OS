@@ -8,7 +8,8 @@
 - [x] 07a Authenticated host customer/device reads, session lifecycle and negative tests.
 - [x] 07b Host loopback HTTPS, private offline credentials and read-only browser integration. See host/README.md.
 - [x] 07c.1 Native Linux read worker, supervisor credentials, host offline verification and recovery, HTTPS integration.
-- [ ] 07c.2 OpenWrt transport, private first setup and target recovery. Prove actual network and portal isolation before enabling mutations. Keep hardware gates in 04.
+- [x] 07c.2a Host first setup, atomic state creation, management socket and synthetic Linux network tests.
+- [ ] 07c.2b Verify SDK/ABI, production supervisor, persistent overlay and real management/portal isolation. Test device recovery and power loss. Keep hardware gates in 04 and mutations disabled.
 - [ ] 08 Integrate OpenWrt package on isolated hardware. Test uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

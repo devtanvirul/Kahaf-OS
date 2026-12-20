@@ -2,6 +2,8 @@
 
 This C11 process is the first native boundary for local administration. It opens an existing Kahaf v2 database read-only and reuses the C admin, billing and registry code. It has no bind, listen, DNS, DHCP, Wi-Fi or firewall operations. The reference HTTPS supervisor in host/ is still Python and runs only on loopback. There is no OpenWrt service, package, customer portal or device image in this change.
 
+See [first setup and management socket](SETUP.md) for the Phase 5C.2 lab extension.
+
 ## Run on a disposable Linux host
 
 Build with `bash host/build.sh` using GCC or Clang, SQLite development files and libcrypto. Run `bash tests/native.sh` for optimized and ASan/UBSan tests and `bash tests/https.sh` for the complete browser path (see host/README.md). Test builds replace the local binary. Rebuild normally before manual lab evaluation. CI includes a separate ARM64 Linux job. It does not use the board SDK or verify OpenWrt ABI compatibility.
