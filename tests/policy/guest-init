@@ -1,0 +1,119 @@
+#!/bin/sh
+# PID 1 only in the ramdisk built by openwrt.sh.
+[ "$$" = 1 ] || exit 1
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+mount -t proc proc /proc
+grep -qw kahaf_policy=1 /proc/cmdline || exit 1
+mount -t sysfs sysfs /sys
+[ -c /dev/console ] || mknod /dev/console c 5 1
+[ -c /dev/null ] || mknod /dev/null c 1 3
+[ -c /dev/urandom ] || mknod /dev/urandom c 1 9
+exec </dev/console >/dev/console 2>&1
+set -e
+mkdir -p /tmp/run/ubus /var/lock /tmp/.uci /var/run/ubus
+cat /etc/openwrt_release
+/sbin/kmodloader
+ip link set lo up
+i=0
+for n in 3 4 7 9; do
+    ip link set eth$i up
+    ip addr add 10.90.$n.1/24 dev eth$i
+    ip -6 addr add fd90:$n::1/64 dev eth$i
+    i=$((i+1))
+done
+echo 1 >/proc/sys/net/ipv4/ip_forward
+echo 1 >/proc/sys/net/ipv6/conf/all/forwarding
+/sbin/ubusd &
+/sbin/procd -S &
+sleep 3
+# Permit baseline forwarding in this disconnected VM only. An independent
+# chain runs before fw4's established-connection accept rule.
+cat >/etc/config/firewall <<'CONFIG'
+config defaults 'lab'
+    option input 'ACCEPT'
+    option output 'ACCEPT'
+    option forward 'ACCEPT'
+    option flow_offloading '0'
+    option flow_offloading_hw '0'
+CONFIG
+fw4 start
+check_fw() {
+    nft list table inet fw4 >/tmp/current
+    grep -q 'ct state.*established' /tmp/current
+    if grep -Eq 'flowtable|flow (add|offload)' /tmp/current; then
+        echo 'Unexpected flow bypass'
+        exit 1
+    fi
+}
+sync_host() {
+    echo "POLICY_READY $1"
+    read -r ack
+    [ "$ack" = "$1" ]
+}
+check_fw
+sync_host baseline
+# This lab profile refuses either offload mode. Never rewrite a live config.
+eligible() {
+    [ "$(uci get firewall.lab.flow_offloading)" = 0 ] &&
+    [ "$(uci get firewall.lab.flow_offloading_hw)" = 0 ]
+}
+for flag in flow_offloading flow_offloading_hw; do
+    uci set firewall.lab.$flag=1
+    if eligible; then exit 1; fi
+    uci revert firewall.lab.$flag
+done
+eligible
+echo POLICY_OFFLOAD_GUARD_PASS
+nft -f - <<'RULES'
+table inet kahaf_lab {
+    set allowed { type ether_addr; }
+    set return_links { type ifname; }
+    chain gate {
+        type filter hook forward priority -10; policy accept;
+        iifname { "eth0", "eth1" } oifname "eth3" ether saddr @allowed accept
+        iifname { "eth0", "eth1" } counter drop
+        iifname "eth3" oifname @return_links accept
+        oifname { "eth0", "eth1" } counter drop
+    }
+}
+RULES
+# Each synthetic customer has one dedicated link. Only general access is
+# modelled here. Notice-only records never enter the internet sets.
+refresh() {
+    eligible
+    printf 'flush set inet kahaf_lab allowed\nflush set inet kahaf_lab return_links\n' >/tmp/update
+    count=0
+    while read -r stage mac access; do
+        [ "$stage" = "$1" ] || continue
+        case "$mac" in
+            02:00:00:00:00:03) link=eth0 ;;
+            02:00:00:00:00:04) link=eth1 ;;
+            *) continue ;;
+        esac
+        count=$((count+1))
+        case "$access" in
+            allow|grace)
+                echo "add element inet kahaf_lab allowed { $mac }" >>/tmp/update
+                echo "add element inet kahaf_lab return_links { \"$link\" }" >>/tmp/update ;;
+            deny|notice) ;;
+            *) exit 1 ;;
+        esac
+    done </decisions
+    [ "$count" = 2 ]
+    nft -f /tmp/update
+}
+refresh initial
+sync_host initial
+fw4 reload
+check_fw
+sync_host reload
+refresh cutoff
+sync_host cutoff
+fw4 reload
+check_fw
+sync_host revoked
+refresh renewed
+sync_host renewed
+nft list table inet kahaf_lab
+echo POLICY_READY done
+reboot -f
