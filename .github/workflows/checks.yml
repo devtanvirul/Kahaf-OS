@@ -1,7 +1,7 @@
 name: Kahaf checks
 on:
   push:
-    branches: [main, "phase-1/**", "phase-2/**", "phase-3/**", "phase-4/**"]
+    branches: [main, "phase-1/**", "phase-2/**", "phase-3/**", "phase-4/**", "phase-5/**"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -39,6 +39,11 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1
       - name: SQLite recovery and customer registry
         run: bash tests/storage.sh
+        env:
+          CC: ${{ matrix.compiler }}
+          ASAN_OPTIONS: detect_leaks=1
+      - name: Private admin reads and session lifecycle
+        run: bash tests/admin.sh
         env:
           CC: ${{ matrix.compiler }}
           ASAN_OPTIONS: detect_leaks=1
