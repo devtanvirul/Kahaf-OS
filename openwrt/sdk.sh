@@ -8,6 +8,10 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 url=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
 sdk=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+if [[ ${1:-} == install ]]; then
+  url=https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8
+  sdk=openwrt-sdk-25.12.6-armsr-armv8_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+fi
 fetch() {
   echo "Checking $1"
   if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
@@ -18,14 +22,21 @@ fetch() {
   echo "$2  $1" | sha256sum -c -
 }
 fetch version.buildinfo 47cc6a2e45cd952f6b4d5edaf3ba2259a038a8f7f834b37edcdac78f97078c9c
-fetch profiles.json 7777650dad424408da530c4702fd23e53fee8c24f5d95dbd2e1ba0d443b88724
 fetch feeds.buildinfo 037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2676f40b
 grep -Fx 'r33311-981c978eff' version.buildinfo
-jq -e '.target=="mediatek/filogic" and .arch_packages=="aarch64_cortex-a53" and
-  .version_number=="25.12.6" and .version_code=="r33311-981c978eff" and
-  (.profiles["cudy_wr3000s-v1"].supported_devices|index("cudy,wr3000s-v1")!=null)' profiles.json
-jq '{target,arch_packages,version_code,version_number,board:.profiles["cudy_wr3000s-v1"].supported_devices}' profiles.json
-fetch "$sdk" 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+if [[ ${1:-} == install ]]; then
+  fetch profiles.json 7bde6bd0c4255c17cd9628d407a2d0bd2a5e3000d131bba0b5f46faaa646a733
+  jq -e '.target=="armsr/armv8" and .arch_packages=="aarch64_generic" and
+    .version_number=="25.12.6" and .version_code=="r33311-981c978eff"' profiles.json
+  fetch "$sdk" cbf3343bc3d6dc6180fc84077b966c13596a79904adaadbfe68409d563b0b596
+else
+  fetch profiles.json 7777650dad424408da530c4702fd23e53fee8c24f5d95dbd2e1ba0d443b88724
+  jq -e '.target=="mediatek/filogic" and .arch_packages=="aarch64_cortex-a53" and
+    .version_number=="25.12.6" and .version_code=="r33311-981c978eff" and
+    (.profiles["cudy_wr3000s-v1"].supported_devices|index("cudy,wr3000s-v1")!=null)' profiles.json
+  jq '{target,arch_packages,version_code,version_number,board:.profiles["cudy_wr3000s-v1"].supported_devices}' profiles.json
+  fetch "$sdk" 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+fi
 if [[ -n ${SDK_ARCHIVE:-} ]]; then cp "$sdk" "$SDK_ARCHIVE"; fi
 mkdir sdk
 tar --zstd -xf "$sdk" --strip-components=1 -C sdk
@@ -101,6 +112,19 @@ readelf -l "$binary" | grep 'ld-musl-aarch64.so.1'
 readelf -d "$binary" | grep NEEDED
 readelf -d "$binary" | grep -q 'libsqlite3.so'
 readelf -d "$binary" | grep -q 'libcrypto.so'
+if [[ ${1:-} == install ]]; then
+  mkdir "$work/feed"
+  cp "$apk" "$work/feed/"
+  find bin -type f \( -name 'libopenssl[0-9]*.apk' -o -name 'libsqlite3-*.apk' \) -exec cp {} "$work/feed/" \;
+  # Rebuild the actual previous release from a separate pinned checkout.
+  run make package/kahaf-admin/clean
+  mv package/kahaf-admin "$work/current-source"
+  bash "$repo/previous/openwrt/stage.sh" "$PWD/package/kahaf-admin"
+  run make -j"$(nproc)" package/kahaf-admin/compile V=s
+  cp bin/packages/aarch64_generic/base/kahaf-admin-0.4.0-r1.apk "$work/feed/"
+  bash "$repo/openwrt/lab/install.sh" "$work/feed"
+  exit 0
+fi
 root="$work/root"
 mkdir -p "$root/lib" "$work/lab"
 chmod 700 "$work/lab"
