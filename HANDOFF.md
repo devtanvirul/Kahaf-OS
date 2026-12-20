@@ -2,12 +2,12 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint
-Phase 1 merged. Phase 2 branch phase-2/billing contains the C model. Check git log and Actions on the latest pushed SHA. Run bash tests/check.sh and bash tests/billing.sh. Read backend/README.md for intentional correction and undo differences. No hardware changes. Next independent task is host-only SQLite storage (task 05). Add migrations, a durable request ledger, serialized revision checks, atomic receipt/account updates, rollback and restart tests. Keep task 04 open until recovery evidence is available.
+Phase 2 merged via #2 at fc1d367. Phase 3 branch phase-3/sqlite adds backend/storage.{c,h}, tests/storage.{c,sh}, CI and docs. Read backend/STORAGE.md. Run bash tests/check.sh, bash tests/billing.sh and bash tests/storage.sh. See STATUS.md and verify Actions for this HEAD. Keep task 04 open. Next independent task 06: design stable customer/device IDs and MAC replacement audit in a transactional schema v2. Test migration from populated v1, failure rollback, duplicate MACs, concurrent updates, replay and preserved receipts. Keep billing IDs immutable. No live integration.
 ## Record at each handoff
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the billing PR is open, use phase-2/billing as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the storage PR is open, use phase-3/sqlite as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

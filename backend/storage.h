@@ -1,0 +1,25 @@
+#ifndef KAHAF_STORAGE_H
+#define KAHAF_STORAGE_H
+#include <sqlite3.h>
+#include "billing.h"
+
+enum Operation { INITIAL, PAY, CORRECT, UNDO };
+enum StoreError { DB_ERROR = -1, MISSING = -2, EXISTS = -3 };
+typedef struct {
+    Account account;
+    enum Operation op;
+    enum Basis basis;
+    uint64_t base_revision;
+    int64_t amount;
+    int months;
+} Entry;
+
+/* One owned connection per worker. Close with sqlite3_close().
+ * Returns billing Result or negative StoreError. Outputs valid only on OK. */
+int store_open(const char *path, bool initialize, sqlite3 **out);
+int store_create(sqlite3 *db, uint64_t id, Plan plan);
+int store_latest(sqlite3 *db, uint64_t id, Entry *out);
+int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
+                int day, enum Operation op, int64_t amount, enum Basis basis,
+                Entry *out);
+#endif
