@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import socket
+import stat
 import struct
 import subprocess
 
@@ -41,7 +42,36 @@ def start(folder):
                     raise RuntimeError("Native worker stopped unexpectedly")
 
 
+class Service:
+    """Private local client. Use one new connection per request, never spawn a worker."""
+    def __init__(self, folder):
+        self.runtime = folder / "run"
+
+    def exchange(self, packet, expected):
+        try:
+            path = self.runtime / "control.sock"
+            uid, gid = os.geteuid(), os.getegid()
+            directory, node = self.runtime.lstat(), path.lstat()
+            if (not uid or not gid or not stat.S_ISDIR(directory.st_mode) or
+                    directory.st_uid != uid or directory.st_mode & 0o077 or
+                    not stat.S_ISSOCK(node.st_mode) or node.st_uid != uid or
+                    stat.S_IMODE(node.st_mode) != 0o600):
+                return 5, b""
+            with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as client:
+                client.settimeout(8)
+                client.connect(str(path))
+                cred = client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("iII"))
+                pid, peer_uid, peer_gid = struct.unpack("iII", cred)
+                if pid < 1 or (peer_uid, peer_gid) != (uid, gid):
+                    return 5, b""
+                return exchange(client, packet, expected)
+        except OSError:
+            return 5, b""
+
+
 def exchange(sock, packet, expected):
+    if isinstance(sock, Service):
+        return sock.exchange(packet, expected)
     # A timeout must never associate a late reply with another request.
     try:
         if sock.send(packet) != len(packet):

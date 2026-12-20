@@ -26,14 +26,13 @@ install -m 755 "$lab/init" extra/kahaf-lab
 install -m 755 probe extra/probe
 gzip -dc rootfs.cpio.gz > ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
-gzip -1 ramdisk
 timeout 150s qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
     -display none -serial stdio -monitor none -no-reboot -nic none \
-    -device virtio-rng-device -kernel generic-kernel.bin -initrd ramdisk.gz \
+    -device virtio-rng-device -kernel generic-kernel.bin -initrd ramdisk \
     -append 'console=ttyAMA0 rdinit=/kahaf-lab kahaf_lab=1 panic=1 quiet' >console 2>&1 || {
     tail -60 console
     exit 1
 }
-tail -40 console
+tail -65 console
 grep -q '^KAHAF_AUTO_RESPAWN ' console
 grep -q '^KAHAF_LAB_PASS' console

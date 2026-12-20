@@ -12,4 +12,5 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - IPC-01 Supervisor PID checks guard only the local socket. Verify dedicated users, no portal access to state, trusted time and management interface boundaries on an isolated target.
 - SETUP-01 Verify overlay no-replace rename, interrupted setup cleanup and real power loss. Management binding requires separate verified L3 interfaces. Shared bridges remain unsupported.
 - SDK-01 Release tag and embedded revision differ. Verify tag SHA and include/version.mk independently. Real ABI, installed dependencies, persistent storage and recovery are pending.
-- SVC-01 Verify real procd supervision, dedicated account, state permissions and volatile runtime creation on isolated OpenWrt. Captured init calls do not establish these.
+- SVC-01 See openwrt/lab for supervised recovery with staged state. Package installation, crash-loop exhaustion, persistent storage and reboot on the target remain unverified. Host panel coverage is separate.
+- LAB-01 The pinned ARM64 kernel rejects a gzip initrd. Pass raw newc to QEMU and require the guest readiness and stop markers in the SDK job.
