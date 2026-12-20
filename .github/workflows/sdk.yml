@@ -1,0 +1,31 @@
+name: OpenWrt SDK check
+on:
+  pull_request:
+    paths:
+      - 'openwrt/**'
+      - 'backend/**'
+      - 'native/**'
+      - '.github/workflows/sdk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  filogic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/filogic-sdk.tar.zst
+          key: sdk-filogic-1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user zstd gawk gettext libncurses-dev libelf-dev libssl-dev rsync unzip file
+      - name: Check pinned release, compile APK and emulate worker
+        env:
+          SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst
+        run: bash openwrt/sdk.sh

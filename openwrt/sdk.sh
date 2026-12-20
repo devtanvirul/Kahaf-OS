@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Run only in a disposable Linux build directory, never on the router.
+set -euo pipefail
+export LC_ALL=C
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+url=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
+sdk=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+fetch() {
+  echo "Checking $1"
+  if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
+    cp "$SDK_ARCHIVE" "$1"
+  else
+    curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"
+  fi
+  echo "$2  $1" | sha256sum -c -
+}
+fetch version.buildinfo 47cc6a2e45cd952f6b4d5edaf3ba2259a038a8f7f834b37edcdac78f97078c9c
+fetch profiles.json 7777650dad424408da530c4702fd23e53fee8c24f5d95dbd2e1ba0d443b88724
+fetch feeds.buildinfo 037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2676f40b
+grep -Fx 'r33311-981c978eff' version.buildinfo
+jq -e '.target=="mediatek/filogic" and .arch_packages=="aarch64_cortex-a53" and
+  .version_number=="25.12.6" and .version_code=="r33311-981c978eff" and
+  (.profiles["cudy_wr3000s-v1"].supported_devices|index("cudy,wr3000s-v1")!=null)' profiles.json
+jq '{target,arch_packages,version_code,version_number,board:.profiles["cudy_wr3000s-v1"].supported_devices}' profiles.json
+fetch "$sdk" 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+if [[ -n ${SDK_ARCHIVE:-} ]]; then cp "$sdk" "$SDK_ARCHIVE"; fi
+mkdir sdk
+tar --zstd -xf "$sdk" --strip-components=1 -C sdk
+packages=$(awk '$2=="packages"{split($3,a,"^");print a[2]}' feeds.buildinfo)
+[[ "$packages" == 093d551675b1119a06ef224d419905e8d6b2af1a ]]
+checkout() {
+  git init -q "$1"
+  git -C "$1" fetch -q --depth=1 "https://github.com/openwrt/$1.git" "$2"
+  git -C "$1" checkout -q --detach FETCH_HEAD
+  git -C "$1" rev-parse HEAD
+}
+checkout openwrt refs/tags/v25.12.6
+[[ $(git -C openwrt rev-parse HEAD) == 64900e756efa667774214f9c6b17c113222e01f7 ]]
+grep -F 'r33311-981c978eff' openwrt/include/version.mk
+cmp feeds.buildinfo openwrt/feeds.conf.default || grep -F "packages.git^$packages" openwrt/feeds.conf.default
+checkout packages "$packages"
+cd sdk
+printf 'src-link base %s/openwrt/package\nsrc-link packages %s/packages\n' "$work" "$work" >feeds.conf
+bash "$repo/openwrt/stage.sh" "$PWD/package/kahaf-admin"
+run() {
+  echo "Running $*"
+  if ! "$@" >"$work/log" 2>&1; then
+    grep -Ei 'error:|failed to build|not found|no rule to make' "$work/log" | tail -20 || true
+    tail -35 "$work/log"
+    exit 1
+  fi
+}
+run ./scripts/feeds update -a
+run ./scripts/feeds install libopenssl libsqlite3
+cat >.config <<'CONFIG'
+CONFIG_ALL=n
+CONFIG_ALL_NONSHARED=n
+CONFIG_ALL_KMODS=n
+CONFIG_AUTOREMOVE=n
+CONFIG_SIGNED_PACKAGES=n
+CONFIG_PACKAGE_kahaf-admin=m
+CONFIG_PACKAGE_libopenssl=m
+CONFIG_PACKAGE_libsqlite3=m
+CONFIG
+run make defconfig
+grep -E '^CONFIG_(TARGET_ARCH_PACKAGES|USE_APK|PACKAGE_(kahaf-admin|libopenssl|libsqlite3))=' .config
+grep -q '^CONFIG_PACKAGE_kahaf-admin=m' .config
+run make -j"$(nproc)" package/kahaf-admin/compile V=s
+mapfile -t output < <(find bin -name 'kahaf-admin-*.apk')
+[[ ${#output[@]} == 1 ]]
+apk=${output[0]}
+sha256sum "$apk"
+stat -c '%n %s bytes' "$apk"
+binary=$(find build_dir -type f -path '*/usr/libexec/kahaf/admin' -print -quit)
+test -n "$binary"
+file "$binary"
+readelf -h "$binary" | grep -E 'Machine:.*AArch64'
+readelf -l "$binary" | grep 'ld-musl-aarch64.so.1'
+readelf -d "$binary" | grep NEEDED
+readelf -d "$binary" | grep -q 'libsqlite3.so'
+readelf -d "$binary" | grep -q 'libcrypto.so'
+root="$work/root"
+mkdir -p "$root/lib" "$work/lab"
+chmod 700 "$work/lab"
+cp -L staging_dir/toolchain-*/lib/libc.so "$root/lib/ld-musl-aarch64.so.1"
+ln -s ld-musl-aarch64.so.1 "$root/lib/libc.so"
+for lib in libcrypto.so.3 libsqlite3.so.0 libz.so.1 libgcc_s.so.1; do
+  path=$(find staging_dir/target-*/usr/lib staging_dir/toolchain-*/lib -name "$lib" -print -quit)
+  if [[ -n "$path" ]]; then cp -L "$path" "$root/lib/"; fi
+done
+python3 "$repo/openwrt/smoke.py" "$binary" "$root" "$work/lab"
