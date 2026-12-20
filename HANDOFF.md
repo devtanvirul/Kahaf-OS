@@ -2,7 +2,7 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint
-Run bash tests/check.sh. After baseline review, implement the offline C billing state model and host tests per backend/README.md. Hardware discovery can proceed separately. Do not infer a firmware profile from the display model.
+Checkpoint 7ab73ea on phase-1/foundation passed Actions run 4. Initial Chrome width clamping was fixed using isolated frames. Manual visual review remains open. Recheck CI, run bash tests/check.sh, then implement the offline C billing state model and host tests per backend/README.md. Hardware discovery can proceed separately. Do not infer a firmware profile from the display model.
 ## Record at each handoff
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
