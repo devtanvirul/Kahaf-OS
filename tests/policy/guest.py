@@ -171,6 +171,47 @@ def shared_checks(ready, ack, families):
         ack("shared_pass")
 
 
+def dhcp_request(n, old):
+    os.setns(peers[n], NET)
+    try:
+        ip("addr", "del", f"10.90.3.{old}/24", "dev", "station")
+        client = subprocess.run(["udhcpc", "-i", "station", "-f", "-n", "-q", "-t", "4",
+                                 "-T", "2", "-s", os.path.abspath("dhcp-hook")],
+                                text=True, stdout=subprocess.PIPE, timeout=15, check=True)
+        addresses = [line[6:] for line in client.stdout.splitlines() if line.startswith("LEASE=")]
+        assert addresses == [f"10.90.3.{20+n}"], addresses
+        ip("addr", "add", addresses[0] + "/24", "dev", "station")
+        ip("route", "replace", "default", "via", "10.90.3.1", "dev", "station")
+    finally:
+        os.setns(router, NET)
+
+
+DHCP_STAGES = ("dhcp", "bound", "duplicate_ip", "restored_duplicate_ip",
+               "duplicate_mac", "restored_duplicate_mac", "malformed", "reconnect", "dhcp_pass")
+
+
+def dhcp_checks(ready, ack):
+    ready("dhcp")
+    for n, old in ((3, 13), (4, 3), (6, 6)):
+        dhcp_request(n, old)
+    ack("dhcp")
+    for stage in DHCP_STAGES[1:]:
+        ready(stage)
+        if stage == "reconnect":
+            dhcp_request(3, 23)
+        for n in (3, 4, 6, 7):
+            denied = n == 4 or (stage == "malformed" and n != 7) or (
+                stage in ("duplicate_ip", "duplicate_mac") and n == 3)
+            if denied:
+                new_denied(n, socket.AF_INET)
+            else:
+                with pair(n, socket.AF_INET) as stream:
+                    check(stream, True)
+        with pair(6, socket.AF_INET6) as independent:
+            check(independent, True)
+        ack(stage)
+
+
 def endpoint(n, family, kind=socket.SOCK_STREAM):
     os.setns(peers[n], NET)
     try:
@@ -232,7 +273,7 @@ def run(vm):
     def ack(stage):
         vm.stdin.write((stage + "\n").encode())
         vm.stdin.flush()
-        print("PASS dual-stack TCP", stage)
+        print("PASS", "DHCPv4" if stage in DHCP_STAGES else "dual-stack TCP", stage)
 
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)
@@ -244,6 +285,7 @@ def run(vm):
     ready("initial")
     if shared:
         shared_checks(ready, ack, families)
+        dhcp_checks(ready, ack)
         ready("done")
         return
     with pair(4, families[0]) as v4, pair(4, families[1]) as v6, \

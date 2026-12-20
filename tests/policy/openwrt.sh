@@ -12,6 +12,10 @@ mkdir extra
 ./snapshot fixture.db >extra/decisions
 install -m 755 "$lab/guest-init" extra/policy-init
 install -m 644 "$lab/shared.sh" extra/shared.sh
+install -m 644 "$lab/dhcp.sh" extra/dhcp.sh
+install -m 755 "$lab/dhcp-hook" dhcp-hook
+aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
+    "$lab/../../policy/leases.c" "$lab/emit.c" -o extra/lease-emit
 url=https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8
 for f in generic-kernel.bin rootfs.cpio.gz; do
     curl -fsSL --retry 3 --max-time 120 "$url-$f" -o "$f"
