@@ -38,9 +38,10 @@ await_ready() {
     fail readiness
 }
 cat /etc/openwrt_release
-ls /sys/class/net
-find /lib/modules -name "*virtio*"
-ip link show
+ip link set lo up || fail loopback
+ip link set eth0 up && ip addr add 10.23.1.1/24 dev eth0 || fail management
+ip link set eth1 up && ip addr add 10.23.2.1/24 dev eth1 || fail customer
+ip addr show
 ( . /lib/functions.sh; pkgname=kahaf-admin; add_group_and_user kahaf-admin )
 grep -q '^kahaf:' /etc/passwd || fail account
 mkdir -p /etc/kahaf
@@ -58,6 +59,7 @@ done
 /etc/init.d/kahaf start
 ubus -t 2 call service list >/dev/null || fail supervisor
 [ -z "$(pid)" ] || fail disabled
+/etc/init.d/kahaf-https start || fail tls_disabled
 uci set kahaf.main.enabled=1 && uci commit kahaf || fail config
 before="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
 /etc/init.d/kahaf start || fail start
@@ -67,6 +69,17 @@ original=$running
 call_panel customers 0 403
 call_panel login incorrect 403
 panel_reads
+uci set kahaf.main.https=1 && uci set kahaf.main.management=eth0 &&
+    uci set kahaf.main.customer=eth1 && uci set kahaf.main.address=10.23.1.1 &&
+    uci commit kahaf || fail tls_config
+/etc/init.d/kahaf-https start || fail tls_start
+sleep 2
+ubus call service list '{"name":"kahaf-https"}'
+sync_browser() {
+    echo "KAHAF_BROWSER_$1"
+    read -r ack && [ "$ack" = "$1" ] || fail browser
+}
+sync_browser READY
 echo "Killing only isolated Kahaf PID $original under procd $supervisor"
 kill -9 "$original" || fail kill
 # No second start, restart, reload or manual cleanup.
@@ -74,6 +87,7 @@ await_ready "$original"
 kill -0 "$supervisor" || fail supervisor
 echo "KAHAF_AUTO_RESPAWN old=$original new=$running supervisor=$supervisor"
 call_panel customers 0 403
+sync_browser RECOVERED
 panel_reads
 call_panel logout - 200
 call_panel customers 0 403
@@ -85,6 +99,9 @@ if kill -0 "$running" 2>/dev/null; then fail still_running; fi
 [ -z "$(pid)" ] && [ ! -S /var/run/kahaf-admin/control.sock ] || fail unwanted_restart
 [ "$before" = "$(sha256sum /etc/kahaf/state/billing.db)" ] || fail changed
 call_panel login incorrect 503
+sync_browser STOPPED
+/etc/init.d/kahaf-https stop || fail tls_stop
+[ "$before" = "$(sha256sum /etc/kahaf/state/billing.db)" ] || fail db_after_browser
 echo KAHAF_LAB_PASS
 # With -no-reboot the runner exits on guest termination.
 reboot -f
