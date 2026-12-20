@@ -44,6 +44,9 @@ await_ready() {
     fail readiness
 }
 cat /etc/openwrt_release
+ip link set lo up || fail loopback
+ip link set eth0 up && ip addr add 10.23.1.1/24 dev eth0 || fail management
+ip link set eth1 up && ip addr add 10.23.2.1/24 dev eth1 || fail customer
 /sbin/ubusd &
 /sbin/procd -S &
 supervisor=$!
@@ -57,7 +60,8 @@ done
 [ ! -e /etc/kahaf ] && [ ! -e /usr/libexec/kahaf ] || fail preinstalled
 if grep -q '^kahaf:' /etc/passwd; then fail existing_user; fi
 pkg() {
-    apk --no-network --allow-untrusted --repositories-file /dev/null -X /feed/packages.adb "$@"
+    apk --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
+        --repository file:///feed/packages.adb "$@"
 }
 check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
@@ -67,6 +71,12 @@ check_disabled() {
 }
 version=0.5.0-r1
 [ "$mode" = upgrade ] && version=0.4.0-r1
+if apk --no-network --no-cache --repositories-file /dev/null \
+    --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
+    fail unexpected_trust
+fi
+grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
+echo KAHAF_UNTRUSTED_FEED_DENIED
 pkg add "kahaf-admin=$version" || fail install
 pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
 check_disabled
@@ -90,14 +100,39 @@ if [ "$mode" = upgrade ]; then
     echo KAHAF_UPGRADE_PASS
 fi
 pkg info -v kahaf-admin
-uci set kahaf.main.enabled=1 && uci commit kahaf || fail opt_in
+if /probe tls-rotate; then fail implicit_rotation; fi
+/probe tls-init || fail issue
+first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
+if /probe tls-init; then fail replace; fi
+[ "$first" = "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail changed_key
+/probe tls-rotate || fail rotate
+[ "$first" != "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail reused_key
+pair="$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" || fail identity
+check_disabled
+echo KAHAF_IDENTITY_PASS
+uci set kahaf.main.enabled=1 && uci set kahaf.main.https=1 &&
+    uci set kahaf.main.management=eth0 && uci set kahaf.main.customer=eth1 &&
+    uci set kahaf.main.address=10.23.1.1 && uci commit kahaf || fail opt_in
 /etc/init.d/kahaf start || fail start
 await_ready 0
-/etc/init.d/kahaf stop || fail stop
+/etc/init.d/kahaf-https start || fail tls_start
 sleep 2
+# Export only the public leaf over the isolated serial control channel.
+cat /etc/kahaf/tls/server.crt || fail cert
+echo KAHAF_BROWSER_READY
+read -r ack && [ "$ack" = INSTALLED ] || fail browser
+uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
+    uci commit kahaf || fail disable
+/etc/init.d/kahaf-https stop || fail tls_stop
+/etc/init.d/kahaf stop || fail stop
+sleep 3
 pkg del kahaf-admin || fail uninstall
 [ ! -e /usr/libexec/kahaf/admin ] && [ ! -e /etc/init.d/kahaf-https ] &&
     [ ! -e /var/run/kahaf-admin/control.sock ] || fail leftovers
 [ "$before" = "$(fingerprint)" ] || fail deleted_state
+[ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail deleted_key
+if pkg info -e kahaf-admin; then fail installed; fi
+[ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
+    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f
