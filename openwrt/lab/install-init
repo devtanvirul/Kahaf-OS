@@ -1,0 +1,146 @@
+#!/bin/sh
+# Disposable QEMU guest entry point only. Never run on physical equipment.
+[ "$$" = 1 ] || exit 1
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+mount -t proc proc /proc
+case "$(cat /proc/cmdline)" in
+    *kahaf_install=fresh*) mode=fresh ;;
+    *kahaf_install=upgrade*) mode=upgrade ;;
+    *) exit 1 ;;
+esac
+mount -t sysfs sysfs /sys
+grep -qw devtmpfs /proc/filesystems && mount -t devtmpfs devtmpfs /dev
+[ -c /dev/console ] || mknod /dev/console c 5 1
+[ -c /dev/null ] || mknod /dev/null c 1 3
+[ -c /dev/urandom ] || mknod /dev/urandom c 1 9
+exec </dev/console >/dev/console 2>&1
+echo "Kahaf isolated guest starting"
+mkdir -p /tmp /var/run/ubus /var/lock /tmp/.uci /tmp/run
+fail() {
+    echo "KAHAF_LAB_FAILED $1"
+    ubus -t 2 call service list '{"name":"kahaf"}'
+    ubus -t 2 call service list '{"name":"kahaf-https"}'
+    reboot -f
+    exit 1
+}
+pid() {
+    ubus -t 2 call service list '{"name":"kahaf"}' | jsonfilter -e '@.kahaf.instances.*.pid'
+}
+await_ready() {
+    count=0
+    while [ "$count" -lt 25 ]; do
+        running="$(pid)"
+        case "$running" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$running" != "$1" ] && [ "$running" -gt 1 ] && /probe "$running"; then
+                    return 0
+                fi
+                ;;
+        esac
+        count=$((count + 1))
+        sleep 1
+    done
+    fail readiness
+}
+cat /etc/openwrt_release
+ip link set lo up || fail loopback
+ip link set eth0 up && ip addr add 10.23.1.1/24 dev eth0 || fail management
+ip link set eth1 up && ip addr add 10.23.2.1/24 dev eth1 || fail customer
+/sbin/ubusd &
+/sbin/procd -S &
+supervisor=$!
+i=0
+until [ -S /var/run/ubus/ubus.sock ] && ubus -t 1 list service | grep -q '^service$'; do
+    i=$((i+1))
+    [ "$i" -lt 15 ] || fail ubus
+    sleep 1
+done
+[ "$(cat /etc/apk/arch)" = aarch64_generic ] || fail arch
+[ ! -e /etc/kahaf ] && [ ! -e /usr/libexec/kahaf ] || fail preinstalled
+if grep -q '^kahaf:' /etc/passwd; then fail existing_user; fi
+pkg() {
+    apk --no-progress --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
+        --repository file:///feed/packages.adb "$@"
+}
+check_disabled() {
+    [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
+    [ "$(uci -q get kahaf.main.https)" = 0 ] &&
+    [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
+    [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
+    ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+}
+version=0.5.0-r1
+[ "$mode" = upgrade ] && version=0.4.0-r1
+if apk --no-network --no-cache --repositories-file /dev/null \
+    --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
+    fail unexpected_trust
+fi
+grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
+echo KAHAF_UNTRUSTED_FEED_DENIED
+pkg add "kahaf-admin=$version" || fail install
+pkg info -e libopenssl3 && pkg info -e libsqlite3-0 || fail dependencies
+pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
+check_disabled
+[ ! -e /etc/kahaf/state ] || fail implicit_state
+echo KAHAF_CLEAN_INSTALL
+mkdir -m 700 /etc/kahaf && chown kahaf:kahaf /etc/kahaf || fail private
+if printf short | /probe bootstrap; then fail short; fi
+[ ! -e /etc/kahaf/state ] || fail partial
+cat /lab-password | /probe bootstrap || fail bootstrap
+if cat /lab-password | /probe bootstrap; then fail overwrite; fi
+fingerprint() {
+    sha256sum /etc/kahaf/state/billing.db /etc/kahaf/state/admin.verifier
+}
+before="$(fingerprint)" || fail state
+if [ "$mode" = upgrade ]; then
+    uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
+    pkg add 'kahaf-admin=0.5.0-r1' || fail upgrade
+    [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
+    check_disabled
+    [ "$before" = "$(fingerprint)" ] || fail lost_state
+    echo KAHAF_UPGRADE_PASS
+fi
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.5.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+if /probe tls-rotate; then fail implicit_rotation; fi
+/probe tls-init || fail issue
+first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
+if /probe tls-init; then fail replace; fi
+[ "$first" = "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail changed_key
+/probe tls-rotate || fail rotate
+[ "$first" != "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail reused_key
+pair="$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" || fail identity
+check_disabled
+echo KAHAF_IDENTITY_PASS
+uci set kahaf.main.enabled=1 && uci set kahaf.main.https=1 &&
+    uci set kahaf.main.management=eth0 && uci set kahaf.main.customer=eth1 &&
+    uci set kahaf.main.address=10.23.1.1 && uci commit kahaf || fail opt_in
+/etc/init.d/kahaf start || fail start
+await_ready 0
+/etc/init.d/kahaf-https start || fail tls_start
+sleep 2
+# Export only the public leaf over the isolated serial control channel.
+cat /etc/kahaf/tls/server.crt || fail cert
+echo KAHAF_BROWSER_READY
+read -r ack && [ "$ack" = INSTALLED ] || fail browser
+uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
+    uci commit kahaf || fail disable
+# Let the real package pre-deinstall hooks stop both live processes once.
+tls_pid="$(ubus call service list | jsonfilter -e '@["kahaf-https"].instances.*.pid')"
+case "$tls_pid" in ''|*[!0-9]*) fail tls_pid ;; esac
+[ "$tls_pid" -gt 1 ] && kill -0 "$tls_pid" && kill -0 "$running" || fail inactive
+pkg del kahaf-admin || fail uninstall
+sleep 7
+if kill -0 "$running" 2>/dev/null || kill -0 "$tls_pid" 2>/dev/null; then fail live_process; fi
+[ -z "$(pid)" ] && kill -0 "$supervisor" || fail supervisor
+[ ! -e /usr/libexec/kahaf/admin ] && [ ! -e /etc/init.d/kahaf-https ] &&
+    [ ! -e /var/run/kahaf-admin/control.sock ] || fail leftovers
+[ "$before" = "$(fingerprint)" ] || fail deleted_state
+[ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail deleted_key
+if pkg info -e kahaf-admin; then fail installed; fi
+if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
+[ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
+    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
+echo KAHAF_REMOVAL_PASS
+echo "KAHAF_INSTALL_PASS $mode"
+reboot -f

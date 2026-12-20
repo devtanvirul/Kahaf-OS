@@ -36,3 +36,28 @@ jobs:
         env:
           SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst
         run: bash openwrt/sdk.sh
+  clean-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: dd70ee855da325a8d6bd115fd8f4336ac19130f8
+          path: previous
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/armsr-sdk.tar.zst
+          key: sdk-armsr-cbf3343bc3d6dc6180fc84077b966c13596a79904adaadbfe68409d563b0b596
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-system-arm cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev libsqlite3-dev rsync unzip file iproute2 iputils-ping
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Install, provision, upgrade and remove matching guest packages
+        env:
+          SDK_ARCHIVE: ${{ runner.temp }}/armsr-sdk.tar.zst
+        run: bash openwrt/sdk.sh install

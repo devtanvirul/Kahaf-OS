@@ -37,3 +37,6 @@ Staged private UI and C CGI, guest authenticated customer and device reads acros
 
 ## Native HTTPS 0.4.0-r1
 Separate disabled-by-default procd listener on a configured management IP and device. Reuse the panel request handlers, private worker and authentication. Add two-link ARM64 guest Chrome and customer ingress tests, IPv4 and IPv6 Linux listener checks and service restart coverage. No emulator, database schema, network configuration or firmware migration.
+
+## Native provisioning 0.5.0-r1
+Add offline creation and rotation of private IP certificates. Build matching ARM64 guest APKs from the current and previous source. Exercise package scripts, dependency resolution, disabled defaults, private bootstrap, browser login and removal separately from the Filogic build. Preserve the v7.3 reference, worker protocol and SQLite schema.
