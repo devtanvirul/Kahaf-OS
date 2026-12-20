@@ -111,8 +111,20 @@ def reassign():
     os.setns(router, NET)
 
 
+def udp_binding(stack, family):
+    """Retain a real reply tuple while the original address changes owner."""
+    server = stack.enter_context(endpoint(9, family, socket.SOCK_DGRAM))
+    client = stack.enter_context(endpoint(3, family, socket.SOCK_DGRAM))
+    server.bind(("10.90.9.2" if family == socket.AF_INET else "fd90:9::2", 0))
+    client.connect(server.getsockname())
+    server.connect(client.getsockname())
+    check((client, server), True)
+    return client, server
+
+
 def shared_checks(ready, ack, families):
     moved = []
+    flows = []
     with ExitStack() as stack:
         steady = [stack.enter_context(pair(n, af)) for n in (6, 7) for af in families]
         grace = [stack.enter_context(pair(4, af)) for af in families]
@@ -131,25 +143,38 @@ def shared_checks(ready, ack, families):
                     renewed = stack.enter_context(pair(3, af))
                     check(renewed, True)
                     moved.append(renewed)
+                    flows.append(udp_binding(stack, af))
                 if stage == "withdrawn":
                     check(moved[i], False)
+                    check(flows[i], False)
                     new_denied(3, af)
                 if stage == "reassigned":
+                    # The expired station now owns the exact previous UDP
+                    # address and port. Old replies must not follow it.
+                    previous, server = flows[i]
+                    address = previous.getsockname()
+                    previous.close()
+                    with endpoint(4, af, socket.SOCK_DGRAM) as reused:
+                        reused.bind(address)
+                        reused.connect(server.getsockname())
+                        check((reused, server), False)
                     with pair(3, af) as restored:
                         expected = "10.90.3.13" if i == 0 else "fd90:3::13"
                         assert restored[0].getsockname()[0] == expected
                         check(restored, True)
             if stage == "withdrawn":
                 reassign()
+            if stage == "reassigned":
+                print("PASS IPv4 and IPv6 UDP tuple reuse denied in both directions")
             ack(stage)
         ready("shared_pass")
         ack("shared_pass")
 
 
-def endpoint(n, family):
+def endpoint(n, family, kind=socket.SOCK_STREAM):
     os.setns(peers[n], NET)
     try:
-        sock = socket.socket(family)
+        sock = socket.socket(family, kind)
         sock.settimeout(4)
         return sock
     finally:
