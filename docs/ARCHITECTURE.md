@@ -1,3 +1,6 @@
+# Current native path
+Private browser → dedicated C HTTPS process → shared panel adapter → private Unix socket → C service → read-only SQLite v2. The two procd services are opt-in. ubus is used for supervision in the lab. See [HTTPS](../openwrt/HTTPS.md).
+
 # Proposed architecture
 Local HTML/CSS/JS → authenticated local HTTP adapter → ubus → C service under procd → SQLite. UCI for router settings. Keep secrets out of customer-facing responses. Firmware built in CI, operation local.
 Store customers, unique current MAC bindings, historic ownership intervals, append-only payment events with compensating reversals, notice cycles and daily usage aggregates. Version migrations and test rollback on a copy. Limit writes by batching counters. Confirm retention policy before automatic pruning.

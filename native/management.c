@@ -77,6 +77,9 @@ int management_socket(const char *mgmt, const char *customer,
     int fd=socket(addr->sa_family,SOCK_STREAM|SOCK_CLOEXEC,IPPROTO_TCP);
     if (fd<0) return -1;
     int on=1;
+    /* Allow supervised restarts while closed TLS sessions are in TIME_WAIT.
+     * Never enable SO_REUSEPORT or share a live listener. */
+    if (!local && setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&on,sizeof on)) return reject(fd);
     if (addr->sa_family==AF_INET6 &&
         setsockopt(fd,IPPROTO_IPV6,IPV6_V6ONLY,&on,sizeof on)) return reject(fd);
     if (setsockopt(fd,SOL_SOCKET,SO_BINDTODEVICE,mgmt,strlen(mgmt)+1) ||
