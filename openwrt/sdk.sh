@@ -82,6 +82,8 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
+test ! -e "$payload/etc/kahaf"
+if find "$payload" -type f \( -name "*.key" -o -name "*.crt" -o -name "*.db" -o -name "*.verifier" \) | grep -q .; then exit 1; fi
 readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"
 readelf -h "$payload/usr/libexec/kahaf/panel.cgi" | grep -E 'Machine:.*AArch64'
 for asset in index.html app.js style.css; do

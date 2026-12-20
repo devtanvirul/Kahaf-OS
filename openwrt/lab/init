@@ -14,8 +14,9 @@ echo "Kahaf isolated guest starting"
 mkdir -p /tmp /var/run/ubus /var/lock /tmp/.uci /tmp/run
 fail() {
     echo "KAHAF_LAB_FAILED $1"
-    reboot -f
     ubus -t 2 call service list '{"name":"kahaf"}'
+    ubus -t 2 call service list '{"name":"kahaf-https"}'
+    reboot -f
     exit 1
 }
 pid() {
@@ -39,9 +40,6 @@ await_ready() {
     fail readiness
 }
 cat /etc/openwrt_release
-ls /sys/class/net
-find /lib/modules -name "*virtio*"
-[ -e /sys/class/net/eth0 ] || modprobe virtio_net
 ip link set lo up || fail loopback
 ip link set eth0 up && ip addr add 10.23.1.1/24 dev eth0 || fail management
 ip link set eth1 up && ip addr add 10.23.2.1/24 dev eth1 || fail customer
@@ -64,6 +62,7 @@ done
 ubus -t 2 call service list >/dev/null || fail supervisor
 [ -z "$(pid)" ] || fail disabled
 /etc/init.d/kahaf-https start || fail tls_disabled
+[ -z "$(ubus -t 2 call service list | jsonfilter -e '@["kahaf-https"].instances.*.pid')" ] || fail unexpected_tls
 uci set kahaf.main.enabled=1 && uci commit kahaf || fail config
 before="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
 /etc/init.d/kahaf start || fail start

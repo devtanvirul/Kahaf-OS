@@ -1,7 +1,14 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint
+## Current checkpoint · PR #13
+PR #12 merged at 037bf6b683c6e974a040d8234a56914c3aef450a. Work on phase-5/native-tls until merged. Verify HEAD, diff, approval and latest Actions on GitHub. Read openwrt/HTTPS.md and the latest STATUS first. Changes cover native/panel, management binding, OpenWrt package and guest, tests, SDK CI and documentation. The deployed paths are represented only inside the disposable guest. Require owner approval before merging.
+
+Reproduce on a disposable Actions runner with bash tests/check.sh, tests/browser.sh, tests/billing.sh, tests/storage.sh, tests/admin.sh, tests/native.sh, tests/https.sh and openwrt/sdk.sh using bash for each. Also run the management-isolation job in checks.yml. Require both native TLS address families on Linux, a verified certificate and routed customer denial in the guest, Chrome through guest HTTPS across worker recovery, KAHAF_PANEL_RECOVERY_PASS and KAHAF_LAB_PASS. Keep generated secrets, console fixtures and ramdisks private.
+
+Next independent lab task is install-time provisioning, dependency resolution, disabled fresh install, certificate lifecycle, upgrade and removal in a clean guest. Keep task 04 and physical 08b blocked until separately authorized. Preserve LAN4, AX12, the WAN and owner access. No real-network test or firmware publication.
+
+## PR #12 history
 PR #11 merged at e3c6e5e43eeaf7d0c63d9e41be454f802698aba8. Continue phase-5/native-panel until merged. See native/panel/README.md. Check hosted https for PASS Chrome CGI panel and filogic for two KAHAF_PANEL_READS plus KAHAF_PANEL_RECOVERY_PASS and KAHAF_LAB_PASS. Next 08a.4 is a dedicated management TLS endpoint in the guest. Keep network and hardware gates closed.
 
 ## Previous checkpoint
@@ -11,7 +18,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the panel PR is open, use phase-5/native-panel as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If PR #13 is open, use phase-5/native-tls as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

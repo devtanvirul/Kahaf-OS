@@ -67,6 +67,7 @@ def protocol():
     for malformed in (
         get.replace(host, "other"), get.replace("/", "/../state"),
         get+"hOST: other\r\n", get+"X-Forwarded-For: 127.0.0.1\r\n",
+        post.replace(f"Origin: {origin}\r\n", ""),
         post.replace(origin, "https://other"), post.replace("customers", "pay"),
         post.replace("Length: 1", "Length: 257"), post+"Content-Length: 1\r\n",
         post+"Transfer-Encoding: chunked\r\n", post.replace("Origin:", " Origin:"),
@@ -99,6 +100,13 @@ def browser_test():
             assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"] == "Strict"
 
         login()
+        status = page.evaluate("""async () => (await fetch('/api/customers', {
+          method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
+          'X-Kahaf-CSRF':'0'.repeat(64)}})).status""")
+        assert status == 403 and not page.context.cookies()
+        page.reload()
+        login()
+        print("PASS invalid CSRF denied with real session and cookie cleared")
         ack("READY")
         wait_for("RECOVERED")
         button.click()
