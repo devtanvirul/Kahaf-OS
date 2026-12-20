@@ -19,3 +19,6 @@ Loopback-only HTTPS browser login and read-only C integration. Private offline v
 
 ## Phase 5C · native worker checkpoint
 Separate Linux C process with authenticated read operations, supervisor-only IPC and offline verifier recovery. No changes to router configuration, v2 schema or emulator.
+
+## Phase 5C.2 · lab checkpoint
+Explicit private browser setup, no-replace empty database bootstrap, management-interface socket and isolated IPv4/IPv6 tests. No automatic live configuration.
