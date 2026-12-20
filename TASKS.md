@@ -1,7 +1,7 @@
 # Roadmap and acceptance gates
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.
 - [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.
-- [ ] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.
+- [x] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.
 - [ ] 04 Verify target and recovery independently. No flash needed for 02–03.
 - [ ] 05 Add transactional storage, migrations and interruption tests.
 - [ ] 06 Add accounts, devices, MAC replacement, access decisions and audit records.
