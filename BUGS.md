@@ -6,3 +6,4 @@
 For each issue add steps, expected/actual, severity, affected commit, fix and regression evidence.
 
 - DB-01 Verify persistent mount, sync semantics, backup restore, space budget and power interruption on isolated hardware before release.
+- REG-01 Retirement retains audit MACs and billing history. Define purge, attribution and retention before exposing deletion. No forwarding or hardware claims.
