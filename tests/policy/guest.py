@@ -1,12 +1,14 @@
-"""Four private TAP segments. No host routing, disks or external interfaces."""
+"""Private TAP segments and an optional shared bridge. No host routing, disks or external interfaces."""
 import ctypes
 import fcntl
 import os
 import socket
 import struct
+import sys
 import subprocess
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 
+shared = sys.argv[1:] == ["shared"]
 NET = 0x40000000
 libc = ctypes.CDLL(None, use_errno=True)
 router = os.open("/proc/self/ns/net", os.O_RDONLY)
@@ -26,14 +28,20 @@ def ip(*args):
     subprocess.run(["ip", *args], check=True)
 
 
-def segment(n):
-    if libc.unshare(NET):
-        raise OSError(ctypes.get_errno(), "unshare")
-    peers[n] = os.open("/proc/self/ns/net", os.O_RDONLY)
+def tap(n):
     fd = os.open("/dev/net/tun", os.O_RDWR)
     taps.append(fd)
     # Linux TUNSETIFF, IFF_TAP | IFF_NO_PI
     fcntl.ioctl(fd, 0x400454ca, struct.pack("16sH22x", b"tap0", 0x1002))
+    cmd.extend(["-netdev", f"tap,id=n{n},fd={fd}", "-device",
+                f"virtio-net-pci,netdev=n{n},romfile=,mac=52:54:00:00:00:0{n}"])
+
+
+def segment(n):
+    if libc.unshare(NET):
+        raise OSError(ctypes.get_errno(), "unshare")
+    peers[n] = os.open("/proc/self/ns/net", os.O_RDONLY)
+    tap(n)
     ip("link", "set", "tap0", "address", f"02:00:00:00:00:0{n}")
     ip("link", "set", "tap0", "up")
     ip("addr", "add", f"10.90.{n}.2/24", "dev", "tap0")
@@ -41,8 +49,101 @@ def segment(n):
     ip("route", "add", "default", "via", f"10.90.{n}.1", "dev", "tap0")
     ip("-6", "route", "add", "default", "via", f"fd90:{n}::1", "dev", "tap0")
     os.setns(router, NET)
-    cmd.extend(["-netdev", f"tap,id=n{n},fd={fd}", "-device",
-                f"virtio-net-pci,netdev=n{n},romfile=,mac=52:54:00:00:00:0{n}"])
+
+
+def customer_bridge():
+    # The TAP and veth switch live only in the empty outer namespace.
+    ip("link", "add", "ap0", "type", "bridge", "mcast_snooping", "0")
+    ip("link", "set", "ap0", "up")
+    tap(3)
+    ip("link", "set", "tap0", "master", "ap0")
+    ip("link", "set", "tap0", "up")
+    for n in (3, 4, 6):
+        port = f"client{n}"
+        ip("link", "add", port, "type", "veth", "peer", "name", "station")
+        ip("link", "set", port, "master", "ap0")
+        ip("link", "set", port, "up")
+        # Keep one named namespace handle while moving the client endpoint.
+        if libc.unshare(NET):
+            raise OSError(ctypes.get_errno(), "unshare")
+        peers[n] = os.open("/proc/self/ns/net", os.O_RDONLY)
+        # A helper process in the destination namespace gives iproute2 a PID.
+        with subprocess.Popen(["sleep", "30"]) as helper:
+            try:
+                os.setns(router, NET)
+                ip("link", "set", "station", "netns", str(helper.pid))
+            finally:
+                helper.terminate()
+        os.setns(peers[n], NET)
+        ip("link", "set", "station", "address", f"02:00:00:00:00:0{n}")
+        ip("link", "set", "station", "up")
+        lease("add", n)
+        os.setns(router, NET)
+
+
+def lease(action, addr):
+    ip("addr", action, f"10.90.3.{addr}/24", "dev", "station")
+    flags = ["nodad"] if action == "add" else []
+    ip("-6", "addr", action, f"fd90:3::{addr}/64", "dev", "station", *flags)
+    if action == "add":
+        for af, gateway in (("-4", "10.90.3.1"), ("-6", "fd90:3::1")):
+            ip(af, "route", "replace", "default", "via", gateway, "dev", "station")
+
+
+def reassign():
+    for n, action, addr in [(3, "del", 3), (4, "del", 4), (3, "add", 13), (4, "add", 3)]:
+        os.setns(peers[n], NET)
+        lease(action, addr)
+    # Prove local bidirectional reachability after neighbor cache turnover.
+    # Otherwise an expired peer could appear blocked just because routing broke.
+    for n in (3, 4):
+        os.setns(peers[n], NET)
+        for gateway in ("10.90.3.1", "fd90:3::1"):
+            for attempt in range(20):
+                ping = subprocess.run(["ping", "-n", "-c", "1", "-W", "1", gateway],
+                                      stdout=subprocess.DEVNULL, timeout=3)
+                if ping.returncode == 0:
+                    break
+                if ping.returncode != 1:
+                    ping.check_returncode()
+            else:
+                raise RuntimeError(f"peer {n} lost its route to {gateway}")
+    os.setns(router, NET)
+
+
+def shared_checks(ready, ack, families):
+    moved = []
+    with ExitStack() as stack:
+        steady = [stack.enter_context(pair(n, af)) for n in (6, 7) for af in families]
+        grace = [stack.enter_context(pair(4, af)) for af in families]
+        for stage in ("initial", "cutoff", "renewed", "withdrawn", "reassigned"):
+            if stage != "initial":
+                ready(stage)
+            for stream in steady:
+                check(stream, True)
+            for i, af in enumerate(families):
+                if stage in ("initial", "cutoff"):
+                    check(grace[i], stage == "initial")
+                    new_denied(3, af)
+                if stage != "initial":
+                    new_denied(4, af)
+                if stage == "renewed":
+                    renewed = stack.enter_context(pair(3, af))
+                    check(renewed, True)
+                    moved.append(renewed)
+                if stage == "withdrawn":
+                    check(moved[i], False)
+                    new_denied(3, af)
+                if stage == "reassigned":
+                    with pair(3, af) as restored:
+                        expected = "10.90.3.13" if i == 0 else "fd90:3::13"
+                        assert restored[0].getsockname()[0] == expected
+                        check(restored, True)
+            if stage == "withdrawn":
+                reassign()
+            ack(stage)
+        ready("shared_pass")
+        ack("shared_pass")
 
 
 def endpoint(n, family):
@@ -111,11 +212,15 @@ def run(vm):
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)
     for af in families:
-        for n in (3, 4, 7):
+        for n in ((3, 4, 6, 7) if shared else (3, 4, 7)):
             with pair(n, af) as test:
                 check(test, True)
     ack("baseline")
     ready("initial")
+    if shared:
+        shared_checks(ready, ack, families)
+        ready("done")
+        return
     with pair(4, families[0]) as v4, pair(4, families[1]) as v6, \
             pair(7, families[0]) as p4, pair(7, families[1]) as p6:
         for stage in ("initial", "reload", "cutoff", "revoked", "restarted", "renewed"):
@@ -137,7 +242,10 @@ def run(vm):
     ready("done")
 
 
-for number in (3, 4, 7, 9):
+if shared:
+    cmd[-1] += " kahaf_shared=1"
+    customer_bridge()
+for number in ((7, 9) if shared else (3, 4, 7, 9)):
     segment(number)
 with subprocess.Popen(cmd, pass_fds=taps, user=uid, group=gid, extra_groups=[],
                       stdin=subprocess.PIPE, stdout=subprocess.PIPE,
