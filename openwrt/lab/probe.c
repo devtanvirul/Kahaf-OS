@@ -20,6 +20,10 @@ int main(int argc,char **argv)
         execl("/usr/libexec/kahaf/admin","admin",argv[1],"/etc/kahaf","10.23.1.1",(char *)NULL);
         return 6;
     }
+    if (!strcmp(argv[1],"setup") || !strcmp(argv[1],"recover")) {
+        execl("/usr/libexec/kahaf/httpsd","httpsd","eth0","eth1","10.23.1.1",argv[1],(char *)NULL);
+        return 6;
+    }
     if (!strcmp(argv[1],"bootstrap")) {
         execl("/usr/libexec/kahaf/admin","admin","bootstrap","/etc/kahaf",(char *)NULL);
         return 6;

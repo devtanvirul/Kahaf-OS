@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: dd70ee855da325a8d6bd115fd8f4336ac19130f8
+          ref: d54f119368755e41c16179536a7ecc4bbd2691b5
           path: previous
           persist-credentials: false
       - uses: actions/cache@v4
