@@ -22,3 +22,6 @@ Separate Linux C process with authenticated read operations, supervisor-only IPC
 
 ## Phase 5C.2 · lab checkpoint
 Explicit private browser setup, no-replace empty database bootstrap, management-interface socket and isolated IPv4/IPv6 tests. No automatic live configuration.
+
+## OpenWrt package checkpoint
+Pinned Filogic SDK validation and C worker APK recipe with QEMU smoke check. No init service or changes to installed devices.
