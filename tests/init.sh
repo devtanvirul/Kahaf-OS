@@ -29,3 +29,42 @@ grep -Fx 'respawn 3600 5 3' "$tmp/calls"
 test "$(service_triggers)" = kahaf
 test "$(tail -1 "$tmp/calls")" = close
 echo 'PASS init contract, opt-in gate, missing state, identity and bounded respawn'
+
+# Separate HTTPS daemon requires both gates, explicit L3 roles and key material.
+grep -q "option https '0'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-https.init"
+sed "s|/etc/kahaf/tls|$tmp/tls|g" "$dir/kahaf-https.init" >"$tmp/tls-init"
+config_get_bool() {
+    case "$1" in
+        enabled) enabled=$flag ;;
+        https) https=$web ;;
+        *) return 1 ;;
+    esac
+}
+config_get() {
+    case "$1" in
+        management) management=mgmt ;;
+        customer) customer=$other ;;
+        address) address=10.23.1.1 ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/tls-init"
+web=0
+test -z "$(start_service)"
+flag=0
+web=1
+test -z "$(start_service)"
+flag=1
+other=client
+if start_service; then exit 1; fi
+mkdir "$tmp/tls"
+touch "$tmp/tls/server.key" "$tmp/tls/server.crt"
+other=mgmt
+if start_service; then exit 1; fi
+other=client
+start_service >"$tmp/calls"
+grep -Fx 'command /usr/libexec/kahaf/httpsd mgmt client 10.23.1.1' "$tmp/calls"
+grep -Fx 'user kahaf' "$tmp/calls"
+grep -Fx 'group kahaf' "$tmp/calls"
+echo 'PASS TLS double opt-in, missing credentials, role separation and identity'

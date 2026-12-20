@@ -1,6 +1,6 @@
 # Cudy WR3000S v1 · native package lab
 
-Scope: native admin worker and [opt-in procd service](SERVICE.md) for OpenWrt 25.12.6, mediatek/filogic. Requires a private pre-provisioned state and dedicated account. No TCP listener, customer records, firmware or Python dependency in the APK.
+Scope: native admin worker and [opt-in procd service](SERVICE.md) for OpenWrt 25.12.6, mediatek/filogic. Requires a private pre-provisioned state and dedicated account. The [HTTPS listener](HTTPS.md) is separately opt-in. No customer records, firmware or Python dependency in the APK.
 
 ## Release evidence
 

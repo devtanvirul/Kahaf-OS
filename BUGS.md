@@ -8,10 +8,12 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - DB-01 Verify persistent mount, sync semantics, backup restore, space budget and power interruption on isolated hardware before release.
 - REG-01 Retirement retains audit MACs and billing history. Define purge, attribution and retention before exposing deletion. No forwarding or hardware claims.
 - AUTH-01 Host cooldown is worker-wide and volatile. Confirm lockout behavior, credential rotation and transport isolation before enabling a listener.
-- HTTP-01 Host-only transport. Verify actual management interface, denied customer paths, recovery and certificate trust on isolated hardware before release.
+- HTTP-01 Host and disposable guest transports tested. Verify actual management interface, denied customer paths, recovery and certificate trust on isolated hardware before release.
 - IPC-01 Supervisor PID checks guard only the local socket. Verify dedicated users, no portal access to state, trusted time and management interface boundaries on an isolated target.
 - SETUP-01 Verify overlay no-replace rename, interrupted setup cleanup and real power loss. Management binding requires separate verified L3 interfaces. Shared bridges remain unsupported.
 - SDK-01 Release tag and embedded revision differ. Verify tag SHA and include/version.mk independently. Real ABI, installed dependencies, persistent storage and recovery are pending.
 - SVC-01 See openwrt/lab for supervised recovery with staged state. Package installation, crash-loop exhaustion, persistent storage and reboot on the target remain unverified. Host panel coverage is separate.
 - LAB-01 The pinned ARM64 kernel rejects a gzip initrd. Pass raw newc to QEMU and require the guest readiness and stop markers in the SDK job.
-- PANEL-01 The CGI depends on a dedicated trusted TLS terminator. No HTTP server or route is installed. Guest tests inject CGI environment directly. Do not expose through shared LuCI or portal routes.
+- PANEL-01 Resolved in guest scope by PR #13. Direct CGI tests remain loopback-only. The dedicated TLS daemon calls shared handlers directly. Never expose CGI through LuCI or portal routes.
+- TLS-01 Real IP assignment, trust enrollment, key rotation, time, shared-origin risks, resource budgets and interface changes remain unverified. Keep both flags off. Separate L3 links and trusted role configuration are prerequisites.
+- LAB-02 CI blocker at d0344805dcf83be51c53b98d2374485f78de4218. Boot the pinned ARM64 guest with a PCI NIC on the minimal runner. QEMU looked for efi-virtio.rom before reaching PID 1. The lab already boots an explicit kernel, so disable the NIC option ROM. Regression at 2be9279 verifies both TAP paths, Chrome and KAHAF_LAB_PASS. Discard the guest and revert the lab to PR #12 to roll back.

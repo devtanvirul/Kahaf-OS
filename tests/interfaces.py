@@ -91,6 +91,8 @@ def isolated():
                 if family == socket.AF_INET6:
                     assert listener.getsockopt(socket.IPPROTO_IPV6,socket.IPV6_V6ONLY)==1
             print("PASS",address,"both routed, only management accepted by bound socket")
+        from tls_interfaces import test_tls
+        test_tls(admin, customer, client)
     finally:
         for proc in (admin, customer):
             proc.terminate()

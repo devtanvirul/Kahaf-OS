@@ -1,0 +1,142 @@
+"""Only inside a disposable network namespace with two private TAP links."""
+import errno
+import hashlib
+import base64
+from pathlib import Path
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import sync_playwright, expect
+
+ip = "10.23.1.1"
+host = ip + ":8443"
+origin = "https://" + host
+cert = "extra/etc/kahaf/tls/server.crt"
+ctx = ssl.create_default_context(cafile=cert)
+password = Path("extra/lab-password").read_text()
+
+
+def wait_for(stage):
+    marker = "KAHAF_BROWSER_" + stage
+    until = time.monotonic() + 60
+    while time.monotonic() < until:
+        data = Path("console").read_text(errors="replace")
+        if marker in data:
+            return
+        assert guest.poll() is None and "KAHAF_LAB_FAILED" not in data, stage
+        time.sleep(.2)
+    raise TimeoutError(stage)
+
+
+def ack(stage):
+    guest.stdin.write((stage + "\n").encode())
+    guest.stdin.flush()
+
+
+def isolation():
+    # Require a positive control from the same source to the same destination.
+    subprocess.run(["ping", "-I", "10.23.2.2", "-c", "2", "-W", "2", ip], check=True)
+    for dst in (ip, "10.23.2.1"):
+        with socket.socket() as s:
+            s.settimeout(2)
+            s.bind(("10.23.2.2", 0))
+            assert s.connect_ex((dst, 8443)) in (errno.ECONNREFUSED, errno.EAGAIN, errno.ETIMEDOUT)
+    print("PASS customer ingress denied on both addresses with routed ICMP control")
+
+
+def request(raw, expected):
+    with socket.create_connection((ip, 8443), timeout=12) as conn:
+        with ctx.wrap_socket(conn, server_hostname=ip) as client:
+            client.sendall(raw.encode())
+            response = client.makefile("rb").read()
+    assert response.startswith(f"HTTP/1.1 {expected} ".encode()), expected
+    assert b"Cache-Control: no-store" in response
+    assert b"frame-ancestors 'none'" in response
+
+
+def protocol():
+    get = f"GET / HTTP/1.1\r\nHost: {host}\r\n"
+    post = (f"POST /api/customers HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n"
+            "Content-Type: application/octet-stream\r\nContent-Length: 1\r\n")
+    request(get+"\r\n", 200)
+    request(post+"\r\n0", 403)
+    for malformed in (
+        get.replace(host, "other"), get.replace("/", "/../state"),
+        get+"hOST: other\r\n", get+"X-Forwarded-For: 127.0.0.1\r\n",
+        post.replace(f"Origin: {origin}\r\n", ""),
+        post.replace(origin, "https://other"), post.replace("customers", "pay"),
+        post.replace("Length: 1", "Length: 257"), post+"Content-Length: 1\r\n",
+        post+"Transfer-Encoding: chunked\r\n", post.replace("Origin:", " Origin:"),
+    ):
+        request(malformed+"\r\n", 400)
+    print("PASS verified TLS, restricted routes, framing, authority, origin and session checks")
+
+
+def browser_test():
+    pub = subprocess.check_output(["openssl", "x509", "-in", cert, "-pubkey", "-noout"])
+    der = subprocess.check_output(["openssl", "pkey", "-pubin", "-outform", "DER"], input=pub)
+    pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"),
+                                     args=["--ignore-certificate-errors-spki-list="+pin,
+                                           "--no-proxy-server"])
+        page = browser.new_page(viewport={"width": 360, "height": 780})
+        page.set_default_timeout(18000)
+        expect.set_options(timeout=18000)
+        page.goto(origin)
+        button = page.get_by_role("button", name="Devices · 1 / 2")
+
+        def login():
+            page.locator("#password").fill(password)
+            page.get_by_role("button", name="Sign in").click()
+            expect(page.locator("article")).to_have_count(2)
+            expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
+            assert not page.locator("img").count() and not page.evaluate("document.cookie")
+            cookie, = page.context.cookies()
+            assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"] == "Strict"
+
+        login()
+        status = page.evaluate("""async () => (await fetch('/api/customers', {
+          method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
+          'X-Kahaf-CSRF':'0'.repeat(64)}})).status""")
+        assert status == 403 and not page.context.cookies()
+        page.reload()
+        login()
+        print("PASS invalid CSRF denied with real session and cookie cleared")
+        ack("READY")
+        wait_for("RECOVERED")
+        button.click()
+        expect(page.locator("#message")).to_contain_text("sign in again")
+        assert not page.context.cookies() and not page.locator("article").count()
+        login()
+        button.click()
+        expect(page.locator("code")).to_have_text("02:AB:00:00:00:11")
+        page.locator("#exit").click()
+        expect(page.locator("#login")).to_be_visible()
+        assert not page.context.cookies()
+        ack("RECOVERED")
+        wait_for("STOPPED")
+        page.locator("#password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+        expect(page.locator("#message")).to_contain_text("service unavailable")
+        ack("STOPPED")
+        browser.close()
+    print("PASS Chrome to guest TLS, service recovery, reauthentication, devices, logout and stop")
+
+
+with open("console", "wb") as out:
+    guest = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=out, stderr=out)
+    try:
+        wait_for("READY")
+        protocol()
+        isolation()
+        browser_test()
+        assert guest.wait(timeout=20) == 0
+    finally:
+        if guest.poll() is None:
+            guest.kill()
+            guest.wait()

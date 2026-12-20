@@ -1,3 +1,10 @@
+# 08a.4 · private HTTPS in OpenWrt
+PR #12 merged at 037bf6b683c6e974a040d8234a56914c3aef450a. PR [#13](https://github.com/devtanvirul/Kahaf-OS/pull/13) on phase-5/native-tls adds the 0.4.0-r1 APK, separate HTTPS procd process, management-only binding and browser-to-service lab. The package is disabled by default. See [HTTPS](openwrt/HTTPS.md) for trust assumptions and evidence. The v7.3 emulator and v2 database format are unchanged.
+
+[First guest pass](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50646687814) at 2be9279fe3e71b03db796c8f303d111d8b9651bd verified Chrome → OpenWrt TLS → private service, denied customer TCP with routed ICMP, worker 989 → 1151 under procd 852, stale-session rejection, logout, stop and unchanged DB. [Linux isolation tests](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50647013911) at a99857dbb716b63909f577e1c00b672fe74669ba also verified native TLS with IP SAN and rapid restart on IPv4 and IPv6. See PR #13 for final HEAD evidence.
+
+Local baseline, staging, strict C builds, init contracts and loopback protocol checks passed. The local sandbox denies Unix sockets and lacks SQLite headers. Local billing passed with leak detection disabled under ptrace. Hosted checks use normal headers and leak detection. Verify both workflow runs at PR HEAD after documentation updates. No installed-device, real LAN, reboot, power-loss or firmware claim.
+
 # Native panel adapter · PR #11 merged at e3c6e5e43eeaf7d0c63d9e41be454f802698aba8
 Branch phase-5/native-panel adds a C CGI and private assets in the 0.3.0 package. See native/panel/README.md. Local baseline, staging, syntax and C compilation passed. Verify both Chrome CGI and ARM64 guest markers on the latest SHA before accepting. No target web listener or hardware rollout.
 
