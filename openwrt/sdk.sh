@@ -103,3 +103,4 @@ done
 python3 "$repo/openwrt/smoke.py" "$binary" "$root" "$work/lab"
 mkdir -m 700 "$work/service"
 python3 "$repo/tests/service.py" "$work/service" qemu-aarch64 -L "$root" "$binary"
+bash "$repo/openwrt/lab/run.sh" "$payload" "$root" "$work/lab/state"
