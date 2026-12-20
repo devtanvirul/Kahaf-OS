@@ -10,7 +10,11 @@ url=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
 sdk=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
 fetch() {
   echo "Checking $1"
-  curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"
+  if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
+    cp "$SDK_ARCHIVE" "$1"
+  else
+    curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"
+  fi
   echo "$2  $1" | sha256sum -c -
 }
 fetch version.buildinfo 47cc6a2e45cd952f6b4d5edaf3ba2259a038a8f7f834b37edcdac78f97078c9c
@@ -22,6 +26,7 @@ jq -e '.target=="mediatek/filogic" and .arch_packages=="aarch64_cortex-a53" and
   (.profiles["cudy_wr3000s-v1"].supported_devices|index("cudy,wr3000s-v1")!=null)' profiles.json
 jq '{target,arch_packages,version_code,version_number,board:.profiles["cudy_wr3000s-v1"].supported_devices}' profiles.json
 fetch "$sdk" 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+if [[ -n ${SDK_ARCHIVE:-} ]]; then cp "$sdk" "$SDK_ARCHIVE"; fi
 mkdir sdk
 tar --zstd -xf "$sdk" --strip-components=1 -C sdk
 packages=$(awk '$2=="packages"{split($3,a,"^");print a[2]}' feeds.buildinfo)
@@ -33,10 +38,12 @@ checkout() {
   git -C "$1" rev-parse HEAD
 }
 checkout openwrt refs/tags/v25.12.6
-[[ $(git -C openwrt rev-parse HEAD) == 981c978eff* ]]
+[[ $(git -C openwrt rev-parse HEAD) == 64900e756efa667774214f9c6b17c113222e01f7 ]]
+grep -F 'r33311-981c978eff' openwrt/include/version.mk
+cmp feeds.buildinfo openwrt/feeds.conf.default || grep -F "packages.git^$packages" openwrt/feeds.conf.default
 checkout packages "$packages"
 cd sdk
-printf 'src-link base %s/openwrt\nsrc-link packages %s/packages\n' "$work" "$work" >feeds.conf
+printf 'src-link base %s/openwrt/package\nsrc-link packages %s/packages\n' "$work" "$work" >feeds.conf
 bash "$repo/openwrt/stage.sh" "$PWD/package/kahaf-admin"
 run() {
   echo "Running $*"
@@ -47,7 +54,7 @@ run() {
   fi
 }
 run ./scripts/feeds update -a
-run ./scripts/feeds install openssl sqlite3
+run ./scripts/feeds install libopenssl libsqlite3
 cat >.config <<'CONFIG'
 CONFIG_ALL=n
 CONFIG_ALL_NONSHARED=n
