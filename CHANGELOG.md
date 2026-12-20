@@ -25,3 +25,6 @@ Explicit private browser setup, no-replace empty database bootstrap, management-
 
 ## OpenWrt package checkpoint
 Pinned Filogic SDK validation and C worker APK recipe with QEMU smoke check. No init service or changes to installed devices.
+
+## Native service 0.2.0
+Opt-in UCI and procd integration, local Unix socket, lifecycle and APK payload checks. No customer portal or router-side HTTPS listener.
