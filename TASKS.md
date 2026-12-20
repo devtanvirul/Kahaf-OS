@@ -13,7 +13,8 @@
 - [x] 08a Pinned SDK package and emulated staged worker bootstrap in PR #9.
 - [x] 08a.1 Add opt-in procd configuration, Unix socket service and lifecycle tests. Verify hosted results at HEAD.
 - [x] 08a.2 Add actual procd crash recovery and service identity test in disposable ARM64 OpenWrt, plus separate host browser integration. Require both checks on HEAD.
-- [ ] 08a.3 Implement target management adapter and test authenticated reads across procd recovery inside the guest. Verify install-time provisioning separately.
+- [x] 08a.3 Add private native panel CGI, guest authenticated read recovery checks and host Chrome integration. Verify CI on HEAD.
+- [ ] 08a.4 Test dedicated TLS frontend and management isolation inside OpenWrt. Verify install-time provisioning separately.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

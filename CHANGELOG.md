@@ -31,3 +31,6 @@ Opt-in UCI and procd integration, local Unix socket, lifecycle and APK payload c
 
 ## Service recovery and panel lab
 Added a disposable OpenWrt ARM64 procd crash test and an independent host HTTPS client for the service socket. The browser discards stale cards on service errors and requires fresh login. No APK, schema or emulator changes in this checkpoint.
+
+## Native panel 0.3.0
+Staged private UI and C CGI, guest authenticated customer and device reads across service recovery, separate Chrome CGI test. No router listener, schema or emulator changes.

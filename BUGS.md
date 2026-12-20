@@ -14,3 +14,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - SDK-01 Release tag and embedded revision differ. Verify tag SHA and include/version.mk independently. Real ABI, installed dependencies, persistent storage and recovery are pending.
 - SVC-01 See openwrt/lab for supervised recovery with staged state. Package installation, crash-loop exhaustion, persistent storage and reboot on the target remain unverified. Host panel coverage is separate.
 - LAB-01 The pinned ARM64 kernel rejects a gzip initrd. Pass raw newc to QEMU and require the guest readiness and stop markers in the SDK job.
+- PANEL-01 The CGI depends on a dedicated trusted TLS terminator. No HTTP server or route is installed. Guest tests inject CGI environment directly. Do not expose through shared LuCI or portal routes.

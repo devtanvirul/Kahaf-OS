@@ -6,9 +6,9 @@ import subprocess
 import sys
 
 binary, root, lab = map(Path, sys.argv[1:])
-def invoke(action, directory, success=True):
+def invoke(action, directory, success=True, password=None):
     result = subprocess.run(["qemu-aarch64", "-L", root, binary, action, directory],
-                            input=secrets.token_hex(24).encode(), timeout=60)
+                            input=password or secrets.token_hex(24).encode(), timeout=60)
     assert result.returncode == (0 if success else 1), (action, result.returncode)
 
 invoke("bootstrap", lab)
@@ -20,6 +20,9 @@ with sqlite3.connect(db.as_uri()+"?mode=ro", uri=True) as conn:
     assert conn.execute("SELECT count(*) FROM customer").fetchone() == (0,)
 before = db.read_bytes()
 invoke("bootstrap", lab, False)
-invoke("recover", state)
+password = secrets.token_hex(24).encode()
+invoke("recover", state, password=password)
+with (lab / "lab-password").open("xb") as f:
+    f.write(password)
 assert before == db.read_bytes()
 print("PASS AArch64 musl bootstrap, integrity, overwrite refusal and recovery")

@@ -17,11 +17,12 @@ function clearSession(text = "") {
 }
 
 async function post(route, data) {
-  const headers = {"Content-Type":"application/json"};
+  const native = typeof panelBody === "function";
+  const headers = {"Content-Type":native ? "application/octet-stream" : "application/json"};
   if (csrf) headers["X-Kahaf-CSRF"] = csrf;
   const current = generation;
   const res = await fetch("/api/" + route, {
-    method:"POST", headers, body:JSON.stringify(data), redirect:"error", cache:"no-store"
+    method:"POST", headers, body:native ? panelBody(route, data) : JSON.stringify(data), redirect:"error", cache:"no-store"
   });
   const result = await res.json();
   if (current !== generation) throw new Error("Session changed");
@@ -50,7 +51,7 @@ function card(row) {
   el.append(node("p", row.fee === "0" ? "Free" : "৳" + row.fee + " / month · Paid through " + date));
   const button = node("button", "Devices · " + row.devices + " / " + row.cap);
   const list = document.createElement("div");
-  button.disabled = !row.devices;
+  button.disabled = !Number(row.devices);
   let after = "0";
   button.onclick = async () => {
     button.disabled = true;

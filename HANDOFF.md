@@ -2,13 +2,16 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint
+PR #11 merged at e3c6e5e43eeaf7d0c63d9e41be454f802698aba8. Continue phase-5/native-panel until merged. See native/panel/README.md. Check hosted https for PASS Chrome CGI panel and filogic for two KAHAF_PANEL_READS plus KAHAF_PANEL_RECOVERY_PASS and KAHAF_LAB_PASS. Next 08a.4 is a dedicated management TLS endpoint in the guest. Keep network and hardware gates closed.
+
+## Previous checkpoint
 PR #10 merged at f26a05fcc066db8712c81fa116719b679eacac75. PR #11 on phase-5/procd-panel adds openwrt/lab and the host panel transport. Check for KAHAF_AUTO_RESPAWN and KAHAF_LAB_PASS in filogic and PASS Chrome panel in https. See openwrt/SERVICE.md, openwrt/README.md, native/README.md and firmware/README.md. Run bash tests/check.sh, tests/browser.sh, tests/billing.sh, tests/storage.sh, tests/admin.sh, tests/native.sh and tests/https.sh individually with bash. Use bash openwrt/sdk.sh on a disposable Linux build host only. Verify latest hosted job logs and PR discussion.
 After green CI, task 08a.3 is a target-native management adapter with an authenticated read round trip in the isolated guest. Do not package the Python harness. Keep physical testing gated by task 04. Preserve LAN4 and personal internet. Never publish real state or credentials.
 ## Record at each handoff
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the panel PR is open, use phase-5/procd-panel as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the panel PR is open, use phase-5/native-panel as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

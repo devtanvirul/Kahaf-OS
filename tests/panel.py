@@ -56,7 +56,9 @@ def denied(page, message):
     assert not page.context.cookies() and not page.locator("article").count()
 
 
-panel = subprocess.Popen([sys.executable, "host/server.py", "panel", root, "0"],
+native = sys.argv[2:] == ["native"]
+args = ["tests/cgi_server.py", root] if native else ["host/server.py", "panel", root, "0"]
+panel = subprocess.Popen([sys.executable, *args],
                          stdout=subprocess.PIPE, text=True)
 try:
     url = panel.stdout.readline().strip()
@@ -74,6 +76,12 @@ try:
             assert not page.context.cookies()
             runtime.chmod(0o700)
             signed_in(page)
+            if native:
+                assert page.evaluate("""async () => (await fetch('/api/customers', {
+                    method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
+                    'X-Kahaf-CSRF':'0'.repeat(64)}})).status""") == 403
+                page.reload()
+                signed_in(page)
             first.kill()
             first.wait(timeout=10)
             page.get_by_role("button", name="Devices · 1 / 2").click()
@@ -96,4 +104,4 @@ finally:
     panel.terminate()
     assert panel.wait(timeout=10)==0
 assert hashlib.sha256((state / "billing.db").read_bytes()).digest()==digest
-print("PASS Chrome panel to native service, unavailable, stale session, reconnect, devices, logout and unchanged DB")
+print("PASS Chrome CGI panel" if native else "PASS Chrome panel", "to native service, unavailable, stale session, reconnect, devices, logout and unchanged DB")
