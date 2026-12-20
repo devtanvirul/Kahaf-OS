@@ -16,6 +16,10 @@ int main(int argc,char **argv)
     struct passwd *pw=getpwnam("kahaf");
     if (!pw || !pw->pw_uid || !pw->pw_gid || setgid(pw->pw_gid) || setuid(pw->pw_uid))
         return 2;
+    if (!strcmp(argv[1],"tls-init") || !strcmp(argv[1],"tls-rotate")) {
+        execl("/usr/libexec/kahaf/admin","admin",argv[1],"/etc/kahaf","10.23.1.1",(char *)NULL);
+        return 6;
+    }
     if (!strcmp(argv[1],"bootstrap")) {
         execl("/usr/libexec/kahaf/admin","admin","bootstrap","/etc/kahaf",(char *)NULL);
         return 6;

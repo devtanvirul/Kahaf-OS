@@ -10,7 +10,12 @@ mkdir -p "$tmp/extra/feed"
 "$cc" -Os "$lab/probe.c" -o "$tmp/extra/probe"
 cp "$1"/*.apk "$tmp/extra/feed/"
 apk=$PWD/staging_dir/host/bin/apk
-(cd "$tmp/extra/feed"; sha256sum *.apk; "$apk" mkndx -o packages.adb *.apk)
+# Sign only this disposable feed. Never put the signing key in the VM.
+mkdir "$tmp/extra/lab-keys"
+openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/lab-key.pem"
+openssl ec -in "$tmp/lab-key.pem" -pubout >"$tmp/extra/lab-keys/lab-key.pem.pub"
+(cd "$tmp/extra/feed"; sha256sum *.apk
+ "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 cd "$tmp"
 install -m 755 "$lab/install-init" extra/kahaf-install
 openssl rand -hex 24 | tr -d '\n' >extra/lab-password
@@ -24,13 +29,18 @@ echo '2b9ce48df5536e993ee691339057828488e4a31be9c2bb5d3f6120f1135fcbb0  generic-
 gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
-    timeout 120s qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
-        -display none -serial stdio -monitor none -no-reboot -nic none \
+    sudo unshare --net -- bash "$lab/network.sh" timeout 180s "$(command -v python3)" -u \
+        "$lab/browser.py" --installed qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
+        -display none -serial stdio -monitor none -no-reboot \
+        -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
+        -netdev tap,id=n2,ifname=tap2,script=no,downscript=no -device virtio-net-pci,netdev=n2,romfile=,mac=52:54:00:00:00:02 \
         -device virtio-rng-device -kernel generic-kernel.bin -initrd ramdisk \
-        -append "console=ttyAMA0 rdinit=/kahaf-install kahaf_install=$mode panic=1 quiet" >console 2>&1 || {
+        -append "console=ttyAMA0 rdinit=/kahaf-install kahaf_install=$mode panic=1 quiet" || {
         tail -100 console
         exit 1
     }
     tail -75 console
+    grep -q '^KAHAF_IDENTITY_PASS' console
+    if [[ "$mode" == upgrade ]]; then grep -q '^KAHAF_UPGRADE_PASS' console; fi
     grep -q "^KAHAF_INSTALL_PASS $mode" console
 done

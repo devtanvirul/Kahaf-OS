@@ -168,7 +168,8 @@ static bool serve(Worker *w)
 int main(int argc,char **argv)
 {
     bool daemon=argc>=2 && !strcmp(argv[1],"service");
-    if (argc!=(daemon ? 4 : 3)) return 2;
+    bool tls=argc>=2 && (!strcmp(argv[1],"tls-init") || !strcmp(argv[1],"tls-rotate"));
+    if (argc!=((daemon || tls) ? 4 : 3)) return 2;
     if (daemon && (!geteuid() || !getegid() || argv[2][0]!='/')) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
@@ -179,6 +180,8 @@ int main(int argc,char **argv)
         ok=daemon ? (open_store(&w) && service_loop(argv[3],dispatch,&w)) : serve(&w);
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);
+    } else if (tls) {
+        ok=tls_identity(dir,argv[3],!strcmp(argv[1],"tls-rotate"));
     } else if (!strcmp(argv[1],"bootstrap")) ok=bootstrap(dir);
     else ok=provision(dir,argv[1]);
     close(dir);
