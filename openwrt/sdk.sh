@@ -80,6 +80,11 @@ mkdir "$payload"
 staging_dir/host/bin/apk extract --allow-untrusted --destination "$payload" "$apk"
 binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
+test -x "$payload/usr/libexec/kahaf/panel.cgi"
+readelf -h "$payload/usr/libexec/kahaf/panel.cgi" | grep -E 'Machine:.*AArch64'
+for asset in index.html app.js style.css; do
+  cmp "$payload/usr/share/kahaf/panel/$asset" "package/kahaf-admin/src/panel/$asset"
+done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"

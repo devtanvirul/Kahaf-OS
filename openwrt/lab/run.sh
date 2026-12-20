@@ -21,6 +21,13 @@ fetch rootfs.cpio.gz 3b2650b0ec84980258a28e45c869d7915d7dc33c2b66d850a01f2b1edc7
 mkdir -p extra/etc/kahaf extra/usr/lib
 cp -a "$payload"/. extra/
 cp -a "$state" extra/etc/kahaf/state
+install -m 600 "$state/../lab-password" extra/lab-password
+install -m 600 "$lab/panel.sh" extra/panel.sh
+# Replace only the guest copy with a populated synthetic database.
+repo=$(cd "$lab/../.." && pwd)
+cc -std=c11 -O2 "$repo"/backend/{billing,storage,registry}.c "$repo/tests/host_fixture.c" -lsqlite3 -o fixture
+./fixture "$tmp/test.db"
+install -m 600 test.db extra/etc/kahaf/state/billing.db
 cp "$libs"/lib/lib{crypto.so.3,sqlite3.so.0,z.so.1} extra/usr/lib/
 install -m 755 "$lab/init" extra/kahaf-lab
 install -m 755 probe extra/probe
@@ -35,4 +42,6 @@ timeout 150s qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
 }
 tail -65 console
 grep -q '^KAHAF_AUTO_RESPAWN ' console
+[[ $(grep -c '^KAHAF_PANEL_READS ' console) == 2 ]]
+grep -q '^KAHAF_PANEL_RECOVERY_PASS' console
 grep -q '^KAHAF_LAB_PASS' console
