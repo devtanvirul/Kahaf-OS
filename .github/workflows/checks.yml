@@ -79,3 +79,14 @@ jobs:
         env:
           CC: gcc
           ASAN_OPTIONS: detect_leaks=1
+  management-isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test IPv4 and IPv6 on disposable virtual interfaces
+        run: |
+          bash host/build.sh
+          sudo unshare --net -- env PYTHONPATH=host /usr/bin/python3 tests/interfaces.py isolated

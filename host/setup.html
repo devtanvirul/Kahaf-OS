@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahaf OS · First setup</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/setup.js" defer></script>
+<header><strong><span class="logo">K</span>Kahaf OS</strong>Local setup</header>
+<main>
+<form id="setup">
+  <small>FIRST SETUP</small>
+  <h1>Create admin access</h1>
+  <p>Enter the private setup code within 5 minutes. This creates an empty customer database and leaves your network unchanged.</p>
+  <label for="code">One-time setup code</label>
+  <input id="code" required autocomplete="off" type="password" maxlength="32">
+  <label for="password">New password · 12–256 bytes</label>
+  <input id="password" required type="password" autocomplete="new-password" maxlength="256">
+  <label for="repeat">Confirm password</label>
+  <input id="repeat" required type="password" autocomplete="new-password" maxlength="256">
+  <button class="primary">Create admin access</button>
+</form>
+<p id="message" role="status"></p>
+</main>
+<footer>Developed by Tanvirul Islam · devtanvirul.com</footer>
+</html>

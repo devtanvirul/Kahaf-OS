@@ -11,11 +11,15 @@ import stat
 import sys
 import threading
 import worker
+import management
+from first_run import FirstRun
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
 COOKIE = "__Host-kahaf"
 SEAL = "; Path=/; Secure; HttpOnly; SameSite=Strict"
+SETUP = {"/": ("setup.html", "text/html"), "/setup.js": ("setup.js", "text/javascript"),
+         "/style.css": ("style.css", "text/css")}
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 
@@ -58,15 +62,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local():
             return self.reply(403, {})
-        if self.path not in ASSETS:
+        assets = SETUP if self.server.setup else ASSETS
+        if self.path not in assets:
             return self.reply(404, {})
-        path, mime = ASSETS[self.path]
+        path, mime = assets[self.path]
         self.reply(200, (ROOT / path).read_bytes(), mime=mime)
 
     def do_POST(self):
         if not self.local() or self.headers.get_all("Origin") != ["https://" + self.server.host]:
             return self.reply(403, {})
-        if self.path not in ("/api/login", "/api/logout", "/api/customers", "/api/devices"):
+        routes = ("/api/setup",) if self.server.setup else (
+            "/api/login", "/api/logout", "/api/customers", "/api/devices")
+        if self.path not in routes:
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
         if (self.headers.get_all("Content-Type") != ["application/json"] or
@@ -86,6 +93,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.reply(*response)
 
     def dispatch(self, body):
+        if self.server.setup:
+            return self.server.setup.submit(body)
         sock = self.server.worker
         if self.path == "/api/login":
             password = body["password"]
@@ -117,6 +126,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = False
+
+    def server_bind(self):
+        self.socket.close()
+        self.socket = management.loopback(self.server_address[1])
+        self.server_address = self.socket.getsockname()
+        self.server_name, self.server_port = self.server_address
+
     def get_request(self):
         sock, addr = self.socket.accept()
         sock.settimeout(5)
@@ -126,14 +142,16 @@ class Server(http.server.ThreadingHTTPServer):
         pass  # never emit request bodies or secrets
 
 
-def serve(folder, port):
+def serve(folder, port, action):
     private(folder / "server.key")
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / "server.crt", folder / "server.key")
-    with worker.start(folder) as channel:
+    data = folder / "state" if action == "serve-state" else folder
+    with (FirstRun(folder) if action == "setup" else worker.start(data)) as channel:
         with Server(("127.0.0.1", port), Handler) as server:
-            server.worker = channel
+            server.setup = channel if action == "setup" else None
+            server.worker = None if server.setup else channel
             server.tls = tls
             server.host = "127.0.0.1:" + str(server.server_port)
             print("https://" + server.host, flush=True)
@@ -146,9 +164,9 @@ if __name__ == "__main__":
     info = root.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         sys.exit("Use an owner-only directory")
-    if action == "serve":
+    if action in ("serve", "setup", "serve-state"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-        serve(root, int(args[0]) if args else 8443)
+        serve(root, int(args[0]) if args else 8443, action)
     elif action in ("init", "rotate", "recover"):
         if not sys.stdin.isatty():
             sys.exit("Use a private terminal")
@@ -157,4 +175,4 @@ if __name__ == "__main__":
             sys.exit("Passwords differ")
         worker.credentials(root, first.encode(), action)
     else:
-        sys.exit("Expected init, rotate, recover or serve")
+        sys.exit("Expected init, rotate, recover, setup, serve-state or serve")

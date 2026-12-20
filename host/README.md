@@ -5,7 +5,10 @@ The Python standard library serves a small private read UI on IPv4 loopback only
 ## Reproduce with synthetic data
 On Linux use Python 3.12, zoneinfo data, GCC, libsqlite3-dev, libssl-dev, openssl, Chrome and the Python Playwright version in checks.yml. Run `bash tests/https.sh` from repo root. It builds the C worker and a synthetic fixture, generates a temporary TLS certificate and random credentials, launches on an ephemeral loopback port and removes the temporary directory. HTTP tests trust the generated certificate and validate the IP. Only the disposable browser context ignores self-signed certificate errors. Never disable validation for a deployed UI.
 
-## Private lab operation
+## Fresh host setup
+Use [the explicit first setup flow](../native/SETUP.md) for a new empty database. The normal administrative endpoints below remain separate from setup. The host accepts only 127.0.0.1 through a C socket bound to lo.
+
+## Private lab operation for existing databases
 Use `bash host/build.sh`. Keep a private 0700 directory outside the repository containing a synthetic v2 billing.db, a trusted certificate server.crt valid for 127.0.0.1 and owner-only server.key. Use `python3 host/server.py init DIRECTORY` to prompt twice and create a 0600 admin.verifier containing salt and digest. The worker and offline credential commands share an exclusive file lock. Use `python3 host/server.py serve DIRECTORY` and visit the printed URL in the same machine's browser. Stop the worker before `python3 host/server.py rotate DIRECTORY`. If the verifier is missing or damaged, the directory owner may run `python3 host/server.py recover DIRECTORY` while offline. This resets the admin password without touching the billing database. Rotation replaces the verifier atomically. Filesystem ownership authorizes this offline operation. Restart invalidates all sessions. Never reuse real credentials in this harness or forward the port.
 
 ## Protocol
