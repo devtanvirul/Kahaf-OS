@@ -53,10 +53,16 @@ def isolation():
     print("PASS customer ingress denied on both addresses with routed ICMP control")
 
 
-def request(raw, expected):
+def request(raw, expected, split=False):
     with socket.create_connection((ip, 8443), timeout=12) as conn:
         with ctx.wrap_socket(conn, server_hostname=ip) as client:
-            client.sendall(raw.encode())
+            if split:
+                headers, body = raw.split("\r\n\r\n", 1)
+                client.sendall((headers+"\r\n\r\n").encode())
+                time.sleep(.05)
+                client.sendall(body.encode())
+            else:
+                client.sendall(raw.encode())
             response = client.makefile("rb").read()
     assert response.startswith(f"HTTP/1.1 {expected} ".encode()), expected
     assert b"Cache-Control: no-store" in response
@@ -77,7 +83,7 @@ def protocol():
         post.replace("Length: 1", "Length: 257"), post+"Content-Length: 1\r\n",
         post+"Transfer-Encoding: chunked\r\n", post.replace("Origin:", " Origin:"),
     ):
-        request(malformed+"\r\n", 400)
+        request(malformed+"\r\n"+("0" if malformed.startswith("POST ") else ""), 400)
     print("PASS verified TLS, restricted routes, framing, authority, origin and session checks")
 
 
@@ -89,6 +95,12 @@ def enrollment_test(page):
     assert page.evaluate("""async () => (await fetch('/api/login', {
         method:'POST', body:'bad', headers:{'Content-Type':'application/octet-stream'}
     })).status""") == 400
+    # A cross-origin or wrong-mode submission must never reach a writer.
+    raw = (f"POST /api/{route} HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n"
+           "Content-Type: application/octet-stream\r\nContent-Length: 16\r\n"
+           "X-Kahaf-Code: " + "0"*32 + "\r\n\r\n" + "a"*16)
+    request(raw.replace(origin, "https://invalid.example"), 400, split=True)
+    request(raw.replace("/api/"+route, "/api/"+("setup" if route=="recover" else "recover")), 400)
     for attempt in range(2):
         page.locator("#code").fill("0"*32 if not attempt else code)
         page.locator("#next").click()

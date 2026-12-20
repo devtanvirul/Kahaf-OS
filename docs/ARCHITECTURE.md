@@ -1,4 +1,5 @@
 # Current native path
+The [one-use enrollment process](../openwrt/ENROLLMENT.md) temporarily replaces the normal listener on an isolated management IP. A local launcher selects the operation and provides a private grant. The browser cannot arm recovery.
 The [offline provisioner](../openwrt/INSTALL.md) prepares empty private state and an optional managed IP certificate. A separately signed temporary feed tests package selection inside a matching generic guest.
 Private browser → dedicated C HTTPS process → shared panel adapter → private Unix socket → C service → read-only SQLite v2. The two procd services are opt-in. ubus is used for supervision in the lab. See [HTTPS](../openwrt/HTTPS.md).
 

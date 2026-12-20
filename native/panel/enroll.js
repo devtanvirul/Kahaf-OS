@@ -32,7 +32,16 @@ function stop() {
 form.onsubmit = async event => {
   event.preventDefault();
   if (next.disabled) return;
-  if (!step || step === 3) return location.replace("/");
+  if (!step || step === 3) {
+    next.disabled = true;
+    try {
+      const res = await fetch("/", {cache:"no-store", credentials:"omit", redirect:"error"});
+      if (res.ok && (await res.text()).includes('id="login"')) return location.replace("/");
+    } catch { /* The private listener may still be handing off to the admin service. */ }
+    next.disabled = false;
+    el("error").textContent = "সাইন ইন পৃষ্ঠা এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করুন।";
+    return;
+  }
   if (step === 1) {
     if (!/^[a-f0-9]{32}$/.test(el("code").value)) {
       el("error").textContent = "৩২টি অক্ষর লিখুন। শুধু 0–9 এবং a–f ব্যবহার করুন।";
@@ -68,6 +77,8 @@ form.onsubmit = async event => {
       show(3, mode === "setup" ? "অ্যাকাউন্ট তৈরি হয়েছে" : "পাসওয়ার্ড বদলেছে",
         "অ্যাডমিন সার্ভিস চালু হলে পরের ধাপে নতুন পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
         "সাইন ইন পৃষ্ঠা খুলুন");
+    } else if (res.status === 410) {
+      show(0, "কোডটি আর কার্যকর নেই", "সময় বা চেষ্টার সীমা শেষ হয়েছে। নতুন কোড নিয়ে আবার শুরু করুন।", "সাইন ইন পৃষ্ঠা খুলুন");
     } else stop();
   } catch { stop(); }
   finally { body.fill(0); }

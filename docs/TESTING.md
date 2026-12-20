@@ -1,4 +1,5 @@
 # Evidence checklist
+For 08a.6 see [browser enrollment](../openwrt/ENROLLMENT.md). Verify trust after rotation, fresh browser setup and recovery after upgrading, expired and exhausted grants, one writer under contention and preserved state.
 For 08a.5 require the [clean-install job](../openwrt/INSTALL.md) with both fresh and upgrade guest boots. Retain the separate target SDK job, host Chrome and sanitizer coverage.
 For 08a.4 follow the [two-link guest procedure](../openwrt/HTTPS.md). Require verified TLS, customer ingress denial with a positive routing control, Chrome session recovery and unchanged database. Keep the separate host CGI checks.
 Run bash tests/check.sh in CI. The Node suite covers 1,608 traffic comparisons, 12 access cases, presence, cards, selection, payment changes and simulated load. The generated browser-tests.html runs separately with temporary storage. Open it in a browser and record PASS/FAIL at 320, 375, 414, 768 and desktop widths. Check Bengali labels, long names, dark mode, keyboard and touch.

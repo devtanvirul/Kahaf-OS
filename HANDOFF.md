@@ -1,7 +1,14 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · PR #14
+## Current checkpoint · PR #15
+PR #14 merged at d54f119368755e41c16179536a7ecc4bbd2691b5. Continue phase-5/browser-enrollment until merged. Check PR #15 HEAD, diff and exact run logs on GitHub. Do not merge without owner approval. Read openwrt/ENROLLMENT.md, STATUS.md, TASKS.md and BUGS.md.
+
+This branch changes native/panel, the guarded worker command, package assets and version, the upgrade source, browser and guest tests, regression tests and docs. Follow the reproduction steps below with the previous checkout from PR #14. Require all eight PR jobs. Check both KAHAF_ENROLLMENT_PASS markers and the old-password and rotated-certificate tests. Keep the code and certificate delivery channel outside the public UI.
+
+Next proposed checkpoint is a disposable customer forwarding lab for task 09. Keep task 04 and 08b blocked pending independent recovery and hardware approval. No real interfaces, LAN4, AX12, firmware or owner computer access.
+
+## PR #14 history
 PR #13 merged into main at dd70ee855da325a8d6bd115fd8f4336ac19130f8. Use phase-5/clean-install until merged. Review [PR #14](https://github.com/devtanvirul/Kahaf-OS/pull/14), HEAD and latest job logs. Owner approval is required before merge.
 
 Read openwrt/INSTALL.md, STATUS.md, TASKS.md and BUGS.md. Changes span the native TLS identity helper, worker CLI, host build, package staging, SDK workflow, guest installers and tests. Reproduce the existing regression commands below and run bash openwrt/sdk.sh install on a disposable runner with the previous checkout pinned by the workflow. Require both guest modes, browser checks, default-off checks, trust rejection and removal with data retention. Keep test credentials out of logs, commits and artifacts.
@@ -25,7 +32,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If PR #14 is open, use phase-5/clean-install as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If PR #15 is open, use phase-5/browser-enrollment as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 
