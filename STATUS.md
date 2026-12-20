@@ -1,4 +1,7 @@
-# Phase 5B — read-only host HTTPS
+# Phase 5C — first native read worker
+PR #6 merged at d064d3c. Branch phase-5/native-admin. Local Node, GCC, native IPC, recovery and HTTPS API tests passed. Local release and sanitizer tests used the same SQLite header workaround and ptrace limits as Phase 4. Local Chromium binary is absent. Verify Chrome, Clang, leak detection and ARM64 Linux jobs on the latest hosted SHA. No SDK, hardware, actual AP, LAN or portal isolation evidence. The Python HTTPS supervisor remains a host reference.
+
+## Phase 5B — read-only host HTTPS
 PR #4 merged at e4bbae1 and PR #5 at db604af. Phase 5B branch phase-5/https-reads. Local Node, GCC and HTTPS API checks passed including rotation and unchanged database. The local Chromium wrapper lacks its browser binary. Check the separate GitHub Chrome jobs on the latest commit for actual browser evidence. No live router, LAN or portal testing. Python is host-only.
 
 ## Phase 5A — authenticated reads

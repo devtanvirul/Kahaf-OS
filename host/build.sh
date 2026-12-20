@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-"${CC:-cc}" -std=c11 -O2 -fPIC -shared -Wall -Wextra -Werror -pedantic \
-  backend/{billing,storage,registry,admin}.c host/bridge.c \
-  "${SQLITE_LIB:--lsqlite3}" -lcrypto -o host/kahaf.so
+flags=(-O2)
+if [[ ${SANITIZE:-0} == 1 ]]; then
+  flags=(-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
+fi
+"${CC:-cc}" -std=c11 "${flags[@]}" -Wall -Wextra -Werror -pedantic \
+  backend/{billing,storage,registry,admin}.c native/{credentials,worker}.c \
+  "${SQLITE_LIB:--lsqlite3}" -lcrypto -o native/kahaf-admin
