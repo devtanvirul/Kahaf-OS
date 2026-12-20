@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · PR #15
+## Current checkpoint · Phase 09a
+PR #15 is merged at f19edabcc01ac9d71f84c54fadc0aa3609e67e11. Continue phase-9/customer-policy until merged. Read docs/TESTING.md, TASKS.md and BUGS.md. Run bash tests/check.sh and bash tests/policy.sh on a disposable Linux runner. Check the exact PR head for all seven jobs, including initial, cutoff and renewed packets in customer-policy. Changes are limited to tests, checks workflow and documentation. No SDK changes.
+Next extend testing to an isolated OpenWrt guest and verify firewall reload and stale flow handling. Keep physical gates 04 and 08b. Do not merge a new PR without separate approval.
+
+## PR #15 history
 PR #14 merged at d54f119368755e41c16179536a7ecc4bbd2691b5. Continue phase-5/browser-enrollment until merged. Check PR #15 HEAD, diff and exact run logs on GitHub. Do not merge without owner approval. Read openwrt/ENROLLMENT.md, STATUS.md, TASKS.md and BUGS.md.
 
 This branch changes native/panel, the guarded worker command, package assets and version, the upgrade source, browser and guest tests, regression tests and docs. Follow the reproduction steps below with the previous checkout from PR #14. Require all eight PR jobs. Check both KAHAF_ENROLLMENT_PASS markers and the old-password and rotated-certificate tests. Keep the code and certificate delivery channel outside the public UI.
@@ -32,7 +36,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If PR #15 is open, use phase-5/browser-enrollment as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the policy lab PR is open, use phase-9/customer-policy as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 
