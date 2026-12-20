@@ -49,3 +49,6 @@ Added a dual-stack forwarding lab with C registry snapshots, expiry, payment rec
 
 ## Phase 09b
 Added a disposable OpenWrt TCP forwarding and firewall reload test. No production payload changes.
+
+## Phase 09c
+Added a second OpenWrt guest with three stations sharing one interface, IPv4 and IPv6 reassignment and independent active sessions. No production changes.

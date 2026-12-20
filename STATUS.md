@@ -1,3 +1,6 @@
+# Phase 09c · shared bridge lab
+PR #17 merged at 7c1c2161380708f2454c407eae597d6ac148cd03. PR #18 on phase-9/shared-bridge exercises three customers over one virtual OpenWrt interface. The guest uses synthetic assignments and billing decisions. The [initial TCP run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50670704505) passed. Check hosted openwrt-policy at HEAD for both boots and the added UDP reuse assertion. No APK, real DHCP, radio, AP or live network changes.
+
 # Phase 09b · OpenWrt forwarding lab
 PR #16 merged at d110364a177571fa40a2ff41cca01f5dd0152c68. PR #17 on phase-9/openwrt-forwarding uses a disposable OpenWrt ramdisk and synthetic database decisions. The [first run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50670004300/job/156351664760) passed both reloads and TCP revocation. Require openwrt-policy at HEAD for the additional restart and drop counter assertions. No device, firmware or APK changes.
 
