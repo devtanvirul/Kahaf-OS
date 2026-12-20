@@ -51,10 +51,21 @@ peer 9 ip -6 addr add fd09:9::3/64 dev endpoint nodad
 probe() {
     local src=$1 subnet=$2 end=$3 expected=$4 target rc
     for target in "192.0.$subnet.$end" "fd09:$subnet::$end"; do
-        rc=0
-        peer "$src" ping -n -c 1 -W 0.5 "$target" >/dev/null || rc=$?
+        # Cold IPv6 neighbor discovery can exceed the short denial timeout.
+        # Retry only a positive baseline, never a denial or a local error.
+        for attempt in 1 2 3; do
+            rc=0
+            peer "$src" ping -n -c 1 -W 0.5 "$target" >/dev/null || rc=$?
+            [[ $stage == baseline && $expected == 0 && $rc == 1 ]] || break
+            sleep 1
+        done
         if [[ $rc != "$expected" ]]; then
             echo "FAIL $stage client $src to $target got $rc expected $expected" >&2
+            ip -br addr >&2
+            ip -6 route >&2
+            ip -6 neigh >&2
+            peer "$src" ip -6 route >&2
+            peer "$subnet" ip -6 route >&2
             nft list ruleset >&2
             exit 1
         fi
@@ -64,7 +75,9 @@ independent() {
     probe 7 9 2 0
     probe 8 9 2 0
 }
+# Allow link-local DAD to settle before testing routed IPv6.
 stage=baseline
+sleep 3
 for n in {1..6}; do
     probe "$n" 9 2 0
     probe "$n" 9 3 0
