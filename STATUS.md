@@ -1,3 +1,6 @@
+# OpenWrt procd service lab
+PR #9 merged at ce697e8. Branch phase-5/procd-service adds a disabled-by-default UCI gate, foreground service, Unix socket and lifecycle tests. Local init contract passed. This sandbox restricts creation of named Unix sockets, so verify service execution, extracted APK and QEMU results on the latest hosted SHA. No real procd, router, network or physical reboot test. See openwrt/SERVICE.md.
+
 # Phase 5C.2 — host setup and interface binding
 PR #7 merged at 387d1fd. Branch phase-5/private-setup. Local GCC release and ASan/UBSan, Node, native and HTTPS API tests passed with the earlier host SQLite and ptrace limitations. This environment lacks Chromium and denies netlink creation. Verify hosted Chrome, virtual network, ARM64 Linux and GCC/Clang checks on the exact SHA. No board, firmware or OpenWrt package test. See native/SETUP.md.
 

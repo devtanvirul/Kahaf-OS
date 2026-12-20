@@ -74,8 +74,17 @@ mapfile -t output < <(find bin -name 'kahaf-admin-*.apk')
 apk=${output[0]}
 sha256sum "$apk"
 stat -c '%n %s bytes' "$apk"
-binary=$(find build_dir -type f -path '*/usr/libexec/kahaf/admin' -print -quit)
-test -n "$binary"
+payload="$work/payload"
+mkdir "$payload"
+# Only for the package created in this job. No target install or keyring change.
+staging_dir/host/bin/apk extract --allow-untrusted --destination "$payload" "$apk"
+binary="$payload/usr/libexec/kahaf/admin"
+test -x "$binary"
+test -x "$payload/etc/init.d/kahaf"
+cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
+cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
+sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
+find "$payload" -type f -printf '%P %s bytes\n' | sort
 file "$binary"
 readelf -h "$binary" | grep -E 'Machine:.*AArch64'
 readelf -l "$binary" | grep 'ld-musl-aarch64.so.1'
@@ -92,3 +101,5 @@ for lib in libcrypto.so.3 libsqlite3.so.0 libz.so.1 libgcc_s.so.1; do
   if [[ -n "$path" ]]; then cp -L "$path" "$root/lib/"; fi
 done
 python3 "$repo/openwrt/smoke.py" "$binary" "$root" "$work/lab"
+mkdir -m 700 "$work/service"
+python3 "$repo/tests/service.py" "$work/service" qemu-aarch64 -L "$root" "$binary"

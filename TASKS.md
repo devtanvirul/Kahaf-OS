@@ -10,7 +10,9 @@
 - [x] 07c.1 Native Linux read worker, supervisor credentials, host offline verification and recovery, HTTPS integration.
 - [x] 07c.2a Host first setup, atomic state creation, management socket and synthetic Linux network tests.
 - [ ] 07c.2b Verify SDK/ABI, production supervisor, persistent overlay and real management/portal isolation. Test device recovery and power loss. Keep hardware gates in 04 and mutations disabled.
-- [ ] 08a Validate pinned SDK package and emulated bootstrap. See openwrt/README.md.
+- [x] 08a Pinned SDK package and emulated staged worker bootstrap in PR #9.
+- [x] 08a.1 Add opt-in procd configuration, Unix socket service and lifecycle tests. Verify hosted results at HEAD.
+- [ ] 08a.2 Verify actual procd supervision, service UID, trusted frontend and state ownership in an isolated OpenWrt environment.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
