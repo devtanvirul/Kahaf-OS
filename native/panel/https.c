@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -32,7 +33,7 @@ static void reject(SSL *tls)
 static void asset(SSL *tls,const char *path,const char *type)
 {
     FILE *file=fopen(path,"rb");
-    if (!file) return reject(tls);
+    if (!file) { reject(tls); return; }
     char buf[4096];
     int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
                    "Content-Type: %s; charset=utf-8\r\n\r\n",type);
@@ -96,27 +97,28 @@ static void serve(SSL *tls,const char *origin)
         char *split=strstr(buf,"\r\n\r\n");
         if (split) head=(size_t)(split-buf)+4;
     }
-    if (!head) return reject(tls);
+    if (!head) { reject(tls); return; }
     for (size_t i=0;i<head;i++) {
         if (buf[i]=='\r' && i+1<head && buf[i+1]=='\n') { i++; continue; }
-        if (buf[i]<' ' || (unsigned char)buf[i]>126) return reject(tls);
+        if (buf[i]<' ' || (unsigned char)buf[i]>126) { reject(tls); return; }
     }
     buf[head-2]=0;
     struct request r={.cookie="",.csrf=""};
     if (!parse(buf,&r) || !r.host || strcmp(r.host,origin+8) ||
-        (r.origin && strcmp(r.origin,origin))) return reject(tls);
+        (r.origin && strcmp(r.origin,origin))) { reject(tls); return; }
     if (!strncmp(r.line,"GET ",4)) {
-        if (r.length || head!=n) return reject(tls);
-        if (!strcmp(r.line,"GET / HTTP/1.1")) return asset(tls,ASSETS "index.html","text/html");
-        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) return asset(tls,ASSETS "app.js","text/javascript");
-        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) return asset(tls,ASSETS "style.css","text/css");
-        return reject(tls);
+        if (r.length || head!=n) { reject(tls); return; }
+        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,ASSETS "index.html","text/html"); return; }
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,ASSETS "app.js","text/javascript"); return; }
+        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css"); return; }
+        reject(tls);
+        return;
     }
     if (!r.origin || !r.type || strcmp(r.type,"application/octet-stream") ||
         !r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
-        strspn(r.length,"0123456789")!=strlen(r.length)) return reject(tls);
+        strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
     size_t len=atoi(r.length);
-    if (len>256 || n>head+len) return reject(tls);
+    if (len>256 || n>head+len) { reject(tls); return; }
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
     for (size_t i=0;i<4;i++) {
@@ -124,7 +126,7 @@ static void serve(SSL *tls,const char *origin)
         snprintf(line,sizeof line,"POST %s HTTP/1.1",routes[i]);
         if (!strcmp(line,r.line)) route=routes[i];
     }
-    if (!route) return reject(tls);
+    if (!route) { reject(tls); return; }
     while (n<head+len) {
         int got=SSL_read(tls,buf+n,head+len-n);
         if (got<=0) return;
@@ -161,6 +163,7 @@ int main(int argc,char **argv)
     int listener=management_socket(argv[1],argv[2],ip,PORT);
     if (listener<0 || listen(listener,8)) return 1;
     signal(SIGPIPE,SIG_IGN);
+    pid_t parent=getpid();
     unsigned active=0;
     for (;;) {
         while (active) {
@@ -174,10 +177,14 @@ int main(int argc,char **argv)
         if (!ready || (ready<0 && errno==EINTR)) continue;
         if (ready<0) return 1;
         int fd=accept4(listener,NULL,NULL,SOCK_CLOEXEC);
-        if (fd<0) { if (errno==EINTR) continue; return 1; }
+        if (fd<0) {
+            if (errno==EINTR || errno==ECONNABORTED || errno==EPROTO) continue;
+            return 1;
+        }
         pid_t pid=fork();
         if (!pid) {
             close(listener);
+            if (prctl(PR_SET_PDEATHSIG,SIGTERM,0,0,0) || getppid()!=parent) _exit(1);
             alarm(12);
             SSL *tls=SSL_new(ctx);
             if (tls && SSL_set_fd(tls,fd) && SSL_accept(tls)==1) {
