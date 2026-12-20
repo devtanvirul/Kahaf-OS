@@ -9,3 +9,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - REG-01 Retirement retains audit MACs and billing history. Define purge, attribution and retention before exposing deletion. No forwarding or hardware claims.
 - AUTH-01 Host cooldown is worker-wide and volatile. Confirm lockout behavior, credential rotation and transport isolation before enabling a listener.
 - HTTP-01 Host-only transport. Verify actual management interface, denied customer paths, recovery and certificate trust on isolated hardware before release.
+- IPC-01 Supervisor PID checks guard only the local socket. Verify dedicated users, no portal access to state, trusted time and management interface boundaries on an isolated target.

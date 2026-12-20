@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
+  backend/{billing,storage,registry}.c tests/host_fixture.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/create"
+for mode in 0 1; do
+  mkdir -m 700 "$tmp/$mode"
+  "$tmp/create" "$tmp/$mode/billing.db"
+  SANITIZE=$mode bash host/build.sh
+  PYTHONPATH=host python3 tests/native.py "$tmp/$mode"
+done

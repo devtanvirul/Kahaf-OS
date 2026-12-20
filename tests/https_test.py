@@ -30,7 +30,7 @@ def running():
         yield url
     finally:
         proc.terminate()
-        proc.wait(timeout=10)
+        assert proc.wait(timeout=10) == 0
 
 
 def request(route, data, status, headers=None, method="POST"):
@@ -77,6 +77,9 @@ with running() as url:
     request("customers", {"after": "9223372036854775808"}, 400, h)
     request("customers", {"after": 1}, 400, h)
     request("pay", {}, 404, h)
+    request("recover", {}, 404, h)
+    request("customers", start, 403, dict(h, Origin="https://127.0.0.1:1"))
+    request("customers", start, 403, dict(h, Origin="null"))
     assert request("customers", {"after":"1"}, 200, h)[0]["id"] == "9007199254740993"
     assert request("devices", dict(start, owner="9007199254740993"), 200, h)[0] is None
     request("logout", {}, 200, h)
