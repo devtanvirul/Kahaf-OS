@@ -11,6 +11,7 @@ cd "$tmp"
 mkdir extra
 ./snapshot fixture.db >extra/decisions
 install -m 755 "$lab/guest-init" extra/policy-init
+install -m 644 "$lab/shared.sh" extra/shared.sh
 url=https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8
 for f in generic-kernel.bin rootfs.cpio.gz; do
     curl -fsSL --retry 3 --max-time 120 "$url-$f" -o "$f"
@@ -20,3 +21,4 @@ echo '2b9ce48df5536e993ee691339057828488e4a31be9c2bb5d3f6120f1135fcbb0  generic-
 gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"
+sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py" shared

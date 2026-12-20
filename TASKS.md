@@ -19,7 +19,8 @@
 - [x] 08a.6 Private one-use browser enrollment, pinned guest certificate, recovery and Bengali step controls. See openwrt/ENROLLMENT.md and require PR #15 checks at HEAD.
 - [x] 09a Build an isolated customer policy lab for IPv4/IPv6. Cover unknown, blocked, expired, grace, free and paid records, and keep management and personal test paths independent. No live connectivity changes.
 - [x] 09b Exercise TCP revocation across fw4 reload with offload disabled and a lab configuration guard. Require the OpenWrt guest job.
-- [ ] 09c Test multiple customers on one interface, address turnover and bidirectional isolation. Hardware offload needs separate lab verification.
+- [x] 09c Test multiple customers on one virtual interface, address turnover and bidirectional forwarding isolation. Hardware offload needs separate lab verification.
+- [ ] 09d Validate trusted binding updates, duplicates, delayed events and conflict handling in an isolated lab.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
