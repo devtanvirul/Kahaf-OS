@@ -1,0 +1,22 @@
+name: Emulator checks
+on:
+  push:
+    branches: [main, "phase-1/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: bash tests/check.sh
+      - name: Browser regression checks
+        run: bash tests/browser.sh

@@ -1,0 +1,313 @@
+@supports not (inset:0) {
+  .brand svg,.metric svg,.nav svg,button>svg { margin-right:7px }
+  .legend span,.row>button,.top small { margin-right:8px }
+  .chip:before { margin-right:5px }
+  .row .avatar { margin-right:8px }
+  .row>button { margin-bottom:4px }
+  .count i,.pickrow>.check,.batchActions button,.bulk label .check { margin-right:8px }
+  .openUsage svg,.clientActions button svg { margin-right:4px }
+  .heroTags>*+*,.heroActions>*+*,.fwSamples button+button,.welcomeInfo>div,.speedPair>div+div { margin-left:10px }
+  .fileSlot div { margin-left:12px }
+  .fwSamples button { margin-bottom:6px }
+}
+@media(prefers-reduced-motion:reduce) {
+  * { transition:none!important }
+}
+@media(max-width:1160px) {
+  .count { padding:12px 10px; gap:8px }
+  .meter { padding:0 12px }
+  .meter .chip { padding:2px 4px }
+  .tiles { gap:9px }
+  .count i { width:30px; height:30px }
+  .monitor { padding:16px }
+  .banner { padding:22px }
+  .banner .hardwareArt { width:49% }
+  .heroInfo h2 { font-size:24px }
+  .modelLine { display:block }
+  .modelLine small { margin-top:5px }
+}
+@media(max-width:1060px) {
+  .pair { grid-template-columns:1fr }
+  .stats,.ports { grid-template-columns:1fr 1fr; row-gap:20px }
+  .stats>div:nth-child(even) { border:0 }
+}
+@media(max-width:1010px) {
+  .meters { grid-template-columns:1fr 1fr; gap:20px 0 }
+  .meter:nth-child(odd) { border:0; padding-left:0 }
+  .meter:nth-child(even) { padding-right:0 }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:12px }
+  .count { padding:11px 14px }
+  .count b { font-size:20px }
+}
+@media(max-width:950px) {
+  .launch { padding:18px }
+  .studio { padding:32px 22px }
+  .firstForm { padding:30px 20px }
+  .entryActions button { font-size:13px; padding:10px 7px }
+  .heroActions { gap:5px }
+  .glass { padding:7px 9px }
+  .banner { padding:19px }
+  .heroInfo h2 { font-size:21px }
+  .banner .hardwareArt { width:46% }
+  .heroTags { letter-spacing:0 }
+  .firstForm p { margin-bottom:18px }
+}
+@media(max-width:800px) {
+  aside { display:none; width:min(282px,85vw) }
+  .opened aside { display:flex }
+  .opened #shade { display:block; position:fixed; top:0; left:0; bottom:0; right:0; background:var(--shade); z-index:4 }
+  .frame { margin:0 }
+  .mobile { display:inline-flex; flex-shrink:0 }
+  .desktop { display:none }
+  .top { padding:8px 14px; gap:8px; min-height:57px }
+  .content { padding:18px 14px 102px }
+  .card { padding:15px; margin-bottom:12px }
+  .top .row { gap:5px }
+  .grid { display:block }
+  h1 { font-size:24px }
+  .stats strong { font-size:21px }
+  .stats>div { padding:0 12px }
+  .stats { margin-bottom:12px }
+  .heading { margin-bottom:14px }
+  .row,.between,.fields,.ports { gap:8px }
+  .fields { row-gap:13px }
+  .ports label { padding:9px }
+  .ports select { font-size:12px; padding:9px 4px }
+  .metric { font-size:12px }
+  .tabs button { padding:7px 10px }
+  .top input { max-width:139px }
+  .setup { padding:14px 10px }
+  .steps span { font-size:11px }
+  dialog { padding:16px }
+  .stack table,.stack tbody,.stack tr { display:block }
+  .stack thead { display:none }
+  .stack tr { border:1px solid var(--line); border-radius:13px; padding:10px 12px; margin-bottom:10px }
+  .stack td { border:none; display:flex; align-items:center; justify-content:space-between; gap:9px; padding:4px 0; white-space:normal; text-align:right; overflow-wrap:anywhere }
+  .stack td:before { content:attr(data-h); font-size:12px; color:var(--gray); text-align:left }
+  .stack td:first-child,.stack td:last-child[data-h=""] { justify-content:flex-start; text-align:left }
+  .stack td:first-child:before,.stack td[data-h=""]:before { display:none }
+  .stack td:first-child { font-size:15px }
+  .stack td:last-child { flex-wrap:wrap }
+  .phone { margin:20px auto }
+  .heading .primary { padding:8px 10px; min-height:39px }
+  .chart { height:145px }
+  .fields input,.fields select { padding:10px 7px }
+  .pair { gap:0 }
+  .portalLayout .card { padding:13px }
+  .portalLayout .phone .screen { padding:16px 13px }
+  .portalLayout .phone { border-width:5px; padding:6px }
+  .phone .tile { margin-top:25px }
+  .phone .note { padding:12px }
+  .portalLayout .card>.between:first-child { display:none }
+  .portalLayout .tabs { width:100% }
+  .portalLayout .tabs button { flex:1 }
+  .phone .brand { font-size:14px }
+  .phone .note .between { font-size:13px }
+  .phone h2 { font-size:19px }
+  .phone .screen .note b { font-size:13px }
+  .clientGrid { gap:12px }
+  .clientTools { grid-template-columns:minmax(0,1fr) 115px; gap:8px }
+  .clientTools select,.findClient input { font-size:13px; padding-right:6px }
+  .client { padding:15px }
+  .listSummary { margin:8px 1px }
+  .clientHead { margin-bottom:12px }
+  .clientActions { gap:6px }
+  .clientActions button { padding:6px; margin:0 }
+  .planLine { padding:11px 0 }
+  .clientActions button.remove { width:36px }
+  .clientTools select { padding-left:8px }
+  .quickRanges button { padding:9px }
+  .quickRanges b { font-size:16px }
+  .customerPlot .chart { height:119px }
+  .heading>div { margin-bottom:0 }
+  .card,.client { padding:16px; border-radius:16px }
+  .card,.stats { margin-bottom:14px }
+  .tiles { gap:9px; margin-bottom:14px }
+  .count { min-height:64px; padding:10px 13px }
+  .count b { font-size:20px }
+  .count>svg { width:14px }
+  .dock { display:flex; position:fixed; bottom:0; left:0; right:0; background:var(--surface); backdrop-filter:blur(15px); border-top:1px solid var(--line); box-shadow:0 -7px 20px #14263606; z-index:3; padding:5px 6px calc(5px + env(safe-area-inset-bottom)) }
+  .dock button { flex:1; min-width:0; display:flex; flex-direction:column; border:none; background:transparent; font-size:10px; font-weight:550; gap:4px; padding:7px 0; color:var(--gray) }
+  .dock svg { height:20px; width:20px; margin:0 0 3px }
+  .dock .here { color:var(--deep); background:var(--rose); border-radius:11px }
+  .dock .here svg { stroke-width:2 }
+  #toast { bottom:87px }
+  .owHome .grid { display:block }
+  .monitor .metric { font-size:12px }
+  .card>h2,.card>.between:first-child { margin-bottom:12px }
+  .nav { min-height:42px }
+  .cap { margin-top:13px }
+  .labLayout>div { width:100% }
+  .fwHero { padding:21px }
+  .heroInfo small { font-size:11px }
+}
+@media(max-width:720px) {
+  .launch { max-width:520px; padding:18px 12px 28px; justify-content:flex-start }
+  .launchTop { padding:0 5px 16px }
+  .entry { display:block; border-radius:23px; padding:6px }
+  .studio { min-height:178px; border-radius:18px; padding:19px 17px 14px; background:radial-gradient(ellipse 60% 65% at 80% 70%,#883217,#41241d 50%,transparent 88%),linear-gradient(135deg,#1b1d24,#232730) }
+  .studio .hardwareArt { position:absolute; width:64%; right:-6%; top:6%; height:89%; margin:0; z-index:-1 }
+  .studio h1 { font-size:clamp(22px,6.4vw,33px); letter-spacing:-1.15px; line-height:1.08; margin:15px 0 22px }
+  .studio .eyebrow { font-size:9px; letter-spacing:1.2px }
+  .modelLine { padding-top:10px; display:flex }
+  .modelLine b,.modelLine small { font-size:11px; margin:0 }
+  .firstForm { padding:21px 13px 18px }
+  .firstForm h1 { font-size:26px; margin:9px 0 6px }
+  .firstForm .eyebrow { font-size:10px }
+  .firstForm p { font-size:13px }
+  .firstForm .fields { grid-template-columns:1fr 1fr; gap:9px; margin-bottom:12px }
+  .firstForm input,.firstForm select { min-height:43px }
+  .entryActions { margin:18px 0; gap:9px }
+  .entryActions button { min-height:44px }
+  .welcomeInfo { padding-top:14px; margin-bottom:10px }
+  .firstForm>small { font-size:11px }
+  .banner { min-height:180px; padding:17px 16px; border-radius:18px; margin-bottom:13px }
+  .banner .hardwareArt { width:52%; height:85%; right:-3%; top:1% }
+  .heroTags>span:nth-child(2) { display:none }
+  .heroInfo h2 { font-size:19px; letter-spacing:-.7px; margin:12px 0 5px }
+  .heroInfo small { font-size:10px }
+  .heroActions { margin-top:19px }
+  .heroActions button { padding:7px 12px; font-size:12px; min-height:34px }
+  .heroActions button svg { width:15px; height:15px }
+  .count { padding:10px }
+  .heroTags .chip { font-size:10px }
+  .studio h1,.heroInfo { text-shadow:0 1px 4px #161921 }
+  .heroInfo button { text-shadow:none }
+  .fwSamples button { padding:8px; font-size:11px }
+  .probe { padding:18px }
+  .fwHero h2 { font-size:21px }
+  .fwHero .eyebrow { font-size:9px }
+  .owHeader { padding:14px }
+  .owHeader b { font-size:18px }
+}
+@media(max-width:600px) {
+  .meter .chip { font-size:10px }
+  .meter strong { font-size:19px }
+  .meter .metric { font-size:12px }
+  .count { font-size:12px; padding:10px; gap:9px }
+  .count>svg { width:13px }
+  .count i svg { width:17px; height:17px }
+  .count b { font-size:19px }
+  .spark { height:36px }
+  .watch .row { gap:8px }
+  .meter small { font-size:11px }
+  .monitor { padding:14px }
+  .monitor .tabs { width:100% }
+  .monitor .tabs button { flex:1 }
+  .bulk { padding:10px }
+  .bulk button { font-size:11px }
+  .pickrow { gap:12px }
+  .stack td:last-child { padding-top:8px }
+  .stack .batchActions button { margin:0 }
+  .phone .tile { margin-top:18px }
+  .cleanGrid .line small { max-width:190px }
+  .stack .row>button { margin:0 }
+  .heading h1 { font-size:22px }
+  .ledger { max-height:480px }
+  .meter .metric svg { display:none }
+  .watch small { font-size:11px }
+  .wifiProfiles { gap:8px }
+  .wifiProfile { padding:11px 9px }
+  .wifiProfile input,.wifiProfile select { font-size:13px; padding:11px 6px }
+  .wifiProfile select { padding-right:2px }
+  .wifiProfile .passWrap input { padding-right:30px }
+  .passWrap button.eyeBtn { width:30px }
+  .passWrap button.eyeBtn svg { width:16px }
+  .wifiProfile label { font-size:11.5px }
+  .pwHint { font-size:10.5px }
+  .wifiProfile .bandCaption { font-size:14px }
+  .wifiIntro { font-size:12px }
+  .wifiChoice span { font-size:12px }
+}
+@media(max-width:550px) {
+  .wifiZone .fields { gap:9px }
+  .wifiZone input,.wifiZone select { padding:11px 8px }
+  .wifiChoice span { font-size:12px }
+}
+@media(max-width:540px) {
+  .money { display:block; width:100%; margin-bottom:8px }
+  .legend { justify-content:space-between }
+  .card .tabs { margin-top:5px }
+  .top button.text { padding:3px }
+  .heading>div { margin-bottom:6px }
+  .row>button { margin:2px }
+  .brand svg,.metric svg,.nav svg,button>svg { margin-right:4px }
+  .row:has(.avatar) { flex-wrap:nowrap }
+}
+@media (max-width:530px) {
+  .labIntro { padding:13px 14px }
+  .labIntro small { font-size:11px }
+  .labIntro button { font-size:12px; padding:8px }
+  .labIntro .between>div { max-width:55% }
+  .fwHero .eyebrow { font-size:9px }
+  .probe h2 { font-size:22px }
+  .probe .row { gap:8px }
+  .heading .primary { font-size:12px }
+  .heroInfo h2 { font-size:clamp(16px,4.7vw,21px) }
+}
+@media(max-width:450px) {
+  #swapBox { padding:16px }
+  .macShortcut span { font-size:11px }
+  .macShortcut button { padding:6px 8px }
+  #swapBox .primary { font-size:12px }
+  .changeLog code { font-size:11px }
+  #swapBox .between { gap:5px }
+}
+@media(max-width:380px) {
+  .fields { grid-template-columns:1fr }
+  .stats strong { font-size:18px }
+  .metric svg { display:none }
+}
+@media(max-width:375px) {
+  .phone .note .between { font-size:12px }
+  .tabs button { padding:7px }
+  .phone .screen { min-height:0 }
+  .stats>div { padding:0 8px }
+  .legend { gap:6px }
+  .legend b { font-size:13px }
+  .chip { padding:4px 6px }
+}
+@media(max-width:365px) {
+  .count>svg,.count i { display:none }
+  .count { padding:9px 12px; min-height:54px }
+  .meter { padding:0 9px }
+  .meter .chip { display:none }
+  .meter strong { font-size:18px }
+  .monitor .tabs button { padding:6px }
+  .meter small { font-size:10px }
+  .metric { font-size:11px }
+  .count b { display:inline-block; margin-right:8px }
+  .heading .primary { font-size:12px }
+  .client { padding:12px }
+  .clientTools { grid-template-columns:minmax(0,1fr) 102px }
+  .clientHead { gap:7px }
+  .clientHead .chip { font-size:11px; padding:4px 7px }
+  .initial { height:34px; width:34px; font-size:15px }
+  .clientName b { font-size:15px }
+  .listSummary { font-size:12px }
+  .clientName small { font-size:11px }
+  .clientActions button:not(.remove) svg { display:none }
+  .openUsage svg:first-child { display:none }
+  .readout strong { font-size:21px }
+  .planLine { font-size:12px }
+  .quickRanges b { font-size:14px }
+  .wifiProfiles.separate { grid-template-columns:1fr }
+  .wifiProfile { padding:14px }
+  .wifiProfile label,.wifiProfile input,.wifiProfile select { font-size:13px }
+  .content { padding-left:10px; padding-right:10px }
+  .heroInfo h2 { font-size:17px }
+  .heroActions button { padding:7px 9px }
+  .banner { padding:14px }
+  .studio .hardwareArt { width:61% }
+  .modelLine b,.modelLine small { font-size:10px }
+  .firstForm { padding:19px 10px }
+  .launch { padding:15px 8px }
+  .card { padding:13px }
+  .tabs button { padding:6px 8px }
+  .dock button { font-size:9px }
+  .fwSamples { gap:3px }
+}
+@media(max-width:360px) {
+  .macShortcut svg { display:none }
+  .macShortcut button { font-size:11px }
+}

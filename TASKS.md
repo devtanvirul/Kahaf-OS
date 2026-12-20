@@ -1,0 +1,13 @@
+# Roadmap and acceptance gates
+- [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.
+- [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.
+- [ ] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.
+- [ ] 04 Verify target and recovery independently. No flash needed for 02–03.
+- [ ] 05 Add transactional storage, migrations and interruption tests.
+- [ ] 06 Add accounts, devices, MAC replacement, access decisions and audit records.
+- [ ] 07 Add authenticated local administration, read-only status first. Verify isolation.
+- [ ] 08 Integrate OpenWrt package on isolated hardware. Test uninstall and recovery.
+- [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
+- [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
+- [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
+- [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
