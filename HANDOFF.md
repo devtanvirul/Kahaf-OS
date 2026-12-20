@@ -2,13 +2,13 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint
-PR #9 merged at ce697e8d969b84be97373f49ec80f489faa4e60a. Branch phase-5/procd-service adds native/service.c, service lifecycle tests, APK init and UCI files and SDK payload checks. See openwrt/SERVICE.md, openwrt/README.md, native/README.md and firmware/README.md. Run bash tests/check.sh, tests/browser.sh, tests/billing.sh, tests/storage.sh, tests/admin.sh, tests/native.sh and tests/https.sh individually with bash. Use bash openwrt/sdk.sh on a disposable Linux build host only. Verify latest hosted job logs and PR discussion.
-Next task 08a.2: prove real procd supervision and user provisioning in an isolated OpenWrt environment. Integrate a trusted management-only frontend with the local service. Keep physical testing gated by task 04. Preserve LAN4 and personal internet. Never publish real state or credentials.
+PR #10 merged at f26a05fcc066db8712c81fa116719b679eacac75. PR #11 on phase-5/procd-panel adds openwrt/lab and the host panel transport. Check for KAHAF_AUTO_RESPAWN and KAHAF_LAB_PASS in filogic and PASS Chrome panel in https. See openwrt/SERVICE.md, openwrt/README.md, native/README.md and firmware/README.md. Run bash tests/check.sh, tests/browser.sh, tests/billing.sh, tests/storage.sh, tests/admin.sh, tests/native.sh and tests/https.sh individually with bash. Use bash openwrt/sdk.sh on a disposable Linux build host only. Verify latest hosted job logs and PR discussion.
+After green CI, task 08a.3 is a target-native management adapter with an authenticated read round trip in the isolated guest. Do not package the Python harness. Keep physical testing gated by task 04. Preserve LAN4 and personal internet. Never publish real state or credentials.
 ## Record at each handoff
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the service PR is open, use phase-5/procd-service as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the panel PR is open, use phase-5/procd-panel as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

@@ -26,7 +26,7 @@ jobs:
       - name: Build prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-user zstd gawk gettext libncurses-dev libelf-dev libssl-dev rsync unzip file
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-system-arm cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev rsync unzip file
       - name: Check pinned release, compile APK and emulate worker
         env:
           SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst

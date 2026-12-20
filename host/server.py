@@ -1,4 +1,5 @@
 """Loopback-only HTTPS evaluation adapter. No production router listener."""
+from contextlib import nullcontext
 import getpass
 import http.server
 import json
@@ -90,7 +91,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 response = self.dispatch(body)
         except (ValueError, KeyError, RecursionError):
             return self.reply(400, {})
-        self.reply(*response)
+        if response[0] in (403, 503) and not self.server.setup:
+            self.reply(response[0], {}, COOKIE + "=; Max-Age=0")
+        else:
+            self.reply(*response)
 
     def dispatch(self, body):
         if self.server.setup:
@@ -148,7 +152,13 @@ def serve(folder, port, action):
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / "server.crt", folder / "server.key")
     data = folder / "state" if action == "serve-state" else folder
-    with (FirstRun(folder) if action == "setup" else worker.start(data)) as channel:
+    if action == "panel":
+        transport = nullcontext(worker.Service(folder))
+    elif action == "setup":
+        transport = FirstRun(folder)
+    else:
+        transport = worker.start(data)
+    with transport as channel:
         with Server(("127.0.0.1", port), Handler) as server:
             server.setup = channel if action == "setup" else None
             server.worker = None if server.setup else channel
@@ -164,7 +174,7 @@ if __name__ == "__main__":
     info = root.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         sys.exit("Use an owner-only directory")
-    if action in ("serve", "setup", "serve-state"):
+    if action in ("serve", "setup", "serve-state", "panel"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         serve(root, int(args[0]) if args else 8443, action)
     elif action in ("init", "rotate", "recover"):
@@ -175,4 +185,4 @@ if __name__ == "__main__":
             sys.exit("Passwords differ")
         worker.credentials(root, first.encode(), action)
     else:
-        sys.exit("Expected init, rotate, recover, setup, serve-state or serve")
+        sys.exit("Expected init, rotate, recover, setup, panel, serve-state or serve")
