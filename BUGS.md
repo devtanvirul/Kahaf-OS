@@ -7,3 +7,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 
 - DB-01 Verify persistent mount, sync semantics, backup restore, space budget and power interruption on isolated hardware before release.
 - REG-01 Retirement retains audit MACs and billing history. Define purge, attribution and retention before exposing deletion. No forwarding or hardware claims.
+- AUTH-01 Host cooldown is worker-wide and volatile. Confirm lockout behavior, credential rotation and transport isolation before enabling a listener.

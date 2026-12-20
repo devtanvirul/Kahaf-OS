@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for mode in release sanitized; do
+  flags=(-O2)
+  if [[ $mode == sanitized ]]; then
+    flags=(-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
+  fi
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,admin}.c tests/admin.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admincheck"
+  "$tmp/admincheck" "$tmp/$mode-admincheck.db"
+done

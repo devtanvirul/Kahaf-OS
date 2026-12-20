@@ -1,0 +1,70 @@
+#include "../backend/admin.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char **argv)
+{
+    assert(argc==2);
+    sqlite3 *db=NULL;
+    assert(!store_open(argv[1],true,&db));
+    assert(!registry_upgrade(db));
+    ChangeSet c={ENROLL,1,0,1,0,20260101,"Test one","",NULL,2,{20260131,31,5,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    c.customer=2;
+    assert(!registry_change(db,&c));
+    c.customer=3;
+    assert(!registry_change(db,&c));
+    c=(ChangeSet){.change=RETIRE,.customer=2,.request=2,.expected=1,.day=20260101};
+    assert(!registry_change(db,&c));
+    c.change=ATTACH;
+    c.customer=1;
+    c.mac="020000000001";
+    c.device=11;
+    assert(!registry_change(db,&c));
+    assert(!sqlite3_exec(db,"PRAGMA query_only=ON",NULL,NULL,NULL));
+
+    Admin a={0};
+    Verifier v;
+    Ticket t={0}, bad, old;
+    Binding b={0};
+    CustomerView row={0};
+    const char *pw="fixture only for host tests";
+    assert(admin_provision("short",&v)==BAD_INPUT);
+    assert(!admin_provision(pw,&v));
+    assert(admin_next_customer(&a,&t,1,db,0,&row)==FORBIDDEN);
+    assert(admin_login(&a,&v,"wrong fixture password",2,&bad)==FORBIDDEN);
+    for (int i=0;i<4;i++) assert(admin_login(&a,&v,"",2,&bad)==FORBIDDEN);
+    assert(admin_login(&a,&v,pw,61,&t)==THROTTLED);
+    assert(!admin_login(&a,&v,pw,62,&t));
+    assert(!admin_next_customer(&a,&t,62,db,0,&row));
+    assert(row.profile.id==1 && row.account.plan.fee==500);
+    assert(!admin_next_customer(&a,&t,62,db,1,&row) && row.account.id==3);
+    assert(admin_next_customer(&a,&t,62,db,3,&row)==MISSING && !row.profile.id);
+    assert(!admin_next_device(&a,&t,62,db,1,0,&b) && b.id==11);
+    assert(admin_next_device(&a,&t,62,db,3,0,&b)==MISSING && !b.id);
+    bad=t;
+    bad.csrf[0]^=1;
+    assert(admin_logout(&a,&bad,62)==FORBIDDEN);
+    assert(admin_next_device(&a,&bad,62,db,1,0,&b)==FORBIDDEN);
+    bad=t;
+    bad.session[31]^=1;
+    assert(admin_next_customer(&a,&bad,62,db,0,&row)==FORBIDDEN && !row.profile.id);
+    old=t;
+    assert(!admin_login(&a,&v,pw,63,&t));
+    assert(admin_next_customer(&a,&old,63,db,0,&row)==FORBIDDEN);
+    assert(!admin_next_customer(&a,&t,962,db,0,&row));
+    assert(admin_next_customer(&a,&t,963,db,0,&row)==FORBIDDEN && !row.profile.id);
+    assert(!admin_login(&a,&v,pw,970,&t));
+    assert(admin_next_device(&a,&t,969,db,1,0,&b)==FORBIDDEN);
+    assert(admin_next_device(&a,&t,970,db,1,0,&b)==FORBIDDEN);
+    assert(!admin_login(&a,&v,pw,980,&t));
+    Admin restarted={0};
+    assert(admin_next_customer(&restarted,&t,980,db,0,&row)==FORBIDDEN);
+    assert(!sqlite3_exec(db,"PRAGMA query_only=OFF; DROP TABLE audit; ALTER TABLE customer RENAME TO unavailable",NULL,NULL,NULL));
+    assert(admin_next_customer(&a,&t,980,db,0,&row)==DB_ERROR && !row.profile.id);
+    assert(!admin_logout(&a,&t,980));
+    assert(admin_next_customer(&a,&t,980,db,0,&row)==FORBIDDEN);
+    assert(!sqlite3_close(db));
+    puts("Admin authentication, throttling, rotation, expiry, private reads and failures passed");
+}
