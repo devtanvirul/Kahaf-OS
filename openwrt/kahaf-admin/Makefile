@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.2.0
+PKG_VERSION:=0.3.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -25,10 +25,12 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/panel $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		$(PKG_BUILD_DIR)/panel/adapter.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/panel.cgi
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/backend/*.c $(PKG_BUILD_DIR)/native/*.c \
@@ -37,10 +39,13 @@ define Build/Compile
 endef
 
 define Package/kahaf-admin/install
+	$(INSTALL_DIR) $(1)/usr/share/kahaf/panel
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html $(PKG_BUILD_DIR)/panel/app.js $(PKG_BUILD_DIR)/panel/style.css $(1)/usr/share/kahaf/panel/
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
 	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/usr/libexec/kahaf
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/panel.cgi $(1)/usr/libexec/kahaf/panel.cgi
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-admin $(1)/usr/libexec/kahaf/admin
 endef
 

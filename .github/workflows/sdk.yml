@@ -7,6 +7,10 @@ on:
       - 'native/**'
       - 'tests/service.py'
       - 'tests/init.sh'
+      - 'tests/host_fixture.c'
+      - 'host/app.js'
+      - 'host/index.html'
+      - 'host/style.css'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:
@@ -26,7 +30,7 @@ jobs:
       - name: Build prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-user qemu-system-arm cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev rsync unzip file
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-system-arm cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev libsqlite3-dev rsync unzip file
       - name: Check pinned release, compile APK and emulate worker
         env:
           SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst

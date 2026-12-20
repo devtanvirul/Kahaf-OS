@@ -1,3 +1,6 @@
+# Native panel adapter · PR #11 merged at e3c6e5e43eeaf7d0c63d9e41be454f802698aba8
+Branch phase-5/native-panel adds a C CGI and private assets in the 0.3.0 package. See native/panel/README.md. Local baseline, staging, syntax and C compilation passed. Verify both Chrome CGI and ARM64 guest markers on the latest SHA before accepting. No target web listener or hardware rollout.
+
 # PR #11 · service supervision and panel
 PR #10 merged at f26a05fcc066db8712c81fa116719b679eacac75. Branch phase-5/procd-panel adds two independent checks. See openwrt/SERVICE.md for the ARM64 guest and host/README.md for the loopback panel. Require both filogic and https logs on HEAD. Local baseline, billing, storage, admin and init contract passed with the earlier SQLite and ptrace limitations. Hosted runners cover Chrome and named Unix sockets. No live router, management LAN listener or power-loss test.
 

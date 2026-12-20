@@ -5,7 +5,7 @@ export PATH=/sbin:/usr/sbin:/bin:/usr/bin
 mount -t proc proc /proc
 grep -q 'kahaf_lab=1' /proc/cmdline || exit 1
 mount -t sysfs sysfs /sys
-mount -t devtmpfs devtmpfs /dev
+grep -qw devtmpfs /proc/filesystems && mount -t devtmpfs devtmpfs /dev
 [ -c /dev/console ] || mknod /dev/console c 5 1
 [ -c /dev/null ] || mknod /dev/null c 1 3
 [ -c /dev/urandom ] || mknod /dev/urandom c 1 9
@@ -47,7 +47,7 @@ chown -R kahaf:kahaf /etc/kahaf || fail owner
 /sbin/procd -S &
 supervisor=$!
 i=0
-until ubus -t 1 list service | grep -q '^service$'; do
+until [ -S /var/run/ubus/ubus.sock ] && ubus -t 1 list service | grep -q '^service$'; do
     i=$((i+1))
     [ "$i" -lt 15 ] || fail ubus
     sleep 1
@@ -60,18 +60,28 @@ before="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
 /etc/init.d/kahaf start || fail start
 await_ready 0
 original=$running
+. /panel.sh
+call_panel customers 0 403
+call_panel login incorrect 403
+panel_reads
 echo "Killing only isolated Kahaf PID $original under procd $supervisor"
 kill -9 "$original" || fail kill
 # No second start, restart, reload or manual cleanup.
 await_ready "$original"
 kill -0 "$supervisor" || fail supervisor
 echo "KAHAF_AUTO_RESPAWN old=$original new=$running supervisor=$supervisor"
+call_panel customers 0 403
+panel_reads
+call_panel logout - 200
+call_panel customers 0 403
+echo KAHAF_PANEL_RECOVERY_PASS
 /etc/init.d/kahaf stop || fail stop
 sleep 8
 kill -0 "$supervisor" && ubus -t 2 call service list >/dev/null || fail supervisor
 if kill -0 "$running" 2>/dev/null; then fail still_running; fi
 [ -z "$(pid)" ] && [ ! -S /var/run/kahaf-admin/control.sock ] || fail unwanted_restart
 [ "$before" = "$(sha256sum /etc/kahaf/state/billing.db)" ] || fail changed
+call_panel login incorrect 503
 echo KAHAF_LAB_PASS
 # With -no-reboot the runner exits on guest termination.
 reboot -f
