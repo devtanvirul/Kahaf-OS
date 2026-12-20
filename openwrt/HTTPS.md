@@ -1,6 +1,6 @@
 # Dedicated admin HTTPS · 08a.4
 
-The 0.4.0 package adds a separate C process for the private read panel.
+The 0.4.0 package introduced a separate C process for the private read panel.
 The worker still owns the SQLite session and verifier. Both processes run
 as kahaf:kahaf under procd. Treat this account as trusted across both
 components. Never reuse it for LuCI, customer traffic or extensions.
@@ -24,7 +24,7 @@ components. Never reuse it for LuCI, customer traffic or extensions.
   (PEM chain with IP SAN) and server.key (matching private key owned by kahaf,
   mode 0600). Isolate the entire IP origin, including other ports, because
   cookies do not isolate ports. Browser trust, clock, renewal and secure
-  provisioning must be designed separately. No key, password, test record,
+  provisioning must be designed separately. The [0.5.0 offline helper](INSTALL.md) can create and rotate a private lab identity. No key, password, test record,
   Python runtime or automatic credential generation ships in the APK.
 * TLS 1.2 or newer, HTTP/1.1, one request per connection, four concurrent
   children, 12-second deadline, 8 KiB headers and 256-byte bodies. GET

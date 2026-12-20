@@ -60,13 +60,14 @@ done
 [ ! -e /etc/kahaf ] && [ ! -e /usr/libexec/kahaf ] || fail preinstalled
 if grep -q '^kahaf:' /etc/passwd; then fail existing_user; fi
 pkg() {
-    apk --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
+    apk --no-progress --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
         --repository file:///feed/packages.adb "$@"
 }
 check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
+    [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
 }
 version=0.5.0-r1
@@ -78,6 +79,7 @@ fi
 grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
 echo KAHAF_UNTRUSTED_FEED_DENIED
 pkg add "kahaf-admin=$version" || fail install
+pkg info -e libopenssl3 && pkg info -e libsqlite3-0 || fail dependencies
 pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
 check_disabled
 [ ! -e /etc/kahaf/state ] || fail implicit_state
@@ -99,7 +101,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-pkg info -v kahaf-admin
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.5.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -123,16 +125,22 @@ echo KAHAF_BROWSER_READY
 read -r ack && [ "$ack" = INSTALLED ] || fail browser
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
     uci commit kahaf || fail disable
-/etc/init.d/kahaf-https stop || fail tls_stop
-/etc/init.d/kahaf stop || fail stop
-sleep 3
+# Let the real package pre-deinstall hooks stop both live processes once.
+tls_pid="$(ubus call service list | jsonfilter -e '@["kahaf-https"].instances.*.pid')"
+case "$tls_pid" in ''|*[!0-9]*) fail tls_pid ;; esac
+[ "$tls_pid" -gt 1 ] && kill -0 "$tls_pid" && kill -0 "$running" || fail inactive
 pkg del kahaf-admin || fail uninstall
+sleep 7
+if kill -0 "$running" 2>/dev/null || kill -0 "$tls_pid" 2>/dev/null; then fail live_process; fi
+[ -z "$(pid)" ] && kill -0 "$supervisor" || fail supervisor
 [ ! -e /usr/libexec/kahaf/admin ] && [ ! -e /etc/init.d/kahaf-https ] &&
     [ ! -e /var/run/kahaf-admin/control.sock ] || fail leftovers
 [ "$before" = "$(fingerprint)" ] || fail deleted_state
 [ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail deleted_key
 if pkg info -e kahaf-admin; then fail installed; fi
+if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
+echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f

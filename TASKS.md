@@ -15,7 +15,8 @@
 - [x] 08a.2 Add actual procd crash recovery and service identity test in disposable ARM64 OpenWrt, plus separate host browser integration. Require both checks on HEAD.
 - [x] 08a.3 Add private native panel CGI, guest authenticated read recovery checks and host Chrome integration. Verify CI on HEAD.
 - [x] 08a.4 Dedicated native management HTTPS, customer ingress denial and Chrome through the private service in a disposable OpenWrt guest. See openwrt/HTTPS.md and verify both workflows at PR #13 HEAD.
-- [ ] 08a.5 Verify install-time provisioning separately in a clean guest. Test dependency resolution, private state and certificate provisioning, upgrade, disabled defaults and removal before hardware work.
+- [x] 08a.5 Clean generic ARM64 APK installation, private bootstrap and identity lifecycle, default-off gates, disabled upgrade, browser session and removal. Verify PR #14 HEAD using openwrt/INSTALL.md.
+- [ ] 08a.6 Design and test private browser enrollment, certificate trust and recovery in an isolated guest. Keep hardware gated by task 04.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

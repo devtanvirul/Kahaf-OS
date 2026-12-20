@@ -1,3 +1,10 @@
+# 08a.5 · clean installation and private provisioning
+PR #13 merged at dd70ee855da325a8d6bd115fd8f4336ac19130f8. [PR #14](https://github.com/devtanvirul/Kahaf-OS/pull/14) on phase-5/clean-install adds 0.5.0-r1, offline TLS identity creation and rotation, and a [separate installation lab](openwrt/INSTALL.md). The target SDK remains mediatek/filogic. Package transactions use the SDK matching the clean armsr/armv8 guest. Keep these results separate. No v7.3 changes, customer data, live network edits, router access or firmware work.
+
+[Initial clean guest evidence](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50652541722/job/156297123390) at 389d8aef2045ddbe5b50df1fd6bd823a070539c7 showed fresh and upgrade passes, rejection of an untrusted feed, signed local dependency resolution and authenticated Chrome reads. [Filogic](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50652541722/job/156297123635) passed the separate staged recovery checks. Final lab changes exercise the pre-deinstall hooks directly, verify process exit and strengthen identity tests.
+
+Local baseline, all 36 reference hashes, package staging, shell checks, init contract and focused identity checks passed. Local identity tests used a temporary harness with the native directory lock and ASan/UBSan, leak checks disabled under ptrace. Full worker tests run on GitHub with SQLite headers and leak checks. See the PR for exact final SHA, run links and target package size. No approval for merge or deployment.
+
 # 08a.4 · private HTTPS in OpenWrt
 PR #12 merged at 037bf6b683c6e974a040d8234a56914c3aef450a. PR [#13](https://github.com/devtanvirul/Kahaf-OS/pull/13) on phase-5/native-tls adds the 0.4.0-r1 APK, separate HTTPS procd process, management-only binding and browser-to-service lab. The package is disabled by default. See [HTTPS](openwrt/HTTPS.md) for trust assumptions and evidence. The v7.3 emulator and v2 database format are unchanged.
 
