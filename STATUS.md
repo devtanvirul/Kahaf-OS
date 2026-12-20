@@ -1,3 +1,6 @@
+# Phase 09b · OpenWrt forwarding lab
+PR #16 merged at d110364a177571fa40a2ff41cca01f5dd0152c68. PR #17 on phase-9/openwrt-forwarding uses a disposable OpenWrt ramdisk and synthetic database decisions. The [first run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50670004300/job/156351664760) passed both reloads and TCP revocation. Require openwrt-policy at HEAD for the additional restart and drop counter assertions. No device, firmware or APK changes.
+
 # Phase 09a · customer forwarding lab
 PR #15 merged at f19edabcc01ac9d71f84c54fadc0aa3609e67e11. Branch phase-9/customer-policy exercises C and SQLite decisions on disposable Linux links. Local baseline and records passed. Network namespaces are unavailable in the editing sandbox. Verify customer-policy in Actions at HEAD. No OpenWrt package or live network changes.
 

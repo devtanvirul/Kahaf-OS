@@ -46,3 +46,6 @@ Add a separate one-use HTTPS setup and recovery mode, Bengali step descriptions 
 
 ## Phase 09a
 Added a dual-stack forwarding lab with C registry snapshots, expiry, payment recovery and personal and management controls. No production code changes.
+
+## Phase 09b
+Added a disposable OpenWrt TCP forwarding and firewall reload test. No production payload changes.
