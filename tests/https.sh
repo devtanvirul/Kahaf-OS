@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+bash host/build.sh
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
+  backend/{billing,storage,registry}.c tests/host_fixture.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/create"
+"$tmp/create" "$tmp/billing.db"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
+  -addext 'subjectAltName=IP:127.0.0.1' -keyout "$tmp/server.key" -out "$tmp/server.crt" 2>/dev/null
+PYTHONPATH=host python3 tests/https_test.py "$tmp"

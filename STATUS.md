@@ -1,4 +1,7 @@
-# Phase 5A — authenticated reads
+# Phase 5B — read-only host HTTPS
+PR #4 merged at e4bbae1 and PR #5 at db604af. Phase 5B branch phase-5/https-reads. Local Node, GCC and HTTPS API checks passed including rotation and unchanged database. The local Chromium wrapper lacks its browser binary. Check the separate GitHub Chrome jobs on the latest commit for actual browser evidence. No live router, LAN or portal testing. Python is host-only.
+
+## Phase 5A — authenticated reads
 Branch phase-5/admin-reads builds on PR #4 (hosted run 50635907424 passed). Host auth and private customer/device read tests passed locally under GCC release and ASan/UBSan. Verify the latest Actions SHA. No HTTP adapter, credential storage, UI login or hardware benchmarks yet.
 
 ## Phase 4 — host customer and device registry
