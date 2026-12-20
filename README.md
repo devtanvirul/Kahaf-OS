@@ -1,6 +1,6 @@
 # Kahaf OS
 
-OpenWrt customer management project by [Tanvirul Islam](https://devtanvirul.com/). Current milestone: **Phase 3 · host SQLite billing ledger**. See [API and tests](backend/README.md). The offline emulator remains separate. No router deployment.
+OpenWrt customer management project by [Tanvirul Islam](https://devtanvirul.com/). Current milestone: **Phase 4 · host customer and device registry**. See [API and tests](backend/README.md). The offline emulator remains separate. No router deployment.
 
 ## ব্রাউজার থেকে শুরু
 

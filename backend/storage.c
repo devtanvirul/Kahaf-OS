@@ -1,25 +1,26 @@
-#include "storage.h"
+#include "storage_internal.h"
 #include <string.h>
 
-static const char schema[] =
-    "CREATE TABLE ledger("
-    "id INTEGER CHECK(id>0), rev INTEGER CHECK(rev>=0),"
-    "request INTEGER NOT NULL CHECK(request>=rev), day INTEGER NOT NULL,"
-    "op INTEGER NOT NULL CHECK(op BETWEEN 0 AND 3),"
-    "basis INTEGER NOT NULL CHECK(basis IN (0,1)),"
-    "base INTEGER NOT NULL CHECK(base>=0),"
-    "amount INTEGER NOT NULL CHECK(amount>=0),"
-    "months INTEGER NOT NULL CHECK(months BETWEEN 0 AND 120),"
-    "until_day INTEGER NOT NULL CHECK(until_day BETWEEN 10000101 AND 99991231),"
-    "anchor INTEGER NOT NULL CHECK(anchor BETWEEN 1 AND 31),"
-    "grace INTEGER NOT NULL CHECK(grace BETWEEN -1 AND 2147483647),"
-    "fee INTEGER NOT NULL CHECK(fee>=0), credit INTEGER NOT NULL CHECK(credit>=0),"
-    "blocked INTEGER NOT NULL CHECK(blocked IN (0,1)),"
-    "forced INTEGER NOT NULL CHECK(forced IN (0,1)),"
-    "CHECK((rev=0 AND request=0 AND day=0 AND op=0 AND base=0) OR"
-    " (rev>0 AND day BETWEEN 10000101 AND 99991231 AND op>0 AND base<rev)),"
-    "PRIMARY KEY(id,rev), UNIQUE(id,request),"
+#define LEDGER(max_op) \
+    "CREATE TABLE ledger(" \
+    "id INTEGER CHECK(id>0), rev INTEGER CHECK(rev>=0)," \
+    "request INTEGER NOT NULL CHECK(request>=rev), day INTEGER NOT NULL," \
+    "op INTEGER NOT NULL CHECK(op BETWEEN 0 AND " max_op ")," \
+    "basis INTEGER NOT NULL CHECK(basis IN (0,1))," \
+    "base INTEGER NOT NULL CHECK(base>=0)," \
+    "amount INTEGER NOT NULL CHECK(amount>=0)," \
+    "months INTEGER NOT NULL CHECK(months BETWEEN 0 AND 120)," \
+    "until_day INTEGER NOT NULL CHECK(until_day BETWEEN 10000101 AND 99991231)," \
+    "anchor INTEGER NOT NULL CHECK(anchor BETWEEN 1 AND 31)," \
+    "grace INTEGER NOT NULL CHECK(grace BETWEEN -1 AND 2147483647)," \
+    "fee INTEGER NOT NULL CHECK(fee>=0), credit INTEGER NOT NULL CHECK(credit>=0)," \
+    "blocked INTEGER NOT NULL CHECK(blocked IN (0,1))," \
+    "forced INTEGER NOT NULL CHECK(forced IN (0,1))," \
+    "CHECK((rev=0 AND request=0 AND day=0 AND op=0 AND base=0) OR" \
+    " (rev>0 AND day BETWEEN 10000101 AND 99991231 AND op>0 AND base<rev))," \
+    "PRIMARY KEY(id,rev), UNIQUE(id,request)," \
     "FOREIGN KEY(id,base) REFERENCES ledger(id,rev)) STRICT, WITHOUT ROWID;"
+static const char schema[] = LEDGER("3")
     "PRAGMA application_id=1262572358; PRAGMA user_version=1;";
 
 static int run(sqlite3 *db, const char *sql)
@@ -43,6 +44,14 @@ static int finish(sqlite3 *db, int rc)
     return rc;
 }
 
+int storage_expand_ledger(sqlite3 *db)
+{
+    return run(db,"ALTER TABLE ledger RENAME TO previous_ledger;"
+               LEDGER("4")
+               "INSERT INTO ledger SELECT * FROM previous_ledger;"
+               "DROP TABLE previous_ledger;");
+}
+
 int store_open(const char *path, bool initialize, sqlite3 **out)
 {
     if (!out) return BAD_INPUT;
@@ -62,7 +71,9 @@ int store_open(const char *path, bool initialize, sqlite3 **out)
             goto fail;
     }
     if (!single(db,"PRAGMA application_id","1262572358") ||
-        !single(db,"PRAGMA user_version","1") ||
+        (!single(db,"PRAGMA user_version","1") &&
+         !(single(db,"PRAGMA user_version","2") &&
+           single(db,"SELECT count(*) FROM customer,device,audit WHERE 0","0"))) ||
         !single(db,"PRAGMA foreign_keys","1") ||
         !single(db,"PRAGMA synchronous","3") ||
         !single(db,"PRAGMA quick_check","ok") ||
@@ -128,15 +139,44 @@ static int append(sqlite3 *db, Entry e)
     return sqlite3_finalize(s)==SQLITE_OK ? rc : DB_ERROR;
 }
 
-int store_create(sqlite3 *db, uint64_t id, Plan plan)
+int storage_initial(sqlite3 *db, uint64_t id, Plan plan)
 {
     if (!db || !valid_id(id) || billing_state(&plan,plan.end)==INVALID) return BAD_INPUT;
-    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
     Entry old;
     int rc=store_latest(db,id,&old);
     if (rc==OK) rc=EXISTS;
     else if (rc==MISSING) rc=append(db,(Entry){.account={.plan=plan,.id=id}});
-    return finish(db,rc);
+    return rc;
+}
+
+int store_create(sqlite3 *db, uint64_t id, Plan plan)
+{
+    if (!db) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    if (!single(db,"PRAGMA user_version","1")) return finish(db,BAD_INPUT);
+    return finish(db,storage_initial(db,id,plan));
+}
+
+int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
+                 int day, bool blocked, bool forced)
+{
+    if (!db || !valid_id(id) || !valid_id(request)) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    if (!single(db,"PRAGMA user_version","2")) return finish(db,BAD_INPUT);
+    Entry prev;
+    int rc=store_latest(db,id,&prev);
+    if (rc) return finish(db,rc);
+    Account a=prev.account;
+    if (request<=a.last_request) return finish(db,REPLAY);
+    if (expected!=a.revision) return finish(db,STALE);
+    if (billing_state(&a.plan,day)==INVALID) return finish(db,BAD_INPUT);
+    if (day<a.last_day) return finish(db,CLOCK_BACK);
+    a.plan.blocked=blocked;
+    a.plan.forced=forced;
+    a.last_request=request;
+    a.last_day=day;
+    ++a.revision;
+    return finish(db,append(db,(Entry){a,POLICY,AUTO,expected,0,0}));
 }
 
 int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
