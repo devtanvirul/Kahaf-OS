@@ -1,8 +1,9 @@
 # Native administration
+See [private enrollment](../openwrt/ENROLLMENT.md) for the short-lived setup and recovery process. The new browser-recover worker command validates the existing database before rotating a verifier.
 
 The [package lifecycle lab](../openwrt/INSTALL.md) now exercises the native
 bootstrap and explicit offline TLS commands in a clean guest. The existing
-worker protocol is unchanged. These commands are never mapped to HTTP.
+worker protocol is unchanged. TLS key creation and rotation remain offline. Only the temporary listener can request bootstrap or guarded password recovery.
 
 ## Phase 5C · Linux read worker
 

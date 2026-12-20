@@ -1,3 +1,10 @@
+# 08a.6 · private browser enrollment and password recovery
+PR #14 merged at d54f119368755e41c16179536a7ecc4bbd2691b5. [PR #15](https://github.com/devtanvirul/Kahaf-OS/pull/15) on phase-5/browser-enrollment adds 0.6.0-r1 with an explicit one-use listener, Bengali browser steps and recovery under the private state lock. See [enrollment](openwrt/ENROLLMENT.md). Normal login cannot activate this feature. No changes to v7.3, database schema, WAN, LAN4 or firmware.
+
+[First clean guest run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50655391284/job/156306044898) at a90d320cc399ecef3d5ff46109d9dcb629d3c71c passed fresh setup, upgrade recovery, certificate rejection, Chrome login and both removal checks. [Filogic](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50655391284/job/156306045150) passed the independent staged suite. Final checks also cover split TLS requests, concurrent claims and guarded recovery failures.
+
+Local baseline and checksums, GCC billing and parity, admin, storage, registry, enrollment races and interrupted loopback TLS checks passed. Local tests used the matching temporary SQLite 3.46.1 header template and system library, a loopback test binding and leak detection disabled under ptrace. Hosted CI uses real isolated links and normal sanitizer settings. Require both SDK jobs plus all six regression jobs at HEAD. Exact run links, build sizes and hashes belong in PR #15. Real-device trust onboarding and hardware work remain gated.
+
 # 08a.5 · clean installation and private provisioning
 PR #13 merged at dd70ee855da325a8d6bd115fd8f4336ac19130f8. [PR #14](https://github.com/devtanvirul/Kahaf-OS/pull/14) on phase-5/clean-install adds 0.5.0-r1, offline TLS identity creation and rotation, and a [separate installation lab](openwrt/INSTALL.md). The target SDK remains mediatek/filogic. Package transactions use the SDK matching the clean armsr/armv8 guest. Keep these results separate. No v7.3 changes, customer data, live network edits, router access or firmware work.
 

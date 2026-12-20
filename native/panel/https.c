@@ -107,10 +107,11 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     }
     buf[head-2]=0;
     struct request r={.claim="",.cookie="",.csrf=""};
-    if (!parse(buf,&r) || !r.host || strcmp(r.host,origin+8) ||
-        (r.origin && strcmp(r.origin,origin))) { reject(tls); return; }
+    if (!parse(buf,&r)) { reject(tls); return; }
+    int trusted=r.host && !strcmp(r.host,origin+8) &&
+                (!r.origin || !strcmp(r.origin,origin));
     if (!strncmp(r.line,"GET ",4)) {
-        if (r.length || head!=n) { reject(tls); return; }
+        if (!trusted || r.length || head!=n) { reject(tls); return; }
         if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html"); return; }
         if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript"); return; }
         if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css"); return; }
@@ -123,11 +124,21 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         reject(tls);
         return;
     }
-    if (!r.origin || !r.type || strcmp(r.type,"application/octet-stream") ||
-        !r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
+    if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
         strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
     size_t len=atoi(r.length);
     if (len>256 || n>head+len) { reject(tls); return; }
+    /* Consume a bounded, unambiguous body before replying. Closing while
+     * a separate TLS record is unread can reset the connection on denial. */
+    while (n<head+len) {
+        int got=SSL_read(tls,buf+n,head+len-n);
+        if (got<=0) return;
+        n+=got;
+    }
+    if (!trusted || !r.origin || !r.type || strcmp(r.type,"application/octet-stream")) {
+        reject(tls);
+        return;
+    }
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
     for (size_t i=0;i<4;i++) {
@@ -139,11 +150,6 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         if (strcmp(r.line,gate->recovery?"POST /api/recover HTTP/1.1":
                    "POST /api/setup HTTP/1.1")) { reject(tls); return; }
     } else if (!route) { reject(tls); return; }
-    while (n<head+len) {
-        int got=SSL_read(tls,buf+n,head+len-n);
-        if (got<=0) return;
-        n+=got;
-    }
     if (gate) {
         int rc=enrollment_submit(gate,r.claim,buf+head,len);
         OPENSSL_cleanse(buf,sizeof buf);
@@ -185,6 +191,9 @@ int main(int argc,char **argv)
     SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
     Enrollment *gate=NULL;
     if (argc==5) {
+        X509 *cert=SSL_CTX_get0_certificate(ctx);
+        if (X509_cmp_current_time(X509_get0_notBefore(cert))!=-1 ||
+            X509_cmp_current_time(X509_get0_notAfter(cert))!=1) return 1;
         gate=mmap(NULL,sizeof *gate,PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
         alarm(10);
         if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
@@ -204,7 +213,10 @@ int main(int argc,char **argv)
         }
         if (gate && enrollment_status(gate)<=0) {
             close(listener);
-            while (waitpid(-1,NULL,0)>0 || errno==EINTR) {}
+            for (;;) {
+                pid_t pid=waitpid(-1,NULL,0);
+                if (pid<0 && errno!=EINTR) break;
+            }
             int ok=atomic_load(&gate->remaining)==COMPLETE;
             OPENSSL_cleanse(gate,sizeof *gate);
             munmap(gate,sizeof *gate);
