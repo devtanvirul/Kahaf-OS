@@ -25,6 +25,10 @@ async function post(route, data) {
   });
   const result = await res.json();
   if (current !== generation) throw new Error("Session changed");
+  if (res.status === 503) {
+    clearSession();
+    throw new Error("Admin service unavailable. Please sign in when it returns.");
+  }
   if (res.status === 403 && csrf) clearSession();
   if (!res.ok) throw new Error(res.status === 429 ? "Try again in one minute." :
     res.status === 403 ? "Please sign in again." : "Could not load data.");

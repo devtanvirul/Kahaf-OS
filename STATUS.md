@@ -1,4 +1,7 @@
-# OpenWrt procd service lab
+# PR #11 · service supervision and panel
+PR #10 merged at f26a05fcc066db8712c81fa116719b679eacac75. Branch phase-5/procd-panel adds two independent checks. See openwrt/SERVICE.md for the ARM64 guest and host/README.md for the loopback panel. Require both filogic and https logs on HEAD. Local baseline, billing, storage, admin and init contract passed with the earlier SQLite and ptrace limitations. Hosted runners cover Chrome and named Unix sockets. No live router, management LAN listener or power-loss test.
+
+## OpenWrt procd service lab
 PR #9 merged at ce697e8. Branch phase-5/procd-service adds a disabled-by-default UCI gate, foreground service, Unix socket and lifecycle tests. Local init contract passed. This sandbox restricts creation of named Unix sockets, so verify service execution, extracted APK and QEMU results on the latest hosted SHA. No real procd, router, network or physical reboot test. See openwrt/SERVICE.md.
 
 # Phase 5C.2 — host setup and interface binding
