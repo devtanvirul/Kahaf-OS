@@ -175,7 +175,8 @@ int main(int argc,char **argv)
         ok=serve(&w);
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);
-    } else ok=provision(dir,argv[1]);
+    } else if (!strcmp(argv[1],"bootstrap")) ok=bootstrap(dir);
+    else ok=provision(dir,argv[1]);
     close(dir);
     return ok ? 0 : 1;
 }

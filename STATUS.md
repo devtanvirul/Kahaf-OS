@@ -1,4 +1,7 @@
-# Phase 5C — first native read worker
+# Phase 5C.2 — host setup and interface binding
+PR #7 merged at 387d1fd. Branch phase-5/private-setup. Local GCC release and ASan/UBSan, Node, native and HTTPS API tests passed with the earlier host SQLite and ptrace limitations. This environment lacks Chromium and denies netlink creation. Verify hosted Chrome, virtual network, ARM64 Linux and GCC/Clang checks on the exact SHA. No board, firmware or OpenWrt package test. See native/SETUP.md.
+
+## Phase 5C — first native read worker
 PR #6 merged at d064d3c. Branch phase-5/native-admin. Local Node, GCC, native IPC, recovery and HTTPS API tests passed. Local release and sanitizer tests used the same SQLite header workaround and ptrace limits as Phase 4. Local Chromium binary is absent. Verify Chrome, Clang, leak detection and ARM64 Linux jobs on the latest hosted SHA. No SDK, hardware, actual AP, LAN or portal isolation evidence. The Python HTTPS supervisor remains a host reference.
 
 ## Phase 5B — read-only host HTTPS
