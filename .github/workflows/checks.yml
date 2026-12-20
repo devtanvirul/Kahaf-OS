@@ -1,7 +1,7 @@
 name: Kahaf checks
 on:
   push:
-    branches: [main, "phase-1/**", "phase-2/**"]
+    branches: [main, "phase-1/**", "phase-2/**", "phase-3/**"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -34,6 +34,11 @@ jobs:
         with:
           node-version: '22'
       - run: bash tests/billing.sh
+        env:
+          CC: ${{ matrix.compiler }}
+          ASAN_OPTIONS: detect_leaks=1
+      - name: SQLite persistence and recovery
+        run: bash tests/storage.sh
         env:
           CC: ${{ matrix.compiler }}
           ASAN_OPTIONS: detect_leaks=1
