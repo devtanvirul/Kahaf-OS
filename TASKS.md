@@ -3,7 +3,7 @@
 - [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.
 - [x] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.
 - [ ] 04 Verify target and recovery independently. No flash needed for 02–03.
-- [ ] 05 Add transactional storage, migrations and interruption tests.
+- [x] 05 Host SQLite ledger, initial schema migration (0 to 1), interruption and retry tests. See backend/STORAGE.md.
 - [ ] 06 Add accounts, devices, MAC replacement, access decisions and audit records.
 - [ ] 07 Add authenticated local administration, read-only status first. Verify isolation.
 - [ ] 08 Integrate OpenWrt package on isolated hardware. Test uninstall and recovery.
