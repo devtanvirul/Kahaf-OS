@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Invoked by the SDK check with disposable inputs only. No IP network or disks.
+# Invoked by the SDK check with disposable inputs only. No external network or disks.
 set -euo pipefail
 lab=$(cd "$(dirname "$0")" && pwd)
 payload=$1
@@ -34,7 +34,7 @@ install -m 755 probe extra/probe
 gzip -dc rootfs.cpio.gz > ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 timeout 150s qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
-    -display none -serial stdio -monitor none -no-reboot -nic none \
+    -display none -serial stdio -monitor none -no-reboot -nic user,model=virtio-net-pci,restrict=on -nic user,model=virtio-net-pci,restrict=on \
     -device virtio-rng-device -kernel generic-kernel.bin -initrd ramdisk \
     -append 'console=ttyAMA0 rdinit=/kahaf-lab kahaf_lab=1 panic=1 quiet' >console 2>&1 || {
     tail -60 console

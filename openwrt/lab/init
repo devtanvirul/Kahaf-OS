@@ -38,6 +38,9 @@ await_ready() {
     fail readiness
 }
 cat /etc/openwrt_release
+ls /sys/class/net
+find /lib/modules -name "*virtio*"
+ip link show
 ( . /lib/functions.sh; pkgname=kahaf-admin; add_group_and_user kahaf-admin )
 grep -q '^kahaf:' /etc/passwd || fail account
 mkdir -p /etc/kahaf
