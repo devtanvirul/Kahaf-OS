@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09a
+## Current checkpoint · Phase 09b
+PR #16 merged at d110364a177571fa40a2ff41cca01f5dd0152c68. Continue phase-9/openwrt-forwarding until PR #17 is merged. See docs/TESTING.md for tests/policy and .github/workflows/checks.yml. Run bash tests/check.sh and verify all eight PR checks including openwrt-policy on the latest SHA. Local records, billing, storage and admin tests passed with the existing SQLite and ptrace limits. Only the hosted job covers the guest.
+Next test shared customer interfaces and binding changes without trusting per-link reverse mapping. Keep hardware offload and recovery gated. No branch merge without owner approval.
+
+## Phase 09a history
 PR #15 is merged at f19edabcc01ac9d71f84c54fadc0aa3609e67e11. Continue phase-9/customer-policy until merged. Read docs/TESTING.md, TASKS.md and BUGS.md. Run bash tests/check.sh and bash tests/policy.sh on a disposable Linux runner. Check the exact PR head for all seven jobs, including initial, cutoff and renewed packets in customer-policy. Changes are limited to tests, checks workflow and documentation. No SDK changes.
 Next extend testing to an isolated OpenWrt guest and verify firewall reload and stale flow handling. Keep physical gates 04 and 08b. Do not merge a new PR without separate approval.
 
@@ -36,7 +40,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the policy lab PR is open, use phase-9/customer-policy as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the policy lab PR is open, use phase-9/openwrt-forwarding as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 
