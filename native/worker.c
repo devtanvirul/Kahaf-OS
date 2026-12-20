@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "credentials.h"
+#include "service.h"
 #include <errno.h>
 #include <openssl/crypto.h>
 #include <string.h>
@@ -11,7 +12,7 @@
 _Static_assert(sizeof(Ticket)==64,"unsupported ticket");
 enum { LOGIN=1, LOGOUT, CUSTOMERS, DEVICES };
 enum { SUCCESS=0, END=1, DENIED=2, WAIT=3, INVALID_FRAME=4, UNAVAILABLE=5 };
-enum { INPUT=258, OUTPUT=211 };
+
 
 typedef struct {
     Admin admin;
@@ -61,8 +62,9 @@ static int business_day(void)
     return (local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday;
 }
 
-static size_t dispatch(Worker *w, unsigned char *in, size_t n, unsigned char *out)
+static size_t dispatch(void *ctx, unsigned char *in, size_t n, unsigned char *out)
 {
+    Worker *w=ctx;
     out[0]=INVALID_FRAME;
     if (n<2 || in[0]!=1) return 1;
     struct timespec ts;
@@ -165,14 +167,16 @@ static bool serve(Worker *w)
 
 int main(int argc,char **argv)
 {
-    if (argc!=3) return 2;
+    bool daemon=argc>=2 && !strcmp(argv[1],"service");
+    if (argc!=(daemon ? 4 : 3)) return 2;
+    if (daemon && (!geteuid() || !getegid() || argv[2][0]!='/')) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
     if (dir<0) return 1;
     bool ok;
-    if (!strcmp(argv[1],"serve")) {
+    if (daemon || !strcmp(argv[1],"serve")) {
         Worker w={0};
-        ok=serve(&w);
+        ok=daemon ? (open_store(&w) && service_loop(argv[3],dispatch,&w)) : serve(&w);
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);
     } else if (!strcmp(argv[1],"bootstrap")) ok=bootstrap(dir);

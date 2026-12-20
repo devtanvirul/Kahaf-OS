@@ -12,3 +12,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - IPC-01 Supervisor PID checks guard only the local socket. Verify dedicated users, no portal access to state, trusted time and management interface boundaries on an isolated target.
 - SETUP-01 Verify overlay no-replace rename, interrupted setup cleanup and real power loss. Management binding requires separate verified L3 interfaces. Shared bridges remain unsupported.
 - SDK-01 Release tag and embedded revision differ. Verify tag SHA and include/version.mk independently. Real ABI, installed dependencies, persistent storage and recovery are pending.
+- SVC-01 Verify real procd supervision, dedicated account, state permissions and volatile runtime creation on isolated OpenWrt. Captured init calls do not establish these.
