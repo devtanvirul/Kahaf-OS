@@ -1,8 +1,10 @@
 /* Single-origin HTTP/1.1 over TLS. One bounded request per child.
- * No proxy headers, CGI execution, shared web root or cleartext port. */
+ * Optional one-shot enrollment runs separately from the normal read UI. */
 #define _GNU_SOURCE
 #include "panel.h"
 #include "management.h"
+#include "enroll.h"
+#include <sys/mman.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <openssl/ssl.h>
@@ -46,7 +48,7 @@ static void asset(SSL *tls,const char *path,const char *type)
 }
 
 struct request {
-    char *line, *host, *origin, *length, *type, *cookie, *csrf;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -72,7 +74,8 @@ static int parse(char *s,struct request *r)
         names[count++]=s;
         char *v=colon+1;
         while (*v==' ') v++;
-        if (!strcasecmp(s,"Host")) r->host=v;
+        if (!strcasecmp(s,"X-Kahaf-Code")) r->claim=v;
+        else if (!strcasecmp(s,"Host")) r->host=v;
         else if (!strcasecmp(s,"Origin")) r->origin=v;
         else if (!strcasecmp(s,"Content-Length")) r->length=v;
         else if (!strcasecmp(s,"Content-Type")) r->type=v;
@@ -85,7 +88,7 @@ static int parse(char *s,struct request *r)
     return 1;
 }
 
-static void serve(SSL *tls,const char *origin)
+static void serve(SSL *tls,const char *origin,Enrollment *gate)
 {
     char buf[8192+256+1];
     size_t n=0, head=0;
@@ -103,14 +106,20 @@ static void serve(SSL *tls,const char *origin)
         if (buf[i]<' ' || (unsigned char)buf[i]>126) { reject(tls); return; }
     }
     buf[head-2]=0;
-    struct request r={.cookie="",.csrf=""};
+    struct request r={.claim="",.cookie="",.csrf=""};
     if (!parse(buf,&r) || !r.host || strcmp(r.host,origin+8) ||
         (r.origin && strcmp(r.origin,origin))) { reject(tls); return; }
     if (!strncmp(r.line,"GET ",4)) {
         if (r.length || head!=n) { reject(tls); return; }
-        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,ASSETS "index.html","text/html"); return; }
-        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,ASSETS "app.js","text/javascript"); return; }
+        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html"); return; }
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript"); return; }
         if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css"); return; }
+        if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
+            const char *mode=gate->recovery?"recover":"setup";
+            const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";
+            if (SSL_write(tls,hdr,sizeof hdr-1)==sizeof hdr-1) SSL_write(tls,mode,strlen(mode));
+            return;
+        }
         reject(tls);
         return;
     }
@@ -126,11 +135,25 @@ static void serve(SSL *tls,const char *origin)
         snprintf(line,sizeof line,"POST %s HTTP/1.1",routes[i]);
         if (!strcmp(line,r.line)) route=routes[i];
     }
-    if (!route) { reject(tls); return; }
+    if (gate) {
+        if (strcmp(r.line,gate->recovery?"POST /api/recover HTTP/1.1":
+                   "POST /api/setup HTTP/1.1")) { reject(tls); return; }
+    } else if (!route) { reject(tls); return; }
     while (n<head+len) {
         int got=SSL_read(tls,buf+n,head+len-n);
         if (got<=0) return;
         n+=got;
+    }
+    if (gate) {
+        int rc=enrollment_submit(gate,r.claim,buf+head,len);
+        OPENSSL_cleanse(buf,sizeof buf);
+        char out[1024];
+        int bytes=snprintf(out,sizeof out,"HTTP/1.1 %d %s\r\n" SECURITY
+            "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}",
+            rc,rc==201?"Created":rc==403?"Forbidden":rc==410?"Gone":
+            rc==409?"Conflict":"Bad Request");
+        if (bytes>0 && (size_t)bytes<sizeof out) SSL_write(tls,out,bytes);
+        return;
     }
     char *response=NULL;
     size_t size=0;
@@ -143,7 +166,7 @@ static void serve(SSL *tls,const char *origin)
 
 int main(int argc,char **argv)
 {
-    if (argc!=4 || !geteuid() || !getegid()) return 1;
+    if ((argc!=4 && argc!=5) || !geteuid() || !getegid()) return 1;
     char ip[INET6_ADDRSTRLEN],origin[80];
     unsigned char raw[16];
     int family=strchr(argv[3],':')?AF_INET6:AF_INET;
@@ -160,6 +183,13 @@ int main(int argc,char **argv)
         X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1) return 1;
     SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
     SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
+    Enrollment *gate=NULL;
+    if (argc==5) {
+        gate=mmap(NULL,sizeof *gate,PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
+        alarm(10);
+        if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
+        alarm(0);
+    }
     int listener=management_socket(argv[1],argv[2],ip,PORT);
     if (listener<0 || listen(listener,8)) return 1;
     signal(SIGPIPE,SIG_IGN);
@@ -172,8 +202,16 @@ int main(int argc,char **argv)
             if (done<0) { if (errno==EINTR) continue; return 1; }
             active--;
         }
+        if (gate && enrollment_status(gate)<=0) {
+            close(listener);
+            while (waitpid(-1,NULL,0)>0 || errno==EINTR) {}
+            int ok=atomic_load(&gate->remaining)==COMPLETE;
+            OPENSSL_cleanse(gate,sizeof *gate);
+            munmap(gate,sizeof *gate);
+            return ok?0:1;
+        }
         struct pollfd p={.fd=listener,.events=POLLIN};
-        int ready=poll(&p,1,active?1000:-1);
+        int ready=poll(&p,1,gate?200:active?1000:-1);
         if (!ready || (ready<0 && errno==EINTR)) continue;
         if (ready<0) return 1;
         int fd=accept4(listener,NULL,NULL,SOCK_CLOEXEC);
@@ -188,7 +226,7 @@ int main(int argc,char **argv)
             alarm(12);
             SSL *tls=SSL_new(ctx);
             if (tls && SSL_set_fd(tls,fd) && SSL_accept(tls)==1) {
-                serve(tls,origin);
+                serve(tls,origin,gate);
                 SSL_shutdown(tls);
             }
             _exit(0);

@@ -4,6 +4,8 @@ import hashlib
 import base64
 from pathlib import Path
 import shutil
+import secrets
+import re
 import socket
 import ssl
 import subprocess
@@ -79,6 +81,43 @@ def protocol():
     print("PASS verified TLS, restricted routes, framing, authority, origin and session checks")
 
 
+def enrollment_test(page):
+    code = Path("extra/lab-code-" + mode).read_text()
+    route = "setup" if mode == "fresh" else "recover"
+    expect(page.locator("#next")).to_be_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("""async () => (await fetch('/api/login', {
+        method:'POST', body:'bad', headers:{'Content-Type':'application/octet-stream'}
+    })).status""") == 400
+    for attempt in range(2):
+        page.locator("#code").fill("0"*32 if not attempt else code)
+        page.locator("#next").click()
+        page.locator("#password").fill(chosen)
+        page.locator("#confirm").fill("different")
+        page.locator("#next").click()
+        expect(page.locator("#error")).to_contain_text("মেলেনি")
+        page.locator("#confirm").fill(chosen)
+        with page.expect_response(origin+"/api/"+route) as result:
+            page.locator("#next").click()
+        assert result.value.status == (403 if not attempt else 201)
+        if not attempt:
+            expect(page.locator("#code")).to_be_visible()
+    expect(page.locator("#next")).to_have_text("সাইন ইন পৃষ্ঠা খুলুন")
+    assert not page.context.cookies()
+    wait_for("READY")
+    page.locator("#next").click()
+    expect(page.locator("#login")).to_be_visible()
+    assert page.evaluate("""async route => (await fetch('/api/' + route, {
+        method:'POST', body:'invalid', headers:{'Content-Type':'application/octet-stream'}
+    })).status""", route) == 400
+    if mode == "upgrade":
+        page.locator("#password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+        expect(page.locator("#message")).to_contain_text("sign in again")
+        assert not page.context.cookies()
+    print("PASS browser", route, "wrong code, password mismatch, single use and return to login")
+
+
 def browser_test():
     pub = subprocess.check_output(["openssl", "x509", "-in", cert, "-pubkey", "-noout"])
     der = subprocess.check_output(["openssl", "pkey", "-pubin", "-outform", "DER"], input=pub)
@@ -92,7 +131,9 @@ def browser_test():
         expect.set_options(timeout=18000)
         page.goto(origin)
         if installed:
-            page.locator("#password").fill(password)
+            enrollment_test(page)
+            protocol()
+            page.locator("#password").fill(chosen)
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("#message")).to_have_text("No customers yet.")
             assert not page.locator("article").count()
@@ -148,14 +189,26 @@ def browser_test():
 with open("console", "wb") as out:
     guest = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=out, stderr=out)
     try:
-        wait_for("READY")
+        wait_for("ENROLL" if installed else "READY")
         if installed:
             log = Path("console").read_text(errors="replace")
-            start = log.index("-----BEGIN CERTIFICATE-----")
-            end = log.index("-----END CERTIFICATE-----", start)
-            Path(cert).write_text(log[start:end]+"-----END CERTIFICATE-----\n")
+            mode = re.search(r"KAHAF_ENROLL_MODE (fresh|upgrade)", log).group(1)
+            chosen = secrets.token_hex(24)
+            prior, current = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", log, re.S)
+            Path(cert).write_text(current+"\n")
+            for untrusted in (ssl.create_default_context(), ssl.create_default_context(cadata=prior)):
+                with socket.create_connection((ip, 8443), timeout=8) as raw:
+                    try:
+                        untrusted.wrap_socket(raw, server_hostname=ip)
+                    except ssl.SSLCertVerificationError:
+                        continue
+                    raise AssertionError("Unexpected enrollment trust")
+            print("PASS default trust and previous certificate rejected")
         ctx = ssl.create_default_context(cafile=cert)
-        protocol()
+        if installed:
+            request(f"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n", 200)
+        else:
+            protocol()
         isolation()
         browser_test()
         assert guest.wait(timeout=20) == 0
