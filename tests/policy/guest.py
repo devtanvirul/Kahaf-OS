@@ -118,7 +118,7 @@ def run(vm):
     ready("initial")
     with pair(4, families[0]) as v4, pair(4, families[1]) as v6, \
             pair(7, families[0]) as p4, pair(7, families[1]) as p6:
-        for stage in ("initial", "reload", "cutoff", "revoked", "renewed"):
+        for stage in ("initial", "reload", "cutoff", "revoked", "restarted", "renewed"):
             if stage != "initial":
                 ready(stage)
             for personal in (p4, p6):

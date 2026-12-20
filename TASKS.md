@@ -18,7 +18,8 @@
 - [x] 08a.5 Clean generic ARM64 APK installation, private bootstrap and identity lifecycle, default-off gates, disabled upgrade, browser session and removal. Verify PR #14 HEAD using openwrt/INSTALL.md.
 - [x] 08a.6 Private one-use browser enrollment, pinned guest certificate, recovery and Bengali step controls. See openwrt/ENROLLMENT.md and require PR #15 checks at HEAD.
 - [x] 09a Build an isolated customer policy lab for IPv4/IPv6. Cover unknown, blocked, expired, grace, free and paid records, and keep management and personal test paths independent. No live connectivity changes.
-- [ ] 09b Validate policy refresh in disposable OpenWrt with firewall reload, established connections and offload checks.
+- [x] 09b Exercise TCP revocation across fw4 reload with offload disabled and a lab configuration guard. Require the OpenWrt guest job.
+- [ ] 09c Test multiple customers on one interface, address turnover and bidirectional isolation. Hardware offload needs separate lab verification.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

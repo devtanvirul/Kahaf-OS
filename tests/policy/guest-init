@@ -112,8 +112,14 @@ sync_host cutoff
 fw4 reload
 check_fw
 sync_host revoked
+fw4 restart
+check_fw
+sync_host restarted
 refresh renewed
 sync_host renewed
-nft list table inet kahaf_lab
+nft list table inet kahaf_lab >/tmp/result
+cat /tmp/result
+# Both customer-originated and return packets must hit the drop rules.
+[ "$(grep -Ec 'counter packets [1-9][0-9]* bytes [0-9]+ drop' /tmp/result)" = 2 ]
 echo POLICY_READY done
 reboot -f
