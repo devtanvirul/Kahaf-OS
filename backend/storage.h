@@ -3,7 +3,7 @@
 #include <sqlite3.h>
 #include "billing.h"
 
-enum Operation { INITIAL, PAY, CORRECT, UNDO };
+enum Operation { INITIAL, PAY, CORRECT, UNDO, POLICY };
 enum StoreError { DB_ERROR = -1, MISSING = -2, EXISTS = -3 };
 typedef struct {
     Account account;
@@ -19,6 +19,9 @@ typedef struct {
 int store_open(const char *path, bool initialize, sqlite3 **out);
 int store_create(sqlite3 *db, uint64_t id, Plan plan);
 int store_latest(sqlite3 *db, uint64_t id, Entry *out);
+/* v2 only. Uses the same revision and request sequence as payments. */
+int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
+                 int day, bool blocked, bool forced);
 int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                 int day, enum Operation op, int64_t amount, enum Basis basis,
                 Entry *out);

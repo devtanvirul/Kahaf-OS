@@ -11,4 +11,7 @@ for mode in release sanitized; do
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
     backend/{billing,storage}.c tests/storage.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/test"
   "$tmp/test" "$tmp/$mode.db"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry}.c tests/registry.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/registry"
+  "$tmp/registry" "$tmp/$mode-registry.db"
 done

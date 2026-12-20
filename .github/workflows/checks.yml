@@ -1,7 +1,7 @@
 name: Kahaf checks
 on:
   push:
-    branches: [main, "phase-1/**", "phase-2/**", "phase-3/**"]
+    branches: [main, "phase-1/**", "phase-2/**", "phase-3/**", "phase-4/**"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -37,7 +37,7 @@ jobs:
         env:
           CC: ${{ matrix.compiler }}
           ASAN_OPTIONS: detect_leaks=1
-      - name: SQLite persistence and recovery
+      - name: SQLite recovery and customer registry
         run: bash tests/storage.sh
         env:
           CC: ${{ matrix.compiler }}

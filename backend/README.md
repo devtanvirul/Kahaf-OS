@@ -8,3 +8,6 @@ Run `bash tests/billing.sh` at repository root (Linux, GCC or Clang, Node 22). C
 
 ## Phase 3
 See [SQLite contract and recovery tests](STORAGE.md). Only the storage layer links SQLite.
+
+## Phase 4
+See [registry API, migration and rollback](REGISTRY.md). The storage test script also runs the registry suite.
