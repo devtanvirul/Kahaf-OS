@@ -1,6 +1,6 @@
 # Cudy WR3000S v1 · native package lab
 
-Scope: a user-space worker for OpenWrt 25.12.6, mediatek/filogic. The package installs only /usr/libexec/kahaf/admin. It has no init script, standalone listener, Python dependency, router configuration, customer records, keys or firmware payload. An installed worker alone cannot provide an admin panel. Only the trusted supervisor can start a usable read session. See ../native/README.md and ../native/SETUP.md.
+Scope: native admin worker and [opt-in procd service](SERVICE.md) for OpenWrt 25.12.6, mediatek/filogic. Requires a private pre-provisioned state and dedicated account. No TCP listener, customer records, firmware or Python dependency in the APK.
 
 ## Release evidence
 

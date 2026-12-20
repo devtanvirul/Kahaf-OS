@@ -7,4 +7,5 @@ mkdir "$target"
 mkdir -p "$target"/src/{backend,native}
 cp openwrt/kahaf-admin/Makefile "$target/"
 cp backend/*.{c,h} "$target/src/backend/"
-cp native/{bootstrap.c,credentials.c,credentials.h,worker.c} "$target/src/native/"
+cp native/{bootstrap.c,credentials.c,credentials.h,service.c,service.h,worker.c} "$target/src/native/"
+cp -R openwrt/kahaf-admin/files "$target/"

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.1.0
+PKG_VERSION:=0.2.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -11,11 +11,16 @@ define Package/kahaf-admin
   SECTION:=admin
   CATEGORY:=Administration
   TITLE:=Kahaf private admin worker
+  USERID:=kahaf:kahaf
   DEPENDS:=+libopenssl +libsqlite3
 endef
 
 define Package/kahaf-admin/description
-  Local C worker for a trusted supervisor. No standalone listener or autostart.
+  Local C worker and opt-in procd service. No TCP listener.
+endef
+
+define Package/kahaf-admin/conffiles
+/etc/config/kahaf
 endef
 
 define Build/Prepare
@@ -32,6 +37,9 @@ define Build/Compile
 endef
 
 define Package/kahaf-admin/install
+	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
+	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
+	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/usr/libexec/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-admin $(1)/usr/libexec/kahaf/admin
 endef

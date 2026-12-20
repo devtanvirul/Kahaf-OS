@@ -5,6 +5,8 @@ on:
       - 'openwrt/**'
       - 'backend/**'
       - 'native/**'
+      - 'tests/service.py'
+      - 'tests/init.sh'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

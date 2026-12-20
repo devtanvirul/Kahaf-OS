@@ -1,0 +1,18 @@
+# Opt-in procd service · 0.2.0
+
+Stage only on an isolated lab system after the target and recovery checks in firmware/README.md. No automatic device update is part of CI.
+
+## Package contract
+The APK includes the C binary at /usr/libexec/kahaf/admin, /etc/init.d/kahaf and /etc/config/kahaf. The package declares a dedicated kahaf user and group. OpenWrt may enable the init hook during installation. The UCI service section main defaults to enabled=0 and the init script registers no running instance by default. An upgrade retaining enabled=1 may start the service. The script has no network commands or dependencies on LAN4.
+
+When explicitly enabled, procd should run a single foreground process as kahaf:kahaf with core dumps off, TZ=BDT-6, respawn parameters 3600 5 3 and a five-second termination timeout. It requires previously provisioned private /etc/kahaf/state owned by this account. No init path creates credentials or a blank database. The root init hook can create /var/run/kahaf-admin in volatile storage. The worker refuses root, shared runtime directories, unsafe socket targets and duplicate instances. A wrong runtime owner causes startup failure. Do not grant extra privileges to make it start.
+
+## Local protocol
+The service subcommand accepts absolute state and runtime paths. It uses a mode 0600 AF_UNIX SOCK_SEQPACKET socket named control.sock inside the private runtime directory. It has no IP listener. The peer must have the same effective user and group at connection time. Keep both identities exclusive to the trusted admin components. Do not share descriptors, credentials or directory access with a customer portal. One request and one reply per connection. No startup banner. Use the v1 records from native/README.md. Sessions are in memory across connections, expire on restart and require login plus CSRF for reads. An idle connection times out after one second. No state mutation, setup or password recovery endpoint is available on this socket.
+
+The previous serve mode still requires a socketpair with its exact parent and is used by the host HTTPS harness. A router-side HTTPS client for the new service remains pending. The host login test does not exercise this service interface.
+
+## Validation and rollback
+Run bash tests/native.sh on an unprivileged Linux machine supporting Unix sockets. It runs tests/service.py in release and sanitizer builds with synthetic state, then a shell test of the init contract using captured procd calls. The SDK job extracts the locally built unsigned package into an empty directory and checks payload files before QEMU execution. No installation or changes to target trust settings occur. Verify results on the latest Actions run.
+
+Before hardware work verify the dedicated account, trusted persistent storage, actual procd status, restart limits, power loss, CPU/RAM and port isolation. Verify a private backup, uninstall and restore on isolated hardware. Stop the service before credential recovery, package removal or rollback. Preserve billing.db and admin.verifier privately. Reverting to 0.1.0 removes service support and retains the existing v2 data format. No device rollback is needed for a CI-only checkout.
