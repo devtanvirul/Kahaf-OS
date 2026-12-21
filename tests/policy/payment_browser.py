@@ -69,6 +69,10 @@ def verify(folder, secret, native):
         send("device-review", "1,1,0,,020000000001" if native else {}, 403)
         login, cookie = send("login", secret if native else {"password":secret.decode()}, 200)
         auth = {"Cookie":cookie.split(";")[0], "X-Kahaf-CSRF":login["csrf"]}
+        start = "00"*10 if native else {"frame":"00"*10}
+        send("portal-read", start, 403, {"Cookie":auth["Cookie"]})
+        send("portal-read", "zz"*10 if native else dict(start,owner="1"), 400, auth)
+        send("portal-confirm", "00"*16 if native else {"frame":"00"*16}, 400, auth)
         send("review", raw, 400 if native else 403, {**auth, "Origin":"null"})
         history = "0,0," if native else dict(owner="0", filter="0", next="")
         send("collection", history, 403, {"Cookie":auth["Cookie"]})
@@ -343,6 +347,49 @@ def verify(folder, secret, native):
             expect(modal).to_have_count(0)
             created.get_by_role("button",name="Billing history").click()
             expect(created).to_contain_text("Access policy / plan · #2")
+            open_portal = page.get_by_role("button", name="বিল পোর্টাল", exact=True)
+            open_portal.click()
+            portal = page.locator(".portal-editor")
+            phone = portal.get_by_label("সহায়তার ফোন")
+            body = portal.get_by_label("স্মরণিকার বার্তা")
+            draft = "নতুন বার্তা <img>\n{name} · {bill}"
+            portal.get_by_label("নেটওয়ার্কের নাম").fill("সেবা নেট")
+            body.fill(draft)
+            portal.get_by_label("মেয়াদ শেষের বার্তা").fill("নবায়ন করুন {date}")
+            phone.fill("javascript:1")
+            validate = portal.get_by_text("প্রিভিউ ও যাচাই", exact=True)
+            save = portal.get_by_text("সেভ নিশ্চিত করুন", exact=True)
+            validate.click()
+            expect(portal).to_contain_text("যাচাই হয়নি")
+            expect(save).to_be_hidden()
+            phone.fill("+৮৮০ ১৭০০ ০০০০০০")
+            validate.click()
+            expect(save).to_be_visible()
+            expect(portal.locator("section")).to_contain_text("<img>")
+            expect(portal.locator("img")).to_have_count(0)
+            assert portal.evaluate("el => el.scrollWidth <= el.clientWidth")
+            portal.get_by_label("বিল পরিশোধের তথ্য").fill("যোগাযোগ করুন")
+            expect(save).to_be_hidden()
+            validate.click()
+            save.click()
+            expect(portal).to_have_count(0)
+            open_portal.click()
+            expect(body).to_have_value(draft)
+            expect(portal.get_by_label("গ্রাহকের ফোন দেখান")).not_to_be_checked()
+            body.fill("পুরোনো খসড়া")
+            validate.click()
+            expect(save).to_be_visible()
+            other = sqlite3.connect(db)
+            try:
+                with other:
+                    other.execute("UPDATE portal_settings SET revision=revision+1")
+            finally:
+                other.close()
+            save.click()
+            expect(portal).to_contain_text("সেভ নিশ্চিত হয়নি")
+            expect(save).to_be_hidden()
+            portal.get_by_text("বন্ধ করুন", exact=True).click()
+            assert urls.count(origin+"/api/portal-confirm") == 2
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
@@ -364,3 +411,27 @@ def verify(folder, secret, native):
             listener.wait(timeout=10)
         writer.terminate()
         writer.wait(timeout=10)
+
+    # Transfer the closed disposable ledger only. The renderer sees no admin files.
+    lab = folder / ("delivery-native" if native else "delivery-host")
+    lab.mkdir(mode=0o700)
+    assert not any(state.glob("payments-lab.db-*"))
+    db.rename(lab / "portal-lab.db")
+    subprocess.run([folder / "portal_fixture"], cwd=lab, check=True, timeout=10)
+    for station in (1, 2, 3):
+        request = bytes([0,192,0,2,station+1,2,205,0,0,0,station])
+        result = subprocess.run([folder / "portal_worker"], cwd=lab, input=request,
+                                capture_output=True, timeout=10)
+        if station == 3:
+            assert result.returncode == 2 and not result.stdout
+            continue
+        assert result.returncode == 0, result.stderr
+        size, output = result.stdout.split(b"\\n", 1)
+        html = output[int(size):].decode()
+        assert "সেবা নেট" in html and "যোগাযোগ করুন" in html
+        assert "0123456789" not in html and 'href="tel:+8801700000000"' in html
+        if station == 1:
+            assert "নতুন বার্তা &lt;img&gt;" in html and "গ্রাহক এক · ৳500" in html
+        else:
+            assert "নবায়ন করুন" in html and "{date}" not in html
+    print("PASS 360px portal review and same-ledger customer delivery", "native" if native else "host")
