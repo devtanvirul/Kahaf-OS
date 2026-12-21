@@ -175,3 +175,6 @@ Run bash tests/check.sh, bash tests/admin.sh and bash tests/https.sh. Require mo
 
 ## Phase 10v–10x
 Run bash tests/check.sh, bash tests/admin.sh, bash tests/storage.sh and bash tests/https.sh. Require both payment method browser markers, malformed UTF-8 refusal, the 64-unit Bengali boundary, comma and markup text, legacy reads, method and reference filters, atomic rollback on a forced insert error, restart and duplicate checks. Confirm Linux, guest and SDK results at the exact head. Revert the batch for rollback. Keep any lab data with its notes together. No installed store is modified.
+
+## Phase 10y–10z
+Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and bash tests/https.sh. Check the Bengali enrollment and profile edit markers over host and native HTTPS. Require invalid dates, stale revisions, conflicts, expiry, CSRF and an owner above 2^53. Check ARM64, guest and both SDK jobs. Revert this batch to remove the lab customer controls. Do not downgrade a database.

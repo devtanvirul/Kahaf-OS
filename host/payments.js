@@ -3,6 +3,10 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
+    if (route === "profile") return data.owner;
+    if (route === "customer-confirm") return data.owner + "," + data.approval;
+    if (route === "customer-review")
+      return [data.owner,data.version,data.cap,data.fee,data.end,data.grace,data.phone,data.name].join(",");
     if (route === "note") return data.owner + "," + data.revision;
     if (route === "collection")
       return [data.owner, data.filter, data.next, data.query || ""].join(",");
@@ -18,10 +22,14 @@ let activePayment = null;
 let confirming = false;
 function discardPayment() {
   if (activePayment) activePayment();
+  closeEditor();
   confirming = false;
 }
 card = function paymentCard(customer) {
-  const article = directoryCard(customer);
+  const article = directoryCard(String(customer.cap) === "2147483647" ? {...customer,cap:"Unlimited"} : customer);
+  const edit = node("button", "প্রোফাইল সম্পাদনা");
+  edit.onclick = () => editCustomer(customer.id);
+  article.append(edit);
   article.append(billingHistory(customer.id));
   return article;
 };
@@ -280,3 +288,149 @@ showReceipts.onclick = () => {
   filter.onchange = search.onclick = () => load();
   load();
 };
+
+const addCustomer = node("button", "গ্রাহক যোগ করুন");
+byId("directory").prepend(addCustomer);
+addCustomer.onclick = () => editCustomer("0");
+let editor = null, editing = 0;
+function closeEditor() {
+  editing++;
+  if (editor) {
+    editor.close();
+    editor.remove();
+    editor = null;
+  }
+}
+async function editCustomer(owner) {
+  if (confirming) return;
+  discardPayment();
+  const current = editing, creating = owner === "0";
+  let profile;
+  try {
+    profile = await post("profile", {owner});
+  } catch {
+    message.textContent = "প্রোফাইল পাওয়া যায়নি।";
+    return;
+  }
+  if (current !== editing || !csrf) return;
+  const modal = document.createElement("dialog");
+  editor = modal;
+  modal.className = "customer-editor";
+  modal.setAttribute("aria-label", "গ্রাহকের তথ্য");
+  modal.append(node("h2", creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
+  const controls = [];
+  function field(label, text, type, max) {
+    const wrapper = node("label", label);
+    const input = document.createElement("input");
+    input.type = type;
+    input.value = text;
+    if (max) input.maxLength = max;
+    wrapper.append(input);
+    controls.push(input);
+    modal.append(wrapper);
+    return input;
+  }
+  const name = field("পুরো নাম", profile.name, "text", 50);
+  const phone = field("ফোন (ঐচ্ছিক)", profile.phone, "tel", 24);
+  const cap = field("ডিভাইস সীমা · ০ হলে সীমাহীন", profile.cap, "text", 3);
+  cap.inputMode = "numeric";
+  let fee, end, grace;
+  if (creating) {
+    fee = field("মাসিক বিল · ০ হলে ফ্রি", "500", "text", 6);
+    fee.inputMode = "numeric";
+    const date = new Date(profile.today.replace(/(....)(..)(..)/, "$1-$2-$3T00:00:00Z"));
+    const d = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth()+2,0);
+    date.setUTCDate(Math.min(d,date.getUTCDate())-1);
+    end = field("বিল পরিশোধের শেষ তারিখ", date.toISOString().slice(0,10), "date");
+    end.min = "2000-01-01";
+    end.max = "2199-12-31";
+    grace = field("গ্রেস পিরিয়ড · ৫, ৭ বা অন্য দিন, -১ সীমাহীন", "5", "text", 4);
+    fee.oninput = () => { grace.disabled = fee.value === "0"; };
+  } else modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
+  const info = node("p", "");
+  info.setAttribute("role", "status");
+  const save = node("button", "তথ্য যাচাই করুন");
+  const back = node("button", "ফিরে যান");
+  const cancel = node("button", "বন্ধ করুন");
+  let review = null, serial = 0, busy = false;
+  function invalidate() {
+    serial++;
+    review = null;
+    info.textContent = "";
+    back.hidden = true;
+    save.disabled = false;
+    save.textContent = "তথ্য যাচাই করুন";
+  }
+  invalidate();
+  modal.oninput = invalidate;
+  cancel.onclick = closeEditor;
+  modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
+  back.onclick = () => { invalidate(); name.focus(); };
+  save.onclick = async () => {
+    if (busy || current !== editing) return;
+    const generationAtStart = generation;
+    const data = {owner, version:profile.version, name:name.value.trim(), phone:phone.value.trim(),
+      cap:cap.value, fee:creating ? fee.value : "0", end:creating ? end.value.replaceAll("-", "") : "0",
+      grace:creating ? (fee.value==="0" ? "5" : grace.value) : "0"};
+    if (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(",")) {
+      info.textContent = "নাম (সর্বোচ্চ ১২৮ বাইট) ও ফোন যাচাই করুন।";
+      return;
+    }
+    save.disabled = true;
+    const attempt = serial;
+    if (!review) {
+      try {
+        const result = await post("customer-review", data);
+        if (attempt!==serial || current!==editing) return;
+        review = result;
+        info.textContent = customerId(result.owner) + " · " + data.name + " · " +
+          (data.phone || "ফোন নেই") + " · ডিভাইস " + (data.cap==="0" ? "সীমাহীন" : data.cap) +
+          (creating ? " · ৳" + data.fee + " · " + end.value + " · গ্রেস " + data.grace : "");
+        save.textContent = "নিশ্চিত করুন";
+        back.hidden = false;
+      } catch {
+        if (attempt===serial) info.textContent = "নাম, ফোন, সীমা ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।";
+      } finally {
+        if (attempt===serial) save.disabled = false;
+      }
+      return;
+    }
+    busy = confirming = true;
+    for (const el of [...controls,back,cancel]) el.disabled = true;
+    try {
+      const result = await post("customer-confirm", review);
+      if (result.owner !== review.owner) throw new Error("Customer mismatch");
+      closeCollection();
+      const row = await post("customers", {after:String(BigInt(result.owner)-1n)});
+      if (!row || row.id !== result.owner) throw new Error("Customer changed");
+      closeEditor();
+      if (creating && !more.hidden) {
+        message.textContent = customerId(row.id) + " · সংরক্ষিত। আইডি দিয়ে খুঁজুন।";
+        return;
+      }
+      if (creating) {
+        cards.append(card(row));
+        cursor = row.id;
+      } else {
+        const index = records.findIndex(item => item.row.id === row.id);
+        const old = records[index].el;
+        const fresh = card(row);
+        records[index] = records.pop();
+        old.replaceWith(fresh);
+      }
+      filterCards();
+      message.textContent = customerId(row.id) + " · সংরক্ষিত";
+    } catch {
+      if (generationAtStart===generation || !csrf)
+        clearSession("ফলাফল নিশ্চিত নয়। আবার লগইন করে গ্রাহকের তথ্য দেখুন।");
+    } finally {
+      if (generationAtStart===generation) confirming = false;
+    }
+  };
+  modal.append(info, save, back, cancel);
+  document.body.append(modal);
+  modal.showModal();
+  name.focus();
+}
