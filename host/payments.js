@@ -3,6 +3,8 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
+    if (route === "device-review")
+      return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "profile") return data.owner;
     if (route === "customer-confirm") return data.owner + "," + data.approval;
     if (route === "customer-review")
@@ -26,7 +28,19 @@ function discardPayment() {
   confirming = false;
 }
 card = function paymentCard(customer) {
-  const article = directoryCard(String(customer.cap) === "2147483647" ? {...customer,cap:"Unlimited"} : customer);
+  const article = directoryCard(String(customer.cap) === "2147483647" ? {...customer,cap:"Unlimited"} : customer,
+    (entry, address) => {
+      const row = node("div", "");
+      const replace = node("button", "MAC বদলান");
+      const detach = node("button", "ডিভাইস সরান");
+      replace.onclick = () => editCustomer(customer.id, entry);
+      detach.onclick = () => editCustomer(customer.id, entry, true);
+      row.append(address, replace, detach);
+      return row;
+    });
+  const attach = node("button", "ডিভাইস যোগ করুন");
+  attach.onclick = () => editCustomer(customer.id, {id:"0",mac:""});
+  article.append(attach);
   const edit = node("button", "প্রোফাইল সম্পাদনা");
   edit.onclick = () => editCustomer(customer.id);
   article.append(edit);
@@ -301,7 +315,7 @@ function closeEditor() {
     editor = null;
   }
 }
-async function editCustomer(owner) {
+async function editCustomer(owner, device = null, detach = false) {
   if (confirming) return;
   discardPayment();
   const current = editing, creating = owner === "0";
@@ -317,7 +331,8 @@ async function editCustomer(owner) {
   editor = modal;
   modal.className = "customer-editor";
   modal.setAttribute("aria-label", "গ্রাহকের তথ্য");
-  modal.append(node("h2", creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
+  const action = device && (detach ? "ডিভাইস সরান" : device.mac ? "MAC বদলান" : "ডিভাইস যোগ করুন");
+  modal.append(node("h2", device ? action + " · " + customerId(owner) : creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
   const controls = [];
   function field(label, text, type, max) {
     const wrapper = node("label", label);
@@ -330,10 +345,17 @@ async function editCustomer(owner) {
     modal.append(wrapper);
     return input;
   }
-  const name = field("পুরো নাম", profile.name, "text", 50);
-  const phone = field("ফোন (ঐচ্ছিক)", profile.phone, "tel", 24);
-  const cap = field("ডিভাইস সীমা · ০ হলে সীমাহীন", profile.cap, "text", 3);
-  cap.inputMode = "numeric";
+  let mac, name, phone, cap;
+  if (device) {
+    modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
+    if (detach) modal.append(node("p", "আগের ব্যবহারের ইতিহাস সংরক্ষিত থাকবে।"));
+    else mac = field("নতুন MAC ঠিকানা", "", "text", 17);
+  } else {
+    name = field("পুরো নাম", profile.name, "text", 50);
+    phone = field("ফোন (ঐচ্ছিক)", profile.phone, "tel", 24);
+    cap = field("ডিভাইস সীমা · ০ হলে সীমাহীন", profile.cap, "text", 3);
+  }
+  if (cap) cap.inputMode = "numeric";
   let fee, end, grace;
   if (creating) {
     fee = field("মাসিক বিল · ০ হলে ফ্রি", "500", "text", 6);
@@ -348,7 +370,7 @@ async function editCustomer(owner) {
     end.max = "2199-12-31";
     grace = field("গ্রেস পিরিয়ড · ৫, ৭ বা অন্য দিন, -১ সীমাহীন", "5", "text", 4);
     fee.oninput = () => { grace.disabled = fee.value === "0"; };
-  } else modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
+  } else if (!device) modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
   const info = node("p", "");
   info.setAttribute("role", "status");
   const save = node("button", "তথ্য যাচাই করুন");
@@ -367,14 +389,20 @@ async function editCustomer(owner) {
   modal.oninput = invalidate;
   cancel.onclick = closeEditor;
   modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
-  back.onclick = () => { invalidate(); name.focus(); };
+  back.onclick = () => { invalidate(); (mac || name || save).focus(); };
   save.onclick = async () => {
     if (busy || current !== editing) return;
     const generationAtStart = generation;
-    const data = {owner, version:profile.version, name:name.value.trim(), phone:phone.value.trim(),
+    const address = mac ? mac.value.trim().toUpperCase() : "";
+    if (mac && !/^(?:[0-9A-F]{12}|[0-9A-F]{2}([:-])[0-9A-F]{2}(?:\1[0-9A-F]{2}){4})$/.test(address)) {
+      info.textContent = "MAC ঠিকানা যাচাই করুন।";
+      return;
+    }
+    const data = device ? {owner, version:profile.version, device:device.id, previous:device.mac,
+      next:address.replace(/[:-]/g, "")} : {owner, version:profile.version, name:name.value.trim(), phone:phone.value.trim(),
       cap:cap.value, fee:creating ? fee.value : "0", end:creating ? end.value.replaceAll("-", "") : "0",
       grace:creating ? (fee.value==="0" ? "5" : grace.value) : "0"};
-    if (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(",")) {
+    if (!device && (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(","))) {
       info.textContent = "নাম (সর্বোচ্চ ১২৮ বাইট) ও ফোন যাচাই করুন।";
       return;
     }
@@ -382,16 +410,18 @@ async function editCustomer(owner) {
     const attempt = serial;
     if (!review) {
       try {
-        const result = await post("customer-review", data);
+        const result = await post(device ? "device-review" : "customer-review", data);
         if (attempt!==serial || current!==editing) return;
         review = result;
-        info.textContent = customerId(result.owner) + " · " + data.name + " · " +
+        info.textContent = device ? action + " · " + (device.mac || "নতুন") + " → " +
+          (data.next || "বিচ্ছিন্ন") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "ফোন নেই") + " · ডিভাইস " + (data.cap==="0" ? "সীমাহীন" : data.cap) +
           (creating ? " · ৳" + data.fee + " · " + end.value + " · গ্রেস " + data.grace : "");
         save.textContent = "নিশ্চিত করুন";
         back.hidden = false;
       } catch {
-        if (attempt===serial) info.textContent = "নাম, ফোন, সীমা ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।";
+        if (attempt===serial) info.textContent = device ?
+          "MAC, ডিভাইস সীমা ও বর্তমান সংযোগ যাচাই করুন।" : "নাম, ফোন, সীমা ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।";
       } finally {
         if (attempt===serial) save.disabled = false;
       }
@@ -432,5 +462,5 @@ async function editCustomer(owner) {
   modal.append(info, save, back, cancel);
   document.body.append(modal);
   modal.showModal();
-  name.focus();
+  (mac || name || save).focus();
 }

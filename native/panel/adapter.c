@@ -136,6 +136,18 @@ static size_t customer_request(char *body,uint8_t *packet)
     if (packet[1]==15) return unhex(body,packet+74,16) ? 90 : 0;
     char *version=strsep(&body,",");
     if (!field(version,packet+74,0)) return 0;
+    if (packet[1]==17) {
+        char *device=strsep(&body,",");
+        char *old=strsep(&body,",");
+        if (!body || !field(device,packet+82,0)) return 0;
+        size_t a=strlen(old),b=strlen(body);
+        const char *hex="0123456789ABCDEF";
+        if ((a && a!=12) || (b && b!=12) || strspn(old,hex)!=a || strspn(body,hex)!=b) return 0;
+        packet[90]=(uint8_t)a;
+        memcpy(packet+91,old,a);
+        memcpy(packet+91+a,body,b);
+        return 91+a+b;
+    }
     const unsigned max[]={999,999999,21991231,9999};
     for (int i=0;i<4;i++) {
         char *part=strsep(&body,",");
@@ -163,7 +175,7 @@ static int customer_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
         (!owner && packet[1]!=16)) return error_reply(out,503);
     headers(out,200,NULL,0);
     fprintf(out,"{\"owner\":\"%" PRIu64 "\"",owner);
-    if (packet[1]==14) {
+    if (packet[1]==14 || packet[1]==17) {
         fprintf(out,",\"approval\":\"");
         for (int i=8;i<24;i++) fprintf(out,"%02x",data[i]);
         fputc('"',out);
@@ -215,6 +227,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/customer-review")) op=14;
     if (op==5 && !strcmp(route,"/api/customer-confirm")) op=15;
     if (op==5 && !strcmp(route,"/api/profile")) op=16;
+    if (op==5 && !strcmp(route,"/api/device-review")) op=17;
     if (op==5 && !strcmp(route,"/api/note")) op=12;
     if (op==5 && !strcmp(route,"/api/collection")) op=11;
     if (op==5 && !strcmp(route,"/api/review")) op=9;
@@ -258,7 +271,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);

@@ -73,5 +73,7 @@
   - 10x Search current names, payment methods and references with scoped continuation.
   - 10y Review customer enrollment, initial plans and profile-only edits with expiry and stale-write rejection.
   - 10z Verify Bengali creation and edit dialogs on both payment lab transports.
+  - Device bindings · verify reviewed attach, replacement and detach, durable identities and approval expiry on restart.
+  - Next · reconcile existing plan edits with ledger revisions, reversals, credit and historical receipts before enabling changes.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

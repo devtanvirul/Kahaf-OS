@@ -66,6 +66,7 @@ def verify(folder, secret, native):
                                                     op="pay", basis="auto")
         send("usage", "1" if native else {}, 400 if native else 404)
         send("review", raw, 403)
+        send("device-review", "1,1,0,,020000000001" if native else {}, 403)
         login, cookie = send("login", secret if native else {"password":secret.decode()}, 200)
         auth = {"Cookie":cookie.split(";")[0], "X-Kahaf-CSRF":login["csrf"]}
         send("review", raw, 400 if native else 403, {**auth, "Origin":"null"})
@@ -248,6 +249,40 @@ def verify(folder, secret, native):
             expect(created).to_contain_text("বাংলা, তিন")
             expect(created).to_contain_text("Devices · 0 / 2")
             expect(created).to_contain_text("Free")
+            created.get_by_role("button", name="ডিভাইস যোগ করুন").click()
+            mac = modal.get_by_label("নতুন MAC ঠিকানা")
+            mac.fill("02:ab:00:00:00:01")
+            check.click()
+            expect(modal).to_contain_text("ডিভাইস সীমা ও বর্তমান")
+            mac.fill("02:fc:00:00:00:01")
+            check.click()
+            expect(accept).to_be_visible()
+            mac.fill("02:fc:00:00:00:02")
+            expect(accept).to_have_count(0)
+            check.click()
+            accept.click()
+            devices = created.get_by_role("button", name="Devices · 1 / 2")
+            devices.click()
+            expect(created).to_contain_text("02:FC:00:00:00:02")
+            created.get_by_role("button", name="MAC বদলান").click()
+            mac.fill("02-fc-00-00-00-03")
+            check.click()
+            accept.click()
+            expect(modal).to_have_count(0)
+            devices.click()
+            expect(created).to_contain_text("02:FC:00:00:00:03")
+            created.get_by_role("button", name="ডিভাইস সরান").click()
+            check.click()
+            expect(modal).to_contain_text("বিচ্ছিন্ন")
+            accept.click()
+            expect(created).to_contain_text("Devices · 0 / 2")
+            with sqlite3.connect(db.as_uri()+"?mode=ro", uri=True) as audit:
+                assert audit.execute("SELECT action,device_id,old_mac,new_mac FROM audit "
+                                     "WHERE owner=9007199254740994 AND action IN (3,4,5) "
+                                     "ORDER BY version").fetchall() == [
+                    (3,9007199254740994,None,"02FC00000002"),
+                    (4,9007199254740994,"02FC00000002","02FC00000003"),
+                    (5,9007199254740994,"02FC00000003",None)]
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
@@ -256,6 +291,7 @@ def verify(folder, secret, native):
             expect(page.locator(".receipts")).to_be_empty()
             assert not page.locator("article").count() and not errors
             browser.close()
+        print("PASS reviewed device attach, replace and detach", "native" if native else "host")
         print("PASS Bengali enrollment, review invalidation, profile edit and large owner", "native" if native else "host")
         print("PASS payment method, reference, legacy receipt and search", "native" if native else "host")
         print("PASS monthly totals, receipt paging, status, exact owner and logout", "native" if native else "host")
