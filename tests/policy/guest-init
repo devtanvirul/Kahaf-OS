@@ -25,7 +25,7 @@ module_state() {
         echo unobserved
     fi
 }
-echo "SHAPING_INVENTORY tc=$tool htb=$(module_state sch_htb) flower=$(module_state cls_flower)"
+echo "SHAPING_INVENTORY tc=$tool htb=$(module_state sch_htb) flower=$(module_state cls_flower) fq_codel=$(module_state sch_fq_codel)"
 ip link set lo up
 i=0
 links="3 4 7 9"
