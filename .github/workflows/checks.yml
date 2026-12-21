@@ -124,7 +124,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install disposable network lab tools
-        run: bash tests/policy/install-lab.sh nftables iproute2 iputils-ping libsqlite3-dev libssl-dev
+        run: bash tests/policy/install-lab.sh nftables iproute2 iputils-ping libsqlite3-dev libssl-dev conntrack
       - name: Verify customer forwarding, billing transitions and independent paths
         run: bash tests/policy.sh
   openwrt-policy:

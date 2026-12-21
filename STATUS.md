@@ -1,3 +1,6 @@
+# Phase 10 · Lease-file monitoring and UDP return traffic
+After #64 at 5d25cc8d2038fb106349c9e2dc24604d5a0c52b9 the lab reads a private lease file at startup, on timer deadlines and at 200 ms intervals. Local baseline and renewal fixture passed after switching expiry checks to clock_gettime. The namespace harness retires the old IPv4 conntrack mappings and checks dynamic ARP, stale replies and new-owner downloads. See customer-policy for network results. No installed daemon or physical changes.
+
 # Phase 10 · DHCP deadlines and address reuse
 After #63 at bba32039c55290a367d2e165bb50a4c21b3c1776, the Linux lab uses an absolute timerfd deadline, rearms on renewal and regenerates the guarded replacement on expiry. The reuse test keeps the former station sending while the surviving account takes the address. Local baseline, timed fixture and comparison with the deterministic batch passed with temporary SQLite headers. Check customer-policy for UDP measurements. Snapshots are fixture-driven and the return neighbor is pinned for the duplicate-IP window. Installed monitoring, guest shaping and hardware offload remain unverified.
 

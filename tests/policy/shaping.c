@@ -2,6 +2,9 @@
 #include <sys/timerfd.h>
 #include <unistd.h>
 #include <time.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/wait.h>
 #include "../../policy/shaping.h"
 #include <assert.h>
 #include <string.h>
@@ -18,6 +21,29 @@ static void snapshot(LeaseTable *table,unsigned rev,time_t now,time_t expiry,boo
     assert(!fclose(f));
 }
 
+static void publish(time_t start,int duration)
+{
+    FILE *f=fopen("next","wx");
+    assert(f);
+    fprintf(f,"%lld 02:ab:00:00:00:01 192.0.2.2 * *\n",(long long)start+90);
+    fprintf(f,"%lld 02:ab:00:00:00:02 192.0.2.3 * *\n",(long long)start+90);
+    if (duration) fprintf(f,"%lld 02:ab:00:00:00:03 192.0.2.4 * *\n",(long long)start+duration);
+    else fputs("truncated",f);
+    assert(!fclose(f) && !rename("next","leases.1"));
+}
+
+static void check_update(int fd,sqlite3 *db,ShapingLease *leases,ShapingEvidence *e,size_t expected)
+{
+    FILE *q=tmpfile(),*r=tmpfile();
+    assert(q && r && !shaping_watch_next(fd,1,db,leases,3,e,q,r));
+    assert(e->v4->count==expected && (ftell(q)>0)==(expected>0));
+    char buf[4096]={0};
+    rewind(r);
+    assert(fread(buf,1,sizeof buf-1,r)>0 && strstr(buf,"counter drop"));
+    assert((strstr(buf,"counter accept")!=NULL)==(expected>0));
+    assert(!fclose(q) && !fclose(r));
+}
+
 static void timed(sqlite3 *db,ShapingLease *leases,const char *queue,const char *rules)
 {
     time_t start=time(NULL);
@@ -30,16 +56,38 @@ static void timed(sqlite3 *db,ShapingLease *leases,const char *queue,const char 
             .station={2,0xab,0,0,0,i+1},.origin=DHCP6_RESOLVED,.interface=3,
             .expires=start+90,.confirmed=true};
     ShapingEvidence e={&table,v6,3,3,start,0,0};
-    snapshot(&table,1,start,start+3,false);
-    assert(!shaping_timer_arm(fd,&e));
-    sleep(1);
-    e.now=time(NULL);
-    assert(e.now<(uint64_t)start+3);
-    snapshot(&table,2,e.now,start+7,false);
-    assert(!shaping_timer_arm(fd,&e));
+    int cwd=open(".",O_RDONLY|O_DIRECTORY);
+    char path[]="/tmp/kahaf-lease-XXXXXX";
+    assert(cwd>=0 && mkdtemp(path) && !chdir(path));
+    publish(start,3);
+    check_update(fd,db,leases,&e,3);
+    publish(start,0);
+    check_update(fd,db,leases,&e,0);
+    publish(start,3);
+    assert(!close(fd));
+    fd=timerfd_create(CLOCK_REALTIME,TFD_CLOEXEC);
+    table=(LeaseTable){0};
+    assert(fd>=0);
+    check_update(fd,db,leases,&e,3);
+    pid_t child=fork();
+    assert(child>=0);
+    if (!child) {
+        usleep(300000);
+        publish(start,7);
+        _exit(0);
+    }
+    check_update(fd,db,leases,&e,3);
+    int status;
+    assert(waitpid(child,&status,0)==child && WIFEXITED(status) && !WEXITSTATUS(status));
+    assert(table.items[2].expires==(uint64_t)start+7 && e.now<(uint64_t)start+3);
+    puts("PASS stable lease-file rescan, malformed withdrawal and watcher restart");
+
     assert(!rates_append(db,leases[0].owner,3,&(Rates){1,20261221,4,4,2}));
+    assert(!fchdir(cwd));
     FILE *q=fopen(queue,"wx"),*r=fopen(rules,"wx");
-    assert(q && r && !shaping_timer_refresh(fd,db,leases,3,&e,q,r));
+    assert(!chdir(path));
+    assert(q && r && !shaping_watch_next(fd,1,db,leases,3,&e,q,r));
+    assert(!unlink("leases.1") && !fchdir(cwd) && !close(cwd) && !rmdir(path));
     assert(e.now>=(uint64_t)start+7 && e.now<(uint64_t)start+10);
     assert(!fclose(q) && !fclose(r));
     struct itimerspec remaining;
