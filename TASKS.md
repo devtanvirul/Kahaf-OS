@@ -30,6 +30,7 @@
   - 09h Guest ext4 recovery and single-station IPv6 observations. Next verify multiple stations, expiry and withdrawal. Physical storage remains gated.
   - 09i Test multi-station SLAAC turnover and bounded grants. Next cover allowed-to-allowed address reuse and stale return flows.
   - 09j Isolated permitted address transfer and two-client DHCPv6. Verify restart-safe grant generations and mark coexistence before integration.
+  - 09k Exercise boot-local generation reservation, procd restart, disjoint mark users and idle UDP reuse. Production allocation and accounting remain open.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
