@@ -1,3 +1,6 @@
+# Phase 10 · Settings-only publication lab
+After #60 at c25b4e59868951fd00bad27b619c3f7f6a118812, add an explicit trusted laboratory bridge transferring only the validated settings revision and payload. Independent stores remain isolated. Test concurrent source commit/export and customer render/import, stale and malformed frames, repeat delivery and acknowledgment invalidation. This is manual lab publication, not a running production supervisor. Next exercise publication from the actual authenticated writer and customer HTTP listener simultaneously.
+
 # Phase 10 · Browser portal editing and delivery
 After #59 at 307a3e57b5d0ac52a0c7e865450d9cda6be26070, both isolated admin transports expose portal review. The Bengali editor previews templates before confirmation. A sequential test passes the closed disposable ledger to the customer renderer. Local baseline, pipe, core, admin and browser builds passed with temporary SQLite headers and leak detection disabled. See Actions for browser, network and SDK checks. Concurrent publication remains unverified.
 
