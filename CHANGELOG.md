@@ -1,3 +1,6 @@
+## Phase 10e–10g
+Step through earlier periods, inspect recorded days and decimal GB alongside exact bytes, and chart the loaded timeline with totals verified at the final page.
+
 ## Phase 10c–10d
 Label current MACs separately from historical device totals. Open usage from the registered device list and distinguish unavailable history from zero bytes.
 

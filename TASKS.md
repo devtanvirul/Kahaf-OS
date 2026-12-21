@@ -51,5 +51,8 @@
   - 10b Open a device timeline from its usage row, change periods and return to the account without sharing cursors.
   - 10c Show current MAC only for the exact registered device, preserving detached history.
   - 10d Open a device timeline directly from registration and handle missing history.
+  - 10e Navigate older Dhaka periods with current and previous shortcuts.
+  - 10f Plot measured upload and download with exact byte values and coverage.
+  - 10g Validate incremental timeline pages and reconcile final charts against totals.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
