@@ -76,7 +76,7 @@ static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
 {
     static const char *keys[]={"owner","revision","op","day","amount","months",
                                "fee","credit","end","base"};
-    uint64_t v[10],before=value(packet+74);
+    uint64_t v[10],before=packet[1]==7 ? value(packet+74) : 0;
     for (int i=0;i<10;i++) {
         v[i]=value(data+8*i);
         if (v[i]>INT64_MAX) return error_reply(out,503);
@@ -85,9 +85,22 @@ static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
         v[8]<10000101 || v[8]>99991231 ||
         (v[1] && (!v[2] || v[9]>=v[1] || v[3]<10000101 || v[3]>99991231)) ||
         (!v[1] && (v[2] || v[9] || v[3]))) return error_reply(out,503);
+#ifdef PANEL_PAYMENT_LAB
+    if (packet[1]==9 && (v[1]!=value(packet+74)+1 || v[2]!=packet[90] ||
+        v[4]!=value(packet+82))) return error_reply(out,503);
+    if (packet[1]==10 && (data[80]>1 || !v[1] || v[2]>3)) return error_reply(out,503);
+#endif
     headers(out,200,NULL,0);
     for (int i=0;i<10;i++)
         fprintf(out,"%c\"%s\":\"%" PRIu64 "\"",i?',':'{',keys[i],v[i]);
+#ifdef PANEL_PAYMENT_LAB
+    if (packet[1]==9) {
+        fprintf(out,",\"approval\":\"");
+        for (int i=80;i<96;i++) fprintf(out,"%02x",data[i]);
+        fputc('"',out);
+    }
+    if (packet[1]==10) fprintf(out,",\"duplicate\":%s",data[80]?"true":"false");
+#endif
     fputc('}',out);
     return 0;
 }
@@ -122,3 +135,23 @@ static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
     fputc('}',out);
     return 0;
 }
+
+#ifdef PANEL_PAYMENT_LAB
+static size_t payment_request(char *body,uint8_t *packet)
+{
+    char *owner=strsep(&body,",");
+    if (!body || !field(owner,packet+66,1)) return 0;
+    if (packet[1]==10) return unhex(body,packet+74,16) ? 90 : 0;
+    char *rev=strsep(&body,","),*amount=strsep(&body,",");
+    char *op=strsep(&body,","),*basis=strsep(&body,",");
+    if (!basis || body || !field(rev,packet+74,0) || !field(amount,packet+82,0)) return 0;
+    if (!strcmp(op,"pay")) packet[90]=1;
+    else if (!strcmp(op,"correct")) packet[90]=2;
+    else if (!strcmp(op,"undo")) packet[90]=3;
+    else return 0;
+    if (!strcmp(basis,"paid")) packet[91]=1;
+    else if (!strcmp(basis,"auto")) packet[91]=0;
+    else return 0;
+    return 92;
+}
+#endif

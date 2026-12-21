@@ -45,7 +45,7 @@ int main(void)
         strcpy(input,invalid_quotes[i]);
         assert(!quote_request(input,quote));
     }
-    uint8_t packet[258]={1,5};
+    uint8_t packet[258]={1,7};
     uint8_t entry[80]={0};
     packet[73]=1;
     packet[81]=2;
@@ -60,6 +60,7 @@ int main(void)
         check_entry(packet,entry,0);
         entry[bad[i]]=old;
     }
+    packet[1]=5;
     char body[]="chart,1,9007199254740993,3,30000,0123456789abcdef0123456789abcdef";
     assert(usage_request(body,packet)==101 && packet[1]==6);
     assert(value(packet+74)==UINT64_C(9007199254740993));

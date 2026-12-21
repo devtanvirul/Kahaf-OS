@@ -166,3 +166,6 @@ Require the non-mutating preview markers over both HTTPS transports and the Open
 
 ## Phase 10l–10o
 Run bash tests/check.sh, bash tests/storage.sh, bash tests/admin.sh and bash tests/policy/report_service.sh on non-root Linux. Require one append across four concurrent confirmations, injected commit rejection and reopen, replay after later revisions, profile and policy races, bad session, expiry, midnight, correction, reversal and retirement. Require the private payment socket crash marker on gcc, clang and ARM64. The test uses a separate writable copy and rechecks the original database hashes. Roll back by reverting this batch and discarding only the disposable writer state. No migration.
+
+## Phase 10p–10r
+Run bash tests/check.sh and bash tests/https.sh. Require both Bengali review markers. At 360 px test cancel, changed inputs, partial authentication, invalid Origin and CSRF, unknown fields, stale approval after logout, payment, correction and reversal. In Playwright drop a response after the writer committed. Reauthenticate, read the revision and require one confirmation per intended change. Check the disposable copy directly with read-only SQLite. Require guest and SDK jobs. Revert this batch to remove the isolated UI. No database migration.

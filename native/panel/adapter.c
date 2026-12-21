@@ -157,6 +157,10 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     int op=1;
     while (op<=4 && strcmp(route,routes[op])) op++;
 #ifdef PANEL_REPORT_LAB
+#ifdef PANEL_PAYMENT_LAB
+    if (op==5 && !strcmp(route,"/api/review")) op=9;
+    if (op==5 && !strcmp(route,"/api/confirm")) op=10;
+#endif
     if (op==5 && !strcmp(route,"/api/quote")) op=8;
     if (op==5 && !strcmp(route,"/api/billing")) op=7;
     if (op==5 && strcmp(route,"/api/usage")) return error_reply(out,400);
@@ -173,6 +177,9 @@ int panel_request(FILE *out,const char *route,const char *cookie,
             !unhex(cookie+strlen(COOKIE),packet+2,32) ||
             !unhex(csrf,packet+34,32)) return error_reply(out,403);
 #ifdef PANEL_REPORT_LAB
+#ifdef PANEL_PAYMENT_LAB
+        if (op>=9 && !(bytes=payment_request(body,packet))) return error_reply(out,400);
+#endif
         if (op==8 && !(bytes=quote_request(body,packet))) return error_reply(out,400);
         if (op==5 && !(bytes=usage_request(body,packet))) return error_reply(out,400);
 #endif
@@ -190,13 +197,13 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op==8 && !reply[0]) return quote_reply(out,packet,reply+1);
-    if (op==7 && !reply[0]) return billing_reply(out,packet,reply+1);
-    if ((op==5 || op==7 || op==8) && reply[0]==1) return error_reply(out,404);
+    if ((op==7 || op>=9) && !reply[0]) return billing_reply(out,packet,reply+1);
+    if ((op==5 || op>=7) && reply[0]==1) return error_reply(out,404);
 #endif
     if (reply[0]==1 && op>=3) {
         headers(out,200,NULL,0);

@@ -1,3 +1,6 @@
+# Phase 10p–10r · Isolated browser payment review
+PR #47 merged at 4cac82ed23ef11f3f8faa80717b9cab00899290d after 13/13 checks. Added Bengali review, month shortcuts, confirmation, corrections, reversals and uncertain-delivery reconciliation to two loopback transports. Local baseline, script syntax and native build checks passed. Require both payment browser markers, Linux and SDK suites at the remote head. Methods, references, full collection list, deployment and hardware remain open.
+
 # Phase 10l–10o · Reviewed payments in a disposable writer
 PR #46 merged at 781214e23357c656702ca35c0811de7c11155c85 after all 13 jobs including both SDK jobs. Separate private writer with authenticated review, single-use confirmation, durable conflict checks and restart tests. Local baseline, storage, admin and core report tests passed using system SQLite with temporary declarations and leak detection off. Require hosted socket, sanitizers and SDK results at the PR head. No browser payments or installed writer.
 
