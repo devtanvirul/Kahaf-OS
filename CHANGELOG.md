@@ -1,3 +1,6 @@
+## Phase 10s–10u
+Summarize current-month receipts, due accounts, free plans and active credit. Browse recorded and reversed receipts by customer on both payment lab transports.
+
 ## Phase 10p–10r
 Add Bengali payment review and explicit confirmation to separate loopback builds. Verify receipt terms, refresh the customer card and require a ledger check after uncertain delivery.
 

@@ -169,3 +169,6 @@ Run bash tests/check.sh, bash tests/storage.sh, bash tests/admin.sh and bash tes
 
 ## Phase 10p–10r
 Run bash tests/check.sh and bash tests/https.sh. Require both Bengali review markers. At 360 px test cancel, changed inputs, partial authentication, invalid Origin and CSRF, unknown fields, stale approval after logout, payment, correction and reversal. In Playwright drop a response after the writer committed. Reauthenticate, read the revision and require one confirmation per intended change. Check the disposable copy directly with read-only SQLite. Require guest and SDK jobs. Revert this batch to remove the isolated UI. No database migration.
+
+## 10s–10u
+Run bash tests/check.sh, bash tests/admin.sh and bash tests/https.sh. Require monthly collection checks on GCC, Clang and ARM64 and receipt paging markers on both Chrome transports. Exercise corrections across months, reversal chains, intervening policy, partial credit, free and due counts, exact owner, expired/replayed handles, other-connection and same-connection writes. Verify the other listeners deny collection access. Revert the batch and discard the disposable payment database for rollback. No installed migration.

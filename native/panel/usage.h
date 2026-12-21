@@ -155,3 +155,50 @@ static size_t payment_request(char *body,uint8_t *packet)
     return 92;
 }
 #endif
+
+#ifdef PANEL_PAYMENT_LAB
+static size_t collection_request(char *body,uint8_t *packet)
+{
+    char *owner=strsep(&body,","),*filter=strsep(&body,",");
+    uint64_t f;
+    if (!body || !field(owner,packet+66,0) || !number(filter,&f) || f>2) return 0;
+    packet[74]=(uint8_t)f;
+    if (!*body) return 75;
+    return unhex(body,packet+75,16) ? 91 : 0;
+}
+
+static int collection_reply(FILE *out,const uint8_t *packet,const uint8_t *p)
+{
+    int count=p[0],more=p[1];
+    unsigned today=small(p+50,4);
+    if (count>3 || more>1 || (more && count!=3) || today<20000101 || today>99991231 ||
+        (!more && (value(p+2) || value(p+10)))) return error_reply(out,503);
+    for (int i=54+43*count;i<183;i++) if (p[i]) return error_reply(out,503);
+    for (int i=0;i<count;i++) {
+        const uint8_t *r=p+54+43*i;
+        if (!value(r) || !value(r+8) || value(r)>INT64_MAX || value(r+8)>INT64_MAX ||
+            value(r+16)>INT64_MAX || value(r+24)>INT64_MAX ||
+            (value(packet+66) && value(r)!=value(packet+66)) ||
+            small(r+32,4)<10000101 || small(r+32,4)>today ||
+            small(r+36,4)<10000101 || small(r+36,4)>99991231 ||
+            r[40]>120 || r[41]<1 || r[41]>2 || r[42]>1 ||
+            (packet[74] && packet[74]!=r[42]+1)) return error_reply(out,503);
+    }
+    headers(out,200,NULL,0);
+    fprintf(out,"{\"today\":%u,\"collected\":\"%" PRIu64 "\",\"due\":\"%" PRIu64
+            "\",\"free\":\"%" PRIu64 "\",\"credit\":\"%" PRIu64 "\",\"next\":\"",
+            today,value(p+18),value(p+26),value(p+34),value(p+42));
+    if (more) for (int i=2;i<18;i++) fprintf(out,"%02x",p[i]);
+    fprintf(out,"\",\"rows\":[");
+    for (int i=0;i<count;i++) {
+        const uint8_t *r=p+54+43*i;
+        fprintf(out,"%s{\"owner\":\"%" PRIu64 "\",\"revision\":\"%" PRIu64
+            "\",\"amount\":\"%" PRIu64 "\",\"credit\":\"%" PRIu64
+            "\",\"day\":%u,\"end\":%u,\"months\":%u,\"op\":%u,\"reversed\":%s}",
+            i?",":"",value(r),value(r+8),value(r+16),value(r+24),small(r+32,4),small(r+36,4),
+            r[40],r[41],r[42]?"true":"false");
+    }
+    fprintf(out,"]}");
+    return 0;
+}
+#endif

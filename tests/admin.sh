@@ -15,4 +15,8 @@ for mode in release sanitized; do
     backend/{billing,storage,registry,admin}.c policy/payment.c tests/policy/payment.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/payment"
   "$tmp/payment" "$tmp/$mode-payment.db"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,admin}.c policy/collection.c tests/policy/collection.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/collection"
+  "$tmp/collection" "$tmp/$mode-collection.db"
 done

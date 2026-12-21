@@ -93,7 +93,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not self.server.payments:
                 routes += ("/api/usage",)
         if self.server.payments:
-            routes += ("/api/review", "/api/confirm")
+            routes += ("/api/review", "/api/confirm", "/api/collection")
         if self.path not in routes:
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
@@ -145,6 +145,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
+        if self.server.payments and self.path == "/api/collection":
+            from usage import collection
+            return collection(sock, body, ticket)
         if self.server.payments and self.path in ("/api/review", "/api/confirm"):
             from usage import payment
             return payment(sock, body, ticket, self.path == "/api/review")
