@@ -202,3 +202,6 @@ Use bash tests/admin.sh for ledger transitions and restart. Run bash tests/https
 
 ## Direct customer HTTP lab
 Run bash tests/policy.sh on the disposable CI runner. The non-root portal starts only after the namespace, isolated station links and input gate are ready. Exercise a real HTTP request per customer, a forged forwarding header, cross-origin and replay rejection, empty bypass and denial from management, personal and uplink peers. Removing the namespace removes all routes and rules. The test uses only temporary customer data.
+
+## Portal settings storage
+Run bash tests/check.sh, bash tests/admin.sh and bash tests/https.sh. Require rollback on failed save, 650 vs 651 Bengali units, invalid dialing, stale update and acknowledgment refusal, reopen and correct multiline rendering at 360px. Run bash tests/policy.sh to confirm existing direct HTTP isolation. This checkpoint does not enable editing from a browser. Revert the checkpoint and discard disposable databases for rollback.

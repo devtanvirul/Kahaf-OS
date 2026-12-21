@@ -1,3 +1,6 @@
+## Phase 10 · Portal storage
+Validate both Bengali notice variants, restrict dialing to the support number and reject stale acknowledgment after a settings change.
+
 ## Phase 10 · Direct portal lab
 Serve the Bengali billing notice over a customer-only HTTP endpoint in the disposable topology. Require interface binding, firewall validation, current lease, approved MAC and device. Recheck every acknowledgment with a short-lived one-use form token. Keep management and personal paths independent.
 
