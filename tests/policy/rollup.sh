@@ -11,7 +11,14 @@ for mode in release sanitized; do
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
         policy/{usage,rollup}.c tests/policy/rollup.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/test"
     "$tmp/test" "$tmp/$mode.db"
-    if [[ $# == 1 ]]; then
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+        backend/{billing,storage,registry}.c policy/{usage,rollup,collector}.c tests/policy/collector.c \
+        "${SQLITE_LIB:--lsqlite3}" -o "$tmp/collector"
+    TZ=UTC "$tmp/collector" "$tmp/$mode-registry.db" "$tmp/$mode-source.db"
+    if [[ $# -ge 1 ]]; then
         awk '$1=="USAGE" {print $2,$3,$4}' "$1" | "$tmp/test" "$tmp/$mode-guest.db" guest
+    fi
+    if [[ $# == 2 ]]; then
+        awk '$1=="USAGE" {print $2,$3,$4}' "$1" | "$tmp/collector" "$2" "$tmp/$mode-mapped.db" guest
     fi
 done

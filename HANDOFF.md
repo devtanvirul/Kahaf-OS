@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09m
+## Current checkpoint · Phase 09n
+PR #28 merged at 54663f601718089a4cd45ff1f7bf288efdf479f2. Continue phase-9/usage-continuity until separately approved. Read docs/ARCHITECTURE.md and follow docs/TESTING.md. Run bash tests/check.sh and bash tests/policy/rollup.sh. Check all eleven jobs at HEAD, including both compilers, ARM-01 timing and shared-ipv6 guest intervals mapped through the read-only registry.
+Next test a collector scheduler with durable pending batches, missed midnight handling and final samples before binding changes. Keep tests isolated and preserve deployment and recovery gates.
+
+## Phase 09m history
 Monitor ARM-01 timing in native-arm64 after the instrumented login deadline change. See BUGS.md.
 PR #27 merged at 97f23a94f54b73885b34d24894cce628225f6853. Continue phase-9/usage-rollups until separately approved. Run bash tests/check.sh and follow docs/TESTING.md. Check all eleven hosted jobs at the exact head, especially both compiler runs and shared-ipv6. Look for the persisted measurement replay after handover.
 Next test trusted ownership and epoch changes across collector restarts and replacement, including a Dhaka midnight boundary. Keep the ledger separate from billing and the native package. Hardware, recovery, offload and network gates remain.
