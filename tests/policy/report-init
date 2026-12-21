@@ -9,6 +9,15 @@ grep -qw kahaf_reports=1 /proc/cmdline || exit 1
 exec </dev/console >/dev/console 2>&1
 set -e
 mkdir -p /tmp
+mount -t sysfs sysfs /sys
+/sbin/kmodloader
+ip link set lo up
+ip link set eth0 up
+ip link set eth1 up
+ip addr add 10.23.1.1/24 dev eth0
+ip addr add 10.23.2.1/24 dev eth1
+chmod 600 /report-tls/server.key /report-secret
+chown 1500:1500 /report-tls/server.key /report-secret
 export TZ=UTC0
 date -s '2027-01-01 06:00:00'
 /report-probe

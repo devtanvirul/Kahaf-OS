@@ -38,10 +38,11 @@
   - 09p Close streams, recover pending ownership changes and report gaps.
   - 09q Read-only Dhaka period totals, coverage and scoped gap flags.
   - 09r Page through customer devices and reconcile each recorded day.
-  - 09s Private authenticated report worker and host adapter. Next verify loopback HTTPS browser integration with one session and strict request checks.
-  - 09t Loopback HTTPS browser reports with shared directory authentication. Next verify the isolated OpenWrt management path.
-  - 09u Exercise private report IPC across a guest worker crash. Next verify native adapter delivery in isolation.
-  - 09v Native usage adapter in isolated builds. Next combine native HTTPS and management isolation inside OpenWrt.
+  - 09s Private authenticated report worker and host adapter.
+  - 09t Loopback HTTPS browser reports with shared directory authentication.
+  - 09u Exercise private report IPC across a guest worker crash.
+  - 09v Native usage adapter in isolated builds.
+  - 09w Test management HTTPS reports, customer denial and worker restart together. Next verify persistent accounting and the managed read worker before package enablement.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

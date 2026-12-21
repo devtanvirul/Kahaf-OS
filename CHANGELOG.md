@@ -1,3 +1,6 @@
+## Phase 09w
+Exercise report delivery across worker failure and recovery over verified HTTPS. Check customer denial on both guest addresses before and after recovery.
+
 ## Phase 09v
 Translate native usage requests and validate entire report replies before JSON output. Exercise the native TLS listener on loopback and the same adapter inside OpenWrt.
 

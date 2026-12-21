@@ -1,3 +1,6 @@
+# Phase 09w · isolated management HTTPS
+PR #37 merged at 3525eb236daf20bd4ef20d6f1d5d42241f4056b9. The report lab now combines a native TLS listener, private worker and separate management/customer links in a disposable ARM64 OpenWrt guest. Local baseline and static builds passed on x86. Verify the guest markers and SDK checks on the PR. No installed usage route or physical router change.
+
 # Phase 09v · native report adapter
 PR #36 merged at 46550313f1bfb821b5cc9dcfe4b6286f489495f6. Lab-only native HTTPS and diskless OpenWrt probes share the directory ticket with usage reports. Local baseline and direct tests used temporary SQLite declarations with leak detection disabled. The local sandbox denied Unix socket creation. Require hosted Chrome, guest and all eleven jobs. No APK enablement or hardware changes.
 
