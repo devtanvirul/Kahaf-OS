@@ -1,3 +1,6 @@
+## Phase 10p–10r
+Add Bengali payment review and explicit confirmation to separate loopback builds. Verify receipt terms, refresh the customer card and require a ledger check after uncertain delivery.
+
 ## Phase 10l–10o
 Share billing calculations between review and commit. Bind confirmations to an active profile, ledger revision, day and authenticated session. Add a separate private test worker and durable retry tests.
 

@@ -253,7 +253,11 @@ try:
         verify(folder, secret, base, big, native=True)
 finally:
     stop(p)
-if sys.argv[4] != "--browser":
+if sys.argv[4] == "--browser":
+    from payment_browser import verify as check_payments
+    for native in (False, True):
+        check_payments(folder, secret, native)
+else:
     from payment_socket import verify as verify_payments
     verify_payments(folder, client, secret)
 assert not endpoint.exists() and before==hashes()

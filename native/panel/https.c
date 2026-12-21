@@ -149,9 +149,15 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
 #ifdef PANEL_REPORT_LAB
+#ifdef PANEL_PAYMENT_LAB
+    if (!strcmp(r.line,"POST /api/review HTTP/1.1")) route="/api/review";
+    if (!strcmp(r.line,"POST /api/confirm HTTP/1.1")) route="/api/confirm";
+#endif
     if (!strcmp(r.line,"POST /api/quote HTTP/1.1")) route="/api/quote";
     if (!strcmp(r.line,"POST /api/billing HTTP/1.1")) route="/api/billing";
+#ifndef PANEL_PAYMENT_LAB
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+#endif
 #endif
     for (size_t i=0;i<4;i++) {
         char line[64];

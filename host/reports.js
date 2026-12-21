@@ -284,6 +284,8 @@ function billingHistory(owner) {
         output.append(latest);
       }
       if (before === "0" && entry.fee !== "0") output.append(paymentPreview(owner, rev));
+      if (before === "0" && entry.fee !== "0" && typeof paymentActions === "function")
+        output.append(paymentActions(owner, entry));
       heading.focus();
     } catch {
       if (current === version) output.textContent = "Billing history unavailable. Reopen to retry.";
