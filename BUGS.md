@@ -62,3 +62,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 USAGE-12 · At 543cddb only derived deltas reached the host reports after guest shutdown. Verify the raw stream against the guest oracle, including durable replay and late capture refusal.
 UI-10 · At d80aeec locating an account required manually expanding the read-only list. Use tests/panel.py to verify filtered and partial results, device lookup and clearing after logout.
 UI-11 · At 4896e75 the API accepted device timelines but the panel always sent device zero. Verify the selected 64-bit ID and distinct totals through host and native HTTPS with tests/policy/report_browser.py.
+UI-12 · At b750e04 usage rows identified devices only by number. Joining by MAC or the next directory row can misattribute detached history. Run the browser suite with a detached ID 2, the reused MAC on ID 8 and a replaced MAC above 2^53. Only ID 2 should show the original 12 bytes.

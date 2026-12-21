@@ -1,3 +1,6 @@
+## Phase 10c–10d
+Label current MACs separately from historical device totals. Open usage from the registered device list and distinguish unavailable history from zero bytes.
+
 ## Phase 10b
 Open a device timeline from its usage row, change periods and return to the account without sharing cursors.
 

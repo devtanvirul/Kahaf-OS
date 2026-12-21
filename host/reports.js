@@ -2,13 +2,20 @@
 // post(), session lifetime and cleanup. Keep only one report open.
 const directoryCard = card;
 card = function reportCard(customer) {
-  const article = directoryCard(customer);
+  const article = directoryCard(customer, (entry, address) => {
+    const link = node("button", "");
+    link.className = "device-link";
+    link.append(address, node("span", "View usage →"));
+    link.onclick = () => display(entry.id);
+    return link;
+  });
   const open = node("button", "Data usage");
   const panel = document.createElement("section");
   panel.className = "usage";
   open.setAttribute("aria-expanded", "false");
-  open.onclick = () => {
-    const closing = panel.hasChildNodes();
+  open.onclick = () => display("0");
+  function display(initial) {
+    const closing = initial === "0" && panel.hasChildNodes();
     for (const other of cards.querySelectorAll(".usage")) {
       other.previousElementSibling.setAttribute("aria-expanded", "false");
       other.replaceChildren();
@@ -29,8 +36,16 @@ card = function reportCard(customer) {
     const when = select("Range", ["Previous", "Current"]);
     const view = select("Breakdown", ["Devices", "Timeline"]);
     const back = node("button", "← All devices");
-    let device = "0";
-    back.hidden = true;
+    let device = initial;
+    view.hidden = initial !== "0";
+    back.hidden = !view.hidden;
+    // The directory endpoint is an ordered successor query. Never assign
+    // the next active MAC to a historical ID, even above 2^53.
+    async function binding(id) {
+      const entry = await post("devices", {owner:customer.id, after:String(BigInt(id) - 1n)});
+      return entry?.id === id ? "Current MAC · " + entry.mac.match(/../g).join(":")
+                              : "History · no current MAC";
+    }
     back.onclick = () => {
       device = "0";
       view.hidden = false;
@@ -68,9 +83,16 @@ card = function reportCard(customer) {
       try {
         const result = await post("usage", data);
         if (!output.isConnected) return;
+        const ids = scoped ? [device] : data.kind === "devices" ? result.rows.map(r => r.id) : [];
+        const labels = new Map();
+        for (const id of ids) {
+          labels.set(id, await binding(id));
+          if (!output.isConnected) return;
+        }
         output.replaceChildren();
         const title = scoped ? "Device #" + device : "Account";
-        show(title + " · " + dates(result.summary), result.summary);
+        const summary = show(title + " · " + dates(result.summary), result.summary);
+        if (scoped) summary.append(node("small", labels.get(device)));
         for (const row of result.rows) {
           if (data.kind === "chart") {
             show(dates(row.usage), row.usage);
@@ -86,7 +108,7 @@ card = function reportCard(customer) {
             back.hidden = false;
             loadPage().then(() => back.focus());
           };
-          box.append(details);
+          box.append(node("small", labels.get(row.id)), details);
         }
         if (!result.rows.length && data.kind === "devices")
           output.append(node("p", "No device history for this account."));
@@ -94,16 +116,20 @@ card = function reportCard(customer) {
           next.onclick = () => loadPage(result.next);
           next.hidden = false;
         }
-      } catch {
-        output.textContent = "Report unavailable. Reopen to refresh.";
+      } catch (error) {
+        output.textContent = scoped && error.status === 404 && !token
+          ? "No usage history available for device #" + device + "."
+          : "Report unavailable. Reopen to refresh.";
       } finally {
         back.disabled = false;
         for (const field of controls.children) field.disabled = false;
       }
     }
     controls.onchange = () => loadPage();
-    loadPage();
-  };
+    loadPage().then(() => {
+      if (initial !== "0" && output.isConnected) back.focus();
+    });
+  }
   article.append(open, panel);
   return article;
 };
