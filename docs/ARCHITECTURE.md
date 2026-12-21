@@ -124,3 +124,15 @@ The native portal library has no listener. portal_resolve takes trusted ingress 
 
 ## Direct customer HTTP lab
 The non-root lab HTTP parent binds to labcust at 192.0.2.1 port 8080 only in the disposable test topology. The input firewall requires matching ingress interface, IPv4 address and Ethernet source before any request. The worker cross-checks the observed station against the current lease and registry. The server retains up to 128 private review contexts, issues random 120-second tokens, verifies the same origin, then resolves identity and rereads the ledger on acknowledgment. Profile and billing revisions invalidate old acknowledgments. No payment, password or admin operations are exposed.
+
+## Portal settings · private lab protocol
+The admin payment writer and isolated customer fixture initialize one portal_settings row in their respective disposable stores. Missing initialization is an error on customer reads. The default hides customer phone and has no dial target. Version starts at 1. Save replaces a single row only if its revision still matches. A changed setting invalidates outstanding acknowledgment contexts but does not erase an acknowledgment already committed for the bill.
+
+The UTF-8 payload joins brand, support, contact, grace title, grace body, expired title, expired body and the show-phone digit (0 or 1) with ASCII 31. Field limits in UTF-16 units are 30, 24, 180, 90, 650, 90, 650. Only contact and bodies accept LF. Normalize CRLF to LF before preview. Never construct SQL or HTML from raw fields. Maximum payload 5150 bytes. The private client must retain the exact reviewed bytes and invalidate approval on any edit.
+
+All requests use byte 1 for the version, an opcode and the normal 64-byte authenticated ticket. Integers are big-endian. Status is separate from the following success data.
+- 22 reads a revision (8) and offset (2). Start with both zero. Success returns revision (8), total bytes (2) and 200 bytes padded with zeros. Subsequent reads must use the returned revision.
+- 23 takes revision (8), byte offset (2), final flag (1), previous handle (16), and 1–192 data bytes. Start at offset zero with a zero handle. Each accepted chunk returns a fresh 16-byte handle. Only the last one after full validation can confirm. The whole walk lasts 120 seconds from first chunk. A new first chunk replaces the old draft.
+- 24 takes only the final handle (16). A successful single-use confirmation returns the new revision (8). Stale or malformed drafts return status 4. Re-read after any uncertain result. Successful login, logout and process restart invalidate drafts.
+
+No admin HTTP API for these operations yet. The customer HTTP process never accepts these opcodes or browser-provided account data.

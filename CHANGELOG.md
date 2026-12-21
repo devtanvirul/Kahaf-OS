@@ -1,3 +1,6 @@
+## Phase 10 · Reviewed portal preferences
+Validate both notice variants, preserve Bengali line breaks, restrict dialing to the support number, reject stale acknowledgments and remove name/phone from private proof. Add a bounded private admin protocol without exposing customer writes.
+
 ## Phase 10 · Direct portal lab
 Serve the Bengali billing notice over a customer-only HTTP endpoint in the disposable topology. Require interface binding, firewall validation, current lease, approved MAC and device. Recheck every acknowledgment with a short-lived one-use form token. Keep management and personal paths independent.
 

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 direct customer HTTP
+## Current checkpoint · Phase 10 portal preferences
+Branch phase-10/portal-preferences after #57. Verify the exact latest PR and job logs. Check the private writer chunk, saved portal support, customer isolation and Chrome markers. This is a deliberate half-step at the private worker API boundary. Next implement authenticated admin web adapters and the browser form on both isolated payment transports. Follow docs/ARCHITECTURE.md. Preserve the frozen 7.3 limits, review exactly the submitted content, show a safe preview, invalidate drafts on edits or logout and require explicit confirmation. Test a real admin edit reaching the customer renderer using a disposable shared settings path without giving the customer listener admin credentials. The labs currently use separate databases. Do not enable production routes yet. Outstanding traffic work includes verified tc support in the guest, lease refresh and offload. No physical router change or flash without owner approval.
+
+## History · Phase 10 direct customer HTTP
 Inspect phase-10/customer-http, current head and Actions. Require "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial" and all prior network markers. Next add atomic reviewed admin portal preferences, template limits and dial target validation, multiline Bengali fields and shared read-only rendering. Keep the customer process separate from admin credentials, bypass active customers, never intercept HTTPS and leave production packaging gated.
 
 ## History · Phase 10 billing notices

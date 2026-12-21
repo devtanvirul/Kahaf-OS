@@ -1,3 +1,6 @@
+# Phase 10 · Portal preferences and private admin protocol
+PR #57 merged at fb9b4d3daf5a6e672e90797116033cc34f04f1e4 after 11 checks including customer-only HTTP. The new optional singleton stores revisioned templates. The customer worker reads current preferences and the payment lab writer supports authenticated private review and confirmation. The two labs still use separate disposable stores. No browser settings editor or installed route. Local baseline, admin and core release/sanitizer tests used temporary SQLite declarations with leak detection off. Verify customer-policy, HTTPS and socket jobs on the PR.
+
 # Phase 10 · Direct customer HTTP lab
 PR #56 merged at d8c6925c9bad8e1a3b4bf8057e8fc6a8bb46b2a6 after 13 checks. Its head d78fa7962260b136b7abab5d9cb870ec14eabe7d passed native portal transitions and the Chrome 360px privacy marker. A new separate lab listener queries the C worker over private pipes. Local worker and acknowledgment checks passed with temporary SQLite declarations. Require the forwarded namespace suite before accepting network isolation. No installed server, live changes, automatic captive detection or TLS interception.
 
