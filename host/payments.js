@@ -3,6 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
+    if (["portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -542,3 +543,139 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   modal.showModal();
   (controls[0] || save).focus();
 }
+
+// Keep revisions opaque. A 64-bit database revision may exceed Number.MAX_SAFE_INTEGER.
+const portalButton = node("button", "বিল পোর্টাল");
+addCustomer.after(portalButton);
+function hexBytes(bytes) {
+  return Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("");
+}
+async function portalFrame(action, data, size, current) {
+  if (!csrf || current !== editing) throw new Error("Editor closed");
+  const {frame} = await post("portal-" + action, {frame:data});
+  if (current !== editing || typeof frame !== "string" || frame.length !== size*2 ||
+      !/^[0-9a-f]+$/.test(frame)) throw new Error("Invalid portal reply");
+  return frame;
+}
+const portalOffset = n => n.toString(16).padStart(4,"0");
+async function readPortal(current) {
+  let revision = "0".repeat(16), bytes;
+  for (let i=0; !bytes || i<bytes.length; i+=200) {
+    const frame = await portalFrame("read",revision + portalOffset(i),210,current);
+    const rev = frame.slice(0,16), total = parseInt(frame.slice(16,20),16);
+    if (!total || total>5150 || /^0+$/.test(rev) ||
+        (i && (revision!==rev || bytes.length!==total))) throw new Error("Settings changed");
+    if (!i) bytes = new Uint8Array(total);
+    revision = rev;
+    const end = 20 + 2*Math.min(total-i,200);
+    if (/[^0]/.test(frame.slice(end))) throw new Error("Invalid padding");
+    bytes.set(frame.slice(20,end).match(/../g).map(h => parseInt(h,16)),i);
+  }
+  const values = new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes).split("\x1f");
+  if (values.length!==8 || !["0","1"].includes(values[7])) throw new Error("Invalid fields");
+  return {revision,values};
+}
+async function reviewPortal(current,revision,payload) {
+  const bytes = new TextEncoder().encode(payload);
+  if (bytes.length>5150) throw new Error("Too long");
+  let token = "0".repeat(32);
+  for (let i=0; i<bytes.length; i+=100) {
+    const chunk = bytes.subarray(i,i+100);
+    token = await portalFrame("review",revision + portalOffset(i) +
+      (i+chunk.length===bytes.length ? "01" : "00") + token + hexBytes(chunk),16,current);
+  }
+  return token;
+}
+
+portalButton.onclick = async () => {
+  if (confirming) return;
+  discardPayment();
+  const current = editing;
+  let settings;
+  try { settings = await readPortal(current); }
+  catch {
+    if (current===editing) message.textContent = "সেটিংস পড়া যায়নি। আবার খুলুন।";
+    return;
+  }
+  const modal = document.createElement("dialog");
+  editor = modal;
+  modal.className = "customer-editor portal-editor";
+  modal.setAttribute("aria-label","বিল পোর্টাল");
+  modal.append(node("h2","বিল পোর্টাল"),node("p","শুধু ল্যাবের জন্য। বার্তায় {name}, {bill} ও {date} ব্যবহার করতে পারেন।"));
+  const labels = ["নেটওয়ার্কের নাম","সহায়তার ফোন (ঐচ্ছিক)","বিল পরিশোধের তথ্য (ঐচ্ছিক)",
+    "স্মরণিকার শিরোনাম","স্মরণিকার বার্তা","মেয়াদ শেষের শিরোনাম","মেয়াদ শেষের বার্তা","গ্রাহকের ফোন দেখান"];
+  const limits = [30,24,180,90,650,90,650];
+  const fields = labels.map((label,i) => {
+    const wrapper = node("label",label);
+    const input = document.createElement([2,4,6].includes(i) ? "textarea" : "input");
+    if (i===7) {
+      input.type = "checkbox";
+      input.checked = settings.values[i]==="1";
+    } else {
+      input.maxLength = limits[i];
+      input.value = settings.values[i];
+      if (i===1) input.type = "tel";
+      if (input.tagName==="TEXTAREA") input.rows = 4;
+    }
+    wrapper.append(input);
+    modal.append(wrapper);
+    return input;
+  });
+  const info = node("p",""), preview = node("section","");
+  info.setAttribute("role","status");
+  const review = node("button","প্রিভিউ ও যাচাই"), save = node("button","সেভ নিশ্চিত করুন");
+  const cancel = node("button","বন্ধ করুন");
+  let approval, snapshot, busy=false;
+  function invalidate() {
+    approval = snapshot = null;
+    preview.replaceChildren();
+    save.hidden = true;
+    info.textContent = "";
+  }
+  function lock(state) {
+    busy = state;
+    for (const field of [...fields,review,save,cancel]) field.disabled = state;
+  }
+  const values = () => fields.map((f,i) => i===7 ? (f.checked ? "1" : "0") : f.value);
+  modal.oninput = invalidate;
+  modal.oncancel = e => { e.preventDefault(); if (!busy) closeEditor(); };
+  cancel.onclick = closeEditor;
+  review.onclick = async () => {
+    invalidate();
+    const data = values();
+    if (data.some(s=>s.includes("\x1f"))) {
+      info.textContent = "লেখায় অবৈধ অক্ষর আছে।";
+      return;
+    }
+    lock(true);
+    try {
+      const raw = data.join("\x1f");
+      approval = await reviewPortal(current,settings.revision,raw);
+      snapshot = raw;
+      preview.append(node("h3",data[0]),node("p","টেমপ্লেট প্রিভিউ · গ্রাহকের তথ্য পরে বসবে"));
+      for (const i of [3,5]) preview.append(node("h4",data[i]),node("p",data[i+1]));
+      preview.append(node("p",data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),
+        node("p",data[1] || "সহায়তার ফোন নেই"),node("p",data[7]==="1" ? "গ্রাহকের ফোন দৃশ্যমান" : "গ্রাহকের ফোন গোপন"));
+      save.hidden = false;
+      preview.scrollIntoView({block:"start"});
+    } catch {
+      info.textContent = "যাচাই হয়নি। লেখা ও ফোন দেখুন। অন্য কেউ সেভ করলে আবার খুলুন।";
+    } finally { lock(false); }
+  };
+  save.onclick = async () => {
+    if (!approval || snapshot!==values().join("\x1f")) return invalidate();
+    lock(true);
+    try {
+      await portalFrame("confirm",approval,8,current);
+      closeEditor();
+      message.textContent = "বিল পোর্টাল সেভ হয়েছে।";
+    } catch {
+      invalidate();
+      info.textContent = "সেভ নিশ্চিত হয়নি। আবার খুলে সেটিংস দেখুন।";
+    } finally { lock(false); }
+  };
+  invalidate();
+  modal.append(info,review,preview,save,cancel);
+  document.body.append(modal);
+  modal.showModal();
+};

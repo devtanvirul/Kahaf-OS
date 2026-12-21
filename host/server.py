@@ -93,7 +93,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not self.server.payments:
                 routes += ("/api/usage",)
         if self.server.payments:
-            routes += ("/api/review", "/api/confirm", "/api/collection", "/api/note",
+            routes += ("/api/portal-read", "/api/portal-review", "/api/portal-confirm",
+                       "/api/review", "/api/confirm", "/api/collection", "/api/note",
                        "/api/customer-review", "/api/customer-confirm", "/api/profile", "/api/device-review",
                        "/api/plan", "/api/plan-review", "/api/rates", "/api/rates-review")
         if self.path not in routes:
@@ -147,6 +148,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
+        portal = {"/api/portal-read":22, "/api/portal-review":23, "/api/portal-confirm":24}
+        if self.server.payments and self.path in portal:
+            from usage import portal_action
+            return portal_action(sock, portal[self.path], body, ticket)
         actions = {"/api/customer-review":14, "/api/customer-confirm":15, "/api/profile":16,
                    "/api/device-review":17, "/api/plan":18, "/api/plan-review":19,
                    "/api/rates":20, "/api/rates-review":21}

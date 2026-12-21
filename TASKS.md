@@ -83,6 +83,9 @@
   - Verify the isolated direct HTTP listener, negative paths, explicit acknowledgment and admin separation.
   - [x] Render saved settings and reject stale customer acknowledgment proofs in the lab.
   - [x] Add authenticated private worker review and atomic confirmation for portal settings.
-  - Next · host and native web adapters, then browser editor and preview. Verify shared delivery separately. Preserve access separation. No interception.
+  - [x] Connect authenticated host and native portal settings adapters.
+  - [x] Add Bengali browser editor and safe template review.
+  - [x] Exercise sequential delivery from a closed disposable admin ledger.
+  - Next · concurrent settings publication with isolated credentials and HTTP acknowledgment across edits and restart. No interception.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

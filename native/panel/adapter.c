@@ -245,6 +245,9 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     while (op<=4 && strcmp(route,routes[op])) op++;
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+    if (op==5 && !strcmp(route,"/api/portal-read")) op=22;
+    if (op==5 && !strcmp(route,"/api/portal-review")) op=23;
+    if (op==5 && !strcmp(route,"/api/portal-confirm")) op=24;
     if (op==5 && !strcmp(route,"/api/customer-review")) op=14;
     if (op==5 && !strcmp(route,"/api/customer-confirm")) op=15;
     if (op==5 && !strcmp(route,"/api/profile")) op=16;
@@ -275,7 +278,12 @@ int panel_request(FILE *out,const char *route,const char *cookie,
             !unhex(csrf,packet+34,32)) return error_reply(out,403);
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
-        if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
+        if (op>=22) {
+            size_t size=len/2;
+            if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
+                (op==24 && size!=16) || !unhex(body,packet+66,size)) return error_reply(out,400);
+            bytes+=size;
+        } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
         if ((op==9 || op==10) && !(bytes=payment_request(body,packet))) return error_reply(out,400);
 #endif
@@ -296,11 +304,18 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);
 #ifdef PANEL_PAYMENT_LAB
+    if (op>=22 && !reply[0]) {
+        headers(out,200,NULL,0);
+        fputs("{\"frame\":\"",out);
+        for (ssize_t i=1;i<n;i++) fprintf(out,"%02x",reply[i]);
+        fputs("\"}",out);
+        return 0;
+    }
     if (op>=14 && !reply[0]) return customer_reply(out,packet,reply+1);
     if (op==12 && !reply[0]) {
         unsigned method=reply[17],length=reply[18];
