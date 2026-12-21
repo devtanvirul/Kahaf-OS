@@ -15,9 +15,14 @@ int note_init(sqlite3 *db)
  * malformed UTF-8 and display-control characters before persistence. */
 bool note_valid(const PaymentNote *note)
 {
-    if (!note || !note->method || note->method>5 ||
-        !memchr(note->reference,0,sizeof note->reference)) return false;
-    const unsigned char *s=(const unsigned char *)note->reference;
+    return note && note->method && note->method<=5 &&
+        panel_text(note->reference,sizeof note->reference,64);
+}
+
+bool panel_text(const char *text,size_t capacity,int limit)
+{
+    if (!text || !memchr(text,0,capacity)) return false;
+    const unsigned char *s=(const unsigned char *)text;
     int units=0;
     while (*s) {
         unsigned cp=*s++,min=0;
@@ -34,7 +39,7 @@ bool note_valid(const PaymentNote *note)
             cp>0x10ffff || (cp>=0x2028 && cp<=0x202e) || (cp>=0x2066 && cp<=0x2069))
             return false;
         units+=cp>65535 ? 2 : 1;
-        if (units>64) return false;
+        if (units>limit) return false;
     }
     return true;
 }

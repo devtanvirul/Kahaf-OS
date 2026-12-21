@@ -1,3 +1,6 @@
+# Phase 10y–10z · Customer review and enrollment checkpoint
+PR #50 merged at df89ad1fc7982b2f98fb564417b01e1d2a8c9d7c after all 13 checks passed on ba1f35872322ba5a29736e890c345cd67dbc1d3c. Isolated native worker and two browser transports now have code for reviewed creation and profile-only edits. Local baseline, syntax, native listener compilation, admin tests and core service checks passed with temporary SQLite declarations and local leak checks disabled. Require the latest hosted results including both Chrome enrollment markers before accepting the branch. Existing plan edits, binding UI, production enablement and physical checks are still open.
+
 # Phase 10v–10x · Receipt methods, references and search
 PR #49 merged at 9cb7d36f4b56b9761c6d20f6aba73367e13acec4 with all 13 checks passing. Added atomic payment notes and cross-page search to the payment lab. Local baseline, storage, admin, collection, core reports, script syntax and listener build passed. Confirm both Chrome payment method markers and SDK checks in Actions. No automatic collection or installed payment routes. Hardware verification is outstanding.
 
