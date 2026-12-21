@@ -136,6 +136,19 @@ jobs:
       - name: Install private IPv6 lab tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dnsmasq-base isc-dhcp-client iproute2 iputils-ping
+          sudo apt-get install -y --no-install-recommends dnsmasq-base isc-dhcp-client iproute2 iputils-ping qemu-system-arm cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Verify real DHCPv6 leases and SLAAC address observations
         run: bash tests/policy/live6.sh
+  guest-durability:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install private disk lab tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio e2fsprogs libsqlite3-dev
+      - name: Interrupt OpenWrt before and after SQLite commit
+        run: bash tests/policy/disk.sh

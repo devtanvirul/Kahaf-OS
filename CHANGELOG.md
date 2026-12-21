@@ -1,3 +1,6 @@
+## Phase 09h
+Add ARM64 OpenWrt guest SQLite crash recovery on a private raw disk and downstream DHCPv6/SLAAC packet checks. Share pinned image inputs across labs.
+
 ## Phase 09g
 Bind lab producer metadata to the guest boot ID. Add fresh guest replay, host database comparison, dual-stack isolation and upstream SLAAC probes.
 

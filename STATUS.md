@@ -1,3 +1,6 @@
+# Phase 09h · guest durability and downstream observations
+PR #22 merged at 6022f36f18e85988d9cc896f55f4e6bc950d33f9. PR #23 adds a private disk and an IPv6 observation guest. [ARM64 disk run at 325f268](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50724529700/job/156524174782) recovered the hot journal after two full VM kills. Local baseline, process cuts, registry, billing, storage and admin passed with temporary SQLite declarations and leak detection off under ptrace. Confirm ten checks on the final commit. No APK, network or hardware changes outside isolated tests.
+
 # Phase 09g · cold boot lab
 PR #21 merged at 2754651187c33acdc4b64fb4ba3249eb42598987. The lab now carries synthetic leases between distinct ARM64 guests and reloads the host SQLite fixture. See docs/TESTING.md for the evidence boundary. Local baseline, snapshot reopen, billing, storage, registry and admin passed with temporary SQLite declarations and leak detection off under ptrace. Check hosted results for guest behavior. No APK or hardware change.
 
