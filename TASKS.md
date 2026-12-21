@@ -49,5 +49,7 @@
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
   - 10a Filter authenticated customer cards, search beyond the first page and clear search data on logout.
   - 10b Open a device timeline from its usage row, change periods and return to the account without sharing cursors.
+  - 10c Show current MAC only for the exact registered device, preserving detached history.
+  - 10d Open a device timeline directly from registration and handle missing history.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

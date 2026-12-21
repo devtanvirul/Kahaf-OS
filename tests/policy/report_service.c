@@ -53,6 +53,18 @@ static void fixture(int dir)
     assert(!sqlite3_close(registry));
     assert(usage_upgrade(w) && usage_current(w));
     assert(!sqlite3_close(w));
+    /* Change the registry after capture. Keep historical accounting intact. */
+    assert(!store_open("billing.db",false,&w));
+    ChangeSet change={.change=DETACH,.customer=1,.expected=8,.request=9,
+                      .device=2,.day=20261231};
+    assert(!registry_change(w,&change));
+    change=(ChangeSet){.change=REPLACE_MAC,.customer=1,.expected=9,.request=10,
+                       .device=big,.day=20261231,.mac="02AB000000AA"};
+    assert(!registry_change(w,&change));
+    change=(ChangeSet){.change=ATTACH,.customer=1,.expected=10,.request=11,
+                       .device=8,.day=20261231,.mac="02AB00000002"};
+    assert(!registry_change(w,&change));
+    assert(!sqlite3_close(w));
     assert(provision(dir,"init"));
 }
 
