@@ -93,6 +93,7 @@
   - [x] Exercise active address reuse, deny old MAC uploads and verify shared limits.
   - [x] Reconcile a changing lease file, invalid snapshots and watcher restart with timer-driven shaping in the lab.
   - [x] Verify IPv4 UDP download handover, stale mapping removal and dynamic neighbor selection.
-  - Next · established TCP downloads and IPv6 return-path isolation during reassignment. Automatic installed publication remains gated.
+  - Verify established TCP downloads and IPv6 return-path isolation during reassignment in customer-policy. Check both endpoints and both owners.
+  - Next · dynamic IPv6 neighbor turnover and delayed NDP, then immediate TCP port reuse. Automatic installed publication remains gated.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

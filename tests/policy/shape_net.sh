@@ -338,6 +338,108 @@ ip neigh flush to 192.0.2.4 dev labcust
 nft delete table inet lab_return
 nft delete table arp lab_reuse
 echo "PASS active IP reuse, old MAC denial and shared new-owner cap"
+# Dedicated download generation. Both old TCP endpoints remain open while
+# we retire the same dual-stack address pair and move it between stations.
+install_generation "$dir/prior" "$dir/classifier"
+download=tests/policy/shape_download.py
+declare -a old_tcp=()
+for family in 4 6; do
+    peer 2 python3 "$download" "$dir" server old "$family" &
+    old_tcp+=("$!")
+    peer 7 python3 "$download" "$dir" client old "$family" &
+    old_tcp+=("$!")
+    for _ in {1..500}; do
+        [[ -f $dir/old$family.received ]] && break
+        sleep .025
+    done
+    [[ -f $dir/old$family.received ]]
+done
+
+hold_customers
+# Check both directions of the original tuple, including flows initiated
+# upstream. Scope deletions to the relinquished address, never the zone.
+retire_address() {
+    local af=$1 address=$2 direction file="$dir/ct-$1"
+    conntrack -L -f "$af" -p tcp -s "$address" --sport 45100 --dport 45200 >"$file"
+    grep -q ESTABLISHED "$file"
+    for direction in -s -d; do
+        conntrack -L -f "$af" "$direction" "$address" >"$file"
+        if [[ -s $file ]]; then
+            conntrack -D -f "$af" "$direction" "$address"
+        fi
+        conntrack -L -f "$af" "$direction" "$address" >"$file"
+        [[ ! -s $file ]]
+    done
+}
+retire_address ipv4 192.0.2.4
+retire_address ipv6 2001:db8:1::4
+# Pin only the two verified bindings while the old station still owns
+# duplicate addresses. Do not infer IPv6 ownership from NDP responses.
+ip neigh replace 192.0.2.4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
+ip -6 neigh replace 2001:db8:1::4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
+peer 6 ip addr add 192.0.2.4/32 dev station
+peer 6 ip -6 addr add 2001:db8:1::4/128 dev station nodad
+nft -f - <<'RULES'
+table inet lab_download {
+    chain returns {
+        type filter hook forward priority -15; policy accept;
+        iifname "labwan" oifname "labcust" ip daddr 192.0.2.4 ct direction reply ct state established counter accept
+        iifname "labwan" oifname "labcust" ip daddr 192.0.2.4 counter drop
+        iifname "labwan" oifname "labcust" ip6 daddr 2001:db8:1::4 ct direction reply ct state established counter accept
+        iifname "labwan" oifname "labcust" ip6 daddr 2001:db8:1::4 tcp sport 45200 counter drop
+        iifname "labwan" oifname "labcust" ip6 daddr 2001:db8:1::4 counter drop
+    }
+}
+RULES
+# Observe wrong-owner packets before socket lookup. A closed port or a
+# TCP sequence mismatch must not hide a leak to the replacement device.
+peer 6 nft -f - <<'RULES'
+table inet audit_old {
+    chain incoming {
+        type filter hook input priority -200; policy accept;
+        tcp sport 45200 counter
+    }
+}
+RULES
+peer 7 nft -f - <<'RULES'
+table inet audit_new {
+    chain incoming {
+        type filter hook input priority -200; policy accept;
+        tcp sport 45201 counter
+    }
+}
+RULES
+install_generation "$dir/reuse" "$dir/reassigned"
+tc filter show dev labcust parent 1: >"$dir/download-filters"
+grep -q '192.0.2.4' "$dir/download-filters"
+grep -q '2001:db8:1::4' "$dir/download-filters"
+! grep -q 'classid 1:2' "$dir/download-filters" || exit 1
+touch "$dir/moved"
+for family in 4 6; do
+    peer 2 python3 "$download" "$dir" server new "$family" &
+    sender=$!
+    peer 6 python3 "$download" "$dir" client new "$family"
+    wait "$sender"
+done
+for pid in "${old_tcp[@]}"; do wait "$pid"; done
+nft list chain inet lab_download returns >"$dir/return-stats"
+grep -Eq 'tcp sport 45200 counter packets [1-9]' "$dir/return-stats"
+peer 6 nft list chain inet audit_old incoming | grep -q 'counter packets 0 bytes 0'
+peer 7 nft list chain inet audit_new incoming | grep -q 'counter packets 0 bytes 0'
+ip -6 neigh show to 2001:db8:1::4 dev labcust | grep -i '02:ab:00:00:00:02 PERMANENT'
+deny 7 198.51.100.2
+deny 7 2001:db8:2::2
+independent
+echo "PASS established TCP downloads retired on both endpoints, dual-stack caps and no cross-owner packets"
+echo "PASS IPv6 reassignment, scoped conntrack retirement and stale return rejection"
+hold_customers
+peer 6 nft delete table inet audit_old
+peer 7 nft delete table inet audit_new
+peer 6 ip addr del 192.0.2.4/32 dev station
+peer 6 ip -6 addr del 2001:db8:1::4/128 dev station
+ip neigh del 192.0.2.4 dev labcust
+ip -6 neigh del 2001:db8:1::4 dev labcust
+nft delete table inet lab_download
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
 reset_queues
