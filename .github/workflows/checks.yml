@@ -59,6 +59,10 @@ jobs:
         run: |
           ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/leases.c tests/policy/leases.c -o "$RUNNER_TEMP/leases"
           "$RUNNER_TEMP/leases"
+          ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/leases.c policy/monitor.c tests/policy/monitor.c -o "$RUNNER_TEMP/monitor"
+          "$RUNNER_TEMP/monitor"
+          ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/ownership6.c tests/policy/ownership6.c -o "$RUNNER_TEMP/ownership6"
+          "$RUNNER_TEMP/ownership6"
       - name: Private admin reads and session lifecycle
         run: bash tests/admin.sh
         env:

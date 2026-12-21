@@ -1,3 +1,6 @@
+# Phase 09e · lease monitoring lab
+PR #19 merged at 43ee4e218e01a3edb0ce4268ccfcf8b2cc9e9acf. PR #20 adds an isolated procd-supervised DHCPv4 consumer and separate synthetic IPv6 ownership checks. Local GCC sanitizers, baseline, billing, registry, storage and admin passed with temporary SQLite declarations and leak detection disabled under ptrace. The [guest run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50719678286/job/156508781397) at 3e22ac2 passed loss, automatic restart, new producer generation and clock gating. Confirm the latest PR results at HEAD. No changes to the live router or APK.
+
 # Phase 09d · DHCPv4 lease validation
 PR #18 merged at 90225c691189a832e3c4496e4fc99df84259a50e. Branch phase-9/dhcp-bindings adds a C snapshot validator and a guest DHCPv4 lab. Local sanitizer and baseline, records, billing, storage and admin checks passed using the existing local SQLite declarations and ptrace limits. The [initial guest run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50671576742) passed conflict and reconnect tests. Verify both compiler jobs and openwrt-policy on HEAD including short_lease and timed_out. No APK or router changes.
 
