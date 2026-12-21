@@ -19,6 +19,10 @@ for mode in release sanitized; do
         backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler}.c \
         tests/policy/scheduler.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/scheduler"
     TZ=UTC "$tmp/scheduler" "$tmp/$mode-schedule-registry.db" "$tmp/$mode-schedule.db"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+        backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler}.c \
+        tests/policy/retirement.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/retirement"
+    TZ=UTC "$tmp/retirement" "$tmp/$mode-retire-registry.db" "$tmp/$mode-retire.db"
     if [[ $# -ge 1 ]]; then
         awk '$1=="USAGE" {print $2,$3,$4}' "$1" | "$tmp/test" "$tmp/$mode-guest.db" guest
     fi

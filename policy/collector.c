@@ -13,9 +13,11 @@ static int exec(sqlite3 *db,const char *sql)
 static const char lookup[]=
     "SELECT d.owner FROM device d JOIN customer c ON c.id=d.owner "
     "JOIN audit a ON a.owner=d.owner AND a.device_id=d.id "
-    "WHERE d.id=?1 AND d.mac=?2 AND c.retired=0 AND a.new_mac=d.mac "
-    "AND a.version=?3 AND a.day<=?4 AND a.version=("
-    "SELECT max(version) FROM audit WHERE owner=d.owner AND device_id=d.id) "
+    "WHERE d.id=?1 AND a.new_mac=?2 AND a.version=?3 AND a.day<=?4 "
+    /* Only a batch validated at capture may use its original audit record.
+     * The registry never reassigns a device ID to another customer. */
+    "AND (?5 OR (d.mac=?2 AND c.retired=0 AND a.version=("
+    "SELECT max(version) FROM audit WHERE owner=d.owner AND device_id=d.id))) "
     "AND (SELECT application_id FROM pragma_application_id)=1262572358 "
     "AND (SELECT user_version FROM pragma_user_version)=2 "
     "AND (SELECT journal_mode FROM pragma_journal_mode)='delete'";
@@ -77,7 +79,7 @@ int collector_schema(sqlite3 *ledger)
 }
 
 int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
-                    const Counter *batch,size_t count)
+                    const Counter *batch,size_t count,enum BindingCheck check)
 {
     if (!count || count>256 || sqlite3_get_autocommit(ledger) ||
         sqlite3_get_autocommit(registry)) return SQLITE_MISUSE;
@@ -91,6 +93,7 @@ int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
     sqlite3_stmt *owner=NULL,*last=NULL,*save=NULL;
     int rc=collector_schema(ledger);
     if (!rc) rc=sqlite3_prepare_v2(registry,lookup,-1,&owner,NULL);
+    if (!rc) rc=sqlite3_bind_int(owner,5,check==QUEUED_BINDING);
     if (!rc) rc=sqlite3_prepare_v2(ledger,
         "SELECT epoch,seq,binding,stamp FROM usage_cursor LEFT JOIN usage_source USING(device)"
         " WHERE device=?",-1,&last,NULL);
@@ -115,7 +118,7 @@ int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
     int rc=exec(registry,"BEGIN");
     if (rc) return rc;
     rc=exec(ledger,"BEGIN IMMEDIATE");
-    if (!rc) rc=collector_write(ledger,registry,end,batch,count);
+    if (!rc) rc=collector_write(ledger,registry,end,batch,count,CURRENT_BINDING);
     if (!rc) rc=exec(ledger,"COMMIT");
     if (rc && !sqlite3_get_autocommit(ledger)) exec(ledger,"ROLLBACK");
     exec(registry,"ROLLBACK");

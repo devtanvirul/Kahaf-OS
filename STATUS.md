@@ -1,3 +1,6 @@
+# Phase 09p · usage stream retirement
+PR #30 merged at cc5a40a89fee351dcca69ddf0be54882b71a5a00. A final capture can now close a device stream. Previously validated batches survive MAC reassignment using the original registry audit version. Missing final readings and overdue Dhaka boundaries are reported through the C lab API. Local release and sanitizer suites passed with temporary SQLite declarations and local leak checks off. Verify all eleven jobs at HEAD. No production, UI, package or hardware changes.
+
 # Phase 09o · scheduled usage and crash recovery
 USAGE-04 was reproduced locally. The blocking scheduler now uses the same precise realtime clock for both deadline reads. The release and sanitized wakeup regressions passed.
 PR #29 merged at 54d658dcea4efa66da192c9b7bdc8f9b55839bb9. A host scheduler queues one validated batch, retries it on restart and requires exact Dhaka midnight evidence. A forced final reading precedes controlled MAC replacement. Local GCC release and sanitizer tests passed with a temporary SQLite header and leak checks off. Check all eleven hosted jobs at HEAD. No production worker, package, network or hardware changes.

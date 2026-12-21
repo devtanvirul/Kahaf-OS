@@ -13,6 +13,26 @@ typedef struct {
 } Snapshot;
 typedef int (*UsageSource)(void *context,sqlite3_int64 requested,Snapshot *out);
 
+typedef struct {
+    int pending, closing, retired, incomplete;
+    int overdue_day; /* first unclosed Dhaka YYYYMMDD, zero if none */
+    sqlite3_int64 boundary; /* UTC second of that missing reading */
+} UsageStatus;
+
+typedef struct {
+    enum { USAGE_CLOSING, USAGE_FINAL, USAGE_INCOMPLETE } state;
+    sqlite3_int64 customer,binding,committed_at; /* last delivered reading */
+} UsageClosure;
+
+/* Recheck after restart. Only USAGE_FINAL confirms a complete close. */
+int usage_closure(sqlite3 *db,sqlite3_int64 device,UsageClosure *out);
+int usage_status(sqlite3 *db,sqlite3_int64 now,UsageStatus *out);
+/* Quiesce the source first. Detach only after the final batch commits.
+ * Device IDs closed here cannot re-enter this ledger. */
+int usage_finalize(sqlite3 *db,sqlite3 *registry,sqlite3_int64 now,
+                   sqlite3_int64 device,sqlite3_int64 binding,UsageSource source,void *context);
+/* For an already unbound device without a final reading. Preserve the gap. */
+int usage_retire_detached(sqlite3 *db,sqlite3 *registry,sqlite3_int64 device);
 int schedule_init(sqlite3 *db);
 /* Wake at this UTC second, or immediately for pending or archived work. */
 int usage_next(sqlite3 *db,sqlite3_int64 now,sqlite3_int64 *due);

@@ -1,3 +1,6 @@
+## Phase 09p
+Close individual counter streams, replay captured usage to its original customer across a MAC transfer and distinguish an incomplete close from a confirmed final reading. Report the first overdue Dhaka day.
+
 ## Phase 09o
 Schedule five-minute usage snapshots and Dhaka midnight closures in the isolated lab. Recover an interrupted batch atomically, reject missing evidence and exercise final capture before MAC replacement.
 
