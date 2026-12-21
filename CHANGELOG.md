@@ -55,3 +55,6 @@ Added a second OpenWrt guest with three stations sharing one interface, IPv4 and
 
 ## Phase 09d
 Added bounded DHCPv4 validation and an isolated dnsmasq lab for duplicate assignments, malformed snapshots and reconnect. No firmware changes.
+
+## Phase 09e
+Added isolated lease monitoring, bounded kernel grants, producer and consumer restart checks and a synthetic IPv6 ownership predicate. No deployment.
