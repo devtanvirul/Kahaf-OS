@@ -65,6 +65,7 @@ jobs:
           "$RUNNER_TEMP/source"
           ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/ownership6.c tests/policy/ownership6.c -o "$RUNNER_TEMP/ownership6"
           "$RUNNER_TEMP/ownership6"
+          CC=${{ matrix.compiler }} bash tests/policy/grant6.sh
       - name: Private admin reads and session lifecycle
         run: bash tests/admin.sh
         env:
@@ -152,3 +153,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-system-arm cpio e2fsprogs libsqlite3-dev
       - name: Interrupt OpenWrt before and after SQLite commit
         run: bash tests/policy/disk.sh
+  shared-ipv6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install private bridge lab tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - name: Verify shared IPv6 station conflict, turnover and timeout
+        run: bash tests/policy/openwrt.sh turnover
