@@ -1,3 +1,6 @@
+## Phase 09l
+Add bounded block reservations, reboot recovery lab, collision denial for unconfirmed new connections and C usage deltas checked against OpenWrt counters.
+
 ## Phase 09k
 Add boot-scoped grant IDs, a supervised fail-closed handover lab, disjoint connection mark checks and exact UDP tuple recovery probes.
 

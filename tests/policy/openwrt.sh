@@ -23,6 +23,7 @@ aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
 if [[ ${1:-} == turnover ]]; then
     install -m 644 "$lab/turnover.sh" extra/turnover.sh
     install -m 644 "$lab/handover.sh" extra/handover.sh
+    aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static "$lab/../../policy/usage.c" "$lab/usage.c" -o extra/usage
     aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static "$lab/../../policy/generation.c" -o extra/ids
     aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
         "$lab/../../policy/ownership6.c" "$lab/grant6.c" -o extra/grant6
