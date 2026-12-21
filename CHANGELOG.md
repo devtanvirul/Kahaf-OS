@@ -1,3 +1,6 @@
+## Phase 10a
+Filter authenticated customer cards, search beyond the first page and clear search data on logout.
+
 ## Phase 09z
 Ingest bounded counter batches through the scheduler and verify persisted report totals after reopen and replay.
 
