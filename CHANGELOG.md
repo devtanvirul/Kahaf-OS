@@ -1,3 +1,6 @@
+## Phase 10b
+Open a device timeline from its usage row, change periods and return to the account without sharing cursors.
+
 ## Phase 10a
 Filter authenticated customer cards, search beyond the first page and clear search data on logout.
 

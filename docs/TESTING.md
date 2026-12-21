@@ -148,3 +148,6 @@ Run bash tests/policy/rollup.sh and bash tests/policy/openwrt.sh turnover on the
 
 ## Phase 10a
 Run bash tests/https.sh on the non-root Linux runner. Check 360px login, Bengali name, KH ID, 64-bit ID, phone, MAC, status, empty state, results past nine records and logout reset on both transports. Explicit search uses at most 36 reads per click. Check package build and clean installation. Revert 10a for rollback.
+
+## Phase 10b
+Run bash tests/check.sh and bash tests/https.sh. Require both PASS device timelines markers at 360 px. Check the last device on page three, exact totals, other-owner rejection, all periods, current and previous ranges, paging, return to the first device page, a second device and logout. Returning starts a fresh walk because the worker supports only one active cursor. Revert 10b for rollback.
