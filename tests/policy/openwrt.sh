@@ -7,6 +7,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cc -std=c11 -Wall -Wextra -Werror -O2 backend/{billing,storage,registry}.c \
     "$lab/snapshot.c" "${SQLITE_LIB:--lsqlite3}" -o "$tmp/snapshot"
+if [[ ${1:-} == turnover ]]; then
+    cc -std=c11 -O2 -Wall -Wextra -Werror policy/{usage,rollup,collector,scheduler,usage_store,ingest,report,pages}.c \
+        "$lab/ingest.c" "${SQLITE_LIB:--lsqlite3}" -o "$tmp/ingest"
+fi
 cd "$tmp"
 mkdir extra
 ./snapshot fixture.db >extra/decisions
@@ -33,7 +37,9 @@ gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 if [[ ${1:-} == turnover ]]; then
     sudo unshare --net -- timeout 120s /usr/bin/python3 -I -u "$lab/guest.py" turnover
-    sudo unshare --net -- timeout 155s /usr/bin/python3 -I -u "$lab/guest.py" handover | tee handover.log
+    sudo unshare --net -- timeout 155s /usr/bin/python3 -I -u "$lab/guest.py" handover | tee handover.log | \
+        ./ingest "$tmp/fixture.db" "$tmp/live.db" --live || { tail -60 handover.log; exit 1; }
+    cat handover.log
     bash "$lab/rollup.sh" "$tmp/handover.log" "$tmp/fixture.db"
     exit 0
 fi
