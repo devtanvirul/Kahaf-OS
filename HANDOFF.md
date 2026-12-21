@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 billing notices
+## Current checkpoint · Phase 10 direct customer HTTP
+Inspect phase-10/customer-http, current head and Actions. Require "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial" and all prior network markers. Next add atomic reviewed admin portal preferences, template limits and dial target validation, multiline Bengali fields and shared read-only rendering. Keep the customer process separate from admin credentials, bypass active customers, never intercept HTTPS and leave production packaging gated.
+
+## History · Phase 10 billing notices
 Resume phase-10/portal-notices. Inspect the exact remote PR and checks, including both SDK jobs after the billing change. Check the native portal restart and browser privacy markers. Next implement a separate customer-only HTTP lab listener using trusted station evidence. Re-resolve before acknowledging, do not accept a browser-supplied MAC or owner, do not intercept TLS and never publish admin routes. Keep deployment gated. Network work outstanding includes automatic lease refresh, offload and a guest with verified traffic-control components.
 
 ## History · Phase 10 pre-NAT shaping
