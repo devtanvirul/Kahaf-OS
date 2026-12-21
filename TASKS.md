@@ -48,5 +48,6 @@
   - 09z Ingest bounded counter batches through the scheduler and verify persisted report totals after reopen and replay.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
   - 10a Filter authenticated customer cards, search beyond the first page and clear search data on logout.
+  - 10b Open a device timeline from its usage row, change periods and return to the account without sharing cursors.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

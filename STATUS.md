@@ -1,3 +1,6 @@
+# Phase 10b · Device usage timelines
+PR #42 merged at 9176f2d57ee29076d10baa0ab8bb10cddde48ded. The isolated reports panel supports selecting a historical device and viewing its scoped timeline. Local baseline and syntax checks passed. Hosted Chrome runs both transports. No production report route or router changes.
+
 # Phase 10a · Customer directory search
 PR #41 merged at 8bff69157fd67e1722b4a937900facc9ffc16b48. The shared read-only panel supports name, ID, phone, MAC and status filtering. Local baseline, JS syntax and two fixture sizes passed. Verify hosted Chrome, guest and both SDK jobs. No emulator or live network changes.
 

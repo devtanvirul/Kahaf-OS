@@ -1,7 +1,9 @@
 article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .usage:not(:empty){margin-top:12px}
 .usage>div:first-child{display:flex;gap:4px;flex-wrap:wrap}
-.usage select{flex:1;min-width:82px;padding:8px 2px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.usage select{min-height:44px;flex:1;min-width:82px;padding:8px 2px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .usage [aria-live]>div{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .usage [aria-live]>div:first-child b{color:var(--accent)}
 .usage span{color:var(--soft);font-size:13px}
+.usage button{min-height:44px}
+.usage [aria-live] button{font-size:14px;text-align:center;background:var(--bg)}
