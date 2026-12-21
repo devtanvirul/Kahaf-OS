@@ -23,6 +23,7 @@ aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
 if [[ ${1:-} == turnover ]]; then
     install -m 644 "$lab/turnover.sh" extra/turnover.sh
     install -m 644 "$lab/handover.sh" extra/handover.sh
+    aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static "$lab/../../policy/generation.c" -o extra/ids
     aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
         "$lab/../../policy/ownership6.c" "$lab/grant6.c" -o extra/grant6
 fi
@@ -31,7 +32,7 @@ gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 if [[ ${1:-} == turnover ]]; then
     sudo unshare --net -- timeout 120s /usr/bin/python3 -I -u "$lab/guest.py" turnover
-    sudo unshare --net -- timeout 100s /usr/bin/python3 -I -u "$lab/guest.py" handover
+    sudo unshare --net -- timeout 155s /usr/bin/python3 -I -u "$lab/guest.py" handover
     exit 0
 fi
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"

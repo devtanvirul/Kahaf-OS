@@ -1,3 +1,6 @@
+# Phase 09k · restart and mark coexistence lab
+PR #25 merged at 0c6eb812fcfeaa6b267b4ee4214eb9d8534dc6b3. A boot-local C allocator, supervised test grant worker, masked connection marks and idle UDP reuse probes extend the 09j VM. Local baseline, allocator and grant sanitizers, billing, registry, storage, admin and process cuts passed with temporary SQLite declarations and leak detection off under ptrace. Verify all eleven hosted jobs at HEAD. No production deployment.
+
 # Phase 09j · permitted address reuse
 PR #24 merged at fac668b18ea01fd958f2bdaa04da9e3d445eafe6. The isolated lab tests old flow rejection during an allowed-to-allowed transfer and concurrent DHCPv6 leases. Local baseline, billing, storage, registry, admin, process cuts and grant sanitizers passed with temporary SQLite declarations and leak checks disabled under ptrace. Confirm all eleven hosted checks at HEAD. No APK or hardware changes.
 
