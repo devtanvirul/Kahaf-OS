@@ -1,11 +1,58 @@
+#define _GNU_SOURCE
+#include <sys/timerfd.h>
+#include <unistd.h>
+#include <time.h>
 #include "../../policy/shaping.h"
 #include <assert.h>
 #include <string.h>
 
+static void snapshot(LeaseTable *table,unsigned rev,time_t now,time_t expiry,bool reuse)
+{
+    FILE *f=tmpfile();
+    assert(f);
+    fprintf(f,"%lld 02:ab:00:00:00:01 192.0.2.2 * *\n",(long long)now+90);
+    fprintf(f,"%lld 02:ab:00:00:00:02 192.0.2.%d * *\n",(long long)now+90,reuse ? 4 : 3);
+    if (!reuse) fprintf(f,"%lld 02:ab:00:00:00:03 192.0.2.4 * *\n",(long long)expiry);
+    rewind(f);
+    assert(lease_update(table,f,0xc0000201u,rev,now)==LEASE_OK);
+    assert(!fclose(f));
+}
+
+static void timed(sqlite3 *db,ShapingLease *leases,const char *queue,const char *rules)
+{
+    time_t start=time(NULL);
+    int fd=timerfd_create(CLOCK_REALTIME,TFD_CLOEXEC);
+    assert(start>0 && fd>=0);
+    LeaseTable table={0};
+    Binding6 v6[3]={0};
+    for (int i=0;i<3;i++)
+        v6[i]=(Binding6){.address={0x20,1,0xd,0xb8,0,1,[15]=i+2},
+            .station={2,0xab,0,0,0,i+1},.origin=DHCP6_RESOLVED,.interface=3,
+            .expires=start+90,.confirmed=true};
+    ShapingEvidence e={&table,v6,3,3,start,0,0};
+    snapshot(&table,1,start,start+3,false);
+    assert(!shaping_timer_arm(fd,&e));
+    sleep(1);
+    e.now=time(NULL);
+    assert(e.now<(uint64_t)start+3);
+    snapshot(&table,2,e.now,start+7,false);
+    assert(!shaping_timer_arm(fd,&e));
+    assert(!rates_append(db,leases[0].owner,3,&(Rates){1,20261221,4,4,2}));
+    FILE *q=fopen(queue,"wx"),*r=fopen(rules,"wx");
+    assert(q && r && !shaping_timer_refresh(fd,db,leases,3,&e,q,r));
+    assert(e.now>=(uint64_t)start+7 && e.now<(uint64_t)start+10);
+    assert(!fclose(q) && !fclose(r));
+    struct itimerspec remaining;
+    assert(!timerfd_gettime(fd,&remaining) && remaining.it_value.tv_sec>0);
+    assert(!close(fd));
+    puts("PASS timer rearmed after DHCP renewal and fired on extended deadline");
+}
+
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
-    assert(argc==9 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    bool timer=argc==5 && !strcmp(argv[2],"--timer");
+    assert((timer || argc==11) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -22,6 +69,11 @@ int main(int argc,char **argv)
     }
     assert(!rates_append(db,big,3,&(Rates){0,day,4,2,1}));
     assert(!rates_append(db,1,2,&(Rates){0,day,0,5,2}));
+    if (timer) {
+        timed(db,leases,argv[3],argv[4]);
+        assert(!sqlite3_close(db));
+        return 0;
+    }
     LeaseTable table={0};
     Binding6 bindings[4]={0};
     FILE *source=tmpfile();
@@ -83,6 +135,18 @@ int main(int argc,char **argv)
     assert(!ftell(expiry) && !ftell(survivors));
     assert(!shaping_refresh(db,leases,3,&evidence,expiry,survivors));
     assert(!fclose(expiry) && !fclose(survivors));
+    /* The surviving account's second device takes the expired address.
+     * Its previous address must disappear and the former owner must lose. */
+    LeaseTable moved={0};
+    snapshot(&moved,1,102,0,true);
+    Binding6 moved6[2]={bindings[0],bindings[1]};
+    moved6[1].address[15]=4;
+    ShapingEvidence reuse={&moved,moved6,2,3,102,0,0};
+    ShapingLease next[3]={leases[0],leases[1],leases[2]};
+    next[1].host=4;
+    FILE *rq=fopen(argv[9],"wx"),*rr=fopen(argv[10],"wx");
+    assert(rq && rr && !shaping_refresh(db,next,3,&reuse,rq,rr));
+    assert(!fclose(rq) && !fclose(rr));
     /* Retire the second owner’s only binding. Rebind station 2,
      * renew the DHCP snapshot and change the remaining account rate. */
     ChangeSet edit={.change=DETACH,.customer=1,.device=3,.expected=2,.request=3,.day=day};

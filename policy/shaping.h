@@ -26,4 +26,7 @@ int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
                   const ShapingEvidence *evidence,FILE *out,FILE *classifier);
 int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,
                     const ShapingEvidence *evidence,FILE *out,FILE *classifier);
+int shaping_timer_arm(int fd,const ShapingEvidence *e);
+int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size_t count,
+                          ShapingEvidence *e,FILE *queues,FILE *rules);
 #endif
