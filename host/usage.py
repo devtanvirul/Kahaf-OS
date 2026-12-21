@@ -1,0 +1,50 @@
+"""Private report adapter for the isolated host service. No public routes."""
+import struct
+from worker import cursor, exchange
+
+BUCKET = struct.Struct(">IIHHBQQQ")
+
+
+def bucket(data, at):
+    first, last, elapsed, recorded, flags, up, down, total = BUCKET.unpack_from(data, at)
+    if (first > last or not first or recorded > elapsed or elapsed > 366
+            or flags & ~31 or total != up + down):
+        raise ValueError("Invalid report")
+    return dict(first=first, last=last, elapsed=elapsed, recorded=recorded, flags=flags,
+                up=str(up), down=str(down), total=str(total))
+
+
+def read_usage(sock, body, ticket):
+    """Caller supplies the trusted socket and ticket separately from the body."""
+    if not isinstance(body, dict) or set(body) != {"kind", "owner", "device", "period", "offset", "next"}:
+        raise ValueError
+    kind, mode, offset, token = (body[k] for k in ("kind", "period", "offset", "next"))
+    owner, device = cursor(body["owner"]), cursor(body["device"])
+    if (kind not in ("devices", "chart") or not owner or (kind == "devices" and device)
+            or type(mode) is not int or not 0 <= mode <= 3
+            or type(offset) is not int or not -30000 <= offset <= 0
+            or not isinstance(token, str) or len(token) not in (0, 32)
+            or any(c not in "0123456789abcdef" for c in token)
+            or not isinstance(ticket, bytes) or len(ticket) != 64):
+        raise ValueError
+    op = 5 if kind == "devices" else 6
+    packet = bytes((1, op)) + ticket + struct.pack(">QQBH", owner, device, mode, -offset)
+    rc, data = exchange(sock, packet + bytes.fromhex(token), 190)
+    if rc:
+        return {1: 404, 2: 403, 4: 400}.get(rc, 503), {}
+    count, more = data[:2]
+    if (count > 3 or more > 1 or (more and count != 3)
+            or (not more and any(data[2:18])) or any(data[55+count*45:])):
+        return 503, {}
+    rows = []
+    try:
+        summary = bucket(data, 18)
+        for i in range(count):
+            at = 55 + i*45
+            ident = int.from_bytes(data[at:at+8], "big")
+            if not 0 < ident < 2**63:
+                return 503, {}
+            rows.append(dict(id=str(ident), usage=bucket(data, at+8)))
+    except ValueError:
+        return 503, {}
+    return 200, dict(summary=summary, rows=rows, next=data[2:18].hex() if more else "")
