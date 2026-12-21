@@ -1,3 +1,6 @@
+## Phase 09o
+Schedule five-minute usage snapshots and Dhaka midnight closures in the isolated lab. Recover an interrupted batch atomically, reject missing evidence and exercise final capture before MAC replacement.
+
 ## Phase 09n
 Validate counter identity against a read-only v2 registry. Commit the binding version and time with daily usage. Require a zero baseline for each new counter and an exact midnight sample for continuous streams.
 
