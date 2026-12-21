@@ -27,11 +27,11 @@ reject reserve
 cp valid generation
 truncate -s 40 generation
 reject reserve
-python3 - <<'PY'
-from pathlib import Path
-import struct
-Path('generation').write_bytes(Path('valid').read_bytes()[:36]+struct.pack('=II',65532,0xffffffff ^ 65532))
-PY
+cp valid generation
+for size in 0 1 -2 65536 4294967298 2x; do
+    if ./ids reserve "$size"; then exit 1; fi
+done
+test "$(./ids reserve 65498)" = "35 65532"
 test "$(./ids reserve)" = "65533 65534"
 reject reserve
 mv generation saved

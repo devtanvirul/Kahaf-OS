@@ -10,8 +10,8 @@ owner_rules() {
         inbound="iifname eth2 oifname eth0 $family daddr $addr ct direction reply"
         cat <<RULES
 add rule inet kahaf_shared gate $outbound ct state new ct mark & 0xffff == 0 ct mark set ct mark | $3
-add rule inet kahaf_shared gate $outbound ct state { new, established } ct mark & 0xffff == $3 accept
-add rule inet kahaf_shared gate $inbound ct state established ct mark & 0xffff == $3 accept
+add rule inet kahaf_shared gate $outbound ct state { new, established } ct mark & 0xffff == $3 counter name up$1 accept
+add rule inet kahaf_shared gate $inbound ct state established ct mark & 0xffff == $3 counter name down$1 accept
 RULES
     done
 }
@@ -19,6 +19,9 @@ RULES
 publish_owners() {
     [ "$(uci get firewall.lab.flow_offloading)" = 0 ] && [ "$(uci get firewall.lab.flow_offloading_hw)" = 0 ] || exit 1
     echo 'flush chain inet kahaf_shared gate' >/tmp/policy
+    # A fresh, unconfirmed flow must not arrive with the reserved bits set,
+    # even if another writer happened to choose the current grant number.
+    echo 'add rule inet kahaf_shared gate iifname eth0 ct state new ct status & 0x8 == 0 ct mark & 0xffff != 0 counter drop' >>/tmp/policy
     case "$1" in
         first)
             owner_rules 3 3 "$left" >>/tmp/policy
@@ -79,6 +82,10 @@ cd /tmp/grants
 # Independent test policy tags customer traffic before the gate. Require the
 # same high bits after the gate for both original and reply directions.
 nft -f - <<'RULES'
+add counter inet kahaf_shared up3
+add counter inet kahaf_shared down3
+add counter inet kahaf_shared up6
+add counter inet kahaf_shared down6
 add set inet kahaf_shared running { type ifname; flags timeout; }
 add chain inet kahaf_shared health { type filter hook forward priority -30; policy accept; }
 add rule inet kahaf_shared health iifname @running accept
@@ -105,6 +112,27 @@ read -r first oldmark oldright <current
 echo "first 0" >pending
 mv pending "request.$oldmark"
 await_file "ready.$oldmark"
+# Fixture device 3 belongs to account 2, device 6 to account 5.
+read_bytes() {
+    nft list counter inet kahaf_shared "$1" | awk '/packets [0-9]+ bytes [0-9]+/ {print $4}'
+}
+snapshot_usage() {
+    echo "2 $(read_bytes up3) $(read_bytes down3)"
+    echo "5 $(read_bytes up6) $(read_bytes down6)"
+}
+snapshot_usage >samples
+nft add rule inet kahaf_shared external iifname eth0 ether saddr 02:00:00:00:00:03 ct state new ct mark set ct mark '|' "$oldmark"
+sync_host mark_conflict
+nft list chain inet kahaf_shared gate >conflicts
+grep -E 'ct status .*counter packets [1-9][0-9]* bytes [0-9]+ drop' conflicts
+nft -f - <<'RULES'
+flush chain inet kahaf_shared external
+add rule inet kahaf_shared external iifname eth0 ct state new ct mark set ct mark | 0xabcd0000
+RULES
+sync_host measure
+snapshot_usage >>samples
+cat samples
+/usage verify <samples
 sync_host owner_first
 rm current
 kill -9 "$first"
@@ -126,7 +154,7 @@ check_fw
 sync_host owner_second
 nft list chain inet kahaf_shared gate >/tmp/owner_result
 cat /tmp/owner_result
-[ "$(grep -Ec 'ct mark .*counter packets [1-9][0-9]* bytes [0-9]+ drop' /tmp/owner_result)" = 4 ]
+[ "$(grep -Ec 'ct direction reply ct mark .*counter packets [1-9][0-9]* bytes [0-9]+ drop' /tmp/owner_result)" = 4 ]
 echo HANDOVER_PASS
 sleep 38
 sync_host udp_idle
