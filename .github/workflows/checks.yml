@@ -55,6 +55,10 @@ jobs:
         env:
           CC: ${{ matrix.compiler }}
           ASAN_OPTIONS: detect_leaks=1
+      - name: Customer DHCP lease validation
+        run: |
+          ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/leases.c tests/policy/leases.c -o "$RUNNER_TEMP/leases"
+          "$RUNNER_TEMP/leases"
       - name: Private admin reads and session lifecycle
         run: bash tests/admin.sh
         env:
@@ -113,6 +117,6 @@ jobs:
       - name: Install isolated ARM64 lab tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev
+          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev udhcpc gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Verify established TCP revocation through OpenWrt firewall reload
         run: bash tests/policy/openwrt.sh
