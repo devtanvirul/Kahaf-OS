@@ -112,15 +112,22 @@ read -r first oldmark oldright <current
 echo "first 0" >pending
 mv pending "request.$oldmark"
 await_file "ready.$oldmark"
-# Fixture device 3 belongs to account 2, device 6 to account 5.
+# Station keys 3 and 6 map to registered devices 2 and 5.
 read_bytes() {
     nft list counter inet kahaf_shared "$1" | awk '/packets [0-9]+ bytes [0-9]+/ {print $4}'
 }
 snapshot_usage() {
-    echo "2 $(read_bytes up3) $(read_bytes down3)"
-    echo "5 $(read_bytes up6) $(read_bytes down6)"
+    # Station keys are kept separate from the independent delta oracle.
+    for key in 3 6; do
+        up=$(read_bytes "up$key")
+        down=$(read_bytes "down$key")
+        [ -n "$up" ] && [ -n "$down" ] || exit 1
+        echo "RAW_METER $key $up $down"
+        echo "$((key-1)) $up $down" >>samples
+    done
 }
-snapshot_usage >samples
+: >samples
+snapshot_usage
 nft add rule inet kahaf_shared external iifname eth0 ether saddr 02:00:00:00:00:03 ct state new ct mark set ct mark '|' "$oldmark"
 sync_host mark_conflict
 nft list chain inet kahaf_shared gate >conflicts
@@ -130,8 +137,7 @@ flush chain inet kahaf_shared external
 add rule inet kahaf_shared external iifname eth0 ct state new ct mark set ct mark | 0xabcd0000
 RULES
 sync_host measure
-snapshot_usage >>samples
-cat samples
+snapshot_usage
 /usage verify <samples
 sync_host owner_first
 rm current

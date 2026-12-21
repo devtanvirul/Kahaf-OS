@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09y
+## Current checkpoint · Phase 09z
+Branch phase-9/counter-ingestion. Require both raw meter and live stream markers. Next start the read-only customer UI in 10a. Keep on-device periodic collection, speed limiting and hardware gates open.
+
+## History · Phase 09y
 Branch phase-9/report-supervision after #39. Require both procd recovery and supervised stop markers, report HTTPS and all applicable jobs. Next review the gap between the isolated scheduler and a real collector. Prioritize durable counter ingestion, restart and continuity before enabling packaged reports. No physical tests or firmware without owner approval.
 
 ## Phase 09x history
