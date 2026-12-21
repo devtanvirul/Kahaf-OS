@@ -1,3 +1,6 @@
+## Phase 09z
+Ingest bounded counter batches through the scheduler and verify persisted report totals after reopen and replay.
+
 ## Phase 09y
 Replace manual worker relaunch in the report HTTPS guest with supervised recovery. Verify process identity, listener continuity, socket cleanup and unchanged state.
 
