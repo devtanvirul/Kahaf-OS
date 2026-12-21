@@ -38,6 +38,12 @@ static int direction(FILE *out,bool upload,const ShapingLease *leases,size_t cou
         } else if (fprintf(out,"class add dev %s parent 1: classid 1:%zx htb rate %dmbit "
                     "ceil %dmbit prio %d quantum 1514\n",link,i+1,rate,rate,priority[r->priority])<0)
             return DB_ERROR;
+        /* A single FIFO can starve the second station under saturation.
+         * Bound packet count, memory and flow state per customer. */
+        unsigned packets=rate>8 ? 64u : (unsigned)rate*8u;
+        if (fprintf(out,"qdisc add dev %s parent 1:%zx fq_codel limit %u flows 256 "
+                    "quantum 1514 memory_limit 128kb\n",link,i+1,packets)<0)
+            return DB_ERROR;
     }
     for (size_t i=0;i<count;i++) {
         const Rates *r=&groups[index[i]].rates;
@@ -73,8 +79,46 @@ static bool confirmed(const ShapingLease *l,const ShapingEvidence *e)
     return owned6(e->v6,e->count,prefix,e->interface,addr,mac,e->now);
 }
 
+/* Attach the class before source NAT while the local address and
+ * Ethernet source still identify the approved station. The namespace
+ * owns this table exclusively. Do not reuse fwmarks or conntrack marks. */
+static int classify(FILE *out,const ShapingLease *leases,size_t count,
+                    const Group *groups,const size_t *index)
+{
+    if (fputs("table inet labshape {\n chain classify {\n"
+              " type filter hook forward priority -5; policy accept;\n"
+              " iifname \"labcust\" oifname \"labwan\" meta priority set 0\n",out)<0)
+        return DB_ERROR;
+    for (size_t i=0;i<count;i++) {
+        const char *m=leases[i].mac;
+        unsigned h=leases[i].host;
+        for (int family=0;family<2;family++) {
+            if (fprintf(out," iifname \"labcust\" oifname \"labwan\" ether saddr "
+                        "%.2s:%.2s:%.2s:%.2s:%.2s:%.2s ",m,m+2,m+4,m+6,m+8,m+10)<0 ||
+                fprintf(out,family ? "ip6 saddr 2001:db8:1::%x " : "ip saddr 192.0.2.%u ",h)<0)
+                return DB_ERROR;
+            if (groups[index[i]].rates.up &&
+                fprintf(out,"meta priority set 0x%08x ",0x10001u+(unsigned)index[i])<0)
+                return DB_ERROR;
+            if (fputs("counter accept\n",out)<0) return DB_ERROR;
+        }
+    }
+    for (size_t i=0;i<count;i++) {
+        unsigned h=leases[i].host;
+        if (fprintf(out," iifname \"labwan\" oifname \"labcust\" ip daddr 192.0.2.%u counter accept\n"
+                        " iifname \"labwan\" oifname \"labcust\" ip6 daddr 2001:db8:1::%x counter accept\n",
+                    h,h)<0) return DB_ERROR;
+    }
+    if (fputs(" iifname \"labwan\" oifname \"labcust\" counter drop\n"
+              " iifname \"labcust\" oifname \"labwan\" counter drop\n }\n"
+              " chain translate {\n type nat hook postrouting priority srcnat; policy accept;\n"
+              " iifname \"labcust\" oifname \"labwan\" ip saddr 192.0.2.0/24 masquerade\n"
+              " }\n}\n",out)<0 || fflush(out)) return DB_ERROR;
+    return OK;
+}
+
 int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
-                  const ShapingEvidence *evidence,FILE *out)
+                  const ShapingEvidence *evidence,FILE *out,FILE *classifier)
 {
     if (!db || !out || !evidence || evidence->pool_up>9999 || evidence->pool_down>9999 ||
         count>MAX_LEASES || (count && !leases)) return BAD_INPUT;
@@ -110,6 +154,7 @@ int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
     if (sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL)) return DB_ERROR;
     if (!rc) rc=direction(out,false,leases,count,groups,used,index,evidence->pool_down);
     if (!rc) rc=direction(out,true,leases,count,groups,used,index,evidence->pool_up);
+    if (!rc && classifier) rc=classify(classifier,leases,count,groups,index);
     if (!rc && fflush(out)) rc=DB_ERROR;
     return rc;
 }

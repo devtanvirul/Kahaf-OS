@@ -45,6 +45,7 @@ if [[ ${1:-} == turnover ]]; then
 fi
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"
 sudo unshare --net -- timeout 210s /usr/bin/python3 -I -u "$lab/guest.py" shared | tee first.log
+grep -Eq "^SHAPING_INVENTORY tc=(absent|readable) htb=(loaded|file|unobserved) flower=(loaded|file|unobserved)" first.log
 # Only the unprivileged runner writes the second initramfs.
 mkdir retained
 awk '/^RETAIN_BOOT / {print $2}' first.log >retained/previous
