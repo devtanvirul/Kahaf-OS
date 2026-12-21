@@ -1,3 +1,6 @@
+## Phase 09k
+Add boot-scoped grant IDs, a supervised fail-closed handover lab, disjoint connection mark checks and exact UDP tuple recovery probes.
+
 ## Phase 09j
 Test active IPv4 and IPv6 address transfer with per-grant connection marks in a disposable VM. Extend downstream observations to two DHCPv6 clients.
 

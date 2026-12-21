@@ -66,6 +66,7 @@ jobs:
           ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/ownership6.c tests/policy/ownership6.c -o "$RUNNER_TEMP/ownership6"
           "$RUNNER_TEMP/ownership6"
           CC=${{ matrix.compiler }} bash tests/policy/grant6.sh
+          CC=${{ matrix.compiler }} bash tests/policy/generation.sh
       - name: Private admin reads and session lifecycle
         run: bash tests/admin.sh
         env:
