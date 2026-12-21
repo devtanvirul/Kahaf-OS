@@ -77,6 +77,7 @@ def verify(folder, secret, query, big, native=False):
         else:
             request(400, dict(query, ticket="invalid"), auth)
         request(404, dict(query, owner="2"), auth)
+        request(404, dict(query, owner=str(big), kind="chart", device=str(big)), auth)
         first, _ = request(200, headers=auth)
         assert first["summary"]["total"] == str(big+91)
         assert request(200, {"after": "0"}, auth, "customers")[0]["id"] == "1"
@@ -109,6 +110,34 @@ def verify(folder, secret, query, big, native=False):
             expect(panel).to_contain_text("Device #" + str(big))
             expect(more).to_be_hidden()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            details = panel.get_by_role("button", name=f"View timeline for device #{big}")
+            details.click()
+            back = panel.get_by_role("button", name="All devices")
+            expect(panel).to_contain_text(str(big+10) + " bytes")
+            expect(panel).to_contain_text("↓ 10 · ↑ " + str(big))
+            expect(panel).not_to_contain_text(str(big+91) + " bytes")
+            expect(panel.get_by_label("Breakdown")).to_be_hidden()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for period in ("Weekly", "Monthly", "Yearly"):
+                panel.get_by_label("Period").select_option(label=period)
+                expect(more).to_be_visible()
+                more.click()
+                expect(back).to_be_enabled()
+                expect(panel).to_contain_text(f"Device #{big}")
+                expect(panel).not_to_contain_text("Account ·")
+            panel.get_by_label("Range").select_option(label="Current")
+            expect(back).to_be_enabled()
+            expect(panel).to_contain_text(f"Device #{big}")
+            panel.get_by_label("Period").select_option(label="Daily")
+            panel.get_by_label("Range").select_option(label="Previous")
+            expect(panel).to_contain_text(str(big+10) + " bytes")
+            back.click()
+            expect(panel).to_contain_text(str(big+91) + " bytes")
+            panel.get_by_role("button", name="View timeline for device #1", exact=True).click()
+            expect(panel).to_contain_text("11 bytes")
+            expect(panel).not_to_contain_text(str(big))
+            back.click()
+            expect(panel).to_contain_text("Device #3")
             panel.get_by_label("Breakdown").select_option(label="Timeline")
             expect(panel).not_to_contain_text("Device #")
             expect(panel).to_contain_text(str(big+91) + " bytes")
@@ -121,6 +150,8 @@ def verify(folder, secret, query, big, native=False):
             expect(page.locator("#login")).to_be_visible()
             assert not page.locator("article").count() and not page.context.cookies() and not errors
             browser.close()
+        print("PASS device timelines, exact ID, scope isolation, paging and account return",
+              "native" if native else "host")
         print("PASS native report HTTPS, C adapter and Chrome" if native else
               "PASS report HTTPS, origin, CSRF, no-store, one Chrome session, mobile paging, timeline and logout")
     finally:

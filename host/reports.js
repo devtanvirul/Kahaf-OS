@@ -1,4 +1,4 @@
-// Appended only by the loopback reports harness. Share the directory's
+// Appended only by isolated report builds. Share the directory's
 // post(), session lifetime and cleanup. Keep only one report open.
 const directoryCard = card;
 card = function reportCard(customer) {
@@ -28,9 +28,19 @@ card = function reportCard(customer) {
     const period = select("Period", ["Daily", "Weekly", "Monthly", "Yearly"]);
     const when = select("Range", ["Previous", "Current"]);
     const view = select("Breakdown", ["Devices", "Timeline"]);
+    const back = node("button", "← All devices");
+    let device = "0";
+    back.hidden = true;
+    back.onclick = () => {
+      device = "0";
+      view.hidden = false;
+      back.hidden = true;
+      view.selectedIndex = 0;
+      loadPage().then(() => view.focus());
+    };
     const next = node("button", "Next page");
     next.hidden = true;
-    panel.append(controls, output, next);
+    panel.append(controls, back, output, next);
     const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
     const dates = b => b.first === b.last ? date(b.first) : date(b.first) + " – " + date(b.last);
     function show(label, b) {
@@ -44,11 +54,14 @@ card = function reportCard(customer) {
       } else box.append(node("div", b.elapsed ? "No recorded data" : "Not elapsed"));
       if (status.length) box.append(node("span", status.join(" · ")));
       output.append(box);
+      return box;
     }
     async function loadPage(token = "") {
-      const data = {kind:view.selectedIndex ? "chart" : "devices", owner:customer.id,
-        device:"0", period:period.selectedIndex, offset:when.selectedIndex - 1, next:token};
+      const scoped = device !== "0";
+      const data = {kind:(scoped || view.selectedIndex) ? "chart" : "devices", owner:customer.id,
+        device, period:period.selectedIndex, offset:when.selectedIndex - 1, next:token};
       for (const field of controls.children) field.disabled = true;
+      back.disabled = true;
       next.hidden = true;
       next.onclick = null;
       output.textContent = "Loading…";
@@ -56,9 +69,27 @@ card = function reportCard(customer) {
         const result = await post("usage", data);
         if (!output.isConnected) return;
         output.replaceChildren();
-        show("Account · " + dates(result.summary), result.summary);
-        for (const row of result.rows)
-          show(data.kind === "devices" ? "Device #" + row.id : dates(row.usage), row.usage);
+        const title = scoped ? "Device #" + device : "Account";
+        show(title + " · " + dates(result.summary), result.summary);
+        for (const row of result.rows) {
+          if (data.kind === "chart") {
+            show(dates(row.usage), row.usage);
+            continue;
+          }
+          const box = show("Device #" + row.id, row.usage);
+          const details = node("button", "View timeline →");
+          details.setAttribute("aria-label", "View timeline for device #" + row.id);
+          details.onclick = () => {
+            // Keep the exact decimal string even above Number.MAX_SAFE_INTEGER.
+            device = row.id;
+            view.hidden = true;
+            back.hidden = false;
+            loadPage().then(() => back.focus());
+          };
+          box.append(details);
+        }
+        if (!result.rows.length && data.kind === "devices")
+          output.append(node("p", "No device history for this account."));
         if (result.next) {
           next.onclick = () => loadPage(result.next);
           next.hidden = false;
@@ -66,6 +97,7 @@ card = function reportCard(customer) {
       } catch {
         output.textContent = "Report unavailable. Reopen to refresh.";
       } finally {
+        back.disabled = false;
         for (const field of controls.children) field.disabled = false;
       }
     }
