@@ -103,3 +103,4 @@ Added isolated lease monitoring, bounded kernel grants, producer and consumer re
 
 ## Phase 09f
 Added read stability checks, producer start identity, private guest NTP and an isolated Linux DHCPv6 and SLAAC test. No production payload changes.
+- 09u · Add a diskless OpenWrt ARM64 test for private report recovery and session invalidation.
