@@ -1,3 +1,6 @@
+# Phase 09y · supervised report worker
+PR #39 merged at 5d966cb1ce58a470b3bec51f0b5907f2cfa3478a after all eleven checks passed. The disposable HTTPS guest now uses OpenWrt procd to supervise the report reader and listener. Local baseline, syntax and static probe compilation passed. Verify guest-durability logs for respawn and clean shutdown. No changes to installed services.
+
 # Phase 09x · persistent report ledger
 PR #38 merged at 74b4cf2cb08edcf191f2a008dd5b8217e3e1c834. Scheduler captures feed the report fixture through a versioned store. Local baseline, release and sanitizer core checks passed with temporary SQLite declarations and leak detection disabled. Hosted checks cover sockets and ARM64. The package and hardware are unchanged.
 

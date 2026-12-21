@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09x
+## Current checkpoint · Phase 09y
+Branch phase-9/report-supervision after #39. Require both procd recovery and supervised stop markers, report HTTPS and all applicable jobs. Next review the gap between the isolated scheduler and a real collector. Prioritize durable counter ingestion, restart and continuity before enabling packaged reports. No physical tests or firmware without owner approval.
+
+## Phase 09x history
 Branch phase-9/persistent-reports after #38. Verify the PR head and all applicable checks. Next test automatic report worker supervision and recovery with the existing guest suite. Keep the production route disabled until service and collector integration are proven.
 
 Owner instruction for Kahaf-OS on 21 December 2026: after all applicable checks pass on the current PR head, merge and proceed without repeated approval prompts. Obtain explicit permission before real router changes or firmware flashing. Keep updates concise.

@@ -126,40 +126,25 @@ static void panel(int status)
     free(response);
 }
 
-static void stage(const char *name)
+/* Verify the procd PID actually owns the accepting socket. A stale socket
+ * can remain on disk until the new worker has completed all store checks. */
+static int ready(const char *expected)
 {
-    char line[32];
-    printf("REPORT_STAGE_%s\n",name);
-    fflush(stdout);
-    assert(fgets(line,sizeof line,stdin));
-    line[strcspn(line,"\r\n")]=0;
-    assert(!strcmp(line,name));
+    int fd=dial();
+    if (fd<0) return 1;
+    struct ucred peer;
+    socklen_t size=sizeof peer;
+    int ok=!getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&size) && size==sizeof peer &&
+        peer.pid>1 && peer.pid==atoi(expected) && peer.uid==1500 && peer.gid==1500;
+    close(fd);
+    return ok ? 0 : 1;
 }
 
-static void https_walk(pid_t worker)
-{
-    pid_t listener=fork();
-    assert(listener>=0);
-    if (!listener) {
-        execl("/report-https","report-https","eth0","eth1","10.23.1.1",(char *)NULL);
-        _exit(127);
-    }
-    int status;
-    stage("READY");
-    assert(!kill(worker,SIGKILL) && waitpid(worker,&status,0)==worker);
-    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGKILL);
-    stage("DOWN");
-    worker=start();
-    stage("RESTORED");
-    assert(!kill(listener,SIGTERM) && waitpid(listener,&status,0)==listener);
-    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGTERM);
-    assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
-    assert(WIFEXITED(status) && !WEXITSTATUS(status));
-}
-
-int main(void)
+int main(int argc,char **argv)
 {
     assert(getppid()==1 && !geteuid());
+    if (argc==2) return ready(argv[1]);
+    assert(argc==1);
     alarm(155);
     umask(0077);
     assert(!mkdir(STATE,0700) && !mkdir(RUN,0700));
@@ -203,6 +188,5 @@ int main(void)
     assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
     assert(WIFEXITED(status) && !WEXITSTATUS(status));
     assert(access(ENDPOINT,F_OK)==-1 && errno==ENOENT);
-    https_walk(start());
     puts("PASS guest private reports, directory, crash recovery, stale ticket, cursor and logout");
 }
