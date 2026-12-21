@@ -23,4 +23,8 @@ for mode in release sanitized; do
     backend/{billing,storage,registry,admin}.c policy/{customer_review,rates,payment_note}.c \
     tests/policy/customer_review.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/customer"
   "$tmp/customer" "$tmp/$mode-customer.db"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,payment_note}.c \
+    tests/policy/portal.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal"
+  "$tmp/portal" "$tmp/$mode-portal.db" "$tmp/$mode-grace.html" "$tmp/$mode-expired.html"
 done
