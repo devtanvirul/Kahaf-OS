@@ -5,6 +5,8 @@ import os
 import socket
 import struct
 import sys
+import time
+import threading
 import subprocess
 from contextlib import ExitStack, closing, contextmanager
 
@@ -214,8 +216,46 @@ def dhcp_checks(ready, ack):
 
 
 WATCH_STAGES = ("watch_acquire", "clock_wait", "watch_ready", "watch_lost",
-                "watch_recovered", "producer_down", "old_ignored", "watch_acquire_again",
+                "watch_recovered", "wrong_identity", "retired_identity", "producer_down", "old_ignored", "watch_acquire_again",
                 "producer_recovered", "clock_lost", "clock_recovered")
+
+
+def ntp_peer(udp, stop, replies):
+    # Private time reference in the upstream namespace. Only the guest can
+    # reach this socket. Never set or adjust the runner clock.
+    def stamp():
+        return struct.pack("!Q", int((time.time()+2208988800)*(1 << 32)))
+
+    while not stop.is_set():
+        try:
+            packet, addr = udp.recvfrom(512)
+        except TimeoutError:
+            continue
+        if addr[0] != "10.90.9.1" or len(packet) < 48 or packet[0] & 7 != 3:
+            continue
+        received = stamp()
+        header = struct.pack("!BBBbII4s", (packet[0] & 56) | 4, 1, 4, -20, 0, 1, b"LOCL")
+        udp.sendto(header + received + packet[40:48] + received + stamp(), addr)
+        replies.append(addr)
+
+
+def sync_time(ready, ack):
+    stop = threading.Event()
+    replies = []
+    with endpoint(9, socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.bind(("10.90.9.2", 123))
+        udp.settimeout(0.2)
+        thread = threading.Thread(target=ntp_peer, args=(udp, stop, replies))
+        thread.start()
+        try:
+            ack("clock_wait")
+            ready("ntp_verified")
+        finally:
+            stop.set()
+            thread.join()
+    assert replies
+    print("PASS isolated NTP responses", len(replies))
+    ack("ntp_verified")
 
 
 def watch_checks(ready, ack):
@@ -236,7 +276,10 @@ def watch_checks(ready, ack):
                         new_denied(n, socket.AF_INET)
             check(personal, True)
             check(v6, True)
-            ack(stage)
+            if stage == "clock_wait":
+                sync_time(ready, ack)
+            else:
+                ack(stage)
 
 
 def endpoint(n, family, kind=socket.SOCK_STREAM):
@@ -288,10 +331,17 @@ def new_denied(n, family):
 
 def run(vm):
     def ready(stage):
+        offsets = {}
         for raw in vm.stdout:
             line = raw.decode(errors="replace").strip()
             print(line)
+            if line.startswith(("GUEST_BEFORE ", "GUEST_AFTER ")):
+                key, epoch = line.split()
+                offsets[key] = time.time() - int(epoch)
             if line == "POLICY_READY " + stage:
+                if stage == "ntp_verified":
+                    assert offsets["GUEST_BEFORE"] > 20 and abs(offsets["GUEST_AFTER"]) < 3, offsets
+                    print("PASS guest clock offsets", offsets)
                 return
             if "Kernel panic" in line:
                 break
@@ -300,7 +350,8 @@ def run(vm):
     def ack(stage):
         vm.stdin.write((stage + "\n").encode())
         vm.stdin.flush()
-        print("PASS", "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP", stage)
+        label = "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP"
+        print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)

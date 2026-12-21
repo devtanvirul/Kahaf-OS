@@ -2,6 +2,7 @@
  * producer epochs, clock signal and immutable registry decisions. */
 #define _GNU_SOURCE
 #include "../../policy/monitor.h"
+#include "../../policy/source.h"
 #include <fcntl.h>
 #include <inttypes.h>
 #include <signal.h>
@@ -11,39 +12,11 @@
 #include <time.h>
 #include <unistd.h>
 
-static bool producer_alive(uint32_t pid)
-{
-    if (pid<2 || pid>INT32_MAX || kill((pid_t)pid,0)) return false;
-    char path[64],name[32];
-    snprintf(path,sizeof path,"/proc/%u/comm",pid);
-    FILE *f=fopen(path,"r");
-    if (!f) return false;
-    bool ok=fgets(name,sizeof name,f) && !strcmp(name,"dnsmasq\n");
-    fclose(f);
-    return ok;
-}
-
-static FILE *snapshot(uint64_t generation)
-{
-    char path[64];
-    snprintf(path,sizeof path,"leases.%" PRIu64,generation);
-    int fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);
-    if (fd<0) return NULL;
-    struct stat st;
-    if (!fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_nlink==1 &&
-        !st.st_uid && !(st.st_mode&0022)) {
-        FILE *f=fdopen(fd,"r");
-        if (f) return f;
-    }
-    close(fd);
-    return NULL;
-}
-
-static bool authority(uint64_t *gen,uint32_t *pid)
+static bool authority(uint64_t *gen,uint32_t *pid,uint64_t *start)
 {
     FILE *f=fopen("active","r");
     if (!f) return false;
-    bool ok=fscanf(f,"%" SCNu64 " %" SCNu32,gen,pid)==2;
+    bool ok=fscanf(f,"%" SCNu64 " %" SCNu32 " %" SCNu64,gen,pid,start)==3;
     fclose(f);
     return ok;
 }
@@ -64,15 +37,16 @@ static bool allowed(const char *mac)
 
 static bool reconcile(LeaseMonitor *m)
 {
-    uint64_t gen=0,verify=0;
+    uint64_t gen=0,verify=0,start=0,again=0;
     uint32_t pid=0,other=0;
-    bool active=authority(&gen,&pid) && producer_alive(pid);
-    FILE *input=active?snapshot(gen):NULL;
+    bool active=authority(&gen,&pid,&start) && source_process(pid,start);
+    LeaseSource src={0};
+    FILE *input=active?source_open(&src,gen):NULL;
     time_t now=time(NULL);
     bool synced=now>0 && !access("synchronized",F_OK);
     monitor_read(m,input,0x0a5a0301u,gen,pid,active,now>0?(uint64_t)now:0,synced);
-    if (input) fclose(input);
-    if (!authority(&verify,&other) || verify!=gen || other!=pid || !producer_alive(pid))
+    if (!source_finish(&src) || !authority(&verify,&other,&again) || verify!=gen ||
+        other!=pid || start!=again || !source_process(pid,start) || access("synchronized",F_OK))
         m->table.count=0;
 
     FILE *out=popen("nft -f -","w");

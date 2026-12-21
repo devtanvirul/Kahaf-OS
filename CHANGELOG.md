@@ -58,3 +58,6 @@ Added bounded DHCPv4 validation and an isolated dnsmasq lab for duplicate assign
 
 ## Phase 09e
 Added isolated lease monitoring, bounded kernel grants, producer and consumer restart checks and a synthetic IPv6 ownership predicate. No deployment.
+
+## Phase 09f
+Added read stability checks, producer start identity, private guest NTP and an isolated Linux DHCPv6 and SLAAC test. No production payload changes.

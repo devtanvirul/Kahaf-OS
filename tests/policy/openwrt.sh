@@ -18,7 +18,7 @@ aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
     "$lab/../../policy/leases.c" "$lab/emit.c" -o extra/lease-emit
 install -m 644 "$lab/watch.sh" extra/watch.sh
 aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
-    "$lab/../../policy/leases.c" "$lab/../../policy/monitor.c" "$lab/watch.c" -o extra/lease-watch
+    "$lab/../../policy/leases.c" "$lab/../../policy/monitor.c" "$lab/../../policy/source.c" "$lab/watch.c" -o extra/lease-watch
 url=https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8
 for f in generic-kernel.bin rootfs.cpio.gz; do
     curl -fsSL --retry 3 --max-time 120 "$url-$f" -o "$f"
