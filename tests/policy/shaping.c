@@ -5,7 +5,7 @@
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
-    assert(argc==7 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    assert(argc==9 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -27,7 +27,7 @@ int main(int argc,char **argv)
     FILE *source=tmpfile();
     assert(source);
     for (int i=0;i<3;i++) {
-        fprintf(source,"200 02:ab:00:00:00:0%d 192.0.2.%d * *\n",i+1,i+2);
+        fprintf(source,"%d 02:ab:00:00:00:0%d 192.0.2.%d * *\n",i==2 ? 102 : 200,i+1,i+2);
         bindings[i]=(Binding6){.address={0x20,1,0xd,0xb8,0,1,[15]=i+2},
             .station={2,0xab,0,0,0,i+1},.origin=DHCP6_RESOLVED,.interface=3,
             .expires=201,.confirmed=true};
@@ -73,6 +73,16 @@ int main(int argc,char **argv)
         FILE *pool=fopen(argv[i+2],"wx");
         assert(pool && !shaping_batch(db,leases,3,&evidence,pool,NULL) && !fclose(pool));
     }
+    /* Only the second owner expires at the boundary. IPv6 evidence still
+     * exists, but cannot independently preserve a dual-stack grant. */
+    evidence.now=102;
+    evidence.pool_up=0;
+    FILE *expiry=fopen(argv[7],"wx"),*survivors=fopen(argv[8],"wx");
+    assert(expiry && survivors);
+    assert(shaping_batch(db,leases,3,&evidence,expiry,survivors)==STALE);
+    assert(!ftell(expiry) && !ftell(survivors));
+    assert(!shaping_refresh(db,leases,3,&evidence,expiry,survivors));
+    assert(!fclose(expiry) && !fclose(survivors));
     /* Retire the second owner’s only binding. Rebind station 2,
      * renew the DHCP snapshot and change the remaining account rate. */
     ChangeSet edit={.change=DETACH,.customer=1,.device=3,.expected=2,.request=3,.day=day};
@@ -101,5 +111,13 @@ int main(int argc,char **argv)
     assert(!fclose(batch) && !fclose(replacement));
     evidence.now=200;
     assert(shaping_batch(db,leases,3,&evidence,stdout,NULL)==STALE);
+    FILE *empty=tmpfile(),*deny=tmpfile();
+    assert(empty && deny && !shaping_refresh(db,leases,2,&evidence,empty,deny));
+    assert(!ftell(empty));
+    rewind(deny);
+    memset(buf,0,sizeof buf);
+    assert(fread(buf,1,sizeof buf-1,deny)>0 && !strstr(buf,"counter accept") &&
+           strstr(buf,"counter drop"));
+    assert(!fclose(empty) && !fclose(deny));
     assert(!sqlite3_close(db));
 }

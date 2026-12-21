@@ -1,3 +1,6 @@
+# Phase 10 · Lease turnover under load
+After #62 at 8b2d6de19436b527176b4dbb1f6da6618e2f1cc9, rebuild the lab classifier and queues from current dual-stack evidence. Exercise expiration during continuous uploads, removal of the retired class, survivor rate change and independent personal and management paths. Local baseline and C fixture passed using temporary SQLite headers. See customer-policy for network evidence. The fixture advances a controlled lease clock and explicitly applies the update. Automatic scheduling, guest tc and hardware offload remain open.
+
 # Phase 10 · Concurrent authenticated portal HTTP lab
 After #61 at 77d1b0ac7ce8f55a0206624bdec83e0f76de9bea, exercise actual private payment worker review and confirmation while a customer HTTP listener is serving verified stations. Distinct Unix identities and private directories prevent cross-reading credentials and ledgers. The lab orchestrator explicitly transfers the settings frame. Verify stale HTTP token rejection, current grace acknowledgment, replay, expiry, free bypass and acknowledgment persistence after listener restart. Automatic production publication is not implemented.
 

@@ -158,3 +158,21 @@ int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
     if (!rc && fflush(out)) rc=DB_ERROR;
     return rc;
 }
+
+/* Rebuild the entire lab generation on a lease event. Missing or ambiguous
+ * ownership revokes that station in both families, including the last one. */
+int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,
+                    const ShapingEvidence *evidence,FILE *out,FILE *classifier)
+{
+    if (!db || !out || !classifier || !evidence || !evidence->v4 || !evidence->now ||
+        count>MAX_LEASES || (count && !candidates)) return BAD_INPUT;
+    ShapingLease active[MAX_LEASES];
+    size_t used=0;
+    for (size_t i=0;i<count;i++) {
+        const ShapingLease *item=&candidates[i];
+        if (item->host<2 || item->host>254 || item->device<=0 || item->owner<=0 ||
+            item->mac[12]) return BAD_INPUT;
+        if (confirmed(item,evidence)) active[used++]=*item;
+    }
+    return shaping_batch(db,active,used,evidence,out,classifier);
+}
