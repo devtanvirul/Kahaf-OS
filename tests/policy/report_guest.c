@@ -1,0 +1,148 @@
+#define _GNU_SOURCE
+#include <assert.h>
+#include <errno.h>
+#include <grp.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/random.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define STATE "/tmp/report-state"
+#define RUN "/tmp/report-run"
+#define ENDPOINT RUN "/control.sock"
+
+static unsigned char request[101]={1}, reply[212], login[34]={1,1};
+static const struct sockaddr_un addr={.sun_family=AF_UNIX,.sun_path=ENDPOINT};
+
+static int dial(void)
+{
+    int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC,0);
+    assert(fd>=0);
+    if (!connect(fd,(const struct sockaddr *)&addr,sizeof addr)) return fd;
+    assert(errno==ECONNREFUSED || errno==ENOENT);
+    close(fd);
+    return -1;
+}
+
+static void exchange(const unsigned char *data,size_t size,int length,int status)
+{
+    int fd=dial();
+    assert(fd>=0 && send(fd,data,size,MSG_NOSIGNAL)==(ssize_t)size);
+    assert(recv(fd,reply,sizeof reply,MSG_TRUNC)==length && reply[0]==status);
+    close(fd);
+}
+
+static pid_t start(void)
+{
+    pid_t child=fork();
+    assert(child>=0);
+    if (!child) {
+        execl("/report-worker","report-worker",STATE,RUN,(char *)NULL);
+        _exit(127);
+    }
+    for (int i=0;i<500;i++) {
+        assert(waitpid(child,NULL,WNOHANG)==0);
+        int fd=dial();
+        if (fd>=0) {
+            close(fd);
+            struct stat st;
+            assert(!lstat(ENDPOINT,&st) && S_ISSOCK(st.st_mode));
+            assert((st.st_mode&0777)==0600 && st.st_uid==geteuid());
+            return child;
+        }
+        usleep(20000);
+    }
+    abort();
+}
+
+static void fixture(void)
+{
+    unsigned char random[16];
+    assert(getrandom(random,sizeof random,0)==sizeof random);
+    for (int i=0;i<32;i++)
+        login[i+2]="0123456789abcdef"[(random[i/2]>>(4*(i%2)))&15];
+    int p[2],status;
+    assert(!pipe(p));
+    assert(write(p[1],login+2,32)==32);
+    close(p[1]);
+    pid_t child=fork();
+    assert(child>=0);
+    if (!child) {
+        assert(dup2(p[0],0)==0);
+        close(p[0]);
+        execl("/report-check","report-check",STATE,(char *)NULL);
+        _exit(127);
+    }
+    close(p[0]);
+    assert(waitpid(child,&status,0)==child && WIFEXITED(status) && !WEXITSTATUS(status));
+}
+
+static void authenticate(void)
+{
+    exchange(login,sizeof login,65,0);
+    memcpy(request+2,reply+1,64);
+}
+
+static void first(void)
+{
+    request[1]=5;
+    request[73]=1;
+    request[84]=1; /* Yesterday in Dhaka, with the VM RTC pinned to 1 January. */
+    exchange(request,85,191,0);
+    assert(reply[1]==3 && reply[2]==1);
+    uint64_t up=0;
+    for (int i=32;i<40;i++) up=up*256+reply[i];
+    assert(up==UINT64_C(9007199254741014));
+    memcpy(request+85,reply+3,16);
+}
+
+int main(void)
+{
+    assert(getppid()==1 && !geteuid());
+    alarm(100);
+    umask(0077);
+    assert(!mkdir(STATE,0700) && !mkdir(RUN,0700));
+    assert(!chown(STATE,1500,1500) && !chown(RUN,1500,1500));
+    assert(!setgroups(0,NULL) && !setgid(1500) && !setuid(1500));
+    fixture();
+    pid_t worker=start();
+    exchange(request,2,1,4);
+    request[1]=5;
+    request[73]=1;
+    exchange(request,85,1,2);
+    authenticate();
+    first();
+    request[1]=3;
+    request[73]=0;
+    exchange(request,74,211,0);
+    assert(reply[8]==1);
+    request[1]=5;
+    request[73]=1;
+    exchange(request,101,191,0);
+    assert(reply[1]==3 && reply[2]==1);
+    memcpy(request+85,reply+3,16);
+    int status;
+    assert(!kill(worker,SIGKILL) && waitpid(worker,&status,0)==worker);
+    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGKILL);
+    assert(!access(ENDPOINT,F_OK) && dial()==-1);
+    worker=start();
+    exchange(request,101,1,2);
+    authenticate();
+    exchange(request,101,1,4);
+    first();
+    request[1]=2;
+    exchange(request,66,1,0);
+    request[1]=5;
+    exchange(request,101,1,2);
+    assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
+    assert(WIFEXITED(status) && !WEXITSTATUS(status));
+    assert(access(ENDPOINT,F_OK)==-1 && errno==ENOENT);
+    puts("PASS guest private reports, directory, crash recovery, stale ticket, cursor and logout");
+}

@@ -1,3 +1,6 @@
+# Phase 09u · private reports in OpenWrt
+PR #35 merged at 7a5a1a18c299bd1961fe5d3ded21ba86f6d8559e. The guest-durability job now boots a separate diskless ARM64 VM for the private report protocol. Local baseline, probe compilation and direct release/sanitizer checks passed with temporary SQLite declarations and leak checks disabled. Require REPORT_GUEST_PASS on hosted ARM64. No installed panel, hardware or network changes.
+
 # Phase 09t · browser usage reports
 PR #34 merged at fbc694577f5f6cb584df1a3ca9edcdb3a5ffc5d1. An opt-in host HTTPS harness uses one report worker for login, directory, device and traffic pages. Local baseline and release/sanitized handler checks passed with temporary SQLite declarations and leak detection disabled. Local SOCK_SEQPACKET bind returned EPERM. Check hosted https and all eleven jobs at HEAD. No package, firmware or hardware change.
 
