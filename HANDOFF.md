@@ -2,6 +2,7 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint · Phase 09m
+Monitor ARM-01 timing in native-arm64 after the instrumented login deadline change. See BUGS.md.
 PR #27 merged at 97f23a94f54b73885b34d24894cce628225f6853. Continue phase-9/usage-rollups until separately approved. Run bash tests/check.sh and follow docs/TESTING.md. Check all eleven hosted jobs at the exact head, especially both compiler runs and shared-ipv6. Look for the persisted measurement replay after handover.
 Next test trusted ownership and epoch changes across collector restarts and replacement, including a Dhaka midnight boundary. Keep the ledger separate from billing and the native package. Hardware, recovery, offload and network gates remain.
 
