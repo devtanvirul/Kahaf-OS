@@ -137,6 +137,7 @@ static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
 }
 
 #ifdef PANEL_PAYMENT_LAB
+static const char *methods[]={"","Cash","bKash","Nagad","Bank","Other"};
 static size_t payment_request(char *body,uint8_t *packet)
 {
     char *owner=strsep(&body,",");
@@ -144,7 +145,7 @@ static size_t payment_request(char *body,uint8_t *packet)
     if (packet[1]==10) return unhex(body,packet+74,16) ? 90 : 0;
     char *rev=strsep(&body,","),*amount=strsep(&body,",");
     char *op=strsep(&body,","),*basis=strsep(&body,",");
-    if (!basis || body || !field(rev,packet+74,0) || !field(amount,packet+82,0)) return 0;
+    if (!basis || !field(rev,packet+74,0) || !field(amount,packet+82,0)) return 0;
     if (!strcmp(op,"pay")) packet[90]=1;
     else if (!strcmp(op,"correct")) packet[90]=2;
     else if (!strcmp(op,"undo")) packet[90]=3;
@@ -152,7 +153,16 @@ static size_t payment_request(char *body,uint8_t *packet)
     if (!strcmp(basis,"paid")) packet[91]=1;
     else if (!strcmp(basis,"auto")) packet[91]=0;
     else return 0;
-    return 92;
+    if (!body) return 92;
+    char *method=strsep(&body,",");
+    if (!body || packet[90]==3 || strlen(body)>192) return 0;
+    for (unsigned i=1;i<=5;i++) if (!strcmp(methods[i],method)) {
+        packet[92]=(uint8_t)i;
+        size_t n=strlen(body);
+        memcpy(packet+93,body,n);
+        return 93+n;
+    }
+    return 0;
 }
 #endif
 
@@ -163,8 +173,18 @@ static size_t collection_request(char *body,uint8_t *packet)
     uint64_t f;
     if (!body || !field(owner,packet+66,0) || !number(filter,&f) || f>2) return 0;
     packet[74]=(uint8_t)f;
-    if (!*body) return 75;
-    return unhex(body,packet+75,16) ? 91 : 0;
+    char *token=strsep(&body,",");
+    if (!body || !*body) {
+        if (!*token) return 75;
+        return unhex(token,packet+75,16) ? 91 : 0;
+    }
+    size_t n=strlen(body);
+    if (n>192 || (*token && !unhex(token,packet+76,16))) return 0;
+    packet[1]=13;
+    packet[75]=*token!=0;
+    size_t start=*token ? 92u : 76u;
+    memcpy(packet+start,body,n);
+    return start+n;
 }
 
 static int collection_reply(FILE *out,const uint8_t *packet,const uint8_t *p)

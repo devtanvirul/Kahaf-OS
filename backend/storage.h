@@ -27,6 +27,9 @@ int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
 /* Trusted writer only. Never deserialize an Entry from the browser. */
 int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,
                   int64_t amount, enum Basis basis, Entry *out);
+typedef int (*ReceiptHook)(sqlite3 *,const Entry *,bool,const void *);
+int store_confirm_with(sqlite3 *db,const Entry *review,uint64_t profile_version,
+                       int day,Entry *out,bool *duplicate,ReceiptHook hook,const void *context);
 int store_confirm(sqlite3 *db, const Entry *review, uint64_t profile_version,
                   int day, Entry *out, bool *duplicate);
 int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,

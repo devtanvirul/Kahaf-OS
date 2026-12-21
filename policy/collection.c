@@ -6,6 +6,7 @@
 /* Only the separate lab writer provisions this optional receipt index. */
 int collection_index(sqlite3 *db)
 {
+    if (note_init(db)) return DB_ERROR;
     return sqlite3_exec(db,"CREATE INDEX IF NOT EXISTS receipt_date ON ledger(day,id,rev)"
                            " WHERE op IN (1,2)",NULL,NULL,NULL) ? DB_ERROR : OK;
 }
@@ -49,11 +50,17 @@ static int receipts(sqlite3 *db,CollectionWalk *w,CollectionPage *page)
     sqlite3_stmt *q=NULL;
     const char *sql="SELECT p.id,p.rev,p.amount,p.credit,p.day,p.until_day,p.months,p.op,"
         VOIDED RECEIPTS "AND (p.day,p.id,p.rev)<(?1,?2,?3) AND (?4=0 OR p.id=?4)"
-        " AND (?5=0 OR " VOIDED "=?5-1) ORDER BY p.day DESC,p.id DESC,p.rev DESC LIMIT 4";
+        " AND (?5=0 OR " VOIDED "=?5-1)"
+        " AND (?6='' OR EXISTS(SELECT 1 FROM customer c WHERE c.id=p.id AND c.retired=0"
+        " AND instr(lower(c.name),lower(?6))) OR EXISTS(SELECT 1 FROM payment_note m"
+        " WHERE m.id=p.id AND m.rev=p.rev AND (instr(lower(m.reference),lower(?6))"
+        " OR instr(CASE m.method WHEN 1 THEN 'cash' WHEN 2 THEN 'bkash' WHEN 3 THEN 'nagad'"
+        " WHEN 4 THEN 'bank' ELSE 'other' END,lower(?6)))))"
+        " ORDER BY p.day DESC,p.id DESC,p.rev DESC LIMIT 4";
     if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
     int rc=sqlite3_bind_int(q,1,w->day) || sqlite3_bind_int64(q,2,w->owner) ||
         sqlite3_bind_int64(q,3,w->revision) || sqlite3_bind_int64(q,4,w->filter_owner) ||
-        sqlite3_bind_int(q,5,w->filter);
+        sqlite3_bind_int(q,5,w->filter) || sqlite3_bind_text(q,6,w->query,-1,SQLITE_STATIC);
     if (!rc) {
         while ((rc=sqlite3_step(q))==SQLITE_ROW) {
             if (page->count==RECEIPT_LIMIT) { page->more=true; break; }
@@ -83,17 +90,26 @@ int collection_read(sqlite3 *db, Admin *admin, const Ticket *ticket, int64_t now
                     int today, sqlite3_int64 owner, int filter, const unsigned char *token,
                     CollectionWalk *walk, CollectionPage *out)
 {
+    return collection_search("",db,admin,ticket,now,today,owner,filter,token,walk,out);
+}
+
+int collection_search(const char *query,sqlite3 *db, Admin *admin, const Ticket *ticket, int64_t now,
+                    int today, sqlite3_int64 owner, int filter, const unsigned char *token,
+                    CollectionWalk *walk, CollectionPage *out)
+{
     if (!out || !walk) return BAD_INPUT;
     *out=(CollectionPage){0};
     if (!admin_authorized(admin,ticket,now)) return FORBIDDEN;
+    if (!query || strlen(query)>NOTE_BYTES) return BAD_INPUT;
     if (!db || owner<0 || filter<0 || filter>2 || today<20000101 || today>99991231)
         return BAD_INPUT;
     if (token && (!walk->expires || now>=walk->expires || walk->today!=today ||
-        walk->filter_owner!=owner || walk->filter!=filter ||
+        strcmp(query,walk->query) || walk->filter_owner!=owner || walk->filter!=filter ||
         CRYPTO_memcmp(&walk->session,ticket,sizeof *ticket) ||
         CRYPTO_memcmp(walk->token,token,COLLECTION_TOKEN))) return STALE;
     CollectionWalk w=token ? *walk : (CollectionWalk){.filter_owner=owner,.filter=filter,
         .today=today,.day=today+1,.session=*ticket,.expires=now+60};
+    strcpy(w.query,query);
     OPENSSL_cleanse(walk,sizeof *walk);
     CollectionPage page={0};
     if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;

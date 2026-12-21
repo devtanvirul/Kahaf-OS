@@ -96,17 +96,46 @@ def read_quote(sock, body, ticket):
                           "fee", "credit", "end"), map(str, fields)))
 
 
+METHODS = ("", "Cash", "bKash", "Nagad", "Bank", "Other")
+
+
+def payment_note(sock, body, ticket):
+    if set(body) != {"owner","revision"}:
+        raise ValueError
+    owner, revision = cursor(body["owner"]), cursor(body["revision"])
+    if not owner or not revision:
+        raise ValueError
+    ids = struct.pack(">QQ", owner, revision)
+    rc, data = exchange(sock, b"\x01\x0c" + ticket + ids, 210)
+    if rc:
+        return {1:404, 2:403, 4:400}.get(rc, 503), {}
+    method, length = data[16:18]
+    if (data[:16] != ids or method > 5 or length > 192 or (not method and length)
+            or any(data[18+length:]) or 0 in data[18:18+length]):
+        return 503, {}
+    return 200, dict(method=METHODS[method], reference=data[18:18+length].decode())
+
+
 def payment(sock, body, ticket, review):
     owner = cursor(body["owner"])
     if not owner:
         raise ValueError
     if review:
-        if set(body) != {"owner", "revision", "amount", "op", "basis"}:
+        required = {"owner", "revision", "amount", "op", "basis"}
+        if set(body) not in (required, required | {"method", "reference"}):
             raise ValueError
         rev, amount = cursor(body["revision"]), cursor(body["amount"])
         op = ("pay", "correct", "undo").index(body["op"]) + 1
         basis = ("auto", "paid").index(body["basis"])
         packet = b"\x01\x09" + ticket + struct.pack(">QQQBB", owner, rev, amount, op, basis)
+        if "method" in body:
+            method = METHODS.index(body["method"])
+            if not method or op == 3 or not isinstance(body["reference"], str):
+                raise ValueError
+            reference = body["reference"].encode()
+            if len(reference) > 192 or b"\0" in reference:
+                raise ValueError
+            packet += bytes([method]) + reference
     else:
         if set(body) != {"owner", "approval"}:
             raise ValueError
@@ -134,13 +163,19 @@ def payment(sock, body, ticket, review):
 
 
 def collection(sock, body, ticket):
-    if set(body) != {"owner", "filter", "next"}:
+    if set(body) not in ({"owner", "filter", "next"}, {"owner", "filter", "next", "query"}):
         raise ValueError
     owner, state, token = cursor(body["owner"]), cursor(body["filter"]), body["next"]
     if (state > 2 or not isinstance(token, str) or len(token) not in (0, 32)
             or any(c not in "0123456789abcdef" for c in token)):
         raise ValueError
     packet = b"\x01\x0b" + ticket + struct.pack(">QB", owner, state) + bytes.fromhex(token)
+    query = body.get("query", "")
+    if not isinstance(query, str) or len(query.encode()) > 192 or "\0" in query:
+        raise ValueError
+    if query:
+        packet = (b"\x01\x0d" + ticket + struct.pack(">QBB", owner, state, bool(token))
+                  + bytes.fromhex(token) + query.encode())
     rc, data = exchange(sock, packet, 183)
     if rc:
         return {2:403, 4:400}.get(rc, 503), {}

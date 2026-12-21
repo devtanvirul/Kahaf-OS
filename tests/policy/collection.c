@@ -67,6 +67,12 @@ int main(int argc,char **argv)
     assert(!sqlite3_close(other));
     assert(read_page(72,0,token)==STALE);
     assert(!read_page(73,0,NULL) && page.collected==1125 && page.credit==125);
+    assert(!collection_search("lab",db,&admin,&ticket,73,day,0,0,NULL,&walk,&page));
+    assert(page.more);
+    memcpy(token,walk.token,sizeof token);
+    assert(collection_search("other",db,&admin,&ticket,73,day,0,0,token,&walk,&page)==STALE);
+    assert(!collection_search("cash",db,&admin,&ticket,73,day,0,0,NULL,&walk,&page));
+    assert(!page.count && page.collected==1125);
     assert(!admin_logout(&admin,&ticket,74));
     assert(read_page(75,0,NULL)==FORBIDDEN && !page.count);
     assert(!sqlite3_close(db));
