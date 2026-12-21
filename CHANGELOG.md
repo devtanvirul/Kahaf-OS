@@ -1,3 +1,6 @@
+## Phase 10 · Customer billing notices
+Add native trusted IPv4 lease resolution, per-account grace acknowledgment, expiry and forced-date logic. Render self-contained Bengali notices from actual balances and configurable text with escaped values and a support-only dial target. Test mobile output and persistence.
+
 ## Phase 10 · Pre-NAT shaping
 Add an isolated nftables classifier bound to the approved customer interface, Ethernet address and dual-stack source evidence before masquerade. Test the translated source, aggregate traffic cap and unapproved address rejection. Record OpenWrt guest traffic control inventory.
 Exercise interrupted replacement, stale MAC and detached account denial and recovery at updated rates.

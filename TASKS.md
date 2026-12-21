@@ -79,5 +79,7 @@
   - Verify lease expiry, conflict, IPv6 evidence and measured priority reversal under contention.
   - Check pre-NAT classification and OpenWrt guest inventory. Test offload separately.
   - Next · verify reconfiguration and stale-class removal under changing DHCP membership, rates and active traffic. No live deployment.
+  - Portal · verify trusted station resolution, once-per-cycle grace acknowledgment, expired pages and Bengali mobile rendering.
+  - Next · connect the isolated customer-only HTTP listener to independent ingress evidence. Do not intercept HTTPS. Require origin protection, bounded requests, stale acknowledgment rejection and no admin access.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
