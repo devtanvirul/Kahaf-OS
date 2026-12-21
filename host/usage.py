@@ -59,6 +59,10 @@ def read_billing(sock, body, ticket):
     rc, payload = exchange(sock, b"\x01\x07" + ticket + struct.pack(">QQ", owner, before), 80)
     if rc:
         return {1: 404, 2: 403, 4: 400}.get(rc, 503), {}
+    return decode_entry(payload, owner, before)
+
+
+def decode_entry(payload, owner, before):
     fields = struct.unpack(">10Q", payload)
     ident, rev, op, day, amount, months, fee, credit, end, base = fields
     if (max(fields) >= 2**63 or ident != owner or (before and rev != before-1)
@@ -90,3 +94,40 @@ def read_quote(sock, body, ticket):
         return 503, {}
     return 200, dict(zip(("owner", "revision", "day", "amount", "months",
                           "fee", "credit", "end"), map(str, fields)))
+
+
+def payment(sock, body, ticket, review):
+    owner = cursor(body["owner"])
+    if not owner:
+        raise ValueError
+    if review:
+        if set(body) != {"owner", "revision", "amount", "op", "basis"}:
+            raise ValueError
+        rev, amount = cursor(body["revision"]), cursor(body["amount"])
+        op = ("pay", "correct", "undo").index(body["op"]) + 1
+        basis = ("auto", "paid").index(body["basis"])
+        packet = b"\x01\x09" + ticket + struct.pack(">QQQBB", owner, rev, amount, op, basis)
+    else:
+        if set(body) != {"owner", "approval"}:
+            raise ValueError
+        approval = body["approval"]
+        if (not isinstance(approval, str) or len(approval) != 32
+                or any(c not in "0123456789abcdef" for c in approval)):
+            raise ValueError
+        packet = b"\x01\x0a" + ticket + struct.pack(">Q", owner) + bytes.fromhex(approval)
+    rc, payload = exchange(sock, packet, 96 if review else 81)
+    if rc:
+        return {1: 404, 2: 403, 4: 400}.get(rc, 503), {}
+    code, entry = decode_entry(payload[:80], owner, 0)
+    if code != 200:
+        return code, {}
+    if review:
+        if (entry["revision"] != str(rev+1) or entry["op"] != str(op)
+                or entry["amount"] != str(amount)):
+            return 503, {}
+        entry["approval"] = payload[80:].hex()
+    else:
+        if payload[80] > 1 or entry["op"] not in ("1", "2", "3"):
+            return 503, {}
+        entry["duplicate"] = bool(payload[80])
+    return 200, entry

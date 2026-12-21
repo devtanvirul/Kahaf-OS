@@ -149,9 +149,15 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
 #ifdef PANEL_REPORT_LAB
+#ifdef PANEL_PAYMENT_LAB
+    if (!strcmp(r.line,"POST /api/review HTTP/1.1")) route="/api/review";
+    if (!strcmp(r.line,"POST /api/confirm HTTP/1.1")) route="/api/confirm";
+#endif
     if (!strcmp(r.line,"POST /api/quote HTTP/1.1")) route="/api/quote";
     if (!strcmp(r.line,"POST /api/billing HTTP/1.1")) route="/api/billing";
+#ifndef PANEL_PAYMENT_LAB
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+#endif
 #endif
     for (size_t i=0;i<4;i++) {
         char line[64];
@@ -216,7 +222,18 @@ int main(int argc,char **argv)
     int listener=management_socket(argv[1],argv[2],ip,PORT);
 #elif defined(PANEL_REPORT_LAB)
     if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;
+#ifdef PANEL_PAYMENT_LAB
+    /* The preceding report lab can still have loopback connections in
+     * TIME_WAIT. Let the kernel allocate a distinct loopback port. */
+    int listener=management_socket("lo",NULL,ip,0);
+    struct sockaddr_in bound={0};
+    socklen_t length=sizeof bound;
+    if (listener<0 || getsockname(listener,(struct sockaddr *)&bound,&length) ||
+        length!=sizeof bound || bound.sin_family!=AF_INET || !bound.sin_port) return 1;
+    snprintf(origin,sizeof origin,"https://%s:%u",ip,(unsigned)ntohs(bound.sin_port));
+#else
     int listener=management_socket("lo",NULL,ip,PORT);
+#endif
 #else
     int listener=management_socket(argv[1],argv[2],ip,PORT);
 #endif
