@@ -566,6 +566,10 @@ def run(vm):
         for raw in vm.stdout:
             line = raw.decode(errors="replace").strip()
             print(line)
+            if line.startswith("USAGE "):
+                customer, up, down = map(int, line.split()[1:])
+                assert stage == "owner_first" and customer not in measured
+                measured[customer] = (up, down)
             if line.startswith(("GUEST_BEFORE ", "GUEST_AFTER ")):
                 key, epoch = line.split()
                 offsets[key] = time.time() - int(epoch)
