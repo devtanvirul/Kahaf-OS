@@ -2,6 +2,7 @@
 #include "../../backend/registry.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 static const char *mac[] = {
     "02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:03",
@@ -24,6 +25,12 @@ static void snapshot(sqlite3 *db, int day, const char *stage, enum Access expire
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
+    if (argc==3 && !strcmp(argv[2],"--reopen")) {
+        assert(store_open(argv[1],false,&db)==OK);
+        snapshot(db,20261221,"renewed",ALLOW,NOTICE_ONLY);
+        assert(sqlite3_close(db)==SQLITE_OK);
+        return 0;
+    }
     assert(argc==2 && store_open(argv[1],true,&db)==OK);
     assert(registry_upgrade(db)==OK);
     for (int i=1;i<6;i++) {

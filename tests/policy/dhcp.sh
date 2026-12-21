@@ -9,6 +9,7 @@ dnsmasq --conf-file=/dev/null --port=0 --bind-interfaces --interface=eth0 \
     --dhcp-leasefile="$1" --pid-file=/tmp/lab-dns.pid --log-facility=/tmp/dhcp.log
 
 }
+[ "$cold" = 0 ] || return 0
 start_dns /tmp/leases
 
 apply_leases() {

@@ -1,3 +1,6 @@
+# Phase 09g · cold boot lab
+PR #21 merged at 2754651187c33acdc4b64fb4ba3249eb42598987. The lab now carries synthetic leases between distinct ARM64 guests and reloads the host SQLite fixture. See docs/TESTING.md for the evidence boundary. Local baseline, snapshot reopen, billing, storage, registry and admin passed with temporary SQLite declarations and leak detection off under ptrace. Check hosted results for guest behavior. No APK or hardware change.
+
 # Phase 09f · source consistency, time and IPv6 lab
 PR #20 merged at 2172f54a14701b789c23a94521576ebea981bb54. PR #21 adds read consistency checks, producer start tick verification, OpenWrt guest NTP and independent IPv6 observations on Linux. Local baseline, C source validation with sanitizers, billing, storage and admin passed with the existing temporary SQLite header and ptrace limits. Verify hosted evidence at HEAD. No device or APK changes.
 

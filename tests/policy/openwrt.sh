@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Standalone disposable guest. No SDK, disk images or real network adapters.
+# Standalone disposable guest. No SDK, block devices or real network adapters.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 lab=$PWD/tests/policy
@@ -16,6 +16,7 @@ install -m 644 "$lab/dhcp.sh" extra/dhcp.sh
 install -m 755 "$lab/dhcp-hook" dhcp-hook
 aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
     "$lab/../../policy/leases.c" "$lab/emit.c" -o extra/lease-emit
+install -m 644 "$lab/cold.sh" extra/cold.sh
 install -m 644 "$lab/watch.sh" extra/watch.sh
 aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
     "$lab/../../policy/leases.c" "$lab/../../policy/monitor.c" "$lab/../../policy/source.c" "$lab/watch.c" -o extra/lease-watch
@@ -28,4 +29,17 @@ echo '2b9ce48df5536e993ee691339057828488e4a31be9c2bb5d3f6120f1135fcbb0  generic-
 gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"
-sudo unshare --net -- timeout 210s /usr/bin/python3 -I -u "$lab/guest.py" shared
+sudo unshare --net -- timeout 210s /usr/bin/python3 -I -u "$lab/guest.py" shared | tee first.log
+# Only the unprivileged runner writes the second initramfs.
+mkdir retained
+awk '/^RETAIN_BOOT / {print $2}' first.log >retained/previous
+sed -n 's/^RETAIN_LEASE //p' first.log >retained/stale
+test "$(wc -l <retained/previous)" = 1
+test "$(wc -l <retained/stale)" = 3
+./snapshot fixture.db --reopen >retained/decisions
+grep '^renewed ' extra/decisions | cmp - retained/decisions
+echo PASS retained SQLite decisions
+gzip -dc rootfs.cpio.gz >coldram
+cp retained/* extra/
+(cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>coldram
+sudo unshare --net -- timeout 100s /usr/bin/python3 -I -u "$lab/guest.py" cold
