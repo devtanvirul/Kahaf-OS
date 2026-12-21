@@ -19,6 +19,8 @@ int admin_login(Admin *admin, const Verifier *verifier, const char *password,
 int admin_logout(Admin *admin, const Ticket *ticket, int64_t now);
 int admin_next_customer(Admin *admin, const Ticket *ticket, int64_t now,
                         sqlite3 *db, sqlite3_int64 after, CustomerView *out);
+int admin_billing_entry(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
+                        sqlite3_int64 owner, sqlite3_int64 before, Entry *out);
 int admin_next_device(Admin *admin, const Ticket *ticket, int64_t now,
                       sqlite3 *db, sqlite3_int64 owner, sqlite3_int64 after, Binding *out);
 #endif

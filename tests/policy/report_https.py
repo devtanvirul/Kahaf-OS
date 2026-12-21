@@ -78,6 +78,10 @@ def walk(auth):
     assert first["summary"]["total"] == "9007199254741084"
     assert request("/api/customers", "0", auth)[0]["id"] == "1"
     assert request("/api/devices", "1,0", auth)[0]["id"] == "1"
+    assert request("/api/quote", "1,2,months,paid", auth)[0]["amount"] == "875"
+    latest, _ = request("/api/billing", "1,0", auth)
+    assert latest["revision"] == "4" and latest["credit"] == "125"
+    assert request("/api/billing", "1,3", auth)[0]["amount"] == "750"
     token = first["next"]
     assert len(token) == 32
     second, _ = request("/api/usage", query + token, auth)
@@ -103,13 +107,16 @@ def test():
     request("/api/usage", query, status=403)
     auth = login()
     request("/api/usage", query, {**auth, "X-Kahaf-CSRF": "0" * 64}, 403)
+    request("/api/billing", "1,0", {**auth, "X-Kahaf-CSRF": "0" * 64}, 403)
     pending = query + walk(auth)
     ack("READY")
     wait_for("DOWN")
     request("/api/usage", pending, auth, 503)
+    request("/api/billing", "1,0", auth, 503)
     ack("DOWN")
     wait_for("RESTORED")
     request("/api/usage", pending, auth, 403)
+    request("/api/billing", "1,0", auth, 403)
     fresh = login()
     request("/api/usage", pending, fresh, 400)
     last = query + walk(fresh)
@@ -121,6 +128,8 @@ def test():
     isolation()
     request("/api/logout", "-", fresh)
     request("/api/usage", query, fresh, 403)
+    request("/api/billing", "1,0", fresh, 403)
+    print("PASS guest billing, report continuity, CSRF, restart and logout")
     ack("RESTORED")
     wait_for("STOPPED")
     with socket.socket() as sock:

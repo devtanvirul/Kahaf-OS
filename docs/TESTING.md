@@ -157,3 +157,9 @@ Run bash tests/check.sh and bash tests/https.sh. Require both current MAC marker
 
 ## Phase 10e–10g
 Run bash tests/check.sh from the repository root for rounding, leap February and deliberately inconsistent chart pages. Run bash tests/https.sh on Linux and require both range navigation markers. At 360 px verify previous/current and older periods, disabled forward navigation, exact byte strings, incremental 3/6/7 weekly intervals, page reset, missing history and session clearing. Revert this batch to restore 10d. No database changes.
+
+## Phase 10h–10j
+Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and bash tests/https.sh. Check history traversal from a ৳625 payment through reversal, correction, original payment and opening plan. Reject a retired owner, a missing revision, invalid CSRF, stale session, malformed replies and a changed billing file. Confirm both Chrome billing markers and the OpenWrt guest billing marker in guest-durability. Require both SDK jobs. Revert this batch for rollback. No schema migration or customer writes in the worker.
+
+## Phase 10k
+Require the non-mutating preview markers over both HTTPS transports and the OpenWrt guest quote. Exercise zero, malformed decimal strings, 121 months, an unknown owner, logout, a partial payment and a two-month extension using ৳125 credit. Verify unchanged database hashes and latest revision. Revert with 10h–10j.

@@ -115,6 +115,18 @@ static int read_entry(sqlite3 *db, uint64_t id, int64_t ceiling, Entry *out)
     return sqlite3_finalize(s)==SQLITE_OK ? rc : DB_ERROR;
 }
 
+int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out)
+{
+    if (!before) return store_latest(db,id,out);
+    if (!db || !valid_id(id) || !valid_id(before) || !out) return BAD_INPUT;
+    Entry e;
+    int rc=read_entry(db,id,(int64_t)before-1,&e);
+    if (rc) return rc;
+    if (e.account.revision!=before-1) return MISSING;
+    *out=e;
+    return OK;
+}
+
 int store_latest(sqlite3 *db, uint64_t id, Entry *out)
 {
     if (!db || !valid_id(id) || !out) return BAD_INPUT;

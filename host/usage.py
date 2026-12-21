@@ -48,3 +48,45 @@ def read_usage(sock, body, ticket):
     except ValueError:
         return 503, {}
     return 200, dict(summary=summary, rows=rows, next=data[2:18].hex() if more else "")
+
+
+def read_billing(sock, body, ticket):
+    if set(body) != {"owner", "before"}:
+        raise ValueError
+    owner, before = cursor(body["owner"]), cursor(body["before"])
+    if not owner:
+        raise ValueError
+    rc, payload = exchange(sock, b"\x01\x07" + ticket + struct.pack(">QQ", owner, before), 80)
+    if rc:
+        return {1: 404, 2: 403, 4: 400}.get(rc, 503), {}
+    fields = struct.unpack(">10Q", payload)
+    ident, rev, op, day, amount, months, fee, credit, end, base = fields
+    if (max(fields) >= 2**63 or ident != owner or (before and rev != before-1)
+            or op > 4 or months > 120 or not 10000101 <= end <= 99991231
+            or (rev and (not op or base >= rev or not 10000101 <= day <= 99991231))
+            or (not rev and (op or base or day))):
+        return 503, {}
+    return 200, dict(zip(("owner", "revision", "op", "day", "amount", "months",
+                          "fee", "credit", "end", "base"), map(str, fields)))
+
+
+def read_quote(sock, body, ticket):
+    if set(body) != {"owner", "value", "unit", "basis"}:
+        raise ValueError
+    owner, value = cursor(body["owner"]), cursor(body["value"])
+    unit = ("amount", "months").index(body["unit"])
+    basis = ("auto", "paid").index(body["basis"])
+    if not owner or not value:
+        raise ValueError
+    packet = b"\x01\x08" + ticket + struct.pack(">QQBB", owner, value, unit, basis)
+    rc, payload = exchange(sock, packet, 64)
+    if rc:
+        return {1: 404, 2: 403, 4: 400}.get(rc, 503), {}
+    fields = struct.unpack(">8Q", payload)
+    ident, rev, day, amount, months, fee, credit, end = fields
+    if (max(fields) >= 2**63 or ident != owner or not 10000101 <= day <= 99991231
+            or months > 120 or credit >= fee or not 10000101 <= end <= 99991231
+            or (months if unit else amount) != value):
+        return 503, {}
+    return 200, dict(zip(("owner", "revision", "day", "amount", "months",
+                          "fee", "credit", "end"), map(str, fields)))

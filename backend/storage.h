@@ -19,6 +19,8 @@ typedef struct {
 int store_open(const char *path, bool initialize, sqlite3 **out);
 int store_create(sqlite3 *db, uint64_t id, Plan plan);
 int store_latest(sqlite3 *db, uint64_t id, Entry *out);
+/* Zero selects the latest entry. Otherwise require exactly before-1. */
+int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out);
 /* v2 only. Uses the same revision and request sequence as payments. */
 int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                  int day, bool blocked, bool forced);

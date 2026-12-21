@@ -71,3 +71,54 @@ static int usage_reply(FILE *out,const uint8_t *p)
     fputs("\"}",out);
     return 0;
 }
+
+static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
+{
+    static const char *keys[]={"owner","revision","op","day","amount","months",
+                               "fee","credit","end","base"};
+    uint64_t v[10],before=value(packet+74);
+    for (int i=0;i<10;i++) {
+        v[i]=value(data+8*i);
+        if (v[i]>INT64_MAX) return error_reply(out,503);
+    }
+    if (v[0]!=value(packet+66) || (before && v[1]!=before-1) || v[2]>4 || v[5]>120 ||
+        v[8]<10000101 || v[8]>99991231 ||
+        (v[1] && (!v[2] || v[9]>=v[1] || v[3]<10000101 || v[3]>99991231)) ||
+        (!v[1] && (v[2] || v[9] || v[3]))) return error_reply(out,503);
+    headers(out,200,NULL,0);
+    for (int i=0;i<10;i++)
+        fprintf(out,"%c\"%s\":\"%" PRIu64 "\"",i?',':'{',keys[i],v[i]);
+    fputc('}',out);
+    return 0;
+}
+
+static size_t quote_request(char *body,uint8_t *packet)
+{
+    char *owner=strsep(&body,","),*input=strsep(&body,",");
+    char *unit=strsep(&body,","),*basis=strsep(&body,",");
+    if (!basis || body || !field(owner,packet+66,1) || !field(input,packet+74,1)) return 0;
+    packet[82]=packet[83]=0;
+    if (!strcmp(unit,"months")) packet[82]=1;
+    else if (strcmp(unit,"amount")) return 0;
+    if (!strcmp(basis,"paid")) packet[83]=1;
+    else if (strcmp(basis,"auto")) return 0;
+    return 84;
+}
+
+static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
+{
+    static const char *keys[]={"owner","revision","day","amount","months","fee","credit","end"};
+    uint64_t v[8];
+    for (int i=0;i<8;i++) {
+        v[i]=value(data+8*i);
+        if (v[i]>INT64_MAX) return error_reply(out,503);
+    }
+    if (v[0]!=value(packet+66) || v[2]<10000101 || v[2]>99991231 ||
+        v[4]>120 || v[5]<=v[6] || v[7]<10000101 || v[7]>99991231 ||
+        v[packet[82]?4:3]!=value(packet+74)) return error_reply(out,503);
+    headers(out,200,NULL,0);
+    for (int i=0;i<8;i++)
+        fprintf(out,"%c\"%s\":\"%" PRIu64 "\"",i?',':'{',keys[i],v[i]);
+    fputc('}',out);
+    return 0;
+}

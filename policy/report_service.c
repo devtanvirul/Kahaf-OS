@@ -5,7 +5,7 @@
 #include <openssl/rand.h>
 #include <string.h>
 
-enum { LOGIN=1, LOGOUT=2, DIRECTORY=3, BINDINGS=4, DEVICES=5, CHART=6 };
+enum { LOGIN=1, LOGOUT=2, DIRECTORY=3, BINDINGS=4, DEVICES=5, CHART=6, BILLING=7, QUOTE=8 };
 enum { SUCCESS, ABSENT, DENIED, WAIT, INVALID_FRAME, UNAVAILABLE };
 enum { BASE=66+REPORT_SCOPE, ROWS=3, WIDTH=45, BUCKET=37 };
 _Static_assert(sizeof(Ticket)==64 && (int)REPORT_PACKET<=(int)OUTPUT,"private protocol bounds");
@@ -25,6 +25,15 @@ static void put(unsigned char *p,int size,uint64_t value)
         p[--size]=(unsigned char)value;
         value>>=8;
     }
+}
+
+static int dhaka_day(int64_t utc)
+{
+    if (utc<0 || utc>253402300799LL-21600) return 0;
+    time_t t=(time_t)(utc+21600);
+    struct tm local;
+    if ((int64_t)t!=utc+21600 || !gmtime_r(&t,&local)) return 0;
+    return (local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday;
 }
 
 static void bucket(unsigned char *p,const UsageBucket *b)
@@ -163,22 +172,47 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
             CustomerView row;
             rc=admin_next_customer(&s->admin,&ticket,monotonic,s->billing,id(in+66),&row);
             if (!rc) {
-                struct tm local;
-                if (utc<0 || utc>253402300799LL-21600) rc=DB_ERROR;
+                int day=dhaka_day(utc);
+                if (!day) rc=DB_ERROR;
                 else {
-                    time_t dhaka=(time_t)(utc+21600);
-                    if (!gmtime_r(&dhaka,&local)) rc=DB_ERROR;
-                    else {
-                        int day=(local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday;
-                        Plan p=row.account.plan;
-                        int64_t fields[]={row.profile.id,row.profile.count,row.profile.cap,
-                                          p.fee,p.end,billing_state(&p,day)};
-                        for (int i=0;i<6;i++) put(out+1+8*i,8,fields[i]);
-                        memcpy(out+49,row.profile.name,129);
-                        memcpy(out+178,row.profile.phone,33);
-                        len=211;
-                    }
+                    Plan p=row.account.plan;
+                    int64_t fields[]={row.profile.id,row.profile.count,row.profile.cap,
+                                      p.fee,p.end,billing_state(&p,day)};
+                    for (int i=0;i<6;i++) put(out+1+8*i,8,fields[i]);
+                    memcpy(out+49,row.profile.name,129);
+                    memcpy(out+178,row.profile.phone,33);
+                    len=211;
                 }
+            }
+        } else if (in[1]==QUOTE && n==84 && in[82]<=1 && in[83]<=1 && id(in+74)>0) {
+            Entry e;
+            rc=admin_billing_entry(&s->admin,&ticket,monotonic,s->billing,id(in+66),0,&e);
+            if (!rc) {
+                int day=dhaka_day(utc),months=0;
+                Plan next;
+                int64_t amount=id(in+74);
+                if (!day || day<e.account.last_day) rc=DB_ERROR;
+                else if (in[82]) rc=amount>120 ? BAD_INPUT :
+                    (int)billing_amount(&e.account.plan,(int)amount,&amount);
+                if (!rc) rc=billing_quote(&e.account.plan,day,amount,
+                                           in[83] ? PAID_END : AUTO,&next,&months);
+                if (rc==RANGE_ERROR) rc=BAD_INPUT;
+                if (!rc) {
+                    uint64_t fields[]={e.account.id,e.account.revision,day,amount,months,
+                                       next.fee,next.credit,next.end};
+                    for (size_t i=0;i<8;i++) put(out+1+8*i,8,fields[i]);
+                    len=65;
+                }
+            }
+        } else if (in[1]==BILLING && n==82) {
+            Entry e;
+            rc=admin_billing_entry(&s->admin,&ticket,monotonic,s->billing,id(in+66),id(in+74),&e);
+            if (!rc) {
+                const Account *a=&e.account;
+                uint64_t fields[]={a->id,a->revision,e.op,a->last_day,e.amount,e.months,
+                                   a->plan.fee,a->plan.credit,a->plan.end,e.base_revision};
+                for (size_t i=0;i<10;i++) put(out+1+8*i,8,fields[i]);
+                len=81;
             }
         } else if (in[1]==BINDINGS && n==82 && id(in+66)>0 && id(in+74)>=0) {
             Binding b;
