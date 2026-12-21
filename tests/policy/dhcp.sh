@@ -1,11 +1,15 @@
 # Sourced only after the isolated shared guest has passed its existing tests.
 # Use an independent DHCPv4-only pool, without starting a resolver.
+start_dns() {
 dnsmasq --conf-file=/dev/null --port=0 --bind-interfaces --interface=eth0 \
     --no-ping --dhcp-authoritative --dhcp-range=10.90.3.20,10.90.3.40,10m \
     --dhcp-host=02:00:00:00:00:03,10.90.3.23 \
     --dhcp-host=02:00:00:00:00:04,10.90.3.24 \
     --dhcp-host=02:00:00:00:00:06,10.90.3.26 \
-    --dhcp-leasefile=/tmp/leases --pid-file=/tmp/lab-dns.pid --log-facility=/tmp/dhcp.log
+    --dhcp-leasefile="$1" --pid-file=/tmp/lab-dns.pid --log-facility=/tmp/dhcp.log
+
+}
+start_dns /tmp/leases
 
 apply_leases() {
     eligible

@@ -213,6 +213,32 @@ def dhcp_checks(ready, ack):
         ack(stage)
 
 
+WATCH_STAGES = ("watch_acquire", "clock_wait", "watch_ready", "watch_lost",
+                "watch_recovered", "producer_down", "old_ignored", "watch_acquire_again",
+                "producer_recovered", "clock_lost", "clock_recovered")
+
+
+def watch_checks(ready, ack):
+    with pair(7, socket.AF_INET) as personal, pair(6, socket.AF_INET6) as v6:
+        for stage in WATCH_STAGES:
+            ready(stage)
+            if stage in ("watch_acquire", "watch_acquire_again"):
+                for n in (3, 4, 6):
+                    dhcp_request(n, 20+n)
+            else:
+                allowed = stage in ("watch_ready", "watch_recovered",
+                                    "producer_recovered", "clock_recovered")
+                for n in (3, 6, 4):
+                    if allowed and n != 4:
+                        with pair(n, socket.AF_INET) as stream:
+                            check(stream, True)
+                    else:
+                        new_denied(n, socket.AF_INET)
+            check(personal, True)
+            check(v6, True)
+            ack(stage)
+
+
 def endpoint(n, family, kind=socket.SOCK_STREAM):
     os.setns(peers[n], NET)
     try:
@@ -274,7 +300,7 @@ def run(vm):
     def ack(stage):
         vm.stdin.write((stage + "\n").encode())
         vm.stdin.flush()
-        print("PASS", "DHCPv4" if stage in DHCP_STAGES else "dual-stack TCP", stage)
+        print("PASS", "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP", stage)
 
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)
@@ -287,6 +313,7 @@ def run(vm):
     if shared:
         shared_checks(ready, ack, families)
         dhcp_checks(ready, ack)
+        watch_checks(ready, ack)
         ready("done")
         return
     with pair(4, families[0]) as v4, pair(4, families[1]) as v6, \
