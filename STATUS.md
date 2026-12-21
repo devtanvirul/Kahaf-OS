@@ -1,3 +1,7 @@
+# Phase 09o · scheduled usage and crash recovery
+USAGE-04 was reproduced locally. The blocking scheduler now uses the same precise realtime clock for both deadline reads. The release and sanitized wakeup regressions passed.
+PR #29 merged at 54d658dcea4efa66da192c9b7bdc8f9b55839bb9. A host scheduler queues one validated batch, retries it on restart and requires exact Dhaka midnight evidence. A forced final reading precedes controlled MAC replacement. Local GCC release and sanitizer tests passed with a temporary SQLite header and leak checks off. Check all eleven hosted jobs at HEAD. No production worker, package, network or hardware changes.
+
 # Phase 09n · registry-backed counter continuity
 The first shared-ipv6 run missed the IPv4 TCP stale-reply counter. Separate TCP pairs now exercise grant loss and handover. See LAB-12.
 PR #28 merged at 54663f601718089a4cd45ff1f7bf288efdf479f2. A host collector verifies registry ownership and binding versions, preserves cursors across process restarts and closes intervals at Dhaka midnight. Local release and sanitizer runs passed with a temporary SQLite header and local leak checks off. Check all eleven hosted jobs at the new head. Input epochs, timestamps and sampling remain lab-controlled. No deployment or package changes.

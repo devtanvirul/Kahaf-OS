@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "collector.h"
+#include "collector_internal.h"
 #include "rollup_internal.h"
 #include <time.h>
 
@@ -69,12 +69,18 @@ static int stage(sqlite3_stmt *owner,sqlite3_stmt *last,sqlite3_stmt *save,
     return rc==SQLITE_DONE ? sqlite3_reset(save) : rc;
 }
 
-int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
-                  const Counter *batch,size_t count)
+int collector_schema(sqlite3 *ledger)
 {
-    if (!ledger || !registry || !batch || !count || count>256 ||
-        !sqlite3_get_autocommit(ledger) || !sqlite3_get_autocommit(registry) ||
-        sqlite3_db_readonly(registry,"main")!=1) return SQLITE_MISUSE;
+    return exec(ledger,
+        "CREATE TABLE IF NOT EXISTS usage_source(device INTEGER PRIMARY KEY,"
+        "binding INTEGER NOT NULL,stamp INTEGER NOT NULL) STRICT");
+}
+
+int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
+                    const Counter *batch,size_t count)
+{
+    if (!count || count>256 || sqlite3_get_autocommit(ledger) ||
+        sqlite3_get_autocommit(registry)) return SQLITE_MISUSE;
     /* Fixed UTC+06 for the modern lab window. Independent of host TZ. */
     if (end<1577836800 || end>=4102444800LL) return SQLITE_RANGE;
     time_t local=end+21599;
@@ -83,11 +89,7 @@ int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
     int day=(t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
     DeviceReading rows[256];
     sqlite3_stmt *owner=NULL,*last=NULL,*save=NULL;
-    int rc=exec(registry,"BEGIN");
-    if (rc) return rc;
-    rc=exec(ledger,"BEGIN IMMEDIATE;"
-        "CREATE TABLE IF NOT EXISTS usage_source(device INTEGER PRIMARY KEY,"
-        "binding INTEGER NOT NULL,stamp INTEGER NOT NULL) STRICT");
+    int rc=collector_schema(ledger);
     if (!rc) rc=sqlite3_prepare_v2(registry,lookup,-1,&owner,NULL);
     if (!rc) rc=sqlite3_prepare_v2(ledger,
         "SELECT epoch,seq,binding,stamp FROM usage_cursor LEFT JOIN usage_source USING(device)"
@@ -101,6 +103,19 @@ int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
     sqlite3_finalize(last);
     sqlite3_finalize(owner);
     if (!rc) rc=rollup_write(ledger,day,rows,count);
+    return rc;
+}
+
+int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
+                  const Counter *batch,size_t count)
+{
+    if (!ledger || !registry || !batch || !count || count>256 ||
+        !sqlite3_get_autocommit(ledger) || !sqlite3_get_autocommit(registry) ||
+        sqlite3_db_readonly(registry,"main")!=1) return SQLITE_MISUSE;
+    int rc=exec(registry,"BEGIN");
+    if (rc) return rc;
+    rc=exec(ledger,"BEGIN IMMEDIATE");
+    if (!rc) rc=collector_write(ledger,registry,end,batch,count);
     if (!rc) rc=exec(ledger,"COMMIT");
     if (rc && !sqlite3_get_autocommit(ledger)) exec(ledger,"ROLLBACK");
     exec(registry,"ROLLBACK");

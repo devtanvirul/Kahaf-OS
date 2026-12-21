@@ -1,4 +1,4 @@
-#include "../../policy/collector.h"
+#include "../../policy/scheduler.h"
 #include "../../backend/registry.h"
 #include <assert.h>
 #include <stdio.h>
@@ -48,13 +48,23 @@ static int reject(void *unused)
     return 1;
 }
 
+static int guest_sample(void *ctx,sqlite3_int64 requested,Snapshot *out)
+{
+    Snapshot *sample=ctx;
+    assert(requested==sample->stamp);
+    *out=*sample;
+    return SQLITE_OK;
+}
+
 /* Use the same registry that supplied the guest decisions. Station 3 maps
  * to device 2 and station 6 to device 5. Never use a guest label as owner. */
 static void measured(const char *source,const char *path)
 {
     sqlite3 *r=reader(source),*db=ledger(path);
-    Counter rows[]={{2,2,"020000000003",1,1,0,0},{5,2,"020000000006",1,1,0,0}};
-    assert(!collect_usage(db,r,midnight-1,rows,2));
+    Snapshot sample={midnight-1,2,{{2,2,"020000000003",1,1,0,0},{5,2,"020000000006",1,1,0,0}}};
+    Counter *rows=sample.rows;
+    assert(!schedule_init(db));
+    assert(!usage_tick(db,r,midnight-1,false,guest_sample,&sample));
     for (int i=0;i<2;i++) {
         int label;
         assert(scanf("%d %" SCNu64 " %" SCNu64,&label,&rows[i].up,&rows[i].down)==3);
@@ -63,10 +73,13 @@ static void measured(const char *source,const char *path)
     }
     char extra;
     assert(scanf(" %c",&extra)==EOF);
-    assert(!collect_usage(db,r,midnight,rows,2));
+    sample.stamp=midnight;
+    assert(!usage_tick(db,r,midnight,false,guest_sample,&sample));
     assert(!sqlite3_close(db));
     db=ledger(path);
-    assert(!collect_usage(db,r,midnight,rows,2));
+    assert(!schedule_init(db));
+    assert(!usage_tick(db,r,midnight,true,guest_sample,&sample));
+    puts("PASS scheduled guest midnight delivery");
     totals(db,20261231,2,0,276,476);
     totals(db,20261231,5,0,676,876);
     totals(db,20261231,2,2,276,476);
