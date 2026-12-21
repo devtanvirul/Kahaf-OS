@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09i
+## Current checkpoint · Phase 09j
+PR #24 merged at fac668b18ea01fd958f2bdaa04da9e3d445eafe6. Continue phase-9/flow-handover until merged with separate approval. Run bash tests/check.sh and follow docs/TESTING.md. Check eleven hosted jobs at the latest SHA, including HANDOVER_PASS, both DHCPv6 clients, DOWNSTREAM_PASS, DISK_RECOVERY_PASS and COLD_BOOT_PASS.
+Next investigate safe generation allocation across service restart, stale records and mark coexistence before integration. Keep hardware recovery and offload gates intact.
+
+## Phase 09i history
 PR #23 merged at a893517d2dd386d80c79ae6785f8b8142d889131. Continue phase-9/shared-ipv6 until merged with separate approval. Run bash tests/check.sh, bash tests/policy/grant6.sh and the isolated tests in docs/TESTING.md. Require eleven checks at HEAD, including shared-ipv6, SHARED_IPV6_PASS, COLD_BOOT_PASS, DOWNSTREAM_PASS and DISK_RECOVERY_PASS.
 Next evaluate stale return traffic when a previously permitted address moves to another permitted station. Keep IPv6 evidence collection, AP identity, offload and hardware recovery gated. No live deployment.
 

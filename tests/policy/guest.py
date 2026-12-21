@@ -13,7 +13,8 @@ from contextlib import ExitStack, closing, contextmanager
 
 cold = sys.argv[1:] == ["cold"]
 turnover = sys.argv[1:] == ["turnover"]
-shared = turnover or cold or sys.argv[1:] == ["shared"]
+handover = sys.argv[1:] == ["handover"]
+shared = handover or turnover or cold or sys.argv[1:] == ["shared"]
 NET = 0x40000000
 libc = ctypes.CDLL(None, use_errno=True)
 router = os.open("/proc/self/ns/net", os.O_RDONLY)
@@ -98,13 +99,13 @@ def lease(action, addr):
             ip(af, "route", "replace", "default", "via", gateway, "dev", "station")
 
 
-def reassign():
-    for n, action, addr in [(3, "del", 3), (4, "del", 4), (3, "add", 13), (4, "add", 3)]:
+def reassign(recipient=4):
+    for n, action, addr in [(3, "del", 3), (recipient, "del", recipient), (3, "add", 13), (recipient, "add", 3)]:
         os.setns(peers[n], NET)
         lease(action, addr)
     # Prove local bidirectional reachability after neighbor cache turnover.
     # Otherwise an expired peer could appear blocked just because routing broke.
-    for n in (3, 4):
+    for n in (3, recipient):
         os.setns(peers[n], NET)
         for gateway in ("10.90.3.1", "fd90:3::1"):
             for attempt in range(20):
@@ -451,6 +452,56 @@ def turnover_checks(vm, ready, ack):
     ready("done")
 
 
+def handover_checks(ready, ack):
+    families = (socket.AF_INET, socket.AF_INET6)
+    with ExitStack() as stack:
+        ready("owner_first")
+        personal = [stack.enter_context(pair(7, af)) for af in families]
+        old_tcp = [stack.enter_context(pair(3, af)) for af in families]
+        old_udp = [udp_binding(stack, af) for af in families]
+        for flow in personal + old_tcp:
+            check(flow, True)
+        for af in families:
+            with pair(6, af) as other:
+                check(other, True)
+        ack("owner_first")
+        ready("owner_gap")
+        for af in families:
+            new_denied(3, af)
+            new_denied(6, af)
+        for flow in personal:
+            check(flow, True)
+        # Release the old owner only after the guest has withdrawn the grants.
+        reassign(6)
+        ack("owner_gap")
+        ready("owner_second")
+        for af, tcp, udp in zip(families, old_tcp, old_udp):
+            # Confirm both stations are online on their new addresses first.
+            for n in (3, 6):
+                with pair(n, af) as fresh:
+                    check(fresh, True)
+            client, remote = udp
+            address = client.getsockname()
+            client.close()
+            with endpoint(6, af, socket.SOCK_DGRAM) as reused:
+                reused.bind(address)
+                reused.connect(remote.getsockname())
+                # Send an old reply before the new owner has sent any UDP data.
+                check((remote, reused), False)
+                tcp[1].sendall(b"old")
+                # A different upstream port must work from this same address.
+                with endpoint(9, af, socket.SOCK_DGRAM) as fresh:
+                    fresh.bind((remote.getsockname()[0], 0))
+                    reused.connect(fresh.getsockname())
+                    fresh.connect(reused.getsockname())
+                    check((reused, fresh), True)
+            print("PASS active-to-active handover", af.name)
+        for flow in personal:
+            check(flow, True)
+        ack("owner_second")
+        ready("done")
+
+
 def run(vm):
     def ready(stage):
         offsets = {}
@@ -475,6 +526,9 @@ def run(vm):
         label = "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP"
         print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
+    if handover:
+        handover_checks(ready, ack)
+        return
     if turnover:
         turnover_checks(vm, ready, ack)
         return
@@ -555,6 +609,8 @@ if shared:
         cmd[-1] += " kahaf_cold=1"
     if turnover:
         cmd[-1] += " kahaf_turnover=1"
+    if handover:
+        cmd[-1] += " kahaf_handover=1"
     customer_bridge()
     if cold:
         for n in (3, 4, 6):
