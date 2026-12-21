@@ -19,12 +19,34 @@ mknod /tmp/labdisk b "${dev%:*}" "${dev#*:}"
 mkdir /tmp/state
 mount -t ext4 /tmp/labdisk /tmp/state
 cd /tmp/state
+boot=$(cat /proc/sys/kernel/random/boot_id)
 case "$(cat /proc/cmdline)" in
     *stage=pay*)
         [ ! -e fixture.db ]
+        mkdir -m 700 "$boot"
+        echo "$boot" >prior-boot
+        (
+            cd "$boot"
+            /ids init
+            [ "$(/ids reserve 65532)" = "1 65532" ] || exit 1
+            [ "$(/ids reserve)" = "65533 65534" ] || exit 1
+            if /ids reserve || /ids init; then exit 1; fi
+            echo stale >request.1
+        )
+        sync
         /snapshot fixture.db
         /disk-test fixture.db pay ;;
     *stage=dirty*)
+        prior=$(cat prior-boot)
+        [ "$prior" != "$boot" ] && [ -f "$prior/request.1" ] || exit 1
+        if (cd "$prior" && /ids reserve); then exit 1; fi
+        mkdir -m 700 "$boot"
+        (
+            cd "$boot"
+            /ids init
+            [ ! -e request.1 ] && [ "$(/ids reserve)" = "1 2" ] || exit 1
+        )
+        echo EXHAUSTION_RECOVERY_PASS
         /disk-test fixture.db dirty ;;
     *stage=verify*)
         [ -s fixture.db-journal ]
