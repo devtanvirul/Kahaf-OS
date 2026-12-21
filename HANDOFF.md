@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09q
+## Current checkpoint · Phase 09r
+PR #32 merged at 0450fe53f10f0d1e9751c792c0a57e6e7ae9efd3. Continue phase-9/device-pages until separately approved. Read docs/ARCHITECTURE.md and follow docs/TESTING.md. Run bash tests/check.sh and bash tests/policy/rollup.sh. Verify eleven hosted jobs at HEAD including both compilers, ARM64 and measured guest device pages across all periods. Keep pager state private to the dedicated reader.
+Next test authenticated, read-only report delivery through an isolated native service. Bind cursors to the session and customer, enforce expiry and response limits, and preserve exact integer values. No deployment or live changes.
+
+## Phase 09q history
 PR #31 merged at 6da516e3400a6b24e5293702d064c607927dc99e. Continue phase-9/usage-reports until separately approved. Run bash tests/check.sh and bash tests/policy/rollup.sh. Read docs/TESTING.md and verify eleven jobs at the exact PR head. Check both compilers for calendar parity, measured-zero and overflow tests. Check shared-ipv6 for measured guest reports and all stale-reply drops. See the CI dependency note in BUGS.md.
 Next exercise paginated device breakdowns and reconciliation with account totals across replaced and retired bindings before adding an authenticated service endpoint. Do not change the frozen UI or production network.
 

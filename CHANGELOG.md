@@ -1,3 +1,6 @@
+## Phase 09r
+Page through historical device totals in stable numeric ID order. Check daily upload and download against the customer aggregate, preserve evidence flags and reject stale page walks after a concurrent commit.
+
 ## Phase 09q
 Add bounded read-only customer and device usage reports in C. Distinguish pending, incomplete, overdue and unrecorded usage from measured zero bytes. Limit hosted network lab dependencies to Ubuntu feeds.
 
