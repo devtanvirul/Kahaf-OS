@@ -22,8 +22,11 @@ mkdir -m 700 "$dir"
 stop_dns
 start_generation 1
 apply_leases /dev/null
-ubus call service set '{"name":"kahaf-watch","instances":{"lab":{"command":["/lease-watch"],"respawn":[3600,12,3]}}}'
+ubus call service set '{"name":"kahaf-watch","instances":{"lab":{"command":["/lease-watch"],"respawn":["3600","12","3"]}}}'
 sleep 2
+ubus call service list '{"name":"kahaf-watch"}' >/tmp/watch-status
+cat /tmp/watch-status
+[ "$(jsonfilter -i /tmp/watch-status -e '@["kahaf-watch"].instances.lab.respawn.timeout')" = 12 ] || exit 1
 first=$(watch_pid)
 [ "$first" -gt 1 ] || exit 1
 sync_host watch_acquire
@@ -36,7 +39,9 @@ sync_host watch_ready
 [ "$(watch_pid)" = "$first" ] && [ "$(cat /proc/$first/comm)" = lease-watch ] || exit 1
 kill -9 "$first"
 sleep 5
+[ -z "$(watch_pid)" ] || exit 1
 sync_host watch_lost
+[ -z "$(watch_pid)" ] || exit 1
 sleep 9
 second=$(watch_pid)
 [ "$second" -gt 1 ] && [ "$first" != "$second" ] || exit 1
