@@ -253,5 +253,8 @@ try:
         verify(folder, secret, base, big, native=True)
 finally:
     stop(p)
+if sys.argv[4] != "--browser":
+    from payment_socket import verify as verify_payments
+    verify_payments(folder, client, secret)
 assert not endpoint.exists() and before==hashes()
 print("PASS private report socket, exact 64-bit JSON, cursor isolation, logout, restart and unchanged files")

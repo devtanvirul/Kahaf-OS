@@ -27,13 +27,21 @@ static void put(unsigned char *p,int size,uint64_t value)
     }
 }
 
-static int dhaka_day(int64_t utc)
+int report_day(int64_t utc)
 {
     if (utc<0 || utc>253402300799LL-21600) return 0;
     time_t t=(time_t)(utc+21600);
     struct tm local;
     if ((int64_t)t!=utc+21600 || !gmtime_r(&t,&local)) return 0;
     return (local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday;
+}
+
+void report_entry(unsigned char *out,const Entry *e)
+{
+    const Account *a=&e->account;
+    uint64_t fields[]={a->id,a->revision,e->op,a->last_day,e->amount,e->months,
+                       a->plan.fee,a->plan.credit,a->plan.end,e->base_revision};
+    for (size_t i=0;i<10;i++) put(out+8*i,8,fields[i]);
 }
 
 static void bucket(unsigned char *p,const UsageBucket *b)
@@ -172,7 +180,7 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
             CustomerView row;
             rc=admin_next_customer(&s->admin,&ticket,monotonic,s->billing,id(in+66),&row);
             if (!rc) {
-                int day=dhaka_day(utc);
+                int day=report_day(utc);
                 if (!day) rc=DB_ERROR;
                 else {
                     Plan p=row.account.plan;
@@ -188,7 +196,7 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
             Entry e;
             rc=admin_billing_entry(&s->admin,&ticket,monotonic,s->billing,id(in+66),0,&e);
             if (!rc) {
-                int day=dhaka_day(utc),months=0;
+                int day=report_day(utc),months=0;
                 Plan next;
                 int64_t amount=id(in+74);
                 if (!day || day<e.account.last_day) rc=DB_ERROR;
@@ -208,10 +216,7 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
             Entry e;
             rc=admin_billing_entry(&s->admin,&ticket,monotonic,s->billing,id(in+66),id(in+74),&e);
             if (!rc) {
-                const Account *a=&e.account;
-                uint64_t fields[]={a->id,a->revision,e.op,a->last_day,e.amount,e.months,
-                                   a->plan.fee,a->plan.credit,a->plan.end,e.base_revision};
-                for (size_t i=0;i<10;i++) put(out+1+8*i,8,fields[i]);
+                report_entry(out+1,&e);
                 len=81;
             }
         } else if (in[1]==BINDINGS && n==82 && id(in+66)>0 && id(in+74)>=0) {

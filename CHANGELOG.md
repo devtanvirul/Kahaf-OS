@@ -1,3 +1,6 @@
+## Phase 10l–10o
+Share billing calculations between review and commit. Bind confirmations to an active profile, ledger revision, day and authenticated session. Add a separate private test worker and durable retry tests.
+
 ## Phase 10h–10k
 Read historical billing revisions, corrections, reversals and resulting credit in both isolated panels. Stop authenticated reads after losing billing file identity or private permissions. Preview renewals by amount or months without posting payments.
 

@@ -20,6 +20,9 @@ typedef struct {
     ReportWalk walk;
 } ReportService;
 
+int report_day(int64_t utc);
+void report_entry(unsigned char *out,const Entry *e);
+
 /* Both clocks are supplied by the worker, never by the packet. The caller
  * owns INPUT+1 bytes and wipes both buffers after the exchange. */
 size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char *out,
