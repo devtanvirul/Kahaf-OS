@@ -1,3 +1,6 @@
+## Phase 09n
+Validate counter identity against a read-only v2 registry. Commit the binding version and time with daily usage. Require a zero baseline for each new counter and an exact midnight sample for continuous streams.
+
 ## Phase 09m
 Persist daily device and account traffic in a separate SQLite lab database. Exercise transactional recovery and replay the measured OpenWrt interval on the host.
 
