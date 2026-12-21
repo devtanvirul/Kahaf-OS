@@ -65,5 +65,8 @@
   - 10p Validate private review and confirm payloads in both isolated TLS transports.
   - 10q Review, correct and reverse payments from the Bengali confirmation controls.
   - 10r Exercise dropped confirmation replies and ledger reconciliation in Chrome.
+  - 10s Calculate Dhaka month collections without counting replaced or undone payments.
+  - 10t Bind paged receipts to authenticated sessions and reject concurrent changes.
+  - 10u Display totals, exact customer and status filters with three receipts per page.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "payment.h"
+#include "collection.h"
 #include "report_service.h"
 #include "../native/credentials.h"
 #include <openssl/crypto.h>
@@ -14,6 +15,7 @@ enum { PREPARE=9, CONFIRM=10 };
 typedef struct {
     ReportService service;
     PaymentReview review;
+    CollectionWalk walk;
     struct stat file;
     bool disabled;
 } Writer;
@@ -34,6 +36,54 @@ static int64_t number(const unsigned char *p)
     return value;
 }
 
+static void encode(unsigned char *p,int size,uint64_t value)
+{
+    while (size) {
+        p[--size]=(unsigned char)value;
+        value>>=8;
+    }
+}
+
+static size_t collection(Writer *w,unsigned char *in,size_t n,unsigned char *out,
+                         int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=75 && n!=91) return 1;
+    Ticket ticket;
+    memcpy(&ticket,in+2,sizeof ticket);
+    CollectionPage page;
+    int rc=collection_read(w->service.billing,&w->service.admin,&ticket,now,today,
+        number(in+66),in[74],n==91 ? in+75 : NULL,&w->walk,&page);
+    OPENSSL_cleanse(&ticket,sizeof ticket);
+    if (rc) {
+        out[0]=rc==FORBIDDEN ? 2 : rc>0 ? 4 : 5;
+        return 1;
+    }
+    memset(out,0,184);
+    out[1]=(unsigned char)page.count;
+    out[2]=page.more;
+    if (page.more) memcpy(out+3,w->walk.token,16);
+    encode(out+19,8,page.collected);
+    encode(out+27,8,page.due);
+    encode(out+35,8,page.free_plans);
+    encode(out+43,8,page.credit);
+    encode(out+51,4,today);
+    for (int i=0;i<page.count;i++) {
+        const CollectionRow *r=&page.rows[i];
+        unsigned char *p=out+55+43*i;
+        encode(p,8,r->owner);
+        encode(p+8,8,r->revision);
+        encode(p+16,8,r->amount);
+        encode(p+24,8,r->credit);
+        encode(p+32,4,r->day);
+        encode(p+36,4,r->end);
+        p[40]=(unsigned char)r->months;
+        p[41]=(unsigned char)r->operation;
+        p[42]=(unsigned char)r->reversed;
+    }
+    return 184;
+}
+
 static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
 {
     Writer *w=context;
@@ -44,12 +94,18 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         clock_gettime(CLOCK_REALTIME,&wall) || !report_day(wall.tv_sec)) {
         w->disabled=true;
         payment_clear(&w->review);
+        OPENSSL_cleanse(&w->walk,sizeof w->walk);
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
+    if (n>=2 && in[0]==1 && in[1]==11)
+        return collection(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n<2 || in[0]!=1 || (in[1]!=PREPARE && in[1]!=CONFIRM)) {
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
-        if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) payment_clear(&w->review);
+        if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) {
+            payment_clear(&w->review);
+            OPENSSL_cleanse(&w->walk,sizeof w->walk);
+        }
         return size;
     }
     out[0]=4;
@@ -97,7 +153,7 @@ int main(int argc,char **argv)
     Writer w={0};
     ReportService *s=&w.service;
     bool ok=load_verifier(&s->verifier) && !lstat(FILE_NAME,&w.file) && verified(&w) &&
-        !store_open(FILE_NAME,false,&s->billing) && verified(&w) &&
+        !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
         service_loop(argv[3],dispatch,&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);

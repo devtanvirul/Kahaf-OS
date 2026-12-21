@@ -72,7 +72,7 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
     return OK;
 }
 
-static bool authorized(Admin *a, const Ticket *t, int64_t now)
+bool admin_authorized(Admin *a, const Ticket *t, int64_t now)
 {
     if (!a || !t || !tick(a,now) || !a->expires) return false;
     int bad=CRYPTO_memcmp(t->session,a->live.session,32);
@@ -82,7 +82,7 @@ static bool authorized(Admin *a, const Ticket *t, int64_t now)
 
 int admin_logout(Admin *a, const Ticket *t, int64_t now)
 {
-    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!admin_authorized(a,t,now)) return FORBIDDEN;
     revoke(a);
     return OK;
 }
@@ -93,7 +93,7 @@ int admin_next_customer(Admin *a, const Ticket *t, int64_t now,
 {
     if (!out) return BAD_INPUT;
     *out=(CustomerView){0};
-    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!admin_authorized(a,t,now)) return FORBIDDEN;
     if (!db || after<0) return BAD_INPUT;
     if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
     sqlite3_stmt *s=NULL;
@@ -126,7 +126,7 @@ int admin_next_device(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
 {
     if (!out) return BAD_INPUT;
     *out=(Binding){0};
-    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!admin_authorized(a,t,now)) return FORBIDDEN;
     return registry_next_device(db,owner,after,out);
 }
 
@@ -135,7 +135,7 @@ int admin_billing_entry(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
 {
     if (!out) return BAD_INPUT;
     *out=(Entry){0};
-    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!admin_authorized(a,t,now)) return FORBIDDEN;
     if (!db || owner<=0 || before<0) return BAD_INPUT;
     if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
     Profile profile;

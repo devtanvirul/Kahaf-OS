@@ -67,6 +67,13 @@ def verify(folder, secret, native):
         login, cookie = send("login", secret if native else {"password":secret.decode()}, 200)
         auth = {"Cookie":cookie.split(";")[0], "X-Kahaf-CSRF":login["csrf"]}
         send("review", raw, 400 if native else 403, {**auth, "Origin":"null"})
+        history = "0,0," if native else dict(owner="0", filter="0", next="")
+        send("collection", history, 403, {"Cookie":auth["Cookie"]})
+        send("collection", "0,3," if native else dict(history,filter="3"), 400, auth)
+        initial, _ = send("collection", history, 200, auth)
+        assert [r["revision"] for r in initial["rows"]] == ["4", "2", "1"]
+        assert [r["reversed"] for r in initial["rows"]] == [False, True, True]
+        assert initial["credit"] == "125" and not initial["next"]
         send("review", raw, 403, {**auth, "X-Kahaf-CSRF":"0"*64})
         send("review", raw+",x" if native else dict(raw, extra=True), 400, auth)
         entry, _ = send("review", raw, 200, auth)
@@ -146,13 +153,48 @@ def verify(folder, secret, native):
             assert revision() == 8
             sign_in()
             expect(ledger).to_contain_text("Payment · #8")
+            page.get_by_role("button", name="Payment history").click()
+            rows = page.locator(".receipt")
+            expect(rows).to_have_count(3)
+            expect(rows.first).to_contain_text("KH-001 · #8")
+            expect(rows.nth(1)).to_contain_text("Reversed · Correction")
+            connection = sqlite3.connect(db.as_uri()+"?mode=ro", uri=True)
+            try:
+                day = connection.execute("SELECT day FROM ledger WHERE id=1 AND rev=8").fetchone()[0]
+            finally:
+                connection.close()
+            collected = 375 + (625 if day//100 == 202601 else 0)
+            expect(page.locator(".collection-stats")).to_contain_text("Collected this month ৳"+str(collected))
+            older = page.get_by_role("button",name="Older receipts")
+            older.click()
+            expect(rows.first).to_contain_text("KH-001 · #4")
+            expect(older).to_be_hidden()
+            status = page.get_by_label("Receipt status")
+            status.select_option(label="Recorded")
+            expect(rows).to_have_count(2)
+            expect(rows.last).to_contain_text("KH-001 · #4")
+            status.select_option(label="Reversed")
+            expect(rows).to_have_count(3)
+            older.click()
+            expect(rows).to_have_count(1)
+            expect(rows.first).to_contain_text("KH-001 · #1")
+            owner = page.get_by_label("Receipt customer ID")
+            owner.fill("9007199254740993")
+            owner.press("Enter")
+            expect(page.locator(".receipts")).to_contain_text("No matching receipts")
+            owner.fill("KH-001")
+            owner.press("Enter")
+            expect(rows).to_have_count(3)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
             page.locator("#exit").click()
             expect(page.locator("#login")).to_be_visible()
+            expect(page.locator(".receipts")).to_be_empty()
             assert not page.locator("article").count() and not errors
             browser.close()
+        print("PASS monthly totals, receipt paging, status, exact owner and logout", "native" if native else "host")
         print("PASS Bengali review, cancel, correction, reversal and lost response", "native" if native else "host")
     finally:
         if listener:
