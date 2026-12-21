@@ -87,6 +87,7 @@
   - [x] Add Bengali browser editor and safe template review.
   - [x] Exercise sequential delivery from a closed disposable admin ledger.
   - [x] Exercise trusted settings-only publication with independent stores, atomic monotonic updates and concurrent rendering.
-  - Next · connect actual authenticated writer publication and HTTP acknowledgment across edits and restart. No interception.
+  - [x] Exercise actual private authenticated writer and customer HTTP together with separate Unix identities, stale HTTP acknowledgment and restart persistence.
+  - Next · DHCP expiry and stale-class removal under active traffic, then evaluate remaining Phase 10 integration gates. Automatic installed publication remains gated. No interception.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

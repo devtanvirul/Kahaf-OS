@@ -34,7 +34,7 @@ if mode=="denied":
         pass
     else:
         raise AssertionError("noncustomer reached portal")
-elif mode=="grace":
+elif mode in ("grace","before-publish"):
     for _ in range(50):
         try:
             page=request()
@@ -54,9 +54,36 @@ elif mode=="grace":
     form="token="+proof
     request("/ack",403,form,{"Origin":"http://example.invalid"})
     request("/ack",403,"token="+"0"*32)
+    if mode=="before-publish":
+        print(proof)
+    else:
+        request("/ack",303,form)
+        request("/ack",403,form)
+        assert "<form" not in request()
+elif mode=="published":
+    request("/ack",403,"token="+sys.argv[2])
+    page=request()
+    assert "লাইভ ল্যাব নেট" in page and "আপডেট বার্তা গ্রাহক এক" in page
+    assert "0123456789" not in page and "গ্রাহক দুই" not in page
+    proof=re.search('name="token" value="([0-9a-f]{32})"',page)[1]
+    form="token="+proof
     request("/ack",303,form)
     request("/ack",403,form)
     assert "<form" not in request()
+elif mode=="restarted":
+    for _ in range(50):
+        try:
+            page=request()
+            break
+        except ConnectionRefusedError:
+            time.sleep(.1)
+    else:
+        raise AssertionError("listener restart")
+    assert "লাইভ ল্যাব নেট" in page and "<form" not in page
+elif mode=="published-expired":
+    page=request()
+    assert "লাইভ ল্যাব নেট" in page and "নতুন মেয়াদ" in page and "{date}" not in page
+    assert "গ্রাহক দুই" in page and "গ্রাহক এক" not in page and "0123456789" not in page
 elif mode=="expired":
     data=request(headers={"X-Forwarded-For":"192.0.2.2"})
     assert "গ্রাহক দুই" in data and "গ্রাহক এক" not in data

@@ -1,3 +1,6 @@
+# Phase 10 · Concurrent authenticated portal HTTP lab
+After #61 at 77d1b0ac7ce8f55a0206624bdec83e0f76de9bea, exercise actual private payment worker review and confirmation while a customer HTTP listener is serving verified stations. Distinct Unix identities and private directories prevent cross-reading credentials and ledgers. The lab orchestrator explicitly transfers the settings frame. Verify stale HTTP token rejection, current grace acknowledgment, replay, expiry, free bypass and acknowledgment persistence after listener restart. Automatic production publication is not implemented.
+
 # Phase 10 · Settings-only publication lab
 After #60 at c25b4e59868951fd00bad27b619c3f7f6a118812, add an explicit trusted laboratory bridge transferring only the validated settings revision and payload. Independent stores remain isolated. Test concurrent source commit/export and customer render/import, stale and malformed frames, repeat delivery and acknowledgment invalidation. This is manual lab publication, not a running production supervisor. Next exercise publication from the actual authenticated writer and customer HTTP listener simultaneously.
 
