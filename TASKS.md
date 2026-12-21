@@ -37,7 +37,8 @@
   - 09o Schedule captures and recover pending batches with exact midnight evidence.
   - 09p Close streams, recover pending ownership changes and report gaps.
   - 09q Read-only Dhaka period totals, coverage and scoped gap flags.
-  - 09r Page through customer devices and reconcile each recorded day. Next test a private authenticated read-only report interface in isolation.
+  - 09r Page through customer devices and reconcile each recorded day.
+  - 09s Private authenticated report worker and host adapter. Next verify loopback HTTPS browser integration with one session and strict request checks.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

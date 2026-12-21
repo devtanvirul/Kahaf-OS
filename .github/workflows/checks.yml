@@ -79,6 +79,11 @@ jobs:
         env:
           CC: ${{ matrix.compiler }}
           ASAN_OPTIONS: detect_leaks=1
+      - name: Authenticated private usage reports
+        run: bash tests/policy/report_service.sh
+        env:
+          CC: ${{ matrix.compiler }}
+          ASAN_OPTIONS: detect_leaks=1
       - name: Native supervisor boundary and offline recovery
         run: bash tests/native.sh
         env:
@@ -95,6 +100,7 @@ jobs:
         run: |
           test "$(uname -m)" = aarch64
           bash tests/native.sh
+          bash tests/policy/report_service.sh
         env:
           CC: gcc
           ASAN_OPTIONS: detect_leaks=1
