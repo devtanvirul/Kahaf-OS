@@ -131,3 +131,33 @@ def payment(sock, body, ticket, review):
             return 503, {}
         entry["duplicate"] = bool(payload[80])
     return 200, entry
+
+
+def collection(sock, body, ticket):
+    if set(body) != {"owner", "filter", "next"}:
+        raise ValueError
+    owner, state, token = cursor(body["owner"]), cursor(body["filter"]), body["next"]
+    if (state > 2 or not isinstance(token, str) or len(token) not in (0, 32)
+            or any(c not in "0123456789abcdef" for c in token)):
+        raise ValueError
+    packet = b"\x01\x0b" + ticket + struct.pack(">QB", owner, state) + bytes.fromhex(token)
+    rc, data = exchange(sock, packet, 183)
+    if rc:
+        return {2:403, 4:400}.get(rc, 503), {}
+    count, more, handle, collected, due, free, credit, today = struct.unpack_from(">BB16s4QI", data)
+    if (count > 3 or more > 1 or (more and count != 3) or (not more and any(handle))
+            or not 20000101 <= today <= 99991231 or any(data[54+count*43:])):
+        return 503, {}
+    rows = []
+    for i in range(count):
+        ident, revision, amount, balance, day, end, months, op, void = struct.unpack_from(
+            ">4Q2I3B", data, 54+i*43)
+        if (not ident or not revision or max(ident, revision, amount, balance) >= 2**63
+                or (owner and owner != ident) or not 10000101 <= day <= today
+                or not 10000101 <= end <= 99991231 or months > 120 or op not in (1, 2)
+                or void > 1 or (state and state != void+1)):
+            return 503, {}
+        rows.append(dict(owner=str(ident), revision=str(revision), amount=str(amount),
+                         credit=str(balance), day=day, end=end, months=months, op=op, reversed=bool(void)))
+    return 200, dict(today=today, collected=str(collected), due=str(due), free=str(free),
+                     credit=str(credit), next=handle.hex() if more else "", rows=rows)

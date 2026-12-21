@@ -1,3 +1,6 @@
+# Phase 10s–10u · Monthly collections and receipts
+PR #48 merged at 36067078f9f5405d69d04a367806ce382ad80472 after all 13 checks including Bengali confirmation and dropped-response recovery. Added current-month net collections, active credit, free and due account counts, and bounded receipt walks to the isolated payment lab. Local baseline, release and sanitizer collection tests, report core, codecs and listener compilation passed. Hosted browser, guest and SDK evidence belongs to the latest PR head. No installed changes to routing or customer data. Historical method and reference are not yet captured.
+
 # Phase 10p–10r · Isolated browser payment review
 PR #47 merged at 4cac82ed23ef11f3f8faa80717b9cab00899290d after 13/13 checks. Added Bengali review, month shortcuts, confirmation, corrections, reversals and uncertain-delivery reconciliation to two loopback transports. Local baseline, script syntax and native build checks passed. Require both payment browser markers, Linux and SDK suites at the remote head. Methods, references, full collection list, deployment and hardware remain open.
 

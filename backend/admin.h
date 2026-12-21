@@ -16,6 +16,7 @@ enum { FORBIDDEN=-5, THROTTLED=-6, AUTH_ERROR=-7 };
 int admin_provision(const char *password, Verifier *out);
 int admin_login(Admin *admin, const Verifier *verifier, const char *password,
                 int64_t now, Ticket *out);
+bool admin_authorized(Admin *a, const Ticket *t, int64_t now);
 int admin_logout(Admin *admin, const Ticket *ticket, int64_t now);
 int admin_next_customer(Admin *admin, const Ticket *ticket, int64_t now,
                         sqlite3 *db, sqlite3_int64 after, CustomerView *out);
