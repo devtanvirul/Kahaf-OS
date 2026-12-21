@@ -1,3 +1,6 @@
+## Phase 09s
+Add a private lab worker for authenticated traffic reports. Bind rotating page handles to one live session and query, cap replies and preserve exact integer fields in the host adapter.
+
 ## Phase 09r
 Page through historical device totals in stable numeric ID order. Check daily upload and download against the customer aggregate, preserve evidence flags and reject stale page walks after a concurrent commit.
 

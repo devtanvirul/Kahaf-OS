@@ -1,0 +1,168 @@
+"""Run the isolated service as the runner user, with a fresh private verifier."""
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+
+from usage import read_usage
+from worker import Service
+
+folder, check, worker = map(Path, sys.argv[1:4])
+state = folder / "state"
+runtime = folder / "run"
+ledger = state / "usage.db"
+endpoint = runtime / "control.sock"
+secret = secrets.token_hex(24).encode()
+big = 9007199254740993
+assert os.geteuid() and os.getegid()
+subprocess.run([check, state], input=secret, timeout=90, check=True)
+base = dict(kind="devices", owner="1", device="0", period=0, offset=-1, next="")
+for patch in (dict(owner="01"), dict(owner="0"), dict(device="1"), dict(period=True),
+              dict(offset=1), dict(offset=-30001), dict(next="00"), dict(next="G"*32),
+              dict(kind="other"), dict(owner=str(2**63)), dict(unexpected=1)):
+    try:
+        read_usage(None, dict(base, **patch), bytes(64))
+    except ValueError:
+        continue
+    raise AssertionError("invalid request accepted")
+if sys.argv[4] == "--core":
+    print("PASS direct handler and adapter input checks only")
+    sys.exit(0)
+
+# Match the real worker clock without exposing a clock override in the protocol.
+zone = datetime.timezone(datetime.timedelta(hours=6))
+today = datetime.datetime.now(zone).date()
+yesterday = today - datetime.timedelta(days=1)
+end = int(datetime.datetime.combine(yesterday + datetime.timedelta(days=1),
+                                   datetime.time(), zone).timestamp())
+with sqlite3.connect(ledger) as db:
+    for table in ("usage_daily", "usage_cursor"):
+        db.execute(f"UPDATE {table} SET day=?", (int(yesterday.strftime("%Y%m%d")),))
+    db.execute("UPDATE usage_source SET stamp=?", (end,))
+db.close()
+client = Service(folder)
+command = [worker, state, runtime]
+
+
+def hashes():
+    return [hashlib.sha256((state / f).read_bytes()).digest()
+            for f in ("usage.db", "billing.db", "admin.verifier")]
+
+
+def launch():
+    p = subprocess.Popen(command, stdin=subprocess.DEVNULL)
+    try:
+        until = time.monotonic()+15
+        while p.poll() is None and time.monotonic()<until:
+            if client.exchange(b"\x01\x05", 190) == (4, b""):
+                return p
+            time.sleep(.05)
+        raise AssertionError("report service did not start")
+    except BaseException:
+        p.kill()
+        p.wait()
+        raise
+
+
+def stop(p):
+    p.terminate()
+    assert p.wait(timeout=10)==0
+
+
+def login():
+    rc, ticket = client.exchange(b"\x01\x01"+secret, 64)
+    assert not rc and len(ticket)==64
+    return ticket
+
+
+def read(ticket, status=200, **patch):
+    code, result = read_usage(client, dict(base, **patch), ticket)
+    assert code == status, (code, status)
+    if code != 200:
+        assert result == {}
+    return result
+
+
+before = hashes()
+ledger.chmod(0o644)
+assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists()
+ledger.chmod(0o600)
+saved = state / "saved"
+ledger.rename(saved)
+ledger.symlink_to(saved)
+assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists()
+ledger.unlink()
+ledger.touch(mode=0o600)
+assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists()
+saved.replace(ledger)
+p = launch()
+try:
+    assert endpoint.is_socket() and endpoint.stat().st_mode & 0o777 == 0o600
+    assert client.exchange(b"\x01\x01"+secrets.token_hex(24).encode(), 64)==(2,b"")
+    read(bytes(64),403)
+    ticket = login()
+    for pos in (0,32):
+        invalid = bytearray(ticket)
+        invalid[pos] ^= 1
+        read(bytes(invalid),403)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as sock:
+        sock.settimeout(4)
+        sock.connect(str(endpoint))
+        sock.sendall(b"\x01\x05"+bytes(257))
+        assert sock.recv(512)==b""
+    read(ticket,404,owner="2")
+    read(ticket,404,owner=str(big),kind="chart",device=str(big))
+    first = read(ticket)
+    assert first["summary"]["up"]==str(big+21)
+    assert first["summary"]["total"]==str(big+91)
+    assert len(first["next"])==32
+    for mismatch in (dict(period=1),dict(offset=0),dict(owner=str(big)),dict(kind="chart")):
+        read(ticket,400,next=first["next"],**mismatch)
+    second = read(ticket,next=first["next"])
+    read(ticket,400,next=first["next"])
+    last = read(ticket,next=second["next"])
+    assert not last["next"]
+    ids = [row["id"] for page in (first,second,last) for row in page["rows"]]
+    assert ids==list(map(str,[1,2,3,4,5,6,big]))
+    assert str(big) in json.dumps(last)
+    day = read(ticket,kind="chart",device=str(big))
+    assert day["summary"]["up"]==str(big) and len(day["rows"])==1
+    month_end = today.replace(day=1) - datetime.timedelta(days=1)
+    for mode, length in ((1,7),(2,month_end.day),(3,12)):
+        data = read(ticket,kind="chart",period=mode)
+        rows = data["rows"]
+        while data["next"]:
+            assert len(rows)<31
+            data = read(ticket,kind="chart",period=mode,next=data["next"])
+            rows += data["rows"]
+        assert [int(x["id"]) for x in rows]==list(range(1,len(rows)+1))
+        assert len(rows)==length, (mode, length, len(rows))
+        if mode == 2:
+            for i, row in enumerate(rows, 1):
+                key = int(month_end.replace(day=i).strftime("%Y%m%d"))
+                assert row["usage"]["first"] == row["usage"]["last"] == key
+    old = read(ticket)["next"]
+    assert client.exchange(b"\x01\x02"+ticket,0)==(0,b"")
+    read(ticket,403,next=old)
+    ticket = login()
+    read(ticket,400,next=old)
+    old = read(ticket)["next"]
+finally:
+    stop(p)
+p = launch()
+try:
+    read(ticket,403,next=old)
+    fresh = login()
+    read(fresh,400,next=old)
+    assert read(fresh)["summary"]==first["summary"]
+finally:
+    stop(p)
+assert not endpoint.exists() and before==hashes()
+print("PASS private report socket, exact 64-bit JSON, cursor isolation, logout, restart and unchanged files")
