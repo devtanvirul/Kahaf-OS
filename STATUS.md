@@ -1,3 +1,6 @@
+# Phase 09v · native report adapter
+PR #36 merged at 46550313f1bfb821b5cc9dcfe4b6286f489495f6. Lab-only native HTTPS and diskless OpenWrt probes share the directory ticket with usage reports. Local baseline and direct tests used temporary SQLite declarations with leak detection disabled. The local sandbox denied Unix socket creation. Require hosted Chrome, guest and all eleven jobs. No APK enablement or hardware changes.
+
 # Phase 09u · private reports in OpenWrt
 PR #35 merged at 7a5a1a18c299bd1961fe5d3ded21ba86f6d8559e. The guest-durability job now boots a separate diskless ARM64 VM for the private report protocol. Local baseline, probe compilation and direct release/sanitizer checks passed with temporary SQLite declarations and leak checks disabled. Require REPORT_GUEST_PASS on hosted ARM64. No installed panel, hardware or network changes.
 
