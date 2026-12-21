@@ -104,3 +104,6 @@ Reproduce by retaining a customer HTTP acknowledgment token during an authentica
 
 ## Stale traffic class after expiry
 When one lease expires, submitting all old bindings to the strict generator returns STALE. Keeping an old installation would leave obsolete permissions. Reproduce with tests/policy/shaping.c at time 102. The refresh path excludes unconfirmed stations and generates a full replacement. Keep the customer guard installed on apply failure. See docs/TESTING.md for regression and rollback.
+
+## Lease timer and address reuse
+A stale deadline can cut off a renewed station. Reproduce by extending the three-second deadline before expiry and keeping both uploads open. tests/policy/shape_turnover.py checks continued forwarding past the old deadline and then zero former-owner bytes after reassignment. See docs/TESTING.md for rollback and return-path limits.

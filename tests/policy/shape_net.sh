@@ -250,22 +250,29 @@ peer 5 python3 "$turnover" "$dir" 2 &
 survivor=$!
 peer 7 python3 "$turnover" "$dir" 4 &
 expiring=$!
-for _ in {1..400}; do
-    [[ -f $dir/turnover.before ]] && break
-    sleep .02
-done
+# A non-root timer watches an actual DHCP deadline while traffic continues.
+# A failed timer or invalid generation leaves forwarding held for teardown.
+if ! as_customer timeout 12 "$dir/shape" "$dir/timed.db" --timer "$dir/timed" "$dir/timed-rules"; then
+    hold_customers
+    exit 1
+fi
+hold_customers
 [[ -f $dir/turnover.before ]]
 tc class show dev labwan | grep -q 'htb 1:2 '
-hold_customers
-reset_queues
-tc -batch "$dir/expiry"
-{
-    echo "delete table inet labshape"
-    cat "$dir/survivors"
-    echo "delete table inet labhold"
-} >"$dir/expire-commit"
-nft -c -f "$dir/expire-commit"
-nft -f "$dir/expire-commit"
+cmp "$dir/timed" "$dir/expiry"
+cmp "$dir/timed-rules" "$dir/survivors"
+install_generation() {
+    reset_queues
+    tc -batch "$1"
+    {
+        echo "delete table inet labshape"
+        cat "$2"
+        echo "delete table inet labhold"
+    } >"$dir/expire-commit"
+    nft -c -f "$dir/expire-commit"
+    nft -f "$dir/expire-commit"
+}
+install_generation "$dir/timed" "$dir/timed-rules"
 touch "$dir/turnover.changed"
 for dev in labwan labcust; do
     classes=$(tc class show dev "$dev")
@@ -274,15 +281,37 @@ for dev in labwan labcust; do
     [[ $filters != *"192.0.2.4"* && $filters != *"2001:db8:1::4"* ]]
 done
 independent
-wait "$receiver"
-wait "$survivor"
-wait "$expiring"
+for _ in {1..300}; do
+    [[ -f $dir/turnover.expired ]] && break
+    sleep .02
+done
+[[ -f $dir/turnover.expired ]]
 deny 7 198.51.100.2
 deny 7 2001:db8:2::2
 deny 2 192.0.2.4
 deny 2 2001:db8:1::4
 echo "PASS DHCP expiry, active upload rate change and stale class removal"
 hold_customers
+# Reuse .4 on station 6 while station 7 keeps sending with that source.
+# Pin the lab return path to the current station during the duplicate-IP test.
+peer 6 ip addr add 192.0.2.4/32 dev station
+ip neigh replace 192.0.2.4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
+install_generation "$dir/reuse" "$dir/reassigned"
+peer 6 python3 "$turnover" "$dir" 6 &
+new_owner=$!
+touch "$dir/turnover.reused"
+wait "$receiver"
+wait "$survivor"
+wait "$expiring"
+wait "$new_owner"
+deny 6 198.51.100.2
+deny 7 198.51.100.2
+peer 6 ping -n -I 192.0.2.4 -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
+independent
+hold_customers
+peer 6 ip addr del 192.0.2.4/32 dev station
+ip neigh del 192.0.2.4 dev labcust
+echo "PASS active IP reuse, old MAC denial and shared new-owner cap"
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
 reset_queues

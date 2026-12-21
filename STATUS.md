@@ -1,3 +1,6 @@
+# Phase 10 · DHCP deadlines and address reuse
+After #63 at bba32039c55290a367d2e165bb50a4c21b3c1776, the Linux lab uses an absolute timerfd deadline, rearms on renewal and regenerates the guarded replacement on expiry. The reuse test keeps the former station sending while the surviving account takes the address. Local baseline, timed fixture and comparison with the deterministic batch passed with temporary SQLite headers. Check customer-policy for UDP measurements. Snapshots are fixture-driven and the return neighbor is pinned for the duplicate-IP window. Installed monitoring, guest shaping and hardware offload remain unverified.
+
 # Phase 10 · Lease turnover under load
 After #62 at 8b2d6de19436b527176b4dbb1f6da6618e2f1cc9, rebuild the lab classifier and queues from current dual-stack evidence. Exercise expiration during continuous uploads, removal of the retired class, survivor rate change and independent personal and management paths. Local baseline and C fixture passed using temporary SQLite headers. See customer-policy for network evidence. The fixture advances a controlled lease clock and explicitly applies the update. Automatic scheduling, guest tc and hardware offload remain open.
 

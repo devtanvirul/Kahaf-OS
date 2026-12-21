@@ -1,3 +1,6 @@
+## Phase 10 · Timed refresh and address reuse
+Rearm the Linux lab timer on a renewed snapshot, rebuild forwarding and queue rules at expiry and measure both old and new station traffic after address reuse.
+
 ## Phase 10 · Lease turnover
 Filter expired bindings during a complete lab rebuild. Exercise the final lease expiring, stale class removal and a 2 to 4 Mbps upload change with active senders.
 
