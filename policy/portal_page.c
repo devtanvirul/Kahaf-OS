@@ -1,4 +1,4 @@
-#include "portal.h"
+#include "portal_settings.h"
 #include "payment_note.h"
 #include <inttypes.h>
 #include <string.h>
@@ -27,6 +27,26 @@ static bool dial(const char *input,char out[17])
     }
     out[i]=0;
     return digits>=5;
+}
+
+static bool message(const char *s,int limit,bool multiline)
+{
+    if (!s || !*s || !s[strspn(s," \n")]) return false;
+    size_t n=strlen(s);
+    char flat[1951];
+    if (n>=sizeof flat) return false;
+    for (size_t i=0;i<=n;i++) flat[i]=multiline && s[i]=='\n' ? ' ' : s[i];
+    return panel_text(flat,n+1,limit);
+}
+
+bool portal_valid(const PortalPrefs *p)
+{
+    char phone[17];
+    return p && message(p->brand,30,false) && p->support &&
+        (!*p->support || (valid(p->support,24) && dial(p->support,phone))) &&
+        p->contact && (!*p->contact || message(p->contact,180,true)) &&
+        message(p->grace_title,90,false) && message(p->expired_title,90,false) &&
+        message(p->grace_message,650,true) && message(p->expired_message,650,true);
 }
 
 static void escape(FILE *f,char c)
@@ -61,9 +81,7 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
     const char *title=grace ? p->grace_title : p->expired_title;
     const char *message=grace ? p->grace_message : p->expired_message;
     char phone[17]={0},date[32]="সীমাহীন";
-    if (!valid(p->brand,30) || !valid(title,90) || !valid(message,650) ||
-        !p->contact || (*p->contact && !valid(p->contact,180)) ||
-        !p->support || (*p->support && (!valid(p->support,24) || !dial(p->support,phone))) ||
+    if (!portal_valid(p) || (*p->support && !dial(p->support,phone)) ||
         !panel_text(n->name,sizeof n->name,128) ||
         (p->show_phone && !panel_text(n->phone,sizeof n->phone,32))) return BAD_INPUT;
     if (n->due) snprintf(date,sizeof date,"%02d/%02d/%04d",n->due%100,n->due/100%100,n->due/10000);
@@ -79,7 +97,7 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
           "header{font-weight:750;color:#b53212}section{background:#fff3df;padding:14px;border-radius:12px}"
           "strong{font-size:26px;display:block}summary,a{display:block;background:#be3216;color:white;"
           "padding:12px;text-align:center;border-radius:12px;cursor:pointer;text-decoration:none}"
-          "a{margin-top:12px;color:#173626;background:#dff5e7}details p{white-space:pre-wrap}"
+          "a{margin-top:12px;color:#173626;background:#dff5e7}main>p,details p{white-space:pre-wrap}"
           "</style><main><header>",f);
     text(f,p->brand);
     fputs("</header><h1>",f);

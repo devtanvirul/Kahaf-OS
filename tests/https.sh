@@ -26,7 +26,7 @@ bash openwrt/stage.sh "$tmp/cgi/package"
 PYTHONPATH=host python3 tests/panel.py "$tmp/cgi" native
 bash tests/policy/report_service.sh --browser
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
-  backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,payment_note}.c \
+  backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note}.c \
   tests/policy/portal.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal"
 "$tmp/portal" "$tmp/portal.db" "$tmp/grace.html" "$tmp/expired.html"
 python3 tests/policy/portal_browser.py "$tmp"
