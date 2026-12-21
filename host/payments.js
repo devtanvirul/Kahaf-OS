@@ -328,6 +328,7 @@ function rateControls(modal, controls, rates) {
   function choice(label, options, current) {
     const wrapper = node("label",label);
     const select = document.createElement("select");
+    select.setAttribute("aria-label",label);
     for (const [value,text] of options) select.add(new Option(text,value));
     select.value = current;
     controls.push(select);

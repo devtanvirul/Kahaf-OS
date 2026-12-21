@@ -1,0 +1,15 @@
+#ifndef KAHAF_SHAPING_H
+#define KAHAF_SHAPING_H
+#include "rates.h"
+#include <stdio.h>
+
+/* Test topology only. The caller supplies verified address ownership
+ * in a fixed, disposable dual-stack customer prefix. No command execution. */
+typedef struct {
+    sqlite3_int64 owner,device;
+    unsigned host;
+    char mac[13];
+} ShapingLease;
+
+int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,FILE *out);
+#endif
