@@ -1,3 +1,6 @@
+# Phase 09m · daily usage lab
+PR #27 merged at 97f23a94f54b73885b34d24894cce628225f6853. The isolated SQLite collector commits per-binding cursors and device and account totals together. Local GCC release and sanitizer checks cover resets, replay, locks and interrupted writes. Verify all eleven hosted jobs at the PR head. The guest supplies measurements to the host. No package, production database or hardware changes.
+
 # Phase 09l · usage counters and grant boundaries
 PR #26 merged at 39fd5e59c8c2a256180bec4446558a3dbca51a3a. Added a C usage accumulator, per-station lab counters, new-flow mark collision probes and fresh-boot recovery after exhaustion. Local baseline, allocator, usage and grant sanitizers, billing, registry, storage, admin and process cuts passed with temporary SQLite declarations and leak detection off under ptrace. Verify eleven hosted jobs at HEAD. No production deployment.
 

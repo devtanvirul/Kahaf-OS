@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09l
+## Current checkpoint · Phase 09m
+PR #27 merged at 97f23a94f54b73885b34d24894cce628225f6853. Continue phase-9/usage-rollups until separately approved. Run bash tests/check.sh and follow docs/TESTING.md. Check all eleven hosted jobs at the exact head, especially both compiler runs and shared-ipv6. Look for the persisted measurement replay after handover.
+Next test trusted ownership and epoch changes across collector restarts and replacement, including a Dhaka midnight boundary. Keep the ledger separate from billing and the native package. Hardware, recovery, offload and network gates remain.
+
+## Phase 09l history
 PR #26 merged at 39fd5e59c8c2a256180bec4446558a3dbca51a3a. Continue phase-9/usage-counters until merged with separate approval. Run bash tests/check.sh and follow docs/TESTING.md. Require eleven checks at HEAD, including mark_conflict, exact customer byte deltas, EXHAUSTION_RECOVERY_PASS and MARK_RESTART_PASS.
 Next persist per-device and account deltas transactionally with reset, replay and daily aggregation tests. Keep deployment gated on full mark coordination, physical offload and recovery.
 
