@@ -1,3 +1,6 @@
+## Phase 10 · File monitoring and return isolation
+Integrate stable snapshot rescans with shaping deadlines and exercise dynamic ARP and UDP downloads during IPv4 reuse.
+
 ## Phase 10 · Timed refresh and address reuse
 Rearm the Linux lab timer on a renewed snapshot, rebuild forwarding and queue rules at expiry and measure both old and new station traffic after address reuse.
 

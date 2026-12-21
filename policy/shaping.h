@@ -29,4 +29,6 @@ int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,
 int shaping_timer_arm(int fd,const ShapingEvidence *e);
 int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size_t count,
                           ShapingEvidence *e,FILE *queues,FILE *rules);
+int shaping_watch_next(int fd,uint64_t generation,sqlite3 *db,const ShapingLease *candidates,
+                       size_t count,ShapingEvidence *e,FILE *queues,FILE *rules);
 #endif

@@ -107,3 +107,6 @@ When one lease expires, submitting all old bindings to the strict generator retu
 
 ## Lease timer and address reuse
 A stale deadline can cut off a renewed station. Reproduce by extending the three-second deadline before expiry and keeping both uploads open. tests/policy/shape_turnover.py checks continued forwarding past the old deadline and then zero former-owner bytes after reassignment. See docs/TESTING.md for rollback and return-path limits.
+
+## Early lease deadline and stale return traffic
+The timed fixture observed an elapsed six seconds on a seven-second wake with time(). Read CLOCK_REALTIME with clock_gettime to match timerfd precision. Reproduce with the renewal fixture in tests/policy/shaping.c. During IPv4 reassignment withdraw stale NAT mappings before accepting replies for the new binding. See docs/TESTING.md for regression and rollback.
