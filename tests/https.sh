@@ -15,11 +15,11 @@ cp "$tmp/server.key" "$tmp/server.crt" "$tmp/first/"
 PYTHONPATH=host python3 tests/setup_https.py "$tmp/first"
 mkdir -m 700 "$tmp/panel" "$tmp/panel/state"
 cp "$tmp/server.key" "$tmp/server.crt" "$tmp/panel/"
-"$tmp/create" "$tmp/panel/state/billing.db"
+"$tmp/create" "$tmp/panel/state/billing.db" --directory
 PYTHONPATH=host python3 tests/panel.py "$tmp/panel"
 mkdir -m 700 "$tmp/cgi" "$tmp/cgi/state"
 cp "$tmp/server.key" "$tmp/server.crt" "$tmp/cgi/"
-"$tmp/create" "$tmp/cgi/state/billing.db"
+"$tmp/create" "$tmp/cgi/state/billing.db" --directory
 bash openwrt/stage.sh "$tmp/cgi/package"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -Os \
   -DRUNTIME="\"$tmp/cgi/run\"" "$tmp/cgi/package/src/panel/adapter.c" -o "$tmp/cgi/panel.cgi"

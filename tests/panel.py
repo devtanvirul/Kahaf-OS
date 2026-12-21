@@ -44,10 +44,47 @@ def login(page):
 
 def signed_in(page):
     login(page)
-    expect(page.locator("article")).to_have_count(2)
+    expect(page.locator("article")).to_have_count(9)
     expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
     assert not page.locator("img").count()
     assert not page.evaluate("document.cookie")
+
+
+def directory_search(page):
+    term = page.locator("#find")
+    state = page.locator("#accountState")
+    visible = page.locator("article:visible h2")
+    search = page.locator("#scan")
+    expect(page.locator("#more")).to_be_enabled()
+    for query, name in (("নাদিয়া", "নাদিয়া <img src=x>"), ("kh-001", "নাদিয়া <img src=x>"),
+                        ("9007199254740993", "Second")):
+        term.fill(query)
+        expect(visible).to_have_text([name])
+    term.fill("01700")
+    expect(visible).to_have_count(2)
+    state.select_option("Free")
+    expect(visible).to_have_text(["Second"])
+    state.select_option("Needs attention")
+    expect(visible).to_have_text(["নাদিয়া <img src=x>"])
+    page.locator("#resetFilters").click()
+    term.fill("last customer")
+    expect(visible).to_have_count(0)
+    expect(page.locator("#matches")).to_contain_text("More to check")
+    search.click()
+    expect(visible).to_have_text(["Last customer"])
+    expect(page.locator("#more")).to_be_hidden()
+    term.fill("02:ab:00:00:00:11")
+    search.click()
+    expect(visible).to_have_text(["নাদিয়া <img src=x>"])
+    term.fill("02AB00000011")
+    expect(visible).to_have_count(1)
+    term.fill("Missing customer")
+    expect(page.locator("#matches")).to_have_text("No matching customers.")
+    page.locator("#resetFilters").click()
+    expect(visible).to_have_count(11)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not page.evaluate("localStorage.length || sessionStorage.length || location.search")
+    print("PASS mobile directory search, Bengali, exact ID, phone, MAC, state and pagination")
 
 
 def denied(page, message):
@@ -92,12 +129,17 @@ try:
             page.get_by_role("button", name="Devices · 1 / 2").click()
             denied(page,"sign in again")
             signed_in(page)
+            directory_search(page)
             page.get_by_role("button", name="Devices · 1 / 2").click()
             expect(page.locator("code")).to_have_text("02:AB:00:00:00:11")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator("#find").fill("01700")
+            page.locator("#accountState").select_option("Free")
             page.locator("#exit").click()
             expect(page.locator("#login")).to_be_visible()
-            assert not page.context.cookies()
+            expect(page.locator("#find")).to_have_value("")
+            expect(page.locator("#accountState")).to_have_value("")
+            assert not page.context.cookies() and not page.locator("article").count()
         browser.close()
     assert panel.poll() is None
 finally:

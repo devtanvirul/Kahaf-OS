@@ -18,6 +18,23 @@
 <section id="directory" hidden>
   <small>READ ONLY · DHAKA TIME</small>
   <h1>Customers</h1>
+  <div id="filters" role="search" aria-label="Customer directory">
+    <label>Find a customer
+      <input type="search" id="find" placeholder="Name, ID, phone or MAC" autocomplete="off" maxlength="129" spellcheck="false">
+    </label>
+    <label>Account state
+      <select id="accountState">
+        <option value="">All states</option>
+        <option value="Active">Active</option><option value="Grace">Grace</option><option value="Expired">Expired</option>
+        <option value="Free">Free</option><option value="Blocked">Blocked</option><option value="Needs attention">Needs attention</option>
+      </select>
+    </label>
+    <button id="resetFilters" type="button">Clear filters</button>
+  </div>
+  <div id="results">
+    <span id="matches" role="status"></span>
+    <button id="scan" type="button" hidden>Search remaining records</button>
+  </div>
   <div id="cards"></div>
   <button id="more">Show more customers</button>
 </section>

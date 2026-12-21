@@ -2,6 +2,9 @@
 const byId = id => document.getElementById(id);
 const login = byId("login"), cards = byId("cards"), more = byId("more");
 const exit = byId("exit"), message = byId("message");
+const find = byId("find"), accountState = byId("accountState"), scan = byId("scan");
+const records = [];
+let filterVersion = 0, scanning = false;
 let csrf = "", timer, cursor = "0", generation = 0;
 
 function clearSession(text = "") {
@@ -9,6 +12,12 @@ function clearSession(text = "") {
   clearTimeout(timer);
   csrf = "";
   cursor = "0";
+  filterVersion++;
+  records.length = 0;
+  find.value = accountState.value = byId("matches").textContent = "";
+  scan.hidden = true;
+  for (const option of accountState.options) option.textContent = option.value || "All states";
+  scanning = more.disabled = scan.disabled = false;
   cards.replaceChildren();
   login.reset();
   login.hidden = false;
@@ -42,6 +51,68 @@ function node(tag, text) {
   return el;
 }
 
+function customerId(id) {
+  return "KH-" + String(id).padStart(3, "0");
+}
+
+function filterCards() {
+  const text = find.value.trim().normalize().toLowerCase(), state = accountState.value;
+  const compact = text.replace(/[:-]/g, "");
+  const mac = /^[0-9a-f]{12}$/.test(compact) ||
+    (/[:-]/.test(text) && /^[0-9a-f]{2,11}$/.test(compact)) ? compact : "";
+  const counts = new Map();
+  let shown = 0, pending;
+  for (const item of records) {
+    const {row, el, devices} = item;
+    const attention = row.state === "Expired" || row.state === "Grace";
+    counts.set(row.state, (counts.get(row.state) || 0) + 1);
+    if (attention) counts.set("Needs attention", (counts.get("Needs attention") || 0) + 1);
+    const eligible = !state || row.state === state || (state === "Needs attention" && attention);
+    const match = !text || item.index.includes(text) ||
+      (mac && devices.some(d => d.mac.toLowerCase().includes(mac)));
+    el.hidden = !(eligible && match);
+    if (!el.hidden) shown++;
+    if (eligible && !match && mac && !item.complete && !pending) pending = item;
+  }
+  for (const option of accountState.options) {
+    const key = option.value;
+    option.textContent = (key || "All states") + " (" + (key ? counts.get(key) || 0 : records.length) + ")";
+  }
+  const active = Boolean(text || state);
+  const partial = !more.hidden || Boolean(pending);
+  byId("resetFilters").disabled = !active;
+  byId("matches").textContent = scanning ? "Searching… " + shown + " found" :
+    !shown && active && !partial ? "No matching customers." :
+    shown + " of " + records.length + (partial ? " loaded · More to check" : " customers");
+  scan.hidden = !active || !partial;
+  scan.disabled = more.disabled;
+  return pending;
+}
+
+function changeFilters() {
+  filterVersion++;
+  filterCards();
+}
+find.oninput = accountState.onchange = changeFilters;
+byId("resetFilters").onclick = () => {
+  find.value = accountState.value = "";
+  changeFilters();
+  find.focus();
+};
+
+// A card and a search can request the same next record. Share that read.
+async function readDevice(item) {
+  if (item.complete) return;
+  if (!item.loading) {
+    const after = item.devices.at(-1)?.id || "0";
+    item.loading = post("devices", {owner:item.row.id, after}).then(device => {
+      if (device) item.devices.push(device);
+      item.complete = !device || item.devices.length >= Number(item.row.devices);
+    }).finally(() => { item.loading = null; });
+  }
+  await item.loading;
+}
+
 function card(row) {
   const el = document.createElement("article");
   const date = row.end.replace(/(....)(..)(..)/, "$3/$2/$1");
@@ -52,17 +123,23 @@ function card(row) {
   const button = node("button", "Devices · " + row.devices + " / " + row.cap);
   const list = document.createElement("div");
   button.disabled = !Number(row.devices);
-  let after = "0";
+  const item = {row, el, devices:[], complete:!Number(row.devices),
+    index:[row.name, "#" + row.id, customerId(row.id), row.phone].join(" ").normalize().toLowerCase()};
+  records.push(item);
+  let visible = 0;
   button.onclick = async () => {
     button.disabled = true;
     try {
       for (let n = 0; n < 10; n++) {
-        const d = await post("devices", {owner:row.id, after});
-        if (!d) { button.hidden = true; break; }
-        list.append(node("code", d.mac.match(/../g).join(":")));
-        after = d.id;
-        button.textContent = "More devices";
+        if (visible === item.devices.length) await readDevice(item);
+        const device = item.devices[visible];
+        if (!device) break;
+        list.append(node("code", device.mac.match(/../g).join(":")));
+        visible++;
       }
+      button.hidden = item.complete && visible === item.devices.length;
+      button.textContent = "More devices";
+      filterCards();
     } catch (e) { message.textContent = e.message; }
     finally { button.disabled = false; }
   };
@@ -70,21 +147,47 @@ function card(row) {
   return el;
 }
 
-more.onclick = async () => {
-  more.disabled = true;
+async function loadCustomers(search) {
+  if (more.disabled || !csrf) return;
+  const session = generation, version = filterVersion;
+  scanning = search;
+  more.disabled = scan.disabled = true;
+  if (search) filterCards();
   try {
-    for (let n = 0; n < 9; n++) {
+    // Keep each explicit search bounded on small routers. Continue from
+    // the last successful cursor and never put a search term in a URL.
+    for (let n = 0; n < (search ? 36 : 9); n++) {
+      if (search && filterVersion !== version) break;
+      const pending = search && filterCards();
+      if (pending) {
+        await readDevice(pending);
+        continue;
+      }
+      if (more.hidden) break;
       const row = await post("customers", {after:cursor});
       if (!row) {
         more.hidden = true;
         if (!cards.childElementCount) message.textContent = "No customers yet.";
+        if (search) continue;
         break;
       }
       cards.append(card(row));
       cursor = row.id;
+      if (find.value || accountState.value) filterCards();
     }
   } catch (e) { message.textContent = e.message; }
-  finally { more.disabled = false; }
+  finally {
+    if (session === generation) {
+      more.disabled = scanning = false;
+      filterCards();
+    }
+  }
+}
+
+more.onclick = () => loadCustomers(false);
+scan.onclick = () => loadCustomers(true);
+find.onkeydown = e => {
+  if (e.key === "Enter" && !e.isComposing && !scan.hidden) scan.click();
 };
 
 login.onsubmit = async e => {
