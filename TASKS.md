@@ -42,7 +42,8 @@
   - 09t Loopback HTTPS browser reports with shared directory authentication.
   - 09u Exercise private report IPC across a guest worker crash.
   - 09v Native usage adapter in isolated builds.
-  - 09w Test management HTTPS reports, customer denial and worker restart together. Next verify persistent accounting and the managed read worker before package enablement.
+  - 09w Test management HTTPS reports, customer denial and worker restart together.
+  - 09x Verify persistent scheduler-to-report storage, offline migration and missing or changed files. Next verify automatic worker supervision.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

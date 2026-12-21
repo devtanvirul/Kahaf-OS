@@ -12,7 +12,7 @@ import sys
 import time
 
 from usage import read_usage
-from worker import Service
+from worker import Service, read_record
 
 folder, check, worker = map(Path, sys.argv[1:4])
 state = folder / "state"
@@ -32,6 +32,47 @@ for patch in (dict(owner="01"), dict(owner="0"), dict(device="1"), dict(period=T
     except ValueError:
         continue
     raise AssertionError("invalid request accepted")
+def upgrade(expected):
+    result = subprocess.run([worker, "--upgrade-usage", state], timeout=15)
+    assert result.returncode == expected and not endpoint.exists()
+
+
+def rows():
+    with sqlite3.connect(ledger) as db:
+        data = [db.execute("SELECT * FROM " + table + " ORDER BY device").fetchall()
+                for table in ("usage_daily", "usage_cursor", "usage_source",
+                              "usage_retired", "usage_pending")]
+    db.close()
+    return data
+
+
+# Exercise the offline command on a populated unversioned scheduler ledger.
+with sqlite3.connect(ledger) as db:
+    db.executescript("PRAGMA application_id=0; PRAGMA user_version=0;")
+db.close()
+original = rows()
+assert len(original[0]) == 8 and len(original[1]) == len(original[2]) == 7
+upgrade(0)
+current = ledger.read_bytes()
+upgrade(0)
+assert rows() == original and ledger.read_bytes() == current
+for sql in ("PRAGMA user_version=2", "PRAGMA application_id=7",
+            "DROP INDEX usage_by_customer", "ALTER TABLE usage_daily ADD COLUMN fake INTEGER",
+            "PRAGMA user_version=0; PRAGMA application_id=0; DROP TABLE usage_pending"):
+    with sqlite3.connect(ledger) as db:
+        db.executescript(sql)
+    db.close()
+    damaged = ledger.read_bytes()
+    upgrade(1)
+    assert ledger.read_bytes() == damaged
+    ledger.write_bytes(current)
+ledger.unlink()
+upgrade(1)
+assert not ledger.exists()
+ledger.touch(mode=0o600)
+ledger.write_bytes(current)
+print("PASS transactional usage migration, preserved scheduler rows and refused unknown schemas")
+
 if sys.argv[4] == "--core":
     print("PASS direct handler and adapter input checks only")
     sys.exit(0)
@@ -96,6 +137,15 @@ assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists
 ledger.chmod(0o600)
 saved = state / "saved"
 ledger.rename(saved)
+p = launch()
+try:
+    ticket = login()
+    read(ticket,503)
+    assert read_record(client, "/api/customers", {"after":"0"}, ticket)[1]["id"] == "1"
+    assert not ledger.exists()
+finally:
+    stop(p)
+print("PASS missing usage store keeps directory available without inventing traffic")
 ledger.symlink_to(saved)
 assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists()
 ledger.unlink()
@@ -104,6 +154,7 @@ assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists
 saved.replace(ledger)
 p = launch()
 try:
+    assert subprocess.run([worker, "--upgrade-usage", state], timeout=15).returncode == 1
     assert endpoint.is_socket() and endpoint.stat().st_mode & 0o777 == 0o600
     assert client.exchange(b"\x01\x01"+secrets.token_hex(24).encode(), 64)==(2,b"")
     read(bytes(64),403)
@@ -154,6 +205,15 @@ try:
     ticket = login()
     read(ticket,400,next=old)
     old = read(ticket)["next"]
+    ledger.rename(saved)
+    try:
+        ledger.touch(mode=0o600)
+        read(ticket,503,next=old)
+        assert read_record(client, "/api/customers", {"after":"0"}, ticket)[1]["id"] == "1"
+    finally:
+        saved.replace(ledger)
+    read(ticket,503)
+    print("PASS replaced usage ledger invalidates reports until a verified restart")
 finally:
     stop(p)
 p = launch()

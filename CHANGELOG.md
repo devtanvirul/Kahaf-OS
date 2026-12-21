@@ -1,3 +1,6 @@
+## Phase 09x
+Version existing scheduler stores offline. Keep directory reads available when accounting is absent and disable reports on file replacement until restart. Exercise actual scheduler writes through report delivery.
+
 ## Phase 09w
 Exercise report delivery across worker failure and recovery over verified HTTPS. Check customer denial on both guest addresses before and after recovery.
 
