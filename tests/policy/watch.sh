@@ -14,7 +14,9 @@ start_generation() {
     : >"$dir/leases.$1"
     chmod 600 "$dir/leases.$1"
     start_dns "$dir/leases.$1"
-    echo "$1 $(cat /tmp/lab-dns.pid)" >"$dir/new"
+    dns_pid=$(cat /tmp/lab-dns.pid)
+    started=$(awk '{print $22}' "/proc/$dns_pid/stat")
+    echo "$1 $dns_pid $started" >"$dir/new"
     mv "$dir/new" "$dir/active"
 }
 dir=/tmp/lease-lab
@@ -32,6 +34,13 @@ first=$(watch_pid)
 sync_host watch_acquire
 [ "$(wc -l <"$dir/leases.1")" -eq 3 ]
 sync_host clock_wait
+# Only PID 1 in the private VM calls this. The host peer independently checks
+# the offset before acknowledging a successful one-shot synchronization.
+date -s "@$(( $(date +%s) - 30 ))"
+echo "GUEST_BEFORE $(date +%s)"
+ntpd -n -q -p 10.90.9.2
+echo "GUEST_AFTER $(date +%s)"
+sync_host ntp_verified
 touch "$dir/synchronized"
 sleep 3
 sync_host watch_ready
