@@ -99,6 +99,17 @@ int main(int argc,char **argv)
     expect(85,14,0);
     assert(out[1]==3 && out[2]==1);
     memcpy(in+85,out+3,16);
+    /* Directory reads share authentication and do not consume the report cursor. */
+    in[1]=3;
+    in[73]=0;
+    assert(report_request(&s,in,74,out,14,wall)==211 && !out[0] && out[8]==1);
+    in[34]^=1;
+    expect(74,14,2);
+    in[34]^=1;
+    in[1]=4;
+    in[73]=1;
+    assert(report_request(&s,in,82,out,14,wall)==21 && !out[0] && out[8]==1);
+    in[1]=5;
     in[82]=1;
     expect(101,15,4);
     in[82]=3;

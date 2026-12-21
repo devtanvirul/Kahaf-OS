@@ -1,3 +1,6 @@
+# Phase 09t · browser usage reports
+PR #34 merged at fbc694577f5f6cb584df1a3ca9edcdb3a5ffc5d1. An opt-in host HTTPS harness uses one report worker for login, directory, device and traffic pages. Local baseline and release/sanitized handler checks passed with temporary SQLite declarations and leak detection disabled. Local SOCK_SEQPACKET bind returned EPERM. Check hosted https and all eleven jobs at HEAD. No package, firmware or hardware change.
+
 # Phase 09s · private usage report service
 PR #33 merged at 375a1e7c3fb94c215c83a90a5ff4497172f3f1c3. The isolated C worker serves authenticated device and chart pages over a private Unix socket. A host adapter preserves exact IDs and byte counters. Local release and sanitizer handler tests passed with temporary SQLite declarations and local leak detection off. The local sandbox denied SOCK_SEQPACKET. Check the hosted socket runs under GCC, Clang and ARM64 at HEAD. No production listener, package, browser route or hardware changes.
 

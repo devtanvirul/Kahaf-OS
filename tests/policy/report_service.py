@@ -162,6 +162,9 @@ try:
     fresh = login()
     read(fresh,400,next=old)
     assert read(fresh)["summary"]==first["summary"]
+    if sys.argv[4] == "--browser":
+        from report_browser import verify
+        verify(folder, secret, base, big)
 finally:
     stop(p)
 assert not endpoint.exists() and before==hashes()

@@ -1,0 +1,103 @@
+"""Loopback only, disposable report worker already running."""
+import http.client
+import json
+import shutil
+import ssl
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def verify(folder, secret, query, big):
+    key, cert = folder / "server.key", folder / "server.crt"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                    "-keyout", key, "-out", cert], stderr=subprocess.DEVNULL, check=True)
+    key.chmod(0o600)
+    tls = ssl.create_default_context(cafile=str(cert))
+    proc = subprocess.Popen([sys.executable, "host/server.py", "reports", folder, "0"],
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        origin = proc.stdout.readline().strip()
+        assert origin.startswith("https://127.0.0.1:")
+        host = urlsplit(origin)
+
+        def request(code, data=query, headers=None, route="usage", method="POST"):
+            conn = http.client.HTTPSConnection(host.hostname, host.port, context=tls, timeout=6)
+            with_headers = {"Origin": origin, "Content-Type": "application/json"}
+            with_headers.update(headers or {})
+            conn.request(method, "/api/" + route, data if isinstance(data, str) else json.dumps(data),
+                         with_headers)
+            res = conn.getresponse()
+            payload = res.read()
+            conn.close()
+            assert res.status == code, (route, code, res.status)
+            assert res.getheader("Cache-Control") == "no-store"
+            assert "Access-Control-Allow-Origin" not in res.headers
+            if code != 200:
+                assert payload == b"{}"
+            return json.loads(payload), res.getheader("Set-Cookie")
+
+        request(403)
+        request(404, method="GET")
+        login, cookie = request(200, {"password": secret.decode()}, route="login")
+        assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=Strict"))
+        auth = {"Cookie": cookie.split(";")[0], "X-Kahaf-CSRF": login["csrf"]}
+        for key_name, value in (("Origin", "null"), ("Origin", "https://elsewhere.invalid"),
+                                ("Host", "wrong.invalid"), ("Sec-Fetch-Site", "cross-site"),
+                                ("X-Kahaf-CSRF", "0"*64), ("Cookie", "")):
+            request(403, headers={**auth, key_name: value})
+        request(403, headers={"Cookie": auth["Cookie"]})
+        request(400, '{"owner":"1","owner":"2"}', auth)
+        request(400, dict(query, ticket="invalid"), auth)
+        request(404, dict(query, owner="2"), auth)
+        first, _ = request(200, headers=auth)
+        assert first["summary"]["total"] == str(big+91)
+        assert request(200, {"after": "0"}, auth, "customers")[0]["id"] == "1"
+        token = dict(query, next=first["next"])
+        request(200, token, auth)
+        request(400, token, auth)
+        request(200, {}, auth, "logout")
+        request(403, headers=auth)
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            page = browser.new_page(ignore_https_errors=True, viewport={"width": 360, "height": 780})
+            requests, errors = [], []
+            page.on("request", lambda r: requests.append(r.url))
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            page.goto(origin)
+            page.locator("#password").fill(secret.decode())
+            page.get_by_role("button", name="Sign in").click()
+            expect(page.locator("article")).to_have_count(2)
+            card = page.locator("article").first
+            card.get_by_role("button", name="Data usage").click()
+            panel = card.locator(".usage")
+            expect(panel).to_contain_text(str(big+91) + " bytes")
+            card.get_by_role("button", name="Devices · 7 / 8").click()
+            expect(card.locator("code")).to_have_count(7)
+            more = panel.get_by_role("button", name="Next page")
+            more.click()
+            expect(panel).to_contain_text("Device #6")
+            more.click()
+            expect(panel).to_contain_text("Device #" + str(big))
+            expect(more).to_be_hidden()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            panel.get_by_label("Breakdown").select_option(label="Timeline")
+            expect(panel).not_to_contain_text("Device #")
+            expect(panel).to_contain_text(str(big+91) + " bytes")
+            panel.get_by_label("Period").select_option(label="Weekly")
+            expect(more).to_be_visible()
+            assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
+            assert requests.count(origin+"/api/login") == 1
+            assert all(url.startswith(origin+"/") and "?" not in url for url in requests)
+            page.locator("#exit").click()
+            expect(page.locator("#login")).to_be_visible()
+            assert not page.locator("article").count() and not page.context.cookies() and not errors
+            browser.close()
+        print("PASS report HTTPS, origin, CSRF, no-store, one Chrome session, mobile paging, timeline and logout")
+    finally:
+        proc.terminate()
+        assert proc.wait(timeout=10)==0
