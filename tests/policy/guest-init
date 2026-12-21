@@ -74,6 +74,7 @@ if grep -qw kahaf_shared=1 /proc/cmdline; then
     done
     . /shared.sh
     . /dhcp.sh
+    . /watch.sh
     echo POLICY_READY done
     reboot -f
     exit 0
