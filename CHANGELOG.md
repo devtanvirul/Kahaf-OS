@@ -1,3 +1,6 @@
+## Phase 10 · Settings-only publication
+Add a bounded private transfer with atomic monotonic application, exact retry and stale-revision rejection.
+
 ## Phase 10 · Portal editor
 Connect both isolated web adapters, add Bengali portal preview with single-use save and exercise delivery from the same disposable ledger after admin shutdown.
 
