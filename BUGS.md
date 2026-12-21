@@ -60,3 +60,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - LAB-18 · At fc1f6ff the HTTPS guest explicitly relaunched the reader. Verify real procd recovery and intentional stop with tests/policy/disk.sh. A stale socket alone cannot prove recovery.
 - LAB-19 · During the 35420f4 respawn delay the reader has no PID and jsonfilter can return nonzero. Treat this as pending only inside the bounded readiness loop. Still require the new PID, correct socket peer and subsequent HTTPS checks.
 USAGE-12 · At 543cddb only derived deltas reached the host reports after guest shutdown. Verify the raw stream against the guest oracle, including durable replay and late capture refusal.
+UI-10 · At d80aeec locating an account required manually expanding the read-only list. Use tests/panel.py to verify filtered and partial results, device lookup and clearing after logout.
