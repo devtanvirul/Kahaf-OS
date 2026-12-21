@@ -1,3 +1,6 @@
+## Phase 10 · Shaping identity and contention
+Require independently validated IPv4 leases and IPv6 station evidence for rate classes in the lab. Exercise three station namespaces behind a transparent bridge. Add a shared capped pool and test priority reversal. Share sanitizer login instrumentation between bootstrap and worker tests.
+
 ## Phase 10 · Plan and access review
 Add editable fee, end date, grace, block and manual expiry on the two isolated payment transports. Show a warning about the correction boundary and require explicit Bengali confirmation. A new policy revision preserves credit and prior receipts. Separate customer rate revisions store independent up/down presets, custom speeds and priority without changing payment history.
 Add an isolated Linux HTB batch generator and dual-stack UDP rate checks. Leave all installed interfaces untouched.

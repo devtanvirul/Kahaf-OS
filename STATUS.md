@@ -1,3 +1,6 @@
+# Phase 10 · Shaping identity and contention
+PR #53 merged at afd55d3b95559feb35a3883c946973bb7b2e71aa after all 13 checks passed. Its head 982c97c6aa2db9d087b75bd706734815b1f13675 passed both browser flows and the initial isolated rate test. Measured UDP payload was 1.90 Mbps up and 3.79 Mbps down with 2/4 Mbps caps. The uncapped and restored paths both carried 16 Mbps. Those results used address aliases. The following tests require separate stations, independent address evidence and reversal of competing priorities. No physical traffic has been tested.
+
 # Phase 10 · Plan and access review
 PR #52 merged at 6823d54714e71e76f35d022ea8ddbd12dcd05acc after 13 checks on 0df3f346c2eedebf9638709fc8e18a7a0a0007d0. Both device browser markers and the socket crash test passed. This batch adds authenticated lab plan changes with preserved credit and immutable history plus independent, reviewed download, upload and priority settings. The isolated Linux test now compiles and exercises dual-stack HTB classes. Hosted traffic verification pending. No live packet shaping. Local storage, admin, sanitizer and baseline checks passed with temporary SQLite declarations and leak checks disabled. Native listener compilation succeeded. Hosted integration is required before merge. No live access changes.
 

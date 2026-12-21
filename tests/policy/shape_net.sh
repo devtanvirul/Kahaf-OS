@@ -43,9 +43,35 @@ link 1 labcust 192.0.2
 link 2 labwan 198.51.100
 link 3 personal 192.0.3
 link 4 management 192.0.4
-for i in 3 4; do
-    peer 1 ip addr add "192.0.2.$i/24" dev endpoint
-    peer 1 ip -6 addr add "2001:db8:1::$i/64" dev endpoint nodad
+# The first peer is a transparent switch. Put three separately addressed
+# customer stations behind it and retain distinct station MAC addresses.
+peer 1 ip addr flush dev endpoint
+peer 1 ip link add brtest type bridge
+peer 1 ip link set endpoint master brtest
+peer 1 ip link set brtest up
+for i in 2 3 4; do
+    n=$((i+3))
+    unshare --net -- sleep 120 &
+    peers[n]=$!
+    for _ in {1..100}; do
+        [[ $(readlink "/proc/${peers[n]}/ns/net") != "$(readlink /proc/self/ns/net)" ]] && break
+        sleep .02
+    done
+    [[ $(readlink "/proc/${peers[n]}/ns/net") != "$(readlink /proc/self/ns/net)" ]]
+    ip link add "port$i" type veth peer name station
+    ip link set "port$i" netns "${peers[1]}"
+    peer 1 ip link set "port$i" master brtest
+    peer 1 ip link set "port$i" up
+    ip link set station address "02:ab:00:00:00:0$((i-1))"
+    ip link set station netns "${peers[n]}"
+    peer "$n" ip link set lo up
+    peer "$n" ip link set station up
+    peer "$n" ip addr add "192.0.2.$i/24" dev station
+    peer "$n" ip -6 addr add "2001:db8:1::$i/64" dev station nodad
+    peer "$n" ip route add default via 192.0.2.1
+    peer "$n" ip -6 route add default via 2001:db8:1::1
+    peer "$n" ping -n -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
+    peer "$n" ping -n -c 2 -W 2 -i .1 2001:db8:2::2 >/dev/null
 done
 independent() {
     for i in 3 4; do
@@ -55,24 +81,43 @@ independent() {
     done
 }
 flow() {
-    local mode=$1 rate=$2 src=$3 dst=$4 ready="$dir/$1"
-    peer "$dst" python3 tests/policy/shape_stream.py receive "$mode" "$rate" "$ready" &
-    local listener=$!
-    for _ in {1..100}; do [[ -f $ready ]] && break; sleep .02; done
-    [[ -f $ready ]]
-    peer "$src" python3 tests/policy/shape_stream.py send "$mode" "$rate" "$ready"
-    wait "$listener"
+    local mode=$1 i j script=tests/policy/shape_stream.py
+    local -a src=(5 6) dst=(2 2) children=()
+    case "$mode" in
+        down) src=(2 2); dst=(5 6);;
+        unlimited) src=(2 2); dst=(7 7);;
+        high|low) src=(5 7);;
+    esac
+    for i in 0 1; do
+        peer "${dst[i]}" python3 "$script" receive "$mode" "$dir" "$i" &
+        children+=("$!")
+    done
+    for j in {1..100}; do
+        [[ -f $dir/$mode-0.ready && -f $dir/$mode-1.ready ]] && break
+        sleep .02
+    done
+    [[ -f $dir/$mode-0.ready && -f $dir/$mode-1.ready ]]
+    for i in 0 1; do
+        peer "${src[i]}" python3 "$script" send "$mode" "$dir" "$i" &
+        children+=("$!")
+    done
+    for j in "${children[@]}"; do wait "$j"; done
+    python3 "$script" verify "$mode" "$dir"
 }
 independent
 tc -batch "$dir/batch"
 independent
-flow up 2 1 2
-flow down 4 2 1
-flow unlimited 0 2 1
-tc -s class show dev labwan
-tc -s class show dev labcust
+flow up
+flow down
+flow unlimited
+for order in high low; do
+    tc qdisc del dev labwan root
+    tc qdisc del dev labcust root
+    tc -batch "$dir/$order"
+    flow "$order"
+done
 tc qdisc del dev labwan root
 tc qdisc del dev labcust root
-flow restored 0 1 2
+flow restored
 independent
-echo "PASS isolated dual-stack shared customer rates, unlimited, independent paths and removal"
+echo "PASS shared rates across stations, reversed priorities, independent paths and removal"

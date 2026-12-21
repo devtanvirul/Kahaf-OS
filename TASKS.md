@@ -76,6 +76,7 @@
   - Device bindings · verify reviewed attach, replacement and detach, durable identities and approval expiry on restart.
   - Plan review · check atomic policy revisions, credit, old receipts, free and paid transitions, block and manual expiry.
   - Rates · verify durable independent up/down rates and priority on both lab transports.
-  - Next · verify HTB shared rates, actual priority under contention and trusted DHCP identity in isolated topologies. Keep management, personal and recovery paths excluded.
+  - Verify lease expiry, conflict, IPv6 evidence and measured priority reversal under contention.
+  - Next · investigate NAT-safe classification, guest kernel support and offload. Protect management, personal and recovery paths. No live deployment.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

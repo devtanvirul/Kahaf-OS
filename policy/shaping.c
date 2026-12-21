@@ -11,20 +11,31 @@ typedef struct {
  * local handles and never truncated customer IDs. Unmatched traffic
  * takes HTB's direct path. Never target an installed interface. */
 static int direction(FILE *out,bool upload,const ShapingLease *leases,size_t count,
-                     const Group *groups,size_t used,const size_t *index)
+                     const Group *groups,size_t used,const size_t *index,unsigned pool)
 {
     const char *link=upload ? "labwan" : "labcust";
     const char *match=upload ? "src_ip" : "dst_ip";
     const int priority[]={3,0,6};
-    bool started=false;
+    unsigned active=0;
+    for (size_t i=0;i<used;i++)
+        if (upload ? groups[i].rates.up : groups[i].rates.down) active++;
+    if (!active) return OK;
+    if (fprintf(out,"qdisc add dev %s root handle 1: htb default 0\n",link)<0) return DB_ERROR;
+    if (pool && fprintf(out,"class add dev %s parent 1: classid 1:ff00 htb rate %umbit "
+                        "ceil %umbit quantum 1514\n",link,pool,pool)<0) return DB_ERROR;
     for (size_t i=0;i<used;i++) {
         const Rates *r=&groups[i].rates;
         int rate=upload ? r->up : r->down;
         if (!rate) continue;
-        if (!started && fprintf(out,"qdisc add dev %s root handle 1: htb default 0\n",link)<0)
-            return DB_ERROR;
-        started=true;
-        if (fprintf(out,"class add dev %s parent 1: classid 1:%zx htb rate %dmbit "
+        if (pool) {
+            /* Reserve half the pool equally. Higher priority can borrow
+             * spare capacity first, without exceeding the owner's cap. */
+            unsigned floor=pool*500/active;
+            if (floor>(unsigned)rate*1000) floor=(unsigned)rate*1000;
+            if (fprintf(out,"class add dev %s parent 1:ff00 classid 1:%zx htb rate %ukbit "
+                        "ceil %dmbit prio %d quantum 1514\n",link,i+1,floor,rate,priority[r->priority])<0)
+                return DB_ERROR;
+        } else if (fprintf(out,"class add dev %s parent 1: classid 1:%zx htb rate %dmbit "
                     "ceil %dmbit prio %d quantum 1514\n",link,i+1,rate,rate,priority[r->priority])<0)
             return DB_ERROR;
     }
@@ -41,9 +52,32 @@ static int direction(FILE *out,bool upload,const ShapingLease *leases,size_t cou
     return OK;
 }
 
-int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,FILE *out)
+/* This isolated topology uses known IPv4 and IPv6 addresses. Require
+ * independent active ownership of both, even when rates are unlimited. */
+static bool confirmed(const ShapingLease *l,const ShapingEvidence *e)
 {
-    if (!db || !out || count>MAX_LEASES || (count && !leases)) return BAD_INPUT;
+    if (!e || !e->v4 || !e->now || e->v4->count>LEASE_LIMIT) return false;
+    const char *hex="0123456789ABCDEF";
+    uint8_t mac[6]={0};
+    for (int i=0;i<12;i++) {
+        const char *p=strchr(hex,l->mac[i]);
+        if (!p || !*p) return false;
+        mac[i/2]=(uint8_t)((mac[i/2]<<4)|(p-hex));
+    }
+    const Lease *v4=lease_lookup(e->v4,mac,e->now);
+    if (!v4 || v4->address!=0xc0000200u+l->host) return false;
+    const uint8_t prefix[8]={0x20,1,0xd,0xb8,0,1,0,0};
+    uint8_t addr[16]={0};
+    memcpy(addr,prefix,8);
+    addr[15]=(uint8_t)l->host;
+    return owned6(e->v6,e->count,prefix,e->interface,addr,mac,e->now);
+}
+
+int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
+                  const ShapingEvidence *evidence,FILE *out)
+{
+    if (!db || !out || !evidence || evidence->pool_up>9999 || evidence->pool_down>9999 ||
+        count>MAX_LEASES || (count && !leases)) return BAD_INPUT;
     Group groups[MAX_LEASES];
     size_t index[MAX_LEASES],used=0;
     if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
@@ -60,7 +94,7 @@ int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,FILE *out)
         Binding b;
         rc=registry_next_device(db,l->owner,l->device-1,&b);
         if (rc) break;
-        if (b.id!=l->device || strcmp(b.mac,l->mac)) { rc=STALE; break; }
+        if (b.id!=l->device || strcmp(b.mac,l->mac) || !confirmed(l,evidence)) { rc=STALE; break; }
         size_t slot=0;
         while (slot<used && groups[slot].id!=l->owner) slot++;
         if (slot==used) {
@@ -74,8 +108,8 @@ int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,FILE *out)
         index[i]=slot;
     }
     if (sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL)) return DB_ERROR;
-    if (!rc) rc=direction(out,false,leases,count,groups,used,index);
-    if (!rc) rc=direction(out,true,leases,count,groups,used,index);
+    if (!rc) rc=direction(out,false,leases,count,groups,used,index,evidence->pool_down);
+    if (!rc) rc=direction(out,true,leases,count,groups,used,index,evidence->pool_up);
     if (!rc && fflush(out)) rc=DB_ERROR;
     return rc;
 }
