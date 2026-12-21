@@ -175,7 +175,11 @@ int usage_tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
 int usage_wait_tick(sqlite3 *db,sqlite3 *r,UsageSource source,void *context)
 {
     if (!source || !r) return SQLITE_MISUSE;
-    sqlite3_int64 now=time(NULL),due;
+    /* On some hosts time() still reports the prior second immediately
+     * after an absolute wakeup. Read the same precise clock on both sides. */
+    struct timespec stamp;
+    if (clock_gettime(CLOCK_REALTIME,&stamp)) return SQLITE_ERROR;
+    sqlite3_int64 now=stamp.tv_sec,due;
     int rc=usage_next(db,now,&due);
     if (rc) return rc;
     if (due>now) {
@@ -184,5 +188,6 @@ int usage_wait_tick(sqlite3 *db,sqlite3 *r,UsageSource source,void *context)
         int err=clock_nanosleep(CLOCK_REALTIME,TIMER_ABSTIME,&target,NULL);
         if (err) return err==EINTR ? SQLITE_INTERRUPT : SQLITE_ERROR;
     }
-    return usage_tick(db,r,time(NULL),false,source,context);
+    if (clock_gettime(CLOCK_REALTIME,&stamp)) return SQLITE_ERROR;
+    return usage_tick(db,r,stamp.tv_sec,false,source,context);
 }
