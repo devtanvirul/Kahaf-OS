@@ -1,0 +1,108 @@
+"""Run only in the disposable root network and PID namespaces from live6.sh."""
+import contextlib
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+assert os.getpid() == 1 and socket.if_nameindex() == [(1, "lo")]
+mac = "02:00:00:00:00:03"
+prefix = ipaddress.IPv6Network("fd90:3::/64")
+
+
+def run(*cmd):
+    return subprocess.check_output(cmd, text=True, timeout=8)
+
+
+@contextlib.contextmanager
+def process(*args):
+    proc = subprocess.Popen(args)
+    try:
+        yield proc
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def wait_for(query, proc):
+    for _ in range(80):
+        result = query()
+        if result:
+            return result
+        if proc.poll() is not None:
+            raise RuntimeError(f"{proc.args[0]} stopped early")
+        time.sleep(.25)
+    raise RuntimeError(f"timeout waiting for {query.__name__}")
+
+
+with contextlib.ExitStack() as stack:
+    peer = stack.enter_context(process("unshare", "--net", "--", "sleep", "100"))
+    for _ in range(100):
+        if os.stat(f"/proc/{peer.pid}/ns/net").st_ino != os.stat("/proc/self/ns/net").st_ino:
+            break
+        time.sleep(.02)
+    else:
+        raise RuntimeError("missing private station")
+    ns = ["nsenter", "-t", str(peer.pid), "-n", "--"]
+    run("ip", "link", "add", "lab6", "type", "veth", "peer", "name", "sta6")
+    run("ip", "link", "set", "sta6", "netns", str(peer.pid))
+    run("ip", "link", "set", "lo", "up")
+    run("ip", "link", "set", "lab6", "up")
+    run("ip", "-6", "addr", "add", "fd90:3::1/64", "dev", "lab6", "nodad")
+    run(*ns, "ip", "link", "set", "lo", "up")
+    run(*ns, "ip", "link", "set", "sta6", "address", mac)
+    run(*ns, "ip", "link", "set", "sta6", "up")
+    assert json.loads(run(*ns, "ip", "-j", "link", "show", "sta6"))[0]["address"] == mac
+    time.sleep(3)
+    server = stack.enter_context(process(
+        "dnsmasq", "--no-daemon", "--conf-file=/dev/null", "--port=0",
+        "--interface=lab6", "--bind-interfaces", "--enable-ra", "--ra-param=lab6,5,60",
+        "--dhcp-range=fd90:3::20,fd90:3::40,slaac,64,10m",
+        "--dhcp-leasefile=" + str(Path("server").resolve())))
+
+    def slaac():
+        info = json.loads(run(*ns, "ip", "-j", "-6", "addr", "show", "dev", "sta6"))
+        for row in info[0]["addr_info"]:
+            address = ipaddress.IPv6Address(row["local"])
+            if address in prefix and not row.get("tentative") and not row.get("dadfailed"):
+                assert 0 < row["valid_life_time"] < 4294967295
+                return address, int(time.time()) + row["valid_life_time"]
+
+    auto, lifetime = wait_for(slaac, server)
+    print("SLAAC from router advertisement", auto)
+    client = stack.enter_context(process(*ns, "dhclient", "-6", "-1", "-d", "-v",
+                                         "-sf", "/bin/true", "-cf", "/dev/null",
+                                         "-lf", str(Path("client").resolve()),
+                                         "-pf", str(Path("client.pid").resolve()), "sta6"))
+
+    def assigned():
+        if not Path("client").exists() or not Path("server").exists():
+            return None
+        addresses = re.findall(r"\biaaddr\s+([0-9a-fA-F:]+)", Path("client").read_text())
+        for row in Path("server").read_text().splitlines():
+            fields = row.split()
+            if len(fields) != 5 or not fields[0].isdigit():
+                continue
+            address = ipaddress.IPv6Address(fields[2])
+            if address in prefix and address in map(ipaddress.IPv6Address, addresses):
+                assert fields[1].isdigit() and fields[4] != "*"
+                return address, int(fields[0])
+
+    address, expiry = wait_for(assigned, client)
+    print("DHCPv6 client and server lease match", address)
+    # The client hook is disabled so neither DNS nor host configuration changes.
+    run(*ns, "ip", "-6", "addr", "add", f"{address}/128", "dev", "sta6", "nodad")
+    for src in (auto, address):
+        run(*ns, "ping", "-6", "-I", str(src), "-c", "1", "-W", "3", "fd90:3::1")
+        rows = json.loads(run("ip", "-j", "-6", "neigh", "show", "dev", "lab6"))
+        assert any(r["dst"] == str(src) and r.get("lladdr") == mac for r in rows), rows
+    subprocess.run([sys.argv[1], str(address), str(expiry), str(auto), str(lifetime)], check=True)
