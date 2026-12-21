@@ -1,3 +1,6 @@
+## Phase 10 · Concurrent portal HTTP verification
+Add a disposable multi-UID integration test with real authenticated admin review and settings-only publication, customer HTTP stale approval rejection and restart persistence.
+
 ## Phase 10 · Settings-only publication
 Add a bounded private transfer with atomic monotonic application, exact retry and stale-revision rejection.
 

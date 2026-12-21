@@ -8,6 +8,14 @@ dir=$1
 declare -a peers=()
 cleanup() {
     if [[ -n ${portal_pid:-} ]]; then kill "$portal_pid" 2>/dev/null || true; fi
+    if [[ -n ${writer_pid:-} ]]; then
+        kill "$writer_pid" 2>/dev/null || true
+        wait "$writer_pid" 2>/dev/null || true
+    fi
+    if [[ -n ${admin_dir:-} ]]; then
+        rm -rf -- "$admin_dir"
+        chmod 700 "$dir"
+    fi
     for pid in "${peers[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait || true
 }
@@ -121,20 +129,65 @@ table inet labportal {
 }
 RULES
 portal_source="$PWD/host/portal_lab.py"
-(
-    cd "$dir/portal"
-    exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs \
-        python3 -I "$portal_source" ./portal_worker
-) &
-portal_pid=$!
-peer 5 python3 tests/policy/portal_client.py grace
+start_portal() {
+    (
+        cd "$dir/portal"
+        exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs \
+            python3 -I "$portal_source" ./portal_worker
+    ) &
+    portal_pid=$!
+}
+stop_portal() {
+    kill "$portal_pid"
+    wait "$portal_pid" || [[ $? == 143 ]]
+    portal_pid=
+}
+start_portal
+proof=$(peer 5 python3 tests/policy/portal_client.py before-publish)
 peer 6 python3 tests/policy/portal_client.py expired
+# Separate Unix identities inside the disposable namespace. Only the settings
+# frame crosses the pipe; the customer UID cannot traverse the admin directory.
+[[ "$SUDO_UID" != 65534 && "$SUDO_GID" != 65534 ]]
+admin_dir="$dir/portal-admin"
+chmod 711 "$dir"
+mkdir -m 700 "$admin_dir" "$admin_dir/run"
+cp "$dir/portal/portal-lab.db" "$admin_dir/payments-lab.db"
+chmod 600 "$admin_dir/payments-lab.db"
+chown -R 65534:65534 "$admin_dir"
+as_admin() {
+    setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs "$@"
+}
+as_customer() {
+    setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs "$@"
+}
+as_admin python3 -I "$dir/portal_admin.py" "$dir" init
+setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs "$dir/portal_admin_writer" --isolated-writer "$admin_dir" "$admin_dir/run" &
+writer_pid=$!
+as_customer test ! -r "$admin_dir/admin.verifier"
+as_customer test ! -r "$admin_dir/payments-lab.db"
+as_admin test ! -r "$dir/portal/portal-lab.db"
+as_admin python3 -I "$dir/portal_admin.py" "$dir" publish | (
+    cd "$dir/portal"
+    as_customer ./portal_publish import
+)
+kill -0 "$writer_pid"
+peer 5 python3 tests/policy/portal_client.py published "$proof"
+peer 6 python3 tests/policy/portal_client.py published-expired
+stop_portal
+start_portal
+peer 5 python3 tests/policy/portal_client.py restarted
+kill "$writer_pid"
+wait "$writer_pid"
+writer_pid=
+rm -rf -- "$admin_dir"
+admin_dir=
+chmod 700 "$dir"
+echo "PASS authenticated concurrent portal publication, UID separation and restart"
+
 peer 7 python3 tests/policy/portal_client.py free
 for n in 2 3 4; do peer "$n" python3 tests/policy/portal_client.py denied; done
 independent
-kill "$portal_pid"
-wait "$portal_pid" || [[ $? == 143 ]]
-portal_pid=
+stop_portal
 nft delete table inet labportal
 echo "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial"
 tc -batch "$dir/batch"
