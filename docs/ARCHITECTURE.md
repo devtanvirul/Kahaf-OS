@@ -66,3 +66,6 @@ Only the disposable build defining both PANEL_REPORT_LAB and REPORT_GUEST accept
 ## 09x · persistent usage storage
 The private report worker supports an offline --upgrade-usage STATE operation under the same state lock as the reader. It opens an existing private usage.db without CREATE, verifies the entire scheduler schema against the writer, and tags an unversioned store with application_id 0x4b555347 and user_version 1 in a FULL synchronous transaction. A current store is a no-op. Other identities, versions, schemas and non-delete journals are rejected.
 Ordinary startup is read-only. A missing ledger permits directory authentication and returns unavailable for authenticated reports. An existing invalid file refuses startup. Replacement, removal or unsafe permissions detected during reads disable reporting until restart. The installed worker is unchanged.
+
+## 10c–10d · Registered and historical identities
+Only the report build supplies device links. A page performs at most three authenticated successor lookups starting at each device ID minus one using BigInt. Only an exact ID in the same account supplies a current MAC. This is a directory observation, not proof of which MAC generated earlier traffic. Missing bindings retain their device timeline. Missing history has no implied zero. The report worker remains the authority for access.

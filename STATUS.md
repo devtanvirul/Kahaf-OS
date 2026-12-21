@@ -1,3 +1,6 @@
+# Phase 10c–10d · Registered devices and historical usage
+PR #43 merged at af9a8b168249f6be088649295b5c9765308dd189 after all 11 checks including both Chrome timeline markers. The isolated panel now resolves current bindings by exact customer and device ID and opens history from registered MACs. See the PR checks for Chrome, guest and SDK evidence. No deployed report endpoint or router changes.
+
 # Phase 10b · Device usage timelines
 PR #42 merged at 9176f2d57ee29076d10baa0ab8bb10cddde48ded. The isolated reports panel supports selecting a historical device and viewing its scoped timeline. Local baseline and syntax checks passed. Hosted Chrome runs both transports. No production report route or router changes.
 

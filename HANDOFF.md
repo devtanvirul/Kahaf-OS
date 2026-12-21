@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10b
+## Current checkpoint · Phase 10c–10d
+Branch phase-10/device-identity from af9a8b1. Verify both Chrome binding markers, regression and SDK jobs on the latest SHA. Next add bounded calendar navigation and precise readable usage amounts to the shared panel. Preserve decimal strings, coverage flags, current/previous shortcuts, owner isolation and one active walk. No package report route or hardware changes.
+
+## History · Phase 10b
 Branch phase-10/device-reports. Verify both device timeline Chrome markers. Next connect registered MAC addresses to device reports without losing historical device access. Production ingestion and hardware gates remain open.
 
 ## History · Phase 10a

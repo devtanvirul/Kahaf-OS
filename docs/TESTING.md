@@ -151,3 +151,6 @@ Run bash tests/https.sh on the non-root Linux runner. Check 360px login, Bengali
 
 ## Phase 10b
 Run bash tests/check.sh and bash tests/https.sh. Require both PASS device timelines markers at 360 px. Check the last device on page three, exact totals, other-owner rejection, all periods, current and previous ranges, paging, return to the first device page, a second device and logout. Returning starts a fresh walk because the worker supports only one active cursor. Revert 10b for rollback.
+
+## Phase 10c–10d
+Run bash tests/check.sh and bash tests/https.sh. Require both current MAC markers at 360 px. Check exact matches, the gap at ID 2, no transfer of history when ID 8 reuses the address, replacement on the last page, direct links and return. Verify packaged panel tests on both SDK jobs. Revert this batch to roll back. No schema changes.
