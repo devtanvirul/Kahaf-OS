@@ -1,3 +1,6 @@
+## Phase 10h–10k
+Read historical billing revisions, corrections, reversals and resulting credit in both isolated panels. Stop authenticated reads after losing billing file identity or private permissions. Preview renewals by amount or months without posting payments.
+
 ## Phase 10e–10g
 Step through earlier periods, inspect recorded days and decimal GB alongside exact bytes, and chart the loaded timeline with totals verified at the final page.
 

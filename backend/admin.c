@@ -129,3 +129,23 @@ int admin_next_device(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
     if (!authorized(a,t,now)) return FORBIDDEN;
     return registry_next_device(db,owner,after,out);
 }
+
+int admin_billing_entry(Admin *a, const Ticket *t, int64_t now, sqlite3 *db,
+                        sqlite3_int64 owner, sqlite3_int64 before, Entry *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Entry){0};
+    if (!authorized(a,t,now)) return FORBIDDEN;
+    if (!db || owner<=0 || before<0) return BAD_INPUT;
+    if (sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
+    Profile profile;
+    Entry entry;
+    int rc=registry_profile(db,owner,&profile);
+    if (!rc) rc=store_before(db,owner,before,&entry);
+    if (rc || sqlite3_exec(db,"COMMIT",NULL,NULL,NULL)) {
+        if (sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL)) return DB_ERROR;
+        return rc ? rc : DB_ERROR;
+    }
+    *out=entry;
+    return OK;
+}

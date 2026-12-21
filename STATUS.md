@@ -1,3 +1,6 @@
+# Phase 10h–10k · Isolated billing reads and previews
+PR #45 merged at 36042ac1f2ce0e053cf03aebd76d8c776cf05bfe after 11/11 checks including both Chrome chart markers. Added read-only billing history, current credit, file identity checks and revision-aware amount/month previews. Local baseline, JS/Python syntax, native panel build and codec checks passed. Hosted Linux, browser, OpenWrt and SDK results belong to the PR head. No payment posting, installed routes or hardware verification.
+
 # Phase 10e–10g · Traffic navigation and charts
 Based on device identity PR #44 at ffa7e6775f7490c10c769c3fb40b6281b3974070. Both Chrome binding checks passed. Added offset navigation, exact GB rounding, cumulative charts and page reconciliation in the isolated panel. Local tests/check.sh passed. Verify both range navigation markers in the PR workflow. No hourly estimates, package enablement or live changes.
 

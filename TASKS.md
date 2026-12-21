@@ -54,5 +54,9 @@
   - 10e Navigate older Dhaka periods with current and previous shortcuts.
   - 10f Plot measured upload and download with exact byte values and coverage.
   - 10g Validate incremental timeline pages and reconcile final charts against totals.
+  - 10h Resolve active-customer billing revisions in one authenticated SQLite snapshot.
+  - 10i Show credit and historical entries in both isolated browser transports.
+  - 10j Reject insecure billing storage, malformed replies and stale sessions across guest restart.
+  - 10k Preview renewals from whole taka or months against the current credit and revision.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

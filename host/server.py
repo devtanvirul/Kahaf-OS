@@ -87,7 +87,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         routes = ("/api/setup",) if self.server.setup else (
             "/api/login", "/api/logout", "/api/customers", "/api/devices")
         if self.server.reports:
-            routes += ("/api/usage",)
+            routes += ("/api/usage", "/api/billing", "/api/quote")
         if self.path not in routes:
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
@@ -139,6 +139,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
+        if self.path == "/api/quote" and self.server.reports:
+            from usage import read_quote
+            return read_quote(sock, body, ticket)
+        if self.path == "/api/billing" and self.server.reports:
+            from usage import read_billing
+            return read_billing(sock, body, ticket)
         if self.path == "/api/usage" and self.server.reports:
             from usage import read_usage
             return read_usage(sock, body, ticket)
