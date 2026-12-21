@@ -1,3 +1,6 @@
+## Phase 10 · Direct portal lab
+Serve the Bengali billing notice over a customer-only HTTP endpoint in the disposable topology. Require interface binding, firewall validation, current lease, approved MAC and device. Recheck every acknowledgment with a short-lived one-use form token. Keep management and personal paths independent.
+
 ## Phase 10 · Customer billing notices
 Add native trusted IPv4 lease resolution, per-account grace acknowledgment, expiry and forced-date logic. Render self-contained Bengali notices from actual balances and configurable text with escaped values and a support-only dial target. Test mobile output and persistence.
 

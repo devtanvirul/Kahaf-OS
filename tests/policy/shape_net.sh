@@ -7,6 +7,7 @@ ip link show lo >/dev/null
 dir=$1
 declare -a peers=()
 cleanup() {
+    if [[ -n ${portal_pid:-} ]]; then kill "$portal_pid" 2>/dev/null || true; fi
     for pid in "${peers[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait || true
 }
@@ -106,6 +107,36 @@ flow() {
     python3 "$script" verify "$mode" "$dir"
 }
 independent
+# The test namespace pre-validates the Ethernet and IPv4 pair before HTTP.
+# No untrusted HTTP data is used to determine which account may be read.
+nft -f - <<'RULES'
+table inet labportal {
+    chain input_gate {
+        type filter hook input priority -10; policy accept;
+        iifname "labcust" ip saddr 192.0.2.2 ether saddr 02:ab:00:00:00:01 tcp dport 8080 accept
+        iifname "labcust" ip saddr 192.0.2.3 ether saddr 02:ab:00:00:00:02 tcp dport 8080 accept
+        iifname "labcust" ip saddr 192.0.2.4 ether saddr 02:ab:00:00:00:03 tcp dport 8080 accept
+        tcp dport 8080 reject with tcp reset
+    }
+}
+RULES
+portal_source="$PWD/host/portal_lab.py"
+(
+    cd "$dir/portal"
+    exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs \
+        python3 -I "$portal_source" ./portal_worker
+) &
+portal_pid=$!
+peer 5 python3 tests/policy/portal_client.py grace
+peer 6 python3 tests/policy/portal_client.py expired
+peer 7 python3 tests/policy/portal_client.py free
+for n in 2 3 4; do peer "$n" python3 tests/policy/portal_client.py denied; done
+independent
+kill "$portal_pid"
+wait "$portal_pid" || [[ $? == 143 ]]
+portal_pid=
+nft delete table inet labportal
+echo "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial"
 tc -batch "$dir/batch"
 independent
 flow up
