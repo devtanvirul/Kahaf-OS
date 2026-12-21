@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "report.h"
+#include "report_internal.h"
 #include "scheduler.h"
 #include <time.h>
 
@@ -112,9 +112,10 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
         "SELECT s.stamp,r.state,p.stamp FROM usage_cursor c "
         "JOIN usage_source s USING(device) LEFT JOIN usage_retired r USING(device) "
         "LEFT JOIN usage_pending p USING(device) "
-        "WHERE c.customer=?1 AND (?2=0 OR c.device=?2)",-1,&q,NULL);
+        "WHERE c.customer=?1 AND c.device BETWEEN ?2 AND ?3",-1,&q,NULL);
     if (!rc) rc=sqlite3_bind_int64(q,1,customer);
     if (!rc) rc=sqlite3_bind_int64(q,2,device);
+    if (!rc) rc=sqlite3_bind_int64(q,3,device ? device : INT64_MAX);
     while (!rc && (rc=sqlite3_step(q))==SQLITE_ROW) {
         sqlite3_int64 stamp=sqlite3_column_int64(q,0);
         if (stamp<1577836800 || stamp>=4102444800LL) { rc=SQLITE_CORRUPT; break; }
@@ -140,28 +141,37 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
     return rc==SQLITE_DONE ? SQLITE_OK : rc;
 }
 
+int report_snapshot(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
+                    sqlite3_int64 now,enum ReportPeriod mode,int offset,UsageReport *out)
+{
+    if (customer<=0 || device<0 || now<1577836800 || now>=4102444800LL ||
+        (unsigned)mode>REPORT_YEAR || offset>0 || offset< -30000) return SQLITE_RANGE;
+    *out=(UsageReport){0};
+    sqlite3_int64 start=0,stop=0;
+    int rc=bounds(db,now,mode,offset,&start,&stop);
+    if (!rc) rc=daily(db,customer,device,now,start,stop,mode,out);
+    if (!rc) rc=evidence(db,customer,device,now,out);
+    if (rc) return rc;
+    out->period.first=out->buckets[0].first;
+    out->period.last=out->buckets[out->count-1].last;
+    for (int i=0;i<out->count;i++) out->period.flags|=out->buckets[i].flags;
+    return SQLITE_OK;
+}
+
 int usage_report(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
                  sqlite3_int64 now,enum ReportPeriod mode,int offset,UsageReport *out)
 {
     if (!db || !out || sqlite3_db_readonly(db,"main")!=1 || !sqlite3_get_autocommit(db))
         return SQLITE_MISUSE;
-    if (customer<=0 || device<0 || now<1577836800 || now>=4102444800LL ||
-        (unsigned)mode>REPORT_YEAR || offset>0 || offset< -30000) return SQLITE_RANGE;
-    UsageReport result={0};
-    sqlite3_int64 start=0,stop=0;
+    UsageReport result;
     int rc=sqlite3_exec(db,"BEGIN",NULL,NULL,NULL);
     if (rc) return rc;
-    rc=bounds(db,now,mode,offset,&start,&stop);
-    if (!rc) rc=daily(db,customer,device,now,start,stop,mode,&result);
-    if (!rc) rc=evidence(db,customer,device,now,&result);
+    rc=report_snapshot(db,customer,device,now,mode,offset,&result);
     if (!rc) rc=sqlite3_exec(db,"COMMIT",NULL,NULL,NULL);
     if (rc) {
         if (!sqlite3_get_autocommit(db)) sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL);
         return rc;
     }
-    result.period.first=result.buckets[0].first;
-    result.period.last=result.buckets[result.count-1].last;
-    for (int i=0;i<result.count;i++) result.period.flags|=result.buckets[i].flags;
     *out=result;
     return SQLITE_OK;
 }

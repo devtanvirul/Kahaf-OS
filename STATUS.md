@@ -1,3 +1,6 @@
+# Phase 09r · paginated device usage
+PR #32 merged at 0450fe53f10f0d1e9751c792c0a57e6e7ae9efd3. Read-only C pages return at most 16 historical devices and reconcile both byte directions for every elapsed Dhaka day. A changed ledger invalidates a walk. Local release and sanitizer checks passed with temporary SQLite declarations and local leak checks off. Verify all eleven jobs at HEAD. No UI, production service, package or hardware changes.
+
 # Phase 09q · read-only traffic reports
 PR #31 merged at 6da516e3400a6b24e5293702d064c607927dc99e. Native host code reports daily, Monday-based weekly, monthly and yearly totals with scoped evidence flags. Local release and sanitizer checks passed, including 120 v7.3 period comparisons, a 366-day year and two separate owners. Local builds use temporary SQLite declarations and leak checks off. Verify all eleven jobs at HEAD. No UI, production service, package or hardware changes.
 
