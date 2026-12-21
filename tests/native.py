@@ -1,4 +1,5 @@
 """Exercise the C worker with disposable records, real Linux process credentials and no HTTP."""
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import sqlite3
 import struct
 import subprocess
 import sys
+import time
 import worker
 
 root = Path(sys.argv[1])
@@ -32,8 +34,25 @@ def unavailable():
         assert result.returncode == 1 and not result.stdout and not result.stderr
 
 
+@contextmanager
+def login_window(channel):
+    # Instrumented ARM64 password verification can outlast the host harness.
+    # Keep the release deadline and restore it before any non-login operation.
+    previous = channel.gettimeout()
+    if os.environ.get("SANITIZE") == "1":
+        channel.settimeout(15)
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        print(f"worker login elapsed={time.monotonic()-start:.3f}s", flush=True)
+        if channel.fileno() >= 0:
+            channel.settimeout(previous)
+
+
 def login(channel, password):
-    rc, token = worker.exchange(channel, b"\x01\x01"+password, 64)
+    with login_window(channel):
+        rc, token = worker.exchange(channel, b"\x01\x01"+password, 64)
     assert rc == 0 and len(token) == 64
     return token
 
@@ -104,7 +123,8 @@ unavailable()
 refuse("rotate", new)
 worker.credentials(root, new, "recover")
 with worker.start(root) as channel:
-    packet(channel, b"\x01\x01"+pw, 2)
+    with login_window(channel):
+        packet(channel, b"\x01\x01"+pw, 2)
     login(channel, new)
 auth.unlink()
 auth.symlink_to(db)

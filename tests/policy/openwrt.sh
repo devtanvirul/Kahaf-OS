@@ -33,7 +33,8 @@ gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 if [[ ${1:-} == turnover ]]; then
     sudo unshare --net -- timeout 120s /usr/bin/python3 -I -u "$lab/guest.py" turnover
-    sudo unshare --net -- timeout 155s /usr/bin/python3 -I -u "$lab/guest.py" handover
+    sudo unshare --net -- timeout 155s /usr/bin/python3 -I -u "$lab/guest.py" handover | tee handover.log
+    bash "$lab/rollup.sh" "$tmp/handover.log"
     exit 0
 fi
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"
