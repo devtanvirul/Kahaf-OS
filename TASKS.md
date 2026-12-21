@@ -58,5 +58,9 @@
   - 10i Show credit and historical entries in both isolated browser transports.
   - 10j Reject insecure billing storage, malformed replies and stale sessions across guest restart.
   - 10k Preview renewals from whole taka or months against the current credit and revision.
+  - 10l Recalculate reviewed operations and reconcile duplicate ledger entries.
+  - 10m Bind short-lived reviews to the active customer and session.
+  - 10n Exercise rollback, concurrent confirmation, retirement, corrections and reversals.
+  - 10o Run the isolated private writer and verify crash recovery and unchanged source stores.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
