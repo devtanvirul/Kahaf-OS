@@ -1,4 +1,4 @@
-#include "rollup.h"
+#include "rollup_internal.h"
 
 static int exec(sqlite3 *db,const char *sql)
 {
@@ -68,16 +68,15 @@ static int record(sqlite3_stmt *read,sqlite3_stmt *save,sqlite3_stmt *add,
     return write_row(add,bytes,5);
 }
 
-int rollup_apply(sqlite3 *db,int day,const DeviceReading *rows,size_t count)
+int rollup_write(sqlite3 *db,int day,const DeviceReading *rows,size_t count)
 {
-    if (!db || !rows || !count || count>256 || !sqlite3_get_autocommit(db))
+    if (!db || !rows || !count || count>256 || sqlite3_get_autocommit(db))
         return SQLITE_MISUSE;
     for (size_t i=0;i<count;i++)
         for (size_t j=0;j<i;j++)
             if (rows[i].device==rows[j].device) return SQLITE_CONSTRAINT;
 
-    int rc=exec(db,"BEGIN IMMEDIATE");
-    if (rc) return rc;
+    int rc;
     sqlite3_stmt *check=NULL,*read=NULL,*save=NULL,*add=NULL;
     rc=sqlite3_prepare_v2(db,
         "SELECT ?1>=coalesce(max(day),10000101) AND ?1<=99991231 AND "
@@ -103,6 +102,15 @@ int rollup_apply(sqlite3 *db,int day,const DeviceReading *rows,size_t count)
     sqlite3_finalize(read);
     sqlite3_finalize(save);
     sqlite3_finalize(add);
+    return rc;
+}
+
+int rollup_apply(sqlite3 *db,int day,const DeviceReading *rows,size_t count)
+{
+    if (!db || !sqlite3_get_autocommit(db)) return SQLITE_MISUSE;
+    int rc=exec(db,"BEGIN IMMEDIATE");
+    if (rc) return rc;
+    rc=rollup_write(db,day,rows,count);
     if (!rc) rc=exec(db,"COMMIT");
     if (rc && !sqlite3_get_autocommit(db)) exec(db,"ROLLBACK");
     return rc;
