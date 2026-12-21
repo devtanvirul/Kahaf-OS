@@ -131,11 +131,19 @@ static size_t customer_request(char *body,uint8_t *packet)
 {
     char *id=strsep(&body,",");
     if (!field(id,packet+66,packet[1]==15)) return 0;
-    if (packet[1]==16) return body ? 0 : 74;
+    if (packet[1]==16 || packet[1]==18 || packet[1]==20) return body ? 0 : 74;
     if (!body) return 0;
     if (packet[1]==15) return unhex(body,packet+74,16) ? 90 : 0;
     char *version=strsep(&body,",");
     if (!field(version,packet+74,0)) return 0;
+    if (packet[1]==19 || packet[1]==21) {
+        int count=packet[1]==19 ? 6 : 4;
+        for (int i=0;i<count;i++) {
+            char *part=strsep(&body,",");
+            if (!part || !field(part,packet+82+i*8,0)) return 0;
+        }
+        return body ? 0 : 82+count*8;
+    }
     if (packet[1]==17) {
         char *device=strsep(&body,",");
         char *old=strsep(&body,",");
@@ -173,9 +181,22 @@ static int customer_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
     uint64_t owner=value(data),expected=value(packet+66);
     if (owner>INT64_MAX || (owner!=expected && (packet[1]!=14 || expected)) ||
         (!owner && packet[1]!=16)) return error_reply(out,503);
+    if (packet[1]==20 && (value(data+8)>INT64_MAX || value(data+16)>INT64_MAX ||
+        value(data+24)>9999 || value(data+32)>9999 || value(data+40)>2)) return error_reply(out,503);
+    if (packet[1]==18) {
+        for (int i=1;i<9;i++) if (value(data+8*i)>INT64_MAX) return error_reply(out,503);
+        if (value(data+48)>2147483648ULL || value(data+56)>1 || value(data+64)>1)
+            return error_reply(out,503);
+    }
     headers(out,200,NULL,0);
     fprintf(out,"{\"owner\":\"%" PRIu64 "\"",owner);
-    if (packet[1]==14 || packet[1]==17) {
+    if (packet[1]==20) {
+        const char *keys[]={"version","revision","down","up","priority"};
+        for (int i=0;i<5;i++) fprintf(out,",\"%s\":\"%" PRIu64 "\"",keys[i],value(data+8+8*i));
+    } else if (packet[1]==18) {
+        const char *keys[]={"version","revision","fee","credit","end","graceCode","blocked","forced"};
+        for (int i=0;i<8;i++) fprintf(out,",\"%s\":\"%" PRIu64 "\"",keys[i],value(data+8+8*i));
+    } else if (packet[1]==14 || packet[1]==17 || packet[1]==19 || packet[1]==21) {
         fprintf(out,",\"approval\":\"");
         for (int i=8;i<24;i++) fprintf(out,"%02x",data[i]);
         fputc('"',out);
@@ -228,6 +249,10 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/customer-confirm")) op=15;
     if (op==5 && !strcmp(route,"/api/profile")) op=16;
     if (op==5 && !strcmp(route,"/api/device-review")) op=17;
+    if (op==5 && !strcmp(route,"/api/plan")) op=18;
+    if (op==5 && !strcmp(route,"/api/plan-review")) op=19;
+    if (op==5 && !strcmp(route,"/api/rates")) op=20;
+    if (op==5 && !strcmp(route,"/api/rates-review")) op=21;
     if (op==5 && !strcmp(route,"/api/note")) op=12;
     if (op==5 && !strcmp(route,"/api/collection")) op=11;
     if (op==5 && !strcmp(route,"/api/review")) op=9;
@@ -271,7 +296,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);

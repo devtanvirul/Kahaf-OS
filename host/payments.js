@@ -5,7 +5,12 @@ if (typeof panelBody === "function") {
   panelBody = function paymentBody(route, data) {
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
-    if (route === "profile") return data.owner;
+    if (route === "rates-review")
+      return [data.owner,data.version,data.revision,data.down,data.up,data.priority].join(",");
+    if (route === "rates") return data.owner;
+    if (route === "plan-review")
+      return [data.owner,data.version,data.revision,data.fee,data.end,data.graceCode,data.blocked,data.forced].join(",");
+    if (route === "plan" || route === "profile") return data.owner;
     if (route === "customer-confirm") return data.owner + "," + data.approval;
     if (route === "customer-review")
       return [data.owner,data.version,data.cap,data.fee,data.end,data.grace,data.phone,data.name].join(",");
@@ -33,17 +38,21 @@ card = function paymentCard(customer) {
       const row = node("div", "");
       const replace = node("button", "MAC বদলান");
       const detach = node("button", "ডিভাইস সরান");
-      replace.onclick = () => editCustomer(customer.id, entry);
-      detach.onclick = () => editCustomer(customer.id, entry, true);
+      replace.onclick = () => editCustomer(customer.id, {device:entry});
+      detach.onclick = () => editCustomer(customer.id, {device:entry,detach:true});
       row.append(address, replace, detach);
       return row;
     });
   const attach = node("button", "ডিভাইস যোগ করুন");
-  attach.onclick = () => editCustomer(customer.id, {id:"0",mac:""});
+  attach.onclick = () => editCustomer(customer.id, {device:{id:"0",mac:""}});
   article.append(attach);
   const edit = node("button", "প্রোফাইল সম্পাদনা");
   edit.onclick = () => editCustomer(customer.id);
-  article.append(edit);
+  const terms = node("button", "প্ল্যান ও অ্যাক্সেস");
+  terms.onclick = () => editCustomer(customer.id, {terms:true});
+  const speed = node("button", "গতিসীমা");
+  speed.onclick = () => editCustomer(customer.id, {speed:true});
+  article.append(edit, terms, speed);
   article.append(billingHistory(customer.id));
   return article;
 };
@@ -315,13 +324,48 @@ function closeEditor() {
     editor = null;
   }
 }
-async function editCustomer(owner, device = null, detach = false) {
+function rateControls(modal, controls, rates) {
+  function choice(label, options, current) {
+    const wrapper = node("label",label);
+    const select = document.createElement("select");
+    for (const [value,text] of options) select.add(new Option(text,value));
+    select.value = current;
+    controls.push(select);
+    wrapper.append(select);
+    modal.append(wrapper);
+    return select;
+  }
+  function limit(label, current) {
+    const presets = ["10","20","25","50","100"];
+    const select = choice(label, [["0","Unlimited"],...presets.map(v => [v,v+" Mbps"]),["custom","Custom"]],
+      current==="0" || presets.includes(current) ? current : "custom");
+    const custom = document.createElement("input");
+    custom.setAttribute("aria-label",label+" · Custom Mbps");
+    custom.inputMode = "numeric";
+    custom.maxLength = 4;
+    custom.value = select.value==="custom" ? current : "";
+    controls.push(custom);
+    modal.append(custom);
+    select.onchange = () => { custom.hidden = select.value!=="custom"; };
+    select.onchange();
+    return () => select.value==="custom" ? (/^[1-9][0-9]{0,3}$/.test(custom.value) ? custom.value : "") : select.value;
+  }
+  const down = limit("ডাউনলোড",rates.down), up = limit("আপলোড",rates.up);
+  const priority = choice("অগ্রাধিকার",[["0","Normal"],["1","High"],["2","Low"]],rates.priority);
+  return () => ({...rates,down:down(),up:up(),priority:priority.value});
+}
+
+async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   if (confirming) return;
   discardPayment();
   const current = editing, creating = owner === "0";
-  let profile;
+  let profile, plan;
   try {
     profile = await post("profile", {owner});
+    if (terms || speed) {
+      plan = await post(speed ? "rates" : "plan", {owner});
+      if (plan.version !== profile.version) throw new Error("Profile changed");
+    }
   } catch {
     message.textContent = "প্রোফাইল পাওয়া যায়নি।";
     return;
@@ -332,7 +376,7 @@ async function editCustomer(owner, device = null, detach = false) {
   modal.className = "customer-editor";
   modal.setAttribute("aria-label", "গ্রাহকের তথ্য");
   const action = device && (detach ? "ডিভাইস সরান" : device.mac ? "MAC বদলান" : "ডিভাইস যোগ করুন");
-  modal.append(node("h2", device ? action + " · " + customerId(owner) : creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
+  modal.append(node("h2", speed ? "গতিসীমা · " + customerId(owner) : terms ? "প্ল্যান · " + customerId(owner) : device ? action + " · " + customerId(owner) : creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
   const controls = [];
   function field(label, text, type, max) {
     const wrapper = node("label", label);
@@ -345,8 +389,13 @@ async function editCustomer(owner, device = null, detach = false) {
     modal.append(wrapper);
     return input;
   }
-  let mac, name, phone, cap;
-  if (device) {
+  let mac, name, phone, cap, blocked, forced, readRates;
+  if (speed) {
+    modal.append(node("p", profile.name),node("p","শুধু ল্যাবের সেটিংস। রাউটারে প্রয়োগ হবে না।"));
+    readRates = rateControls(modal, controls, plan);
+  } else if (terms) {
+    modal.append(node("p", profile.name + " · জমা ৳" + plan.credit));
+  } else if (device) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
     if (detach) modal.append(node("p", "আগের ব্যবহারের ইতিহাস সংরক্ষিত থাকবে।"));
     else mac = field("নতুন MAC ঠিকানা", "", "text", 17);
@@ -357,8 +406,8 @@ async function editCustomer(owner, device = null, detach = false) {
   }
   if (cap) cap.inputMode = "numeric";
   let fee, end, grace;
-  if (creating) {
-    fee = field("মাসিক বিল · ০ হলে ফ্রি", "500", "text", 6);
+  if (creating || terms) {
+    fee = field("মাসিক বিল · ০ হলে ফ্রি", terms ? plan.fee : "500", "text", 6);
     fee.inputMode = "numeric";
     const date = new Date(profile.today.replace(/(....)(..)(..)/, "$1-$2-$3T00:00:00Z"));
     const d = date.getUTCDate();
@@ -369,8 +418,18 @@ async function editCustomer(owner, device = null, detach = false) {
     end.min = "2000-01-01";
     end.max = "2199-12-31";
     grace = field("গ্রেস পিরিয়ড · ৫, ৭ বা অন্য দিন, -১ সীমাহীন", "5", "text", 4);
+    if (terms) {
+      end.value = plan.end.replace(/(....)(..)(..)/, "$1-$2-$3");
+      grace.value = String(Number(plan.graceCode)-1);
+      blocked = field("গ্রাহক ব্লক করুন", "", "checkbox");
+      forced = field("মেয়াদ শেষ হিসেবে চিহ্নিত করুন", "", "checkbox");
+      blocked.checked = plan.blocked === "1";
+      forced.checked = plan.forced === "1";
+      modal.append(node("p", "পরিবর্তনের পর আগের পেমেন্ট সরাসরি সংশোধন বা বাতিল করা যাবে না। জমা অপরিবর্তিত থাকবে।"));
+    }
     fee.oninput = () => { grace.disabled = fee.value === "0"; };
-  } else if (!device) modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
+    fee.oninput();
+  } else if (!device && !speed) modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
   const info = node("p", "");
   info.setAttribute("role", "status");
   const save = node("button", "তথ্য যাচাই করুন");
@@ -389,7 +448,7 @@ async function editCustomer(owner, device = null, detach = false) {
   modal.oninput = invalidate;
   cancel.onclick = closeEditor;
   modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
-  back.onclick = () => { invalidate(); (mac || name || save).focus(); };
+  back.onclick = () => { invalidate(); (controls[0] || save).focus(); };
   save.onclick = async () => {
     if (busy || current !== editing) return;
     const generationAtStart = generation;
@@ -398,11 +457,21 @@ async function editCustomer(owner, device = null, detach = false) {
       info.textContent = "MAC ঠিকানা যাচাই করুন।";
       return;
     }
-    const data = device ? {owner, version:profile.version, device:device.id, previous:device.mac,
+    if (terms && fee.value!=="0" && !/^(?:-1|0|[1-9][0-9]{0,3})$/.test(grace.value)) {
+      info.textContent = "গ্রেস পিরিয়ড যাচাই করুন।";
+      return;
+    }
+    const data = speed ? readRates() : terms ? {owner, version:plan.version, revision:plan.revision, fee:fee.value,
+      end:end.value.replaceAll("-", ""), graceCode:fee.value==="0" ? "6" : String(Number(grace.value)+1),
+      blocked:blocked.checked ? "1" : "0", forced:forced.checked ? "1" : "0"} : device ? {owner, version:profile.version, device:device.id, previous:device.mac,
       next:address.replace(/[:-]/g, "")} : {owner, version:profile.version, name:name.value.trim(), phone:phone.value.trim(),
       cap:cap.value, fee:creating ? fee.value : "0", end:creating ? end.value.replaceAll("-", "") : "0",
       grace:creating ? (fee.value==="0" ? "5" : grace.value) : "0"};
-    if (!device && (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(","))) {
+    if (speed && (!data.down || !data.up)) {
+      info.textContent = "১ থেকে ৯৯৯৯ Mbps দিন অথবা Unlimited বাছুন।";
+      return;
+    }
+    if (!speed && !terms && !device && (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(","))) {
       info.textContent = "নাম (সর্বোচ্চ ১২৮ বাইট) ও ফোন যাচাই করুন।";
       return;
     }
@@ -410,17 +479,25 @@ async function editCustomer(owner, device = null, detach = false) {
     const attempt = serial;
     if (!review) {
       try {
-        const result = await post(device ? "device-review" : "customer-review", data);
+        const result = await post(speed ? "rates-review" : terms ? "plan-review" : device ? "device-review" : "customer-review", data);
         if (attempt!==serial || current!==editing) return;
         review = result;
-        info.textContent = device ? action + " · " + (device.mac || "নতুন") + " → " +
+        const rate = v => v==="0" ? "Unlimited" : v+" Mbps";
+        info.textContent = speed ? "ডাউনলোড " + rate(data.down) + " · আপলোড " + rate(data.up) +
+          " · " + ["Normal","High","Low"][data.priority] : terms ? "বিল ৳" + plan.fee + " → ৳" + data.fee +
+          " · মেয়াদ " + end.value + " · গ্রেস " + (Number(data.graceCode)-1) +
+          (blocked.checked ? " · ব্লক" : " · ব্লক নেই") +
+          (forced.checked ? " · মেয়াদ শেষ চিহ্নিত" : " · স্বাভাবিক মেয়াদ") :
+          device ? action + " · " + (device.mac || "নতুন") + " → " +
           (data.next || "বিচ্ছিন্ন") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "ফোন নেই") + " · ডিভাইস " + (data.cap==="0" ? "সীমাহীন" : data.cap) +
           (creating ? " · ৳" + data.fee + " · " + end.value + " · গ্রেস " + data.grace : "");
         save.textContent = "নিশ্চিত করুন";
         back.hidden = false;
       } catch {
-        if (attempt===serial) info.textContent = device ?
+        if (attempt===serial) info.textContent = speed ?
+          "গতিসীমা বদলান অথবা সর্বশেষ তথ্য আবার খুলুন।" : terms ?
+          "পরিবর্তন, বিল ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।" : device ?
           "MAC, ডিভাইস সীমা ও বর্তমান সংযোগ যাচাই করুন।" : "নাম, ফোন, সীমা ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।";
       } finally {
         if (attempt===serial) save.disabled = false;
@@ -462,5 +539,5 @@ async function editCustomer(owner, device = null, detach = false) {
   modal.append(info, save, back, cancel);
   document.body.append(modal);
   modal.showModal();
-  (mac || name || save).focus();
+  (controls[0] || save).focus();
 }

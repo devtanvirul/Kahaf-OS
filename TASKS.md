@@ -74,6 +74,8 @@
   - 10y Review customer enrollment, initial plans and profile-only edits with expiry and stale-write rejection.
   - 10z Verify Bengali creation and edit dialogs on both payment lab transports.
   - Device bindings · verify reviewed attach, replacement and detach, durable identities and approval expiry on restart.
-  - Next · reconcile existing plan edits with ledger revisions, reversals, credit and historical receipts before enabling changes.
+  - Plan review · check atomic policy revisions, credit, old receipts, free and paid transitions, block and manual expiry.
+  - Rates · verify durable independent up/down rates and priority on both lab transports.
+  - Next · test actual per-customer shaping in a disposable isolated topology. Keep management, personal and recovery paths excluded.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

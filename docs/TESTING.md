@@ -181,3 +181,9 @@ Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.s
 
 ## Reviewed device bindings
 Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and the HTTPS browser workflow. Verify duplicate and malformed MAC rejection, cap, stale previous address, failed update rollback, durable reattachment under a new ID, and writer restart rejection. Both Chrome paths must show the Bengali review flow and exact audit triples for a device above the JavaScript safe integer limit. Roll back by reverting the feature commit and stopping the disposable writer. No schema change.
+
+## Reviewed plan and access changes
+Use bash tests/storage.sh, bash tests/admin.sh and the full HTTPS browser job. Verify concurrent payment rejection, unchanged credit, policy history, free transitions and restart. In both browsers change a free customer to paid, invalidate approval by changing block, confirm, then unblock and force expiry. Inspect both revisions and the opening plan. Reverting the editor does not require a migration. Earlier v2 readers already understand policy revisions.
+
+## Independent customer rate settings
+Verify both payment lab browsers persist 25 Mbps down and custom 37 Mbps up with High priority. Return upload to Unlimited without changing the plan revision. The admin test exercises rollback, concurrent edits, limits, stale profile and restart. Earlier writers ignore the optional table. Leave existing rate history in place on rollback.

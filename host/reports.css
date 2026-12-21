@@ -38,6 +38,10 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .customer-editor{width:min(420px,94vw);max-height:90dvh;background:var(--paper);color:var(--ink);padding:18px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
 .customer-editor::backdrop{background:#080f1b88}
 .customer-editor label{display:block;margin:10px 0}
+.customer-editor select{width:100%;min-height:44px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.customer-editor input[hidden]{display:none}
 .customer-editor input{display:block;margin-top:4px;min-height:44px;font-size:16px}
 .customer-editor button{min-height:44px;margin:4px 5px 0 0}
 .customer-editor button:first-of-type{background:var(--accent);color:var(--paper)}
+.customer-editor label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}
+.customer-editor input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}

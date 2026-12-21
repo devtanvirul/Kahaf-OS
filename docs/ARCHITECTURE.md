@@ -106,3 +106,9 @@ Only the separate payment lab offers profile reads, customer review and customer
 
 ## Reviewed device bindings
 The disposable writer accepts device review opcode 17 with the authenticated ticket, owner, profile version, device ID, prior address length and compact addresses. A zero device requests a fresh ID above every retained device. Existing IDs require the current address under that owner. An empty replacement detaches. The worker retains the reviewed values for one confirmation via opcode 15. The registry transaction checks the version, request sequence, cap and uniqueness again. Detach clears the address and preserves the row. No changes to the independent usage store or installed listener.
+
+## Reviewed plan and access changes
+The separate payment lab exposes plan and plan-review with opcodes 18 and 19. Grace is encoded as days plus one so zero means unlimited. IDs, fees and balances cross the browser as strings. A shared one-use confirmation expires at 60 seconds or a business-day change. No request field can set credit, the ledger sequence or the billing anchor. This operation changes only the disposable database.
+
+## Independent customer rate settings
+The disposable writer alone creates customer_rates. Opcodes 20 and 21 read settings and prepare changes. Download and upload are integer Mbps, 0 unlimited, 1–9999 custom. Priority values 0, 1, 2 represent Normal, High, Low. A missing record starts at unlimited and normal. A separate owner/revision key protects the payment correction window. The transaction rechecks active profile, prior rate revision and business date. No traffic classifier consumes this table yet.

@@ -153,6 +153,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/customer-review HTTP/1.1")) route="/api/customer-review";
     if (!strcmp(r.line,"POST /api/customer-confirm HTTP/1.1")) route="/api/customer-confirm";
     if (!strcmp(r.line,"POST /api/device-review HTTP/1.1")) route="/api/device-review";
+    if (!strcmp(r.line,"POST /api/plan HTTP/1.1")) route="/api/plan";
+    if (!strcmp(r.line,"POST /api/plan-review HTTP/1.1")) route="/api/plan-review";
+    if (!strcmp(r.line,"POST /api/rates HTTP/1.1")) route="/api/rates";
+    if (!strcmp(r.line,"POST /api/rates-review HTTP/1.1")) route="/api/rates-review";
     if (!strcmp(r.line,"POST /api/profile HTTP/1.1")) route="/api/profile";
     if (!strcmp(r.line,"POST /api/note HTTP/1.1")) route="/api/note";
     if (!strcmp(r.line,"POST /api/collection HTTP/1.1")) route="/api/collection";

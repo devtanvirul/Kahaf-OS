@@ -1,4 +1,6 @@
 # Open verification items
+- RATE-LAB Saved rate settings have no packet enforcement yet. Verify aggregate rates and priority under real test traffic in isolated namespaces or OpenWrt guests before enabling any packaged consumer.
+- PLAN-REVIEW The ledger permits correction or undo only on the latest payment or correction. A later plan revision closes that window. The editor warns before committing. Historical receipts remain readable. No live policy application is enabled by this editor.
 - DEV-REVIEW Report collection and the disposable writer use separate databases. A lab binding edit does not update live network policy or telemetry. Require end-to-end accounting continuity before enabling a production writer.
 - UI-01 Mobile visual checks pending. Run browser suite and inspect device, collection and receipt cards.
 - HW-01 Hardware recovery and AP topology unverified. No live changes.
