@@ -11,7 +11,7 @@ if mode == "verify":
     rate = sum(totals)*8/2.5e6
     print(f"UDP {direction} {rate:.2f} Mbps, payload bytes {totals}",flush=True)
     assert min(totals)>20000
-    target = {"up":2, "down":4, "high":4, "low":4}.get(direction)
+    target = {"up":2, "translated":2, "down":4, "high":4, "low":4}.get(direction)
     assert (rate>8 if not target else 0.70*target < rate < 1.17*target)
     if direction in ("high","low"):
         preferred = int(direction=="low")
@@ -25,11 +25,15 @@ client = f"2001:db8:1::{station}" if i else f"192.0.2.{station}"
 server = "2001:db8:2::2" if i else "198.51.100.2"
 source, dest = (server, client) if direction in ("down","unlimited") else (client,server)
 sock = socket.socket(socket.AF_INET6 if i else socket.AF_INET, socket.SOCK_DGRAM)
+# Keep translated and untranslated flows in distinct conntrack entries.
+port = (41000 if direction=="translated" else 40000)+i
 if mode == "receive":
-    sock.bind((dest,40000+i))
+    sock.bind((dest,port))
     (root / f"{direction}-{i}.ready").touch(exist_ok=False)
     sock.settimeout(6)
-    sock.recv(1500)
+    _, remote = sock.recvfrom(1500)
+    if direction=="translated":
+        assert remote[0]==(source if i else "198.51.100.1")
     total = 0
     start = time.monotonic()
     while time.monotonic()<start+3:
@@ -40,7 +44,7 @@ if mode == "receive":
     time.sleep(1)
 else:
     sock.bind((source,0))
-    sock.connect((dest,40000+i))
+    sock.connect((dest,port))
     payload = bytes(1000)
     start = time.monotonic()
     for j in range(3200):

@@ -110,6 +110,21 @@ independent
 flow up
 flow down
 flow unlimited
+nft -c -f "$dir/classifier"
+nft -f "$dir/classifier"
+independent
+flow translated
+# A station cannot borrow another device's address. Exercise only the
+# unassigned address on this disposable bridge and prove recovery.
+peer 5 ip addr add 192.0.2.55/24 dev station
+rc=0
+peer 5 ping -n -I 192.0.2.55 -c 1 -W 1 198.51.100.2 >/dev/null || rc=$?
+[[ $rc == 1 ]]
+nft list chain inet labshape classify | grep -Eq "counter packets [1-9][0-9]* bytes [0-9]+ drop"
+peer 5 ip addr del 192.0.2.55/24 dev station
+peer 5 ping -n -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
+nft delete table inet labshape
+echo "PASS pre-NAT classification, translated source, unknown address denial and recovery"
 for order in high low; do
     tc qdisc del dev labwan root
     tc qdisc del dev labcust root

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 shaping identity
+## Current checkpoint · Phase 10 pre-NAT shaping
+Inspect phase-10/nat-shaping and GitHub checks. Verify both the translated source marker and the SHAPING_INVENTORY line. Record actual guest capabilities. Next exercise live changes inside disposable namespaces only. Prevent stale queue assignments when rates, leases or MACs change. Check interrupted updates, bounded recovery, offload behavior and personal and management independence. Never touch physical equipment or deploy.
+
+## History · Phase 10 shaping identity
 Resume phase-10/shaping-identity. Verify current GitHub head and the full checks. Require "PASS shared rates across stations, reversed priorities, independent paths and removal" in customer-policy. Inspect both high and low UDP byte splits, ARM64 bootstrap and sanitizer login timing. Next address NAT-safe upload classification with explicit isolated trust boundaries. Inspect guest kernel support before enabling any guest traffic control. Keep hardware, deployment and live configuration gated.
 
 ## History · Phase 10 plan and access review

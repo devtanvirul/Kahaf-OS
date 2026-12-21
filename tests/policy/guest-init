@@ -13,6 +13,19 @@ set -e
 mkdir -p /tmp/run/ubus /var/lock /tmp/.uci /var/run/ubus
 cat /etc/openwrt_release
 /sbin/kmodloader
+# Inventory this ramdisk, never infer hardware support from the guest.
+tool=absent
+if command -v tc >/dev/null 2>&1 && tc qdisc show >/tmp/tc-list; then tool=readable; fi
+module_state() {
+    if [ -d "/sys/module/$1" ]; then
+        echo loaded
+    elif ls /lib/modules/*/"$1".ko* >/dev/null 2>&1; then
+        echo file
+    else
+        echo unobserved
+    fi
+}
+echo "SHAPING_INVENTORY tc=$tool htb=$(module_state sch_htb) flower=$(module_state cls_flower)"
 ip link set lo up
 i=0
 links="3 4 7 9"

@@ -115,3 +115,6 @@ The disposable writer alone creates customer_rates. Opcodes 20 and 21 read setti
 
 ## Isolated customer queue ownership
 Resolve every test station against the current non-retired registry binding, a non-conflicting DHCPv4 lease and separate trusted IPv6 evidence. A mismatch rejects the complete batch before output. For an optional shared capacity, reserve half equally among capped customers up to individual ceilings. HTB prioritizes borrowing of the remainder. Uncapped traffic stays outside the pool. Class numbers are bounded local handles independent of 64-bit account IDs. Generate complete files offline. The disposable namespace is the rollback boundary. Never apply these batches to a live interface.
+
+## Pre-NAT classification
+A separate optional nftables file is generated from the same validated list as the two HTB trees. In the test namespace only, clear inherited packet priority between labcust and labwan. Set the class on verified Ethernet and address pairs in the forward hook before IPv4 masquerade. Reject unknown pairs only on that path. The independent personal and management interfaces are outside this classifier. No conntrack or policy mark is repurposed.

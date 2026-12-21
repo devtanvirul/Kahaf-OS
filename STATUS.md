@@ -1,3 +1,6 @@
+# Phase 10 · Pre-NAT shaping
+PR #54 merged at 4c2f5625e5e37b0c9f50b650d1d82985e83f0f2f after 11 checks. It exercised three independent stations in Linux. With the first owner preferred, the two streams delivered 901000 and 295000 payload bytes. Reversing priorities yielded 301000 and 883000 bytes. ARM64 bootstrap passed. The next batch verifies translated uploads and records available traffic-control components inside the pinned OpenWrt test guest. No physical verification or packaged enforcement.
+
 # Phase 10 · Shaping identity and contention
 PR #53 merged at afd55d3b95559feb35a3883c946973bb7b2e71aa after all 13 checks passed. Its head 982c97c6aa2db9d087b75bd706734815b1f13675 passed both browser flows and the initial isolated rate test. Measured UDP payload was 1.90 Mbps up and 3.79 Mbps down with 2/4 Mbps caps. The uncapped and restored paths both carried 16 Mbps. Those results used address aliases. The following tests require separate stations, independent address evidence and reversal of competing priorities. No physical traffic has been tested.
 
