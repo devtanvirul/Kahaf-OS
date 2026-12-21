@@ -24,7 +24,7 @@ for n in $links; do
     i=$((i+1))
 done
 cold=0
-if grep -Eq "kahaf_(cold|turnover)=1" /proc/cmdline; then
+if grep -Eq "kahaf_(cold|turnover|handover)=1" /proc/cmdline; then
     cold=1
     . /shared.sh
 fi
@@ -78,6 +78,7 @@ if grep -qw kahaf_shared=1 /proc/cmdline; then
         echo 1000 > /proc/sys/net/$family/neigh/eth0/base_reachable_time_ms
         echo 1 > /proc/sys/net/$family/neigh/eth0/delay_first_probe_time
     done
+    if grep -qw kahaf_handover=1 /proc/cmdline; then . /handover.sh; fi
     if [ "$cold" = 0 ]; then . /shared.sh; fi
     . /dhcp.sh
     . /watch.sh

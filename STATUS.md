@@ -1,3 +1,6 @@
+# Phase 09j · permitted address reuse
+PR #24 merged at fac668b18ea01fd958f2bdaa04da9e3d445eafe6. The isolated lab tests old flow rejection during an allowed-to-allowed transfer and concurrent DHCPv6 leases. Local baseline, billing, storage, registry, admin, process cuts and grant sanitizers passed with temporary SQLite declarations and leak checks disabled under ptrace. Confirm all eleven hosted checks at HEAD. No APK or hardware changes.
+
 # Phase 09i · shared IPv6 forwarding
 PR #23 merged at a893517d2dd386d80c79ae6785f8b8142d889131. A test-only ARM64 guest joins trusted SLAAC inventory to registry decisions on one shared bridge. Local baseline, grant sanitizer, billing, registry, storage, admin and process cuts passed using temporary SQLite declarations and local leak checks off under ptrace. Check eleven hosted jobs for the latest evidence. No APK or hardware changes.
 
