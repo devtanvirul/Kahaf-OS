@@ -93,7 +93,7 @@ static int parse(char *s,struct request *r)
 
 static void serve(SSL *tls,const char *origin,Enrollment *gate)
 {
-    char buf[8192+256+1];
+    char buf[8192+BODY_LIMIT+1];
     size_t n=0, head=0;
     while (!head && n<8192) {
         int got=SSL_read(tls,buf+n,8192-n);
@@ -134,7 +134,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
         strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
     size_t len=atoi(r.length);
-    if (len>256 || n>head+len) { reject(tls); return; }
+    if (len>BODY_LIMIT || n>head+len) { reject(tls); return; }
     /* Consume a bounded, unambiguous body before replying. Closing while
      * a separate TLS record is unread can reset the connection on denial. */
     while (n<head+len) {
@@ -150,6 +150,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     const char *route=NULL;
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+    if (!strcmp(r.line,"POST /api/note HTTP/1.1")) route="/api/note";
     if (!strcmp(r.line,"POST /api/collection HTTP/1.1")) route="/api/collection";
     if (!strcmp(r.line,"POST /api/review HTTP/1.1")) route="/api/review";
     if (!strcmp(r.line,"POST /api/confirm HTTP/1.1")) route="/api/confirm";

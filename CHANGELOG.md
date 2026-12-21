@@ -1,3 +1,6 @@
+## Phase 10v–10x
+Store method and optional reference with the reviewed payment in one transaction. Show these fields on receipts and search across pages without fabricating legacy values.
+
 ## Phase 10s–10u
 Summarize current-month receipts, due accounts, free plans and active credit. Browse recorded and reversed receipts by customer on both payment lab transports.
 
