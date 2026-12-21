@@ -1,9 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
+#include <time.h>
 #include "report_service.h"
 #include <openssl/crypto.h>
 #include <openssl/rand.h>
 #include <string.h>
 
-enum { LOGIN=1, LOGOUT=2, DEVICES=5, CHART=6 };
+enum { LOGIN=1, LOGOUT=2, DIRECTORY=3, BINDINGS=4, DEVICES=5, CHART=6 };
 enum { SUCCESS, ABSENT, DENIED, WAIT, INVALID_FRAME, UNAVAILABLE };
 enum { BASE=66+REPORT_SCOPE, ROWS=3, WIDTH=45, BUCKET=37 };
 _Static_assert(sizeof(Ticket)==64 && (int)REPORT_PACKET<=(int)OUTPUT,"private protocol bounds");
@@ -157,7 +159,36 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
     } else if (n>=66) {
         memcpy(&ticket,in+2,sizeof ticket);
         if (in[1]==LOGOUT && n==66) rc=admin_logout(&s->admin,&ticket,monotonic);
-        else if ((in[1]==DEVICES || in[1]==CHART) && (n==BASE || n==BASE+REPORT_TOKEN)) {
+        else if (in[1]==DIRECTORY && n==74 && id(in+66)>=0) {
+            CustomerView row;
+            rc=admin_next_customer(&s->admin,&ticket,monotonic,s->billing,id(in+66),&row);
+            if (!rc) {
+                struct tm local;
+                if (utc<0 || utc>253402300799LL-21600) rc=DB_ERROR;
+                else {
+                    time_t dhaka=(time_t)(utc+21600);
+                    if (!gmtime_r(&dhaka,&local)) rc=DB_ERROR;
+                    else {
+                        int day=(local.tm_year+1900)*10000+(local.tm_mon+1)*100+local.tm_mday;
+                        Plan p=row.account.plan;
+                        int64_t fields[]={row.profile.id,row.profile.count,row.profile.cap,
+                                          p.fee,p.end,billing_state(&p,day)};
+                        for (int i=0;i<6;i++) put(out+1+8*i,8,fields[i]);
+                        memcpy(out+49,row.profile.name,129);
+                        memcpy(out+178,row.profile.phone,33);
+                        len=211;
+                    }
+                }
+            }
+        } else if (in[1]==BINDINGS && n==82 && id(in+66)>0 && id(in+74)>=0) {
+            Binding b;
+            rc=admin_next_device(&s->admin,&ticket,monotonic,s->billing,id(in+66),id(in+74),&b);
+            if (!rc) {
+                put(out+1,8,b.id);
+                memcpy(out+9,b.mac,12);
+                len=21;
+            }
+        } else if ((in[1]==DEVICES || in[1]==CHART) && (n==BASE || n==BASE+REPORT_TOKEN)) {
             int status=read_report(s,&ticket,in,n,out,monotonic,utc);
             OPENSSL_cleanse(&ticket,sizeof ticket);
             if (status) OPENSSL_cleanse(out,OUTPUT);
@@ -166,8 +197,8 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
         }
     }
     OPENSSL_cleanse(&ticket,sizeof ticket);
-    if (!rc) OPENSSL_cleanse(&s->walk,sizeof s->walk);
-    out[0]=rc==OK ? SUCCESS : rc==FORBIDDEN ? DENIED : rc==THROTTLED ? WAIT :
+    if (!rc && (in[1]==LOGIN || in[1]==LOGOUT)) OPENSSL_cleanse(&s->walk,sizeof s->walk);
+    out[0]=rc==OK ? SUCCESS : rc==MISSING ? ABSENT : rc==FORBIDDEN ? DENIED : rc==THROTTLED ? WAIT :
            rc==BAD_INPUT ? INVALID_FRAME : UNAVAILABLE;
     return len;
 }

@@ -25,6 +25,13 @@ ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascri
           "/style.css": ("style.css", "text/css")}
 
 
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+
 def private(path):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -58,7 +65,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def local(self):
         return (self.headers.get_all("Host") == [self.server.host] and
-                self.headers.get("Sec-Fetch-Site", "none") in ("none", "same-origin"))
+                self.headers.get_all("Sec-Fetch-Site", []) in ([], ["none"], ["same-origin"]))
 
     def do_GET(self):
         if not self.local():
@@ -67,13 +74,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path not in assets:
             return self.reply(404, {})
         path, mime = assets[self.path]
-        self.reply(200, (ROOT / path).read_bytes(), mime=mime)
+        data = (ROOT / path).read_bytes()
+        if self.server.reports and path == "app.js":
+            data += b"\n" + (ROOT / "reports.js").read_bytes()
+        if self.server.reports and path == "style.css":
+            data += b"\n" + (ROOT / "reports.css").read_bytes()
+        self.reply(200, data, mime=mime)
 
     def do_POST(self):
         if not self.local() or self.headers.get_all("Origin") != ["https://" + self.server.host]:
             return self.reply(403, {})
         routes = ("/api/setup",) if self.server.setup else (
             "/api/login", "/api/logout", "/api/customers", "/api/devices")
+        if self.server.reports:
+            routes += ("/api/usage",)
         if self.path not in routes:
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
@@ -84,7 +98,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             size = int(lengths[0])
             raw = self.rfile.read(size)
-            body = json.loads(raw.decode())
+            body = json.loads(raw.decode(), object_pairs_hook=unique_fields)
             if len(raw) != size or not isinstance(body, dict):
                 raise ValueError
             with LOCK:
@@ -125,6 +139,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
+        if self.path == "/api/usage" and self.server.reports:
+            from usage import read_usage
+            return read_usage(sock, body, ticket)
         return worker.read_record(sock, self.path, body, ticket)
 
 
@@ -152,7 +169,7 @@ def serve(folder, port, action):
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / "server.crt", folder / "server.key")
     data = folder / "state" if action == "serve-state" else folder
-    if action == "panel":
+    if action in ("panel", "reports"):
         transport = nullcontext(worker.Service(folder))
     elif action == "setup":
         transport = FirstRun(folder)
@@ -160,6 +177,7 @@ def serve(folder, port, action):
         transport = worker.start(data)
     with transport as channel:
         with Server(("127.0.0.1", port), Handler) as server:
+            server.reports = action == "reports"
             server.setup = channel if action == "setup" else None
             server.worker = None if server.setup else channel
             server.tls = tls
@@ -174,7 +192,7 @@ if __name__ == "__main__":
     info = root.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         sys.exit("Use an owner-only directory")
-    if action in ("serve", "setup", "serve-state", "panel"):
+    if action in ("serve", "setup", "serve-state", "panel", "reports"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         serve(root, int(args[0]) if args else 8443, action)
     elif action in ("init", "rotate", "recover"):
@@ -185,4 +203,4 @@ if __name__ == "__main__":
             sys.exit("Passwords differ")
         worker.credentials(root, first.encode(), action)
     else:
-        sys.exit("Expected init, rotate, recover, setup, panel, serve-state or serve")
+        sys.exit("Expected init, rotate, recover, setup, panel, serve-state, reports or serve")

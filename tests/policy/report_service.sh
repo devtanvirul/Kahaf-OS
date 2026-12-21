@@ -4,6 +4,7 @@ cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for mode in release sanitized; do
+    if [[ ${1:-} == --browser && $mode == sanitized ]]; then break; fi
     flags=(-O2)
     if [[ $mode == sanitized ]]; then
         flags=(-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
