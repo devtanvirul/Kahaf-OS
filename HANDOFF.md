@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09g
+## Current checkpoint · Phase 09h
+PR #22 merged at 6022f36f18e85988d9cc896f55f4e6bc950d33f9. Continue phase-9/guest-durability until PR #23 is merged with owner approval. Run bash tests/check.sh and follow docs/TESTING.md. Require ten checks, both CUT markers, DISK_RECOVERY_PASS, DOWNSTREAM_PASS and COLD_BOOT_PASS at HEAD.
+Next test IPv6 turnover and withdrawal on a shared link with multiple stations before enabling forwarding. Keep target storage, physical power loss and recovery gates open. No live changes.
+
+## Phase 09g history
 PR #21 merged at 2754651187c33acdc4b64fb4ba3249eb42598987. Continue phase-9/cold-boot until merged with owner approval. Require nine checks on the latest commit. Follow docs/TESTING.md and inspect openwrt-policy for retained SQLite decisions, BOOT_CHANGED, boot_replay, boot_retired, boot_empty, boot_bound, guest upstream SLAAC and COLD_BOOT_PASS. No hardware or package changes.
 Next test guest-local persistent storage and downstream DHCPv6/SLAAC attribution before enabling customer IPv6. Preserve gates 04 and 08b.
 
