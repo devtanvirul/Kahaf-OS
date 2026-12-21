@@ -95,3 +95,6 @@ Reproduce in the lab by inspecting the private acknowledgment proof and changing
 
 ## Portal edit during review
 Reproduce by previewing, then changing a field or advancing the stored revision in a second connection. The editor discards local approval and the worker rejects stale confirmation. tests/policy/payment_browser.py checks both paths and verifies the original approved text reaches the renderer. See docs/TESTING.md for rollback.
+
+## Delayed portal publication
+Reproduce by replaying a previously exported revision after a newer one, or interrupting a transfer. The importer validates the complete frame and rejects lower revisions or conflicting equal revisions. The publication regression also checks exact retry and pending reminders after stale proofs. See docs/TESTING.md for rollback.
