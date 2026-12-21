@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09s
+## Current checkpoint · Phase 09t
+PR #34 merged at fbc694577f5f6cb584df1a3ca9edcdb3a5ffc5d1. Continue phase-9/browser-reports until separately approved. Read docs/ARCHITECTURE.md and follow docs/TESTING.md. Require eleven jobs including the report HTTPS Chrome marker, GCC, Clang and native ARM64 socket checks. The browser lab is host-only.
+Next test report delivery in an isolated OpenWrt guest with the private management boundary, worker failure and session invalidation. Keep the APK and hardware gates in place. No live ports.
+
+## Phase 09s history
 PR #33 merged at 375a1e7c3fb94c215c83a90a5ff4497172f3f1c3. Continue phase-9/private-reports until separately approved. Read docs/ARCHITECTURE.md and follow docs/TESTING.md. Run bash tests/check.sh and bash tests/policy/report_service.sh on a non-root Linux runner. Verify all eleven checks at HEAD, especially both report markers in GCC, Clang and native-arm64. Keep service and state separate from installed services.
 Next test isolated browser-to-report delivery over loopback HTTPS using a single coherent session, strict origin and CSRF checks and no caching. Do not introduce a second production login or expose the private socket. Preserve v7.3, package and hardware gates.
 

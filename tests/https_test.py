@@ -66,6 +66,7 @@ with running() as url:
     request("login", {"password": "a"*2050}, 400)
     request("login", {"password": "bad"}, 403)
     request("customers", start, 403)
+    request("usage", {}, 404)
     request("customers", start, 404, method="GET")
     request("portal", {}, 404)
     result, cookie = request("login", creds, 200)
