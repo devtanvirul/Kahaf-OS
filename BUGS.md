@@ -1,4 +1,5 @@
 # Open verification items
+- NAT-FAIR On 6c6f6ac the bounded FIFO restored both pings but delivered 886000 versus 15000 payload bytes to two competing stations on renewal. Use per-class FQ-CoDel with bounded flow state and queue memory. Keep the per-stream minimum and check fair delivery under saturation.
 - NAT-QUEUE On 7940a4d, two approved pings immediately after saturated NAT upload timed out before the unknown-address probe. Bound leaf queues to 64 ms at the configured ceiling, capped at 64000 bytes. Retain both reachability probes and report queue stats.
 - NAT-RECOVERY First translated throughput test passed, but the subsequent unknown-source or recovery check exited 1. Use a /32 temporary test address, explicit approved source and capture isolated counters, neighbors and the failing line. Require both pre- and post-rejection positive probes.
 - NAT-LAB The classifier is scoped to the isolated laboratory topology and assumes exclusive ownership of its class handles. No production integration, offload guarantee or live lease refresh. The guest inventory records observable files and loaded modules only.

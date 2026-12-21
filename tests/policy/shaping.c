@@ -59,7 +59,7 @@ int main(int argc,char **argv)
     rewind(f);
     char buf[4096]={0};
     assert(fread(buf,1,sizeof buf-1,f)>0);
-    assert(strstr(buf,"labwan parent 1:1 bfifo limit 16000") && strstr(buf,"labcust parent 1:1 bfifo limit 32000"));
+    assert(strstr(buf,"labwan parent 1:1 fq_codel limit 16 flows 256") && strstr(buf,"labcust parent 1:1 fq_codel limit 32 flows 256"));
     assert(strstr(buf,"rate 4mbit ceil 4mbit prio 0") && strstr(buf,"rate 5mbit ceil 5mbit prio 6"));
     assert(!strstr(buf,"dst_ip 192.0.2.4") && strstr(buf,"src_ip 2001:db8:1::4/128 classid 1:2"));
     FILE *classifier=fopen(argv[4],"wx");
