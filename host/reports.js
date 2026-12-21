@@ -238,6 +238,117 @@ card = function reportCard(customer) {
       if (initial !== "0" && output.isConnected) back.focus();
     });
   }
-  article.append(open, panel);
+  article.append(open, panel, billingHistory(customer.id));
   return article;
 };
+
+// Each click fetches just one immutable ledger revision. Never sum the
+// original and its correction, or treat a reversal as another payment.
+function billingHistory(owner) {
+  const area = document.createElement("section");
+  area.className = "billing";
+  const toggle = node("button", "Billing history");
+  const output = document.createElement("div");
+  output.setAttribute("aria-live", "polite");
+  toggle.setAttribute("aria-expanded", "false");
+  const date = n => n.replace(/(....)(..)(..)/, "$3/$2/$1");
+  let version = 0;
+  async function read(before) {
+    const current = ++version;
+    output.textContent = "Loading…";
+    try {
+      const entry = await post("billing", {owner, before});
+      if (!area.isConnected || current !== version) return;
+      const types = ["Opening plan", "Payment", "Correction", "Reversal", "Access policy"];
+      const rev = entry.revision;
+      const heading = node("strong", types[entry.op] + " · #" + rev);
+      heading.tabIndex = -1;
+      output.replaceChildren(heading);
+      if (entry.day !== "0") output.append(node("div", date(entry.day)));
+      if (entry.op === "2" || entry.op === "3") {
+        output.append(node("div", (entry.op === "2" ? "Replaces" : "Reverses") +
+          " #" + (BigInt(rev)-1n)));
+      }
+      if (entry.op === "1" || entry.op === "2")
+        output.append(node("div", "৳" + entry.amount + " · Months added " + entry.months));
+      output.append(node("div", "Credit ৳" + entry.credit + " · Monthly fee ৳" + entry.fee),
+                    node("div", "Paid through " + date(entry.end)));
+      if (rev !== "0") {
+        const older = node("button", "Older entry");
+        older.onclick = () => read(rev);
+        output.append(older);
+      }
+      if (before !== "0") {
+        const latest = node("button", "Latest entry");
+        latest.onclick = () => read("0");
+        output.append(latest);
+      }
+      if (before === "0" && entry.fee !== "0") output.append(paymentPreview(owner, rev));
+      heading.focus();
+    } catch {
+      if (current === version) output.textContent = "Billing history unavailable. Reopen to retry.";
+    }
+  }
+  toggle.onclick = () => {
+    const closing = toggle.getAttribute("aria-expanded") === "true";
+    toggle.setAttribute("aria-expanded", String(!closing));
+    version++;
+    output.replaceChildren();
+    if (!closing) read("0");
+  };
+  area.append(toggle, output);
+  return area;
+}
+
+function paymentPreview(owner, revision) {
+  const box = document.createElement("div");
+  box.className = "quote";
+  const value = document.createElement("input");
+  value.inputMode = "numeric";
+  value.maxLength = 19;
+  value.setAttribute("aria-label", "Value to preview");
+  value.placeholder = "Enter a positive whole number";
+  const unit = document.createElement("select");
+  unit.setAttribute("aria-label", "Calculate from");
+  unit.add(new Option("Amount (৳)", "amount"));
+  unit.add(new Option("Months", "months"));
+  const basis = document.createElement("select");
+  basis.setAttribute("aria-label", "Renewal basis");
+  basis.add(new Option("Automatic", "auto"));
+  basis.add(new Option("From paid end", "paid"));
+  const calculate = node("button", "Preview payment");
+  const message = document.createElement("output");
+  let version = 0;
+  box.oninput = () => {
+    version++;
+    message.textContent = "";
+    calculate.disabled = false;
+  };
+  calculate.onclick = async () => {
+    if (!/^[1-9][0-9]{0,18}$/.test(value.value)) {
+      message.textContent = "Enter a positive whole number.";
+      return;
+    }
+    const current = ++version;
+    calculate.disabled = true;
+    message.textContent = "Calculating…";
+    try {
+      const q = await post("quote", {owner, value:value.value, unit:unit.value, basis:basis.value});
+      if (current !== version || !box.isConnected) return;
+      if (revision !== q.revision) {
+        message.textContent = "Billing changed. Reopen history for the latest balance.";
+        return;
+      }
+      const end = q.end.replace(/(....)(..)(..)/, "$3/$2/$1");
+      message.textContent = "Preview only · Revision #" + q.revision + " · ৳" + q.amount +
+        " · Months added " + q.months + " · Credit ৳" + q.credit + " · Paid through " + end;
+    } catch (error) {
+      if (current === version) message.textContent = error.status === 400
+        ? "Check the amount or enter 1–120 months." : "Preview unavailable.";
+    } finally {
+      if (current === version) calculate.disabled = false;
+    }
+  };
+  box.append(unit, basis, value, calculate, message);
+  return box;
+}

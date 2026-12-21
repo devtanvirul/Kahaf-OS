@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from usage import read_usage
+from usage import read_usage, read_billing
 from worker import Service, read_record
 
 folder, check, worker = map(Path, sys.argv[1:4])
@@ -143,6 +143,16 @@ try:
     read(ticket,503)
     assert read_record(client, "/api/customers", {"after":"0"}, ticket)[1]["id"] == "1"
     assert not ledger.exists()
+    history = dict(owner="1", before="0")
+    assert read_billing(client, history, ticket)[1]["credit"] == "125"
+    billing = state / "billing.db"
+    billing.chmod(0o644)
+    try:
+        assert read_billing(client, history, ticket) == (503, {})
+    finally:
+        billing.chmod(0o600)
+    assert read_billing(client, history, ticket) == (503, {})
+    print("PASS billing permissions revoke service until verified restart")
 finally:
     stop(p)
 print("PASS missing usage store keeps directory available without inventing traffic")
@@ -222,6 +232,21 @@ try:
     fresh = login()
     read(fresh,400,next=old)
     assert read(fresh)["summary"]==first["summary"]
+    assert read_billing(client, history, fresh)[1]["revision"] == "4"
+    billing.rename(saved)
+    try:
+        billing.touch(mode=0o600)
+        assert read_billing(client, history, fresh) == (503, {})
+    finally:
+        saved.replace(billing)
+    read(fresh,503)
+    print("PASS replaced billing store disables all authenticated reads")
+finally:
+    stop(p)
+p = launch()
+try:
+    assert read_billing(client, history, fresh) == (403, {})
+    assert read_billing(client, history, login())[1]["revision"] == "4"
     if sys.argv[4] == "--browser":
         from report_browser import verify
         verify(folder, secret, base, big)

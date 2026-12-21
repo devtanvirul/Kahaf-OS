@@ -43,8 +43,13 @@ int main(int argc, char **argv)
     assert(admin_next_customer(&a,&t,62,db,3,&row)==MISSING && !row.profile.id);
     assert(!admin_next_device(&a,&t,62,db,1,0,&b) && b.id==11);
     assert(admin_next_device(&a,&t,62,db,3,0,&b)==MISSING && !b.id);
+    Entry entry;
+    assert(!admin_billing_entry(&a,&t,62,db,1,0,&entry) && entry.account.id==1);
+    assert(admin_billing_entry(&a,&t,62,db,2,0,&entry)==MISSING && !entry.account.id);
+    assert(admin_billing_entry(&a,&t,62,db,3,2,&entry)==MISSING && !entry.account.id);
     bad=t;
     bad.csrf[0]^=1;
+    assert(admin_billing_entry(&a,&bad,62,db,1,0,&entry)==FORBIDDEN);
     assert(admin_logout(&a,&bad,62)==FORBIDDEN);
     assert(admin_next_device(&a,&bad,62,db,1,0,&b)==FORBIDDEN);
     bad=t;
@@ -63,6 +68,8 @@ int main(int argc, char **argv)
     assert(admin_next_customer(&restarted,&t,980,db,0,&row)==FORBIDDEN);
     assert(!sqlite3_exec(db,"PRAGMA query_only=OFF; DROP TABLE audit; ALTER TABLE customer RENAME TO unavailable",NULL,NULL,NULL));
     assert(admin_next_customer(&a,&t,980,db,0,&row)==DB_ERROR && !row.profile.id);
+    assert(admin_billing_entry(&a,&t,980,db,1,0,&entry)==DB_ERROR && !entry.account.id);
+    assert(sqlite3_get_autocommit(db));
     assert(!admin_logout(&a,&t,980));
     assert(admin_next_customer(&a,&t,980,db,0,&row)==FORBIDDEN);
     assert(!sqlite3_close(db));

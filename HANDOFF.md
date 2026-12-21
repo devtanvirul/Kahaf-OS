@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10e–10g
+## Current checkpoint · Phase 10h–10k
+Branch phase-10/billing-history. Verify the exact published SHA, both Chrome billing and preview markers, OpenWrt guest restart and both SDK jobs. Next add a separate opt-in disposable payment writer with revision, date, exact terms and durable retry checks. Never promote the report reader to a writer. Confirm corrections and reversals before any browser mutation. Physical target and deployment remain gated.
+
+## History · Phase 10e–10g
 Branch phase-10/traffic-navigation. Check both range navigation markers and the leap-month regression in Actions. Next expose read-only ledger history and credit for an authenticated active customer through both isolated report transports. Require exact revision IDs, corrections and reversals. Keep mutations, deployment and physical tests gated.
 
 ## History · Phase 10c–10d
