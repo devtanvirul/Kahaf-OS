@@ -20,6 +20,11 @@ for mode in release sanitized; do
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode/state" "$tmp/$mode/run"
     if [[ ${1:-} == --browser ]]; then
         root="$tmp/$mode"
+        for source in policy/portal_worker.c tests/policy/portal_fixture.c; do
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -DPORTAL_DELIVERY_TEST \
+                backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note}.c \
+                "$source" "${SQLITE_LIB:--lsqlite3}" -o "$root/$(basename "$source" .c)"
+        done
         cp host/index.html "$root/"
         cat native/panel/{transport,usage}.js host/{app,reports}.js > "$root/app.js"
         cat host/{style,reports}.css > "$root/style.css"

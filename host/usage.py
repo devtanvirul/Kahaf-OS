@@ -268,3 +268,17 @@ def customer_action(sock, action, body, ticket):
     if action in (14,17,19,21):
         result["approval"] = data[8:].hex()
     return 200, result
+
+
+def portal_action(sock, op, body, ticket):
+    """Only the authenticated lab dispatcher selects the operation and ticket."""
+    if set(body) != {"frame"} or not isinstance(body["frame"], str):
+        raise ValueError
+    data = bytes.fromhex(body["frame"])
+    low, high, expected = {22:(10, 10, 210), 23:(28, 127, 16), 24:(16, 16, 8)}[op]
+    if not low <= len(data) <= high or data.hex() != body["frame"]:
+        raise ValueError
+    rc, result = exchange(sock, bytes((1, op)) + ticket + data, expected)
+    if rc:
+        return {2:403, 3:429, 4:400}.get(rc, 503), {}
+    return 200, {"frame":result.hex()}
