@@ -77,6 +77,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data = (ROOT / path).read_bytes()
         if self.server.reports and path == "app.js":
             data += b"\n" + (ROOT / "reports.js").read_bytes()
+            if self.server.payments:
+                data += b"\n" + (ROOT / "payments.js").read_bytes()
         if self.server.reports and path == "style.css":
             data += b"\n" + (ROOT / "reports.css").read_bytes()
         self.reply(200, data, mime=mime)
@@ -87,7 +89,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         routes = ("/api/setup",) if self.server.setup else (
             "/api/login", "/api/logout", "/api/customers", "/api/devices")
         if self.server.reports:
-            routes += ("/api/usage", "/api/billing", "/api/quote")
+            routes += ("/api/billing", "/api/quote")
+            if not self.server.payments:
+                routes += ("/api/usage",)
+        if self.server.payments:
+            routes += ("/api/review", "/api/confirm")
         if self.path not in routes:
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
@@ -139,6 +145,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
+        if self.server.payments and self.path in ("/api/review", "/api/confirm"):
+            from usage import payment
+            return payment(sock, body, ticket, self.path == "/api/review")
         if self.path == "/api/quote" and self.server.reports:
             from usage import read_quote
             return read_quote(sock, body, ticket)
@@ -175,7 +184,7 @@ def serve(folder, port, action):
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / "server.crt", folder / "server.key")
     data = folder / "state" if action == "serve-state" else folder
-    if action in ("panel", "reports"):
+    if action in ("panel", "reports", "payments-lab"):
         transport = nullcontext(worker.Service(folder))
     elif action == "setup":
         transport = FirstRun(folder)
@@ -183,7 +192,8 @@ def serve(folder, port, action):
         transport = worker.start(data)
     with transport as channel:
         with Server(("127.0.0.1", port), Handler) as server:
-            server.reports = action == "reports"
+            server.payments = action == "payments-lab"
+            server.reports = action == "reports" or server.payments
             server.setup = channel if action == "setup" else None
             server.worker = None if server.setup else channel
             server.tls = tls
@@ -198,7 +208,7 @@ if __name__ == "__main__":
     info = root.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         sys.exit("Use an owner-only directory")
-    if action in ("serve", "setup", "serve-state", "panel", "reports"):
+    if action in ("serve", "setup", "serve-state", "panel", "reports", "payments-lab"):
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         serve(root, int(args[0]) if args else 8443, action)
     elif action in ("init", "rotate", "recover"):
@@ -209,4 +219,4 @@ if __name__ == "__main__":
             sys.exit("Passwords differ")
         worker.credentials(root, first.encode(), action)
     else:
-        sys.exit("Expected init, rotate, recover, setup, panel, serve-state, reports or serve")
+        sys.exit("Expected init, rotate, recover, setup, panel, serve-state, reports, payments-lab or serve")

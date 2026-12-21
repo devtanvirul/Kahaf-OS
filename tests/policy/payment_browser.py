@@ -1,0 +1,162 @@
+"""Drive both payment lab listeners with a real writer and disposable ledger."""
+import http.client
+import json
+import shutil
+import sqlite3
+import ssl
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright, expect
+from worker import Service
+
+
+def verify(folder, secret, native):
+    state = folder / "state"
+    db = state / "payments-lab.db"
+    shutil.copyfile(state / "billing.db", db)
+    db.chmod(0o600)
+    writer = subprocess.Popen([folder.parent / "writer", "--isolated-writer", state, folder / "run"],
+                              stdin=subprocess.DEVNULL)
+    listener = None
+
+    def revision():
+        connection = sqlite3.connect(db.as_uri()+"?mode=ro", uri=True)
+        try:
+            return connection.execute("SELECT max(rev) FROM ledger WHERE id=1").fetchone()[0]
+        finally:
+            connection.close()
+
+    try:
+        client = Service(folder)
+        for _ in range(200):
+            assert writer.poll() is None
+            if client.exchange(b"\x01\x09", 96) == (4, b""):
+                break
+            time.sleep(.04)
+        else:
+            raise AssertionError("writer not ready")
+        command = ([folder / "payment-https", "lo", "-", "127.0.0.1"] if native else
+                   [sys.executable, "host/server.py", "payments-lab", folder, "0"])
+        listener = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
+        origin = listener.stdout.readline().strip()
+        assert origin.startswith("https://127.0.0.1:")
+        address = urlsplit(origin)
+        tls = ssl.create_default_context(cafile=str(folder / "server.crt"))
+
+        def send(route, body, code, headers=None):
+            defaults = {"Origin": origin, "Content-Type":
+                        "application/octet-stream" if native else "application/json"}
+            defaults.update(headers or {})
+            conn = http.client.HTTPSConnection(address.hostname, address.port, context=tls, timeout=8)
+            conn.request("POST", "/api/"+route, body if native else json.dumps(body), defaults)
+            response = conn.getresponse()
+            data = response.read()
+            conn.close()
+            assert response.status == code, (route, response.status, code)
+            if code == 200:
+                assert response.getheader("Cache-Control") == "no-store"
+                return json.loads(data), response.getheader("Set-Cookie")
+
+        raw = "1,4,375,pay,auto" if native else dict(owner="1", revision="4", amount="375",
+                                                    op="pay", basis="auto")
+        send("usage", "1" if native else {}, 400 if native else 404)
+        send("review", raw, 403)
+        login, cookie = send("login", secret if native else {"password":secret.decode()}, 200)
+        auth = {"Cookie":cookie.split(";")[0], "X-Kahaf-CSRF":login["csrf"]}
+        send("review", raw, 400 if native else 403, {**auth, "Origin":"null"})
+        send("review", raw, 403, {**auth, "X-Kahaf-CSRF":"0"*64})
+        send("review", raw+",x" if native else dict(raw, extra=True), 400, auth)
+        entry, _ = send("review", raw, 200, auth)
+        approval = entry["approval"]
+        assert len(approval) == 32 and entry["revision"] == "5" and revision() == 4
+        token = "1,"+approval if native else dict(owner="1", approval=approval)
+        send("confirm", token, 403, {"Cookie":auth["Cookie"]})
+        send("confirm", token+",375" if native else dict(token, amount="375"), 400, auth)
+        send("logout", "-" if native else {}, 200, auth)
+        send("confirm", token, 403, auth)
+        assert revision() == 4
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            page = browser.new_page(ignore_https_errors=True, viewport={"width":360,"height":780})
+            urls, errors = [], []
+            page.on("request", lambda r: urls.append(r.url))
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(origin)
+            card = page.locator("article").first
+            ledger = card.locator(".billing")
+
+            def sign_in():
+                page.locator("#password").fill(secret.decode())
+                page.get_by_role("button", name="Sign in").click()
+                expect(page.locator("article")).to_have_count(2)
+                card.get_by_role("button", name="Billing history").click()
+
+            def button(name):
+                return ledger.get_by_role("button", name=name, exact=True)
+
+            sign_in()
+            expect(ledger).to_contain_text("Payment · #4")
+            value = ledger.get_by_label("টাকার পরিমাণ")
+            review = button("হিসাব যাচাই করুন")
+            confirm = button("নিশ্চিত করুন")
+            button("3 মাস").click()
+            expect(value).to_have_value("1375")
+            button("1 মাস").click()
+            expect(value).to_have_value("375")
+            review.click()
+            expect(confirm).to_be_visible()
+            button("ফিরে যান").click()
+            expect(confirm).to_have_count(0)
+            review.click()
+            expect(confirm).to_be_visible()
+            value.fill("500")
+            expect(confirm).to_have_count(0)
+            assert revision() == 4
+            for op, amount, label in (("pay","375","Payment · #5"), ("correct","500","Correction · #6"),
+                                      ("undo",None,"Reversal · #7")):
+                ledger.get_by_label("লেনদেন", exact=True).select_option(op)
+                if amount:
+                    value.fill(amount)
+                else:
+                    expect(value).to_be_hidden()
+                review.click()
+                expect(confirm).to_be_visible()
+                expect(ledger).to_contain_text("Lab · #1")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                confirm.click()
+                expect(ledger).to_contain_text(label)
+            expect(ledger).to_contain_text("Credit ৳125")
+            assert revision() == 7
+
+            # Drop only the response after the real service has committed.
+            def lose_reply(route):
+                response = route.fetch(max_retries=0)
+                assert response.status == 200
+                route.abort()
+
+            page.route("**/api/confirm", lose_reply, times=1)
+            value.fill("375")
+            review.click()
+            confirm.click()
+            expect(page.locator("#message")).to_contain_text("ফলাফল নিশ্চিত নয়")
+            assert revision() == 8
+            sign_in()
+            expect(ledger).to_contain_text("Payment · #8")
+            assert urls.count(origin+"/api/confirm") == 4
+            assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
+            assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
+            page.locator("#exit").click()
+            expect(page.locator("#login")).to_be_visible()
+            assert not page.locator("article").count() and not errors
+            browser.close()
+        print("PASS Bengali review, cancel, correction, reversal and lost response", "native" if native else "host")
+    finally:
+        if listener:
+            listener.terminate()
+            listener.wait(timeout=10)
+        writer.terminate()
+        writer.wait(timeout=10)

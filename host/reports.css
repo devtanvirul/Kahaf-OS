@@ -27,3 +27,6 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .quote{margin-top:12px}
 .quote select,.quote input{font:inherit;font-size:16px;display:block;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:100%;padding:8px;min-height:44px;margin-top:6px}
 .quote output{display:block;margin-top:8px}
+.quote [hidden]{display:none}
+.month-options{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.billing .month-options button{padding:4px;text-align:center;font-size:13px}
