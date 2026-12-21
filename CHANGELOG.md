@@ -1,3 +1,6 @@
+## Phase 10 · TCP and IPv6 download reassignment
+Exercise two established TCP downloads, conflicting IPv6 claims, scoped conntrack deletion, replacement traffic classes and wrong-station packet counters. Check payloads and effective rates before and after the transfer. Retain the existing UDP and independent-path tests.
+
 ## Phase 10 · File monitoring and return isolation
 Integrate stable snapshot rescans with shaping deadlines and exercise dynamic ARP and UDP downloads during IPv4 reuse.
 

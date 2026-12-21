@@ -100,7 +100,7 @@ int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
     bool timer=argc==5 && !strcmp(argv[2],"--timer");
-    assert((timer || argc==11) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    assert((timer || argc==12) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -173,6 +173,11 @@ int main(int argc,char **argv)
         FILE *pool=fopen(argv[i+2],"wx");
         assert(pool && !shaping_batch(db,leases,3,&evidence,pool,NULL) && !fclose(pool));
     }
+    /* A bounded old-owner download class distinct from the successor. */
+    assert(!rates_append(db,1,2,&(Rates){3,day,6,5,2}));
+    evidence.pool_up=0;
+    FILE *prior=fopen(argv[11],"wx");
+    assert(prior && !shaping_batch(db,leases,3,&evidence,prior,NULL) && !fclose(prior));
     /* Only the second owner expires at the boundary. IPv6 evidence still
      * exists, but cannot independently preserve a dual-stack grant. */
     evidence.now=102;
@@ -192,6 +197,14 @@ int main(int argc,char **argv)
     ShapingEvidence reuse={&moved,moved6,2,3,102,0,0};
     ShapingLease next[3]={leases[0],leases[1],leases[2]};
     next[1].host=4;
+    /* IPv4 renewal cannot authorize a still-conflicting IPv6 owner. */
+    Binding6 contested[3]={moved6[0],moved6[1],bindings[2]};
+    ShapingEvidence conflict={&moved,contested,3,3,102,0,0};
+    FILE *check=tmpfile();
+    assert(check && shaping_batch(db,next,2,&conflict,check,NULL)==STALE && !ftell(check));
+    contested[2].expires=102;
+    assert(!shaping_batch(db,next,2,&conflict,check,NULL) && ftell(check)>0);
+    assert(!fclose(check));
     FILE *rq=fopen(argv[9],"wx"),*rr=fopen(argv[10],"wx");
     assert(rq && rr && !shaping_refresh(db,next,3,&reuse,rq,rr));
     assert(!fclose(rq) && !fclose(rr));
