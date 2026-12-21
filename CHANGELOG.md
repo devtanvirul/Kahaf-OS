@@ -1,3 +1,6 @@
+## Phase 10 · Portal delivery and private review
+Read settings and notice together, omit identity text from private acknowledgment proofs and reject stale revisions. Add authenticated, single-use review for Bengali templates and support settings.
+
 ## Phase 10 · Portal storage
 Validate both Bengali notice variants, restrict dialing to the support number and reject stale acknowledgment after a settings change.
 
