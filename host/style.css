@@ -27,3 +27,11 @@ code{display:block;padding:8px 0;letter-spacing:1px}
 footer,#message{text-align:center;font-size:13px;padding:12px}
 #message{color:var(--accent)}
 #setup input{margin-bottom:16px}
+#filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,auto) auto;align-items:end;gap:12px}
+#filters label{min-width:0;font-size:14px}
+#filters select{display:block;width:100%;margin-top:8px;min-height:46px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;border-radius:10px;padding:8px}
+#filters button{min-height:46px}
+#results{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--soft);font-size:14px;margin:14px 0}
+#scan{color:var(--accent)}
+#directory :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:720px){#filters{grid-template-columns:minmax(0,1fr)}#filters button{justify-self:start}#filters select{font-weight:400}}

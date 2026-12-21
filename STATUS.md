@@ -1,3 +1,6 @@
+# Phase 10a · Customer directory search
+PR #41 merged at 8bff69157fd67e1722b4a937900facc9ffc16b48. The shared read-only panel supports name, ID, phone, MAC and status filtering. Local baseline, JS syntax and two fixture sizes passed. Verify hosted Chrome, guest and both SDK jobs. No emulator or live network changes.
+
 # Phase 09z · Raw meter ingestion
 PR #40 merged at a10c3d995aab5b95a1b83bd96844e82ce55574c3. The shared IPv6 lab streams cumulative nftables readings to an unprivileged host writer. The test uses a fixed Dhaka boundary and two known bindings. Baseline and release/sanitized rollup tests passed locally using temporary SQLite declarations and leak checks off. No router deployment.
 
