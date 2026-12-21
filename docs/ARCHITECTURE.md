@@ -118,3 +118,6 @@ Resolve every test station against the current non-retired registry binding, a n
 
 ## Pre-NAT classification
 A separate optional nftables file is generated from the same validated list as the two HTB trees. In the test namespace only, clear inherited packet priority between labcust and labwan. Set the class on verified Ethernet and address pairs in the forward hook before IPv4 masquerade. Reject unknown pairs only on that path. The independent personal and management interfaces are outside this classifier. No conntrack or policy mark is repurposed.
+
+## Customer billing notices
+The native portal library has no listener. portal_resolve takes trusted ingress MAC evidence and a matching, unique, unexpired IPv4 lease. The device must remain bound to an active registry row. A read transaction returns a blank decision for bypass or denial and scoped billing values only for grace and expiry. Reads never consume a reminder. Explicit acknowledgment checks the original station, customer profile version and ledger revision under a write lock and records one row per owner and paid-through date. An acknowledged grace account keeps access. The direct page can still be rendered. No browser identity or HTML field may supply authoritative network evidence.

@@ -26,6 +26,8 @@ enum Basis { AUTO, PAID_END };
 enum State { INVALID, BLOCKED, EXPIRED, FREE, ACTIVE, GRACE };
 enum Result { OK, BAD_INPUT, RANGE_ERROR, REPLAY, STALE, CLOCK_BACK };
 
+/* 0 unlimited, -1 invalid or beyond year 9999. */
+int billing_grace_end(const Plan *plan);
 enum State billing_state(const Plan *plan, int today);
 enum Result billing_amount(const Plan *plan, int months, int64_t *amount);
 enum Result billing_quote(const Plan *plan, int today, int64_t amount,

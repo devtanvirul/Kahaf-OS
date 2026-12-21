@@ -163,3 +163,24 @@ enum Result billing_correct(Account *a, uint64_t req, int today,
     if (!matches(a,old)) return STALE;
     return post(a,req,today,old->before.plan,amount,basis,out);
 }
+
+int billing_grace_end(const Plan *p)
+{
+    if (!valid(p)) return -1;
+    if (p->grace==-1) return 0;
+    int target=ordinal(p->end);
+    if (p->grace>ordinal(99991231)-target) return -1;
+    target+=p->grace;
+    int lo=p->end/10000,hi=9999;
+    while (lo<hi) {
+        int mid=lo+(hi-lo+1)/2;
+        if (ordinal(mid*10000+101)<=target) lo=mid;
+        else hi=mid-1;
+    }
+    int day=target-ordinal(lo*10000+101)+1,m=1;
+    while (day>days(lo,m)) {
+        day-=days(lo,m);
+        m++;
+    }
+    return lo*10000+m*100+day;
+}

@@ -196,3 +196,6 @@ Check the actual UDP peer address at the uplink after IPv4 masquerade and requir
 
 ## Customer reconfiguration
 Verify the temporary customer-only guard denies both forwarding directions while one queue is missing. Check independent access, regenerate both HTB trees, and atomically replace packet classification and release the guard. The old MAC and detached owner must lose access. The new station shares the updated 3 Mbps upload and 6 Mbps download limits. A stale binding or expired evidence must emit no usable batch. This controlled harness does not yet implement unattended lease refresh.
+
+## Customer billing notices
+Use bash tests/admin.sh for ledger transitions and restart. Run bash tests/https.sh for mobile Chromium inspection of the native output files. Require escaped template content, no scripts or external requests, support-only dial target, optional hidden customer number and correct leap date. This does not exercise an HTTP portal. Rollback removes the caller and leaves the optional portal_ack table untouched.
