@@ -1,5 +1,8 @@
 """Run only in the disposable root network and PID namespaces from live6.sh."""
 import contextlib
+import fcntl
+import struct
+import signal
 import ipaddress
 import json
 import os
@@ -11,6 +14,7 @@ import time
 from pathlib import Path
 
 assert os.getpid() == 1 and socket.if_nameindex() == [(1, "lo")]
+signal.alarm(140)
 mac = "02:00:00:00:00:03"
 prefix = ipaddress.IPv6Network("fd90:3::/64")
 
@@ -59,7 +63,11 @@ with contextlib.ExitStack() as stack:
     else:
         raise RuntimeError("missing private station")
     ns = ["nsenter", "-t", str(peer.pid), "-n", "--"]
-    run("ip", "link", "add", "lab6", "type", "veth", "peer", "name", "sta6")
+    run("ip", "link", "add", "lab6", "type", "bridge", "mcast_snooping", "0")
+    run("ip", "link", "set", "lab6", "address", "02:00:00:00:01:01")
+    run("ip", "link", "add", "port6", "type", "veth", "peer", "name", "sta6")
+    run("ip", "link", "set", "port6", "master", "lab6")
+    run("ip", "link", "set", "port6", "up")
     run("ip", "link", "set", "sta6", "netns", str(peer.pid))
     run("ip", "link", "set", "lo", "up")
     run("ip", "link", "set", "lab6", "up")
@@ -112,3 +120,50 @@ with contextlib.ExitStack() as stack:
         rows = json.loads(run("ip", "-j", "-6", "neigh", "show", "dev", "lab6"))
         assert any(r["dst"] == str(src) and r.get("lladdr") == mac for r in rows), rows
     subprocess.run([sys.argv[1], str(address), str(expiry), str(auto), str(lifetime)], check=True)
+
+    # Let a separate OpenWrt kernel observe the same downstream station.
+    uid, gid = int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"])
+    assert uid and gid
+    tap = stack.enter_context(open("/dev/net/tun", "r+b", buffering=0))
+    fd = tap.fileno()
+    fcntl.ioctl(fd, 0x400454ca, struct.pack("16sH22x", b"guest6", 0x1002))
+    run("ip", "link", "set", "guest6", "master", "lab6")
+    run("ip", "link", "set", "guest6", "up")
+    cmd = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53", "-m", "256M",
+           "-display", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot",
+           "-kernel", "generic-kernel.bin", "-initrd", "downram", "-append",
+           "console=ttyAMA0 rdinit=/downstream-init kahaf_downstream=1 panic=1 quiet",
+           "-netdev", f"tap,id=obs,fd={fd}", "-device",
+           "virtio-net-pci,netdev=obs,romfile=,mac=52:54:00:00:00:08"]
+    with subprocess.Popen(cmd, pass_fds=(fd,), user=uid, group=gid, extra_groups=[],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as vm:
+        try:
+            def expect(marker):
+                for raw in vm.stdout:
+                    line = raw.decode(errors="replace").strip()
+                    print(line)
+                    if line == marker:
+                        return
+                    if "Kernel panic" in line:
+                        break
+                raise RuntimeError(marker)
+
+            expect("DOWNSTREAM_START")
+            vm.stdin.write(f"{address} {expiry} {auto} {lifetime}\n".encode())
+            vm.stdin.flush()
+            expect("DOWNSTREAM_READY")
+            target = "fd90:3::100"
+            for src in (address, auto):
+                run(*ns, "ping", "-6", "-I", str(src), "-c", "2", "-W", "2", target)
+            run(*ns, "ip", "-6", "addr", "add", "fd90:3::bad/128", "dev", "sta6", "nodad")
+            denied = subprocess.run([*ns, "ping", "-6", "-I", "fd90:3::bad",
+                                     "-c", "1", "-W", "1", target], timeout=5)
+            assert denied.returncode == 1
+            vm.stdin.write(b"probes\n")
+            vm.stdin.flush()
+            expect("DOWNSTREAM_PASS")
+            assert vm.wait(timeout=10) == 0
+        finally:
+            if vm.poll() is None:
+                vm.kill()
