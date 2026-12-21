@@ -1,3 +1,6 @@
+# Phase 09l · usage counters and grant boundaries
+PR #26 merged at 39fd5e59c8c2a256180bec4446558a3dbca51a3a. Added a C usage accumulator, per-station lab counters, new-flow mark collision probes and fresh-boot recovery after exhaustion. Local baseline, allocator, usage and grant sanitizers, billing, registry, storage, admin and process cuts passed with temporary SQLite declarations and leak detection off under ptrace. Verify eleven hosted jobs at HEAD. No production deployment.
+
 # Phase 09k · restart and mark coexistence lab
 PR #25 merged at 0c6eb812fcfeaa6b267b4ee4214eb9d8534dc6b3. A boot-local C allocator, supervised test grant worker, masked connection marks and idle UDP reuse probes extend the 09j VM. Local baseline, allocator and grant sanitizers, billing, registry, storage, admin and process cuts passed with temporary SQLite declarations and leak detection off under ptrace. Verify all eleven hosted jobs at HEAD. No production deployment.
 

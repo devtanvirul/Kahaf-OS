@@ -452,10 +452,42 @@ def turnover_checks(vm, ready, ack):
     ready("done")
 
 
-def handover_checks(ready, ack):
+def metered_datagrams(n, af):
+    up, down = (100, 200) if n == 3 else (300, 400)
+    with endpoint(9, af, socket.SOCK_DGRAM) as server, endpoint(n, af, socket.SOCK_DGRAM) as client:
+        server.bind(("10.90.9.2" if af == socket.AF_INET else "fd90:9::2", 0))
+        client.connect(server.getsockname())
+        server.connect(client.getsockname())
+        client.sendall(b"u" * up)
+        assert server.recv(1024) == b"u" * up
+        server.sendall(b"d" * down)
+        assert client.recv(1024) == b"d" * down
+    # Counter units include one IP and one UDP header per datagram.
+    headers = 28 if af == socket.AF_INET else 48
+    return up + headers, down + headers
+
+
+def handover_checks(ready, ack, measured):
     families = (socket.AF_INET, socket.AF_INET6)
     with ExitStack() as stack:
+        ready("mark_conflict")
+        for af in families:
+            new_denied(3, af)
+            with pair(7, af) as unaffected:
+                check(unaffected, True)
+        ack("mark_conflict")
+        ready("measure")
+        expected = {}
+        for n, customer in ((3, 2), (6, 5)):
+            readings = [metered_datagrams(n, af) for af in families]
+            expected[customer] = tuple(map(sum, zip(*readings)))
+        for af in families:
+            new_denied(4, af)
+            metered_datagrams(7, af)
+        ack("measure")
         ready("owner_first")
+        assert measured == expected, (measured, expected)
+        print("PASS exact customer byte deltas", measured)
         personal = [stack.enter_context(pair(7, af)) for af in families]
         old_tcp = [stack.enter_context(pair(3, af)) for af in families]
         old_udp = [udp_binding(stack, af) for af in families]
@@ -527,6 +559,8 @@ def handover_checks(ready, ack):
 
 
 def run(vm):
+    measured = {}
+
     def ready(stage):
         offsets = {}
         for raw in vm.stdout:
@@ -551,7 +585,7 @@ def run(vm):
         print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
     if handover:
-        handover_checks(ready, ack)
+        handover_checks(ready, ack, measured)
         return
     if turnover:
         turnover_checks(vm, ready, ack)

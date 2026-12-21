@@ -67,6 +67,8 @@ jobs:
           "$RUNNER_TEMP/ownership6"
           CC=${{ matrix.compiler }} bash tests/policy/grant6.sh
           CC=${{ matrix.compiler }} bash tests/policy/generation.sh
+          ${{ matrix.compiler }} -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie policy/usage.c tests/policy/usage.c -o "$RUNNER_TEMP/usage"
+          "$RUNNER_TEMP/usage"
       - name: Private admin reads and session lifecycle
         run: bash tests/admin.sh
         env:

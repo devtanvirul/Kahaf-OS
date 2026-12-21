@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09k
+## Current checkpoint · Phase 09l
+PR #26 merged at 39fd5e59c8c2a256180bec4446558a3dbca51a3a. Continue phase-9/usage-counters until merged with separate approval. Run bash tests/check.sh and follow docs/TESTING.md. Require eleven checks at HEAD, including mark_conflict, exact customer byte deltas, EXHAUSTION_RECOVERY_PASS and MARK_RESTART_PASS.
+Next persist per-device and account deltas transactionally with reset, replay and daily aggregation tests. Keep deployment gated on full mark coordination, physical offload and recovery.
+
+## Phase 09k history
 PR #25 merged at 0c6eb812fcfeaa6b267b4ee4214eb9d8534dc6b3. Continue phase-9/grant-restart until merged with separate approval. Run bash tests/check.sh and follow docs/TESTING.md. Require eleven checks at HEAD, including GRANT_RESTART, HANDOVER_PASS, MARK_RESTART_PASS and both idle UDP probes.
 Next assess overlapping mark users and allocation exhaustion before production integration. Continue customer accounting and speed limit work in isolation. Maintain hardware gates.
 
