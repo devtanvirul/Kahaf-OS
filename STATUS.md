@@ -1,3 +1,6 @@
+# Phase 09i · shared IPv6 forwarding
+PR #23 merged at a893517d2dd386d80c79ae6785f8b8142d889131. A test-only ARM64 guest joins trusted SLAAC inventory to registry decisions on one shared bridge. Local baseline, grant sanitizer, billing, registry, storage, admin and process cuts passed using temporary SQLite declarations and local leak checks off under ptrace. Check eleven hosted jobs for the latest evidence. No APK or hardware changes.
+
 # Phase 09h · guest durability and downstream observations
 PR #22 merged at 6022f36f18e85988d9cc896f55f4e6bc950d33f9. PR #23 adds a private disk and an IPv6 observation guest. [ARM64 disk run at 325f268](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50724529700/job/156524174782) recovered the hot journal after two full VM kills. Local baseline, process cuts, registry, billing, storage and admin passed with temporary SQLite declarations and leak detection off under ptrace. Confirm ten checks on the final commit. No APK, network or hardware changes outside isolated tests.
 
