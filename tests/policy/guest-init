@@ -23,6 +23,11 @@ for n in $links; do
     ip -6 addr add fd90:$n::1/64 dev eth$i
     i=$((i+1))
 done
+cold=0
+if grep -qw kahaf_cold=1 /proc/cmdline; then
+    cold=1
+    . /shared.sh
+fi
 echo 1 >/proc/sys/net/ipv4/ip_forward
 echo 1 >/proc/sys/net/ipv6/conf/all/forwarding
 /sbin/ubusd &
@@ -53,7 +58,7 @@ sync_host() {
     [ "$ack" = "$1" ]
 }
 check_fw
-sync_host baseline
+if [ "$cold" = 0 ]; then sync_host baseline; fi
 # This lab profile refuses either offload mode. Never rewrite a live config.
 eligible() {
     [ "$(uci get firewall.lab.flow_offloading)" = 0 ] &&
@@ -72,7 +77,7 @@ if grep -qw kahaf_shared=1 /proc/cmdline; then
         echo 1000 > /proc/sys/net/$family/neigh/eth0/base_reachable_time_ms
         echo 1 > /proc/sys/net/$family/neigh/eth0/delay_first_probe_time
     done
-    . /shared.sh
+    if [ "$cold" = 0 ]; then . /shared.sh; fi
     . /dhcp.sh
     . /watch.sh
     echo POLICY_READY done

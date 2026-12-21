@@ -16,7 +16,12 @@ static bool authority(uint64_t *gen,uint32_t *pid,uint64_t *start)
 {
     FILE *f=fopen("active","r");
     if (!f) return false;
-    bool ok=fscanf(f,"%" SCNu64 " %" SCNu32 " %" SCNu64,gen,pid,start)==3;
+    char recorded[37],current[37],extra;
+    FILE *boot=fopen("/proc/sys/kernel/random/boot_id","r");
+    bool ok=boot && fscanf(boot,"%36s",current)==1 && strlen(current)==36 &&
+        fscanf(f,"%" SCNu64 " %" SCNu32 " %" SCNu64 " %36s %c",
+               gen,pid,start,recorded,&extra)==4 && !strcmp(recorded,current);
+    if (boot) fclose(boot);
     fclose(f);
     return ok;
 }

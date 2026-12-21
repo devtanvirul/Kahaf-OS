@@ -18,6 +18,8 @@ table inet kahaf_shared {
 }
 RULES
 
+[ "$cold" = 0 ] || return 0
+
 shared_update() {
     eligible
     for key in send4 send6 recv4 recv6; do

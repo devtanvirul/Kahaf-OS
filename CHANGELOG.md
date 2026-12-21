@@ -1,3 +1,6 @@
+## Phase 09g
+Bind lab producer metadata to the guest boot ID. Add fresh guest replay, host database comparison, dual-stack isolation and upstream SLAAC probes.
+
 # Changelog
 ## Starter 0.1
 Preserved offline emulator 7.3 and added project rules, CI checks, handoff and target verification plan.
