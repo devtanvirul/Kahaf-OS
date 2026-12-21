@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 plan and access review
+## Current checkpoint · Phase 10 shaping identity
+Resume phase-10/shaping-identity. Verify current GitHub head and the full checks. Require "PASS shared rates across stations, reversed priorities, independent paths and removal" in customer-policy. Inspect both high and low UDP byte splits, ARM64 bootstrap and sanitizer login timing. Next address NAT-safe upload classification with explicit isolated trust boundaries. Inspect guest kernel support before enabling any guest traffic control. Keep hardware, deployment and live configuration gated.
+
+## History · Phase 10 plan and access review
 Inspect phase-10/plan-review and the exact remote head, checks, and current main. Require the Chrome markers "PASS reviewed plan, block, manual expiry and history" on host and native plus storage, sanitizer, guest and SDK checks. Investigate failures before merging. Check both PASS reviewed rates markers too. Check the customer-policy job for the shared rate and removal marker. Next verify independent MACs and actual queue contention, verified lease mapping, NAT, offload and OpenWrt support in isolation. Keep management, personal and recovery paths independent. Preserve the independent personal, recovery and management paths. Hardware and deployment need separate approval.
 
 ## History · Phase 10 device bindings

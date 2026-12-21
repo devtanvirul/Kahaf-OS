@@ -9,6 +9,7 @@ import time
 
 import worker
 from first_run import FirstRun
+from login_window import login_window
 
 folder = Path(sys.argv[1])
 password = secrets.token_hex(20).encode()
@@ -65,7 +66,10 @@ with sqlite3.connect(db.as_uri()+"?mode=ro", uri=True) as conn:
 before = hashlib.sha256(db.read_bytes()).digest()
 refused()
 with worker.start(state) as sock:
-    rc, session = worker.exchange(sock, b"\x01\x01"+password, 64)
+    deadline = sock.gettimeout()
+    with login_window(sock):
+        rc, session = worker.exchange(sock, b"\x01\x01"+password, 64)
+    assert sock.gettimeout() == deadline == 5
     assert rc == 0
     assert worker.read_record(sock, "/api/customers", {"after":"0"}, session) == (200, None)
 worker.credentials(state, secrets.token_hex(20).encode(), "recover")
