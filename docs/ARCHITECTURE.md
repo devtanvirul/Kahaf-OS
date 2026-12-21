@@ -69,3 +69,6 @@ Ordinary startup is read-only. A missing ledger permits directory authentication
 
 ## 10c–10d · Registered and historical identities
 Only the report build supplies device links. A page performs at most three authenticated successor lookups starting at each device ID minus one using BigInt. Only an exact ID in the same account supplies a current MAC. This is a directory observation, not proof of which MAC generated earlier traffic. Missing bindings retain their device timeline. Missing history has no implied zero. The report worker remains the authority for access.
+
+## 10e–10g · Traffic chart
+The service clock sets Dhaka periods. Browser navigation uses signed relative offsets with a floor of 30 December 2019 for day/week and January 2020 for month/year. Device and account charts accumulate at most 31 ordered intervals per walk, one user-requested page at a time. A final chart requires matching upload, download, elapsed and recorded sums. Missing, future and recorded zero intervals have separate markers. Decimal GB uses integer half-up rounding and preserves the source byte strings. A daily reading does not supply an hourly distribution.

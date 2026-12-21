@@ -11,3 +11,13 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .device-link code{letter-spacing:0;font-size:14px}
 .device-link span{font-size:13px;color:var(--accent)}
 .usage small{display:block;margin-top:5px}
+.usage{--red:#ff4325;--upload:#647da2}
+@media(prefers-color-scheme:dark){.usage{--red:#ff6244;--upload:#90b5e8}}
+.usage>div:first-child button{flex:1 1 44%;text-align:center;font-size:14px;background:var(--bg);padding:6px}
+.usage figure{margin:12px 0 0}
+.usage svg{display:block;width:100%}
+.usage text{font-size:11px;fill:var(--soft);text-anchor:middle}
+.usage figcaption{color:var(--soft);font-size:12px}
+.usage .legend{margin-top:8px}
+.usage .legend small{border-left:4px solid var(--red);padding-left:6px}
+.usage .legend small:last-child{border-color:var(--upload)}
