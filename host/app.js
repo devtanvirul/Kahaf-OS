@@ -40,8 +40,8 @@ async function post(route, data) {
     throw new Error("Admin service unavailable. Please sign in when it returns.");
   }
   if (res.status === 403 && csrf) clearSession();
-  if (!res.ok) throw new Error(res.status === 429 ? "Try again in one minute." :
-    res.status === 403 ? "Please sign in again." : "Could not load data.");
+  if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Try again in one minute." :
+    res.status === 403 ? "Please sign in again." : "Could not load data."), {status:res.status});
   return result;
 }
 
@@ -113,7 +113,7 @@ async function readDevice(item) {
   await item.loading;
 }
 
-function card(row) {
+function card(row, renderDevice) {
   const el = document.createElement("article");
   const date = row.end.replace(/(....)(..)(..)/, "$3/$2/$1");
   el.append(node("small", "#" + row.id + " · " + row.state),
@@ -134,7 +134,8 @@ function card(row) {
         if (visible === item.devices.length) await readDevice(item);
         const device = item.devices[visible];
         if (!device) break;
-        list.append(node("code", device.mac.match(/../g).join(":")));
+        const address = node("code", device.mac.match(/../g).join(":"));
+        list.append(renderDevice ? renderDevice(device, address) : address);
         visible++;
       }
       button.hidden = item.complete && visible === item.devices.length;
