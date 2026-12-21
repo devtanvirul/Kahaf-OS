@@ -16,6 +16,7 @@ int schedule_init(sqlite3 *db)
     if (!rc) rc=collector_schema(db);
     if (rc) return rc;
     return exec(db,
+        "CREATE INDEX IF NOT EXISTS usage_by_customer ON usage_cursor(customer,device);"
         /* 0 awaiting delivery, 1 final reading committed, 2 final reading missing */
         "CREATE TABLE IF NOT EXISTS usage_retired(device INTEGER PRIMARY KEY,"
         "state INTEGER NOT NULL CHECK(state IN (0,1,2))) STRICT;"

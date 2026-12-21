@@ -1,4 +1,5 @@
 #include "../../policy/scheduler.h"
+#include "../../policy/report.h"
 #include "../../backend/registry.h"
 #include <assert.h>
 #include <stdio.h>
@@ -85,6 +86,16 @@ static void measured(const char *source,const char *path)
     totals(db,20261231,2,2,276,476);
     totals(db,20261231,5,5,676,876);
     assert(!sqlite3_close(db) && !sqlite3_close(r));
+    sqlite3 *view=reader(path);
+    UsageReport report;
+    for (int period=REPORT_DAY;period<=REPORT_YEAR;period++) {
+        assert(!usage_report(view,2,0,midnight-1,period,0,&report));
+        assert(report.period.up==276 && report.period.down==476);
+        assert(!usage_report(view,5,5,midnight-1,period,0,&report));
+        assert(report.period.up==676 && report.period.down==876);
+    }
+    assert(!sqlite3_close(view));
+    puts("PASS measured OpenWrt interval in all four usage reports");
     puts("PASS guest intervals mapped through the read-only registry and replayed");
 }
 

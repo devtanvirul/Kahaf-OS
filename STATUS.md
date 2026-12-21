@@ -1,3 +1,6 @@
+# Phase 09q · read-only traffic reports
+PR #31 merged at 6da516e3400a6b24e5293702d064c607927dc99e. Native host code reports daily, Monday-based weekly, monthly and yearly totals with scoped evidence flags. Local release and sanitizer checks passed, including 120 v7.3 period comparisons, a 366-day year and two separate owners. Local builds use temporary SQLite declarations and leak checks off. Verify all eleven jobs at HEAD. No UI, production service, package or hardware changes.
+
 # Phase 09p · usage stream retirement
 PR #30 merged at cc5a40a89fee351dcca69ddf0be54882b71a5a00. A final capture can now close a device stream. Previously validated batches survive MAC reassignment using the original registry audit version. Missing final readings and overdue Dhaka boundaries are reported through the C lab API. Local release and sanitizer suites passed with temporary SQLite declarations and local leak checks off. Verify all eleven jobs at HEAD. No production, UI, package or hardware changes.
 
