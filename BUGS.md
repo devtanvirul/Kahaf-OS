@@ -1,4 +1,6 @@
 # Open verification items
+- ARM-BOOT Run 50831636436 passed on retry after an initial failure during instrumented ARM64 bootstrap login. Adjacent login measurements were 6–7 seconds, above the 5 second release harness. Reproduce with bash tests/native.sh on ARM64. Use the same test-only login window as tests/native.py for sanitizer builds and assert restoration of the original 5 second socket deadline. No release, password cost or service timeout change.
+- SHAPE-ID The fixture has a fixed address pair per station, one customer prefix and no NAT or offload. Evidence is checked at batch generation. Automatic lease refresh, replacement and invalidation are still required before production.
 - RATE-UI First hosted rate run could not locate the exact Bengali download label. Give each select its own accessible name independent of option text. Keep the original exact-label browser test.
 - RATE-LAB Only the isolated HTB test consumes saved rates. Verify aggregate rates and priority under real test traffic in isolated namespaces or OpenWrt guests before enabling any packaged consumer.
 - PLAN-REVIEW The ledger permits correction or undo only on the latest payment or correction. A later plan revision closes that window. The editor warns before committing. Historical receipts remain readable. No live policy application is enabled by this editor.
