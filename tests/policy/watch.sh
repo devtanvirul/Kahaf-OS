@@ -16,11 +16,16 @@ start_generation() {
     start_dns "$dir/leases.$1"
     dns_pid=$(cat /tmp/lab-dns.pid)
     started=$(awk '{print $22}' "/proc/$dns_pid/stat")
-    echo "$1 $dns_pid $started" >"$dir/new"
+    echo "$1 $dns_pid $started $boot" >"$dir/new"
     mv "$dir/new" "$dir/active"
 }
+boot=$(cat /proc/sys/kernel/random/boot_id)
 dir=/tmp/lease-lab
 mkdir -m 700 "$dir"
+if [ "$cold" = 1 ]; then
+    . /cold.sh
+    exit 1
+fi
 stop_dns
 start_generation 1
 apply_leases /dev/null
@@ -59,7 +64,7 @@ sync_host watch_recovered
 # Same live PID, incompatible start tick. Retire this generation even
 # when the previous record is restored. Only a new generation can recover.
 cp "$dir/active" "$dir/saved"
-echo "1 $dns_pid $((started+1))" >"$dir/new"
+echo "1 $dns_pid $((started+1)) $boot" >"$dir/new"
 mv "$dir/new" "$dir/active"
 sleep 2
 sync_host wrong_identity
@@ -85,3 +90,5 @@ sleep 2
 sync_host clock_recovered
 [ "$(watch_pid)" = "$second" ] || exit 1
 echo WATCH_RESYNC_PASS
+echo "RETAIN_BOOT $boot"
+awk '{print "RETAIN_LEASE " $0}' "$dir/leases.2"

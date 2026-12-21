@@ -26,6 +26,7 @@
 - [ ] 09g Exercise retained state across cold boots and gate active grants on fresh evidence. Extend IPv6 checks to the OpenWrt guest.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
+  - 09g Test host SQLite reopen, cross-boot lease replay and guest upstream SLAAC. Guest disk durability and downstream attribution remain open.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

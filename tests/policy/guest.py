@@ -10,7 +10,8 @@ import threading
 import subprocess
 from contextlib import ExitStack, closing, contextmanager
 
-shared = sys.argv[1:] == ["shared"]
+cold = sys.argv[1:] == ["cold"]
+shared = cold or sys.argv[1:] == ["shared"]
 NET = 0x40000000
 libc = ctypes.CDLL(None, use_errno=True)
 router = os.open("/proc/self/ns/net", os.O_RDONLY)
@@ -329,6 +330,24 @@ def new_denied(n, family):
         raise AssertionError("new connection accepted")
 
 
+def upstream_ra():
+    # Isolated TAP only. Advertise a second on-link prefix, no default route.
+    os.setns(peers[9], NET)
+    try:
+        ip("-6", "addr", "add", "fd91:9::2/64", "dev", "tap0", "nodad")
+        index = socket.if_nametoindex("tap0")
+        with socket.socket(socket.AF_INET6, socket.SOCK_RAW, socket.IPPROTO_ICMPV6) as sock:
+            sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_MULTICAST_HOPS, 255)
+            header = struct.pack("!BBHBBHII", 134, 0, 0, 64, 0, 0, 0, 0)
+            prefix = socket.inet_pton(socket.AF_INET6, "fd91:9::")
+            option = struct.pack("!BBBBIII16s", 3, 4, 64, 0xc0, 300, 180, 0, prefix)
+            for _ in range(2):
+                sock.sendto(header + option, ("ff02::1", 0, 0, index))
+                time.sleep(.3)
+    finally:
+        os.setns(router, NET)
+
+
 def run(vm):
     def ready(stage):
         offsets = {}
@@ -353,6 +372,41 @@ def run(vm):
         label = "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP"
         print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
+    if cold:
+        for stage in ("boot_replay", "boot_retired", "boot_empty", "boot_bound"):
+            ready(stage)
+            for af in (socket.AF_INET, socket.AF_INET6):
+                with pair(7, af) as personal:
+                    check(personal, True)
+            for n in (3, 4, 6):
+                if stage == "boot_bound" and n != 4:
+                    with pair(n, socket.AF_INET) as client:
+                        check(client, True)
+                else:
+                    new_denied(n, socket.AF_INET)
+                new_denied(n, socket.AF_INET6)
+            if stage == "boot_empty":
+                for n in (3, 4, 6):
+                    dhcp_request(n, 20+n)
+            ack(stage)
+        ready("upstream_ra")
+        upstream_ra()
+        ack("upstream_ra")
+        ready("upstream_slaac")
+        os.setns(peers[9], NET)
+        try:
+            target = "fd91:9::5054:ff:fe00:9"
+            subprocess.run(["ping", "-6", "-I", "fd91:9::2", "-c", "2", "-W", "2", target],
+                           check=True, timeout=8)
+            neighbor = subprocess.check_output(["ip", "-6", "neigh", "show", "to", target,
+                                                "dev", "tap0"], text=True)
+            assert "lladdr 52:54:00:00:00:09" in neighbor, neighbor
+            print("PASS guest upstream SLAAC", neighbor)
+        finally:
+            os.setns(router, NET)
+        ack("upstream_slaac")
+        ready("done")
+        return
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)
     for af in families:
@@ -390,7 +444,17 @@ def run(vm):
 
 if shared:
     cmd[-1] += " kahaf_shared=1"
+    if cold:
+        cmd[cmd.index("ramdisk")] = "coldram"
+        cmd[-1] += " kahaf_cold=1"
     customer_bridge()
+    if cold:
+        for n in (3, 4, 6):
+            os.setns(peers[n], NET)
+            ip("addr", "del", f"10.90.3.{n}/24", "dev", "station")
+            ip("addr", "add", f"10.90.3.{20+n}/24", "dev", "station")
+            ip("route", "replace", "default", "via", "10.90.3.1", "dev", "station")
+        os.setns(router, NET)
 for number in ((7, 9) if shared else (3, 4, 7, 9)):
     segment(number)
 with subprocess.Popen(cmd, pass_fds=taps, user=uid, group=gid, extra_groups=[],
