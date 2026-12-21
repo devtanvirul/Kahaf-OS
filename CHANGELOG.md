@@ -1,3 +1,6 @@
+## Phase 10y–10z
+Review new customers and profile edits in the isolated writer. Include Bengali controls, plan validation, unlimited cap and session-bound confirmation.
+
 ## Phase 10v–10x
 Store method and optional reference with the reviewed payment in one transaction. Show these fields on receipts and search across pages without fabricating legacy values.
 

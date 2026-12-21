@@ -196,3 +196,45 @@ def collection(sock, body, ticket):
                          credit=str(balance), day=day, end=end, months=months, op=op, reversed=bool(void)))
     return 200, dict(today=today, collected=str(collected), due=str(due), free=str(free),
                      credit=str(credit), next=handle.hex() if more else "", rows=rows)
+
+
+def customer_action(sock, action, body, ticket):
+    owner = cursor(body["owner"])
+    packet = bytes((1, action)) + ticket + struct.pack(">Q", owner)
+    if action == 16:
+        if set(body) != {"owner"}:
+            raise ValueError
+    elif action == 15:
+        if set(body) != {"owner", "approval"} or not owner:
+            raise ValueError
+        approval = body["approval"]
+        if (not isinstance(approval, str) or len(approval) != 32
+                or any(c not in "0123456789abcdef" for c in approval)):
+            raise ValueError
+        packet += bytes.fromhex(approval)
+    else:
+        if set(body) != {"owner","version","cap","fee","end","grace","phone","name"}:
+            raise ValueError
+        if not all(isinstance(body[k],str) for k in ("phone","name")):
+            raise ValueError
+        name, phone = body["name"].encode(), body["phone"].encode()
+        cap, fee, end = (cursor(body[k]) for k in ("cap","fee","end"))
+        grace = -1 if body["grace"] == "-1" else cursor(body["grace"])
+        if (not 1 <= len(name) <= 128 or len(phone)>24 or cap>999 or fee>999999
+                or end>21991231 or grace>9999 or b"\0" in name+phone):
+            raise ValueError
+        packet += struct.pack(">Q4IB",cursor(body["version"]),cap,fee,end,grace+1,len(name))+name+phone
+    rc, data = exchange(sock, packet, {14:24,15:8,16:186}[action])
+    if rc:
+        return {1:404, 2:403, 4:400}.get(rc, 503), {}
+    ident = int.from_bytes(data[:8], "big")
+    if ident >= 2**63 or (ident != owner and (action != 14 or owner)) or (not ident and action != 16):
+        return 503, {}
+    result = dict(owner=str(ident))
+    if action == 16:
+        version, cap, today, name, phone = struct.unpack(">QII129s33s", data[8:])
+        result.update(version=str(version), cap=str(cap), today=str(today),
+                      name=name.rstrip(b"\0").decode(), phone=phone.rstrip(b"\0").decode())
+    if action == 14:
+        result["approval"] = data[8:].hex()
+    return 200, result

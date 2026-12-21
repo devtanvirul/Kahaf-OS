@@ -150,6 +150,9 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     const char *route=NULL;
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+    if (!strcmp(r.line,"POST /api/customer-review HTTP/1.1")) route="/api/customer-review";
+    if (!strcmp(r.line,"POST /api/customer-confirm HTTP/1.1")) route="/api/customer-confirm";
+    if (!strcmp(r.line,"POST /api/profile HTTP/1.1")) route="/api/profile";
     if (!strcmp(r.line,"POST /api/note HTTP/1.1")) route="/api/note";
     if (!strcmp(r.line,"POST /api/collection HTTP/1.1")) route="/api/collection";
     if (!strcmp(r.line,"POST /api/review HTTP/1.1")) route="/api/review";

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10v–10x
+## Current checkpoint · Phase 10y–10z
+Resume branch phase-10/customer-review. Inspect the latest remote pull request, actual head SHA and all workflows before changing anything. The initial local release and sanitizer admin tests, core service and baseline passed. Look for PASS Bengali enrollment, review invalidation, profile edit and large owner on host and native in the HTTPS job. Check the two SDK jobs and the eleven standard jobs on the final head. Investigate failures before merging. Under the owner's standing authorization merge a verified head only. Next implement reviewed ATTACH, REPLACE_MAC and DETACH with duplicate and cap rejection, restart, history preservation, real authenticated browser tests and no live enforcement. Keep firmware, WAN, LAN4 and physical tests gated. Known gaps include name byte limits, existing plan editing, full emulator parity, production collection, shaping, portal, backup and recovery.
+
+## History · Phase 10v–10x
 Branch phase-10/receipt-details. Check latest head, atomic receipt tests, both Chrome method markers and SDK jobs. Next implement reviewed customer creation and profile edits in the separate lab using registry_change. Include Bengali names, phone, fee, grace, expiry, credit and cap validation, conflict handling and tests that protect the personal network. Do not expose writable routes in the installed panel.
 
 ## History · Phase 10s–10u

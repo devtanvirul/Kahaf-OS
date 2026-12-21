@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "payment.h"
+#include "customer_review.h"
+#include <limits.h>
 #include "collection.h"
 #include "report_service.h"
 #include "../native/credentials.h"
@@ -15,6 +17,7 @@ enum { PREPARE=9, CONFIRM=10 };
 typedef struct {
     ReportService service;
     PaymentReview review;
+    CustomerReview customer;
     CollectionWalk walk;
     struct stat file;
     bool disabled;
@@ -94,6 +97,63 @@ static size_t collection(Writer *w,unsigned char *in,size_t n,unsigned char *out
     return 184;
 }
 
+static unsigned decode32(const unsigned char *p)
+{
+    return (unsigned)p[0]<<24 | (unsigned)p[1]<<16 | (unsigned)p[2]<<8 | p[3];
+}
+
+static size_t customer(Writer *w,const unsigned char *in,size_t n,unsigned char *out,
+                       int64_t now,int today)
+{
+    out[0]=4;
+    if (n<74 || number(in+66)<0) return 1;
+    sqlite3_int64 owner=number(in+66);
+    ReportService *s=&w->service;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    int rc=BAD_INPUT;
+    size_t size=1;
+    if (in[1]==16 && n==74) {
+        Profile p={0};
+        rc=admin_authorized(&s->admin,&t,now) ? OK : FORBIDDEN;
+        if (!rc && owner) rc=registry_profile(s->billing,owner,&p);
+        if (!rc) {
+            encode(out+1,8,p.id);
+            encode(out+9,8,p.version);
+            encode(out+17,4,p.cap==INT_MAX ? 0 : p.cap);
+            encode(out+21,4,today);
+            memcpy(out+25,p.name,sizeof p.name);
+            memcpy(out+154,p.phone,sizeof p.phone);
+            size=187;
+        }
+    } else if (in[1]==14 && n>=100 && number(in+74)>=0 && in[98] && in[98]<=128 &&
+               n>=99u+in[98] && n-99u-in[98]<=24 && !memchr(in+99,0,n-99) &&
+               decode32(in+82)<=999 && decode32(in+86)<=999999 &&
+               decode32(in+90)<=21991231 && decode32(in+94)<=10000) {
+        Profile p={.id=owner,.version=number(in+74),.cap=(int)decode32(in+82)};
+        memcpy(p.name,in+99,in[98]);
+        memcpy(p.phone,in+99+in[98],n-99-in[98]);
+        rc=customer_prepare(&w->customer,&s->admin,&t,s->billing,now,today,&p,
+            (int)decode32(in+86),(int)decode32(in+90),(int)decode32(in+94)-1);
+        if (!rc) {
+            encode(out+1,8,w->customer.profile.id);
+            memcpy(out+9,w->customer.token,16);
+            size=25;
+        }
+    } else if (in[1]==15 && n==90 && owner) {
+        rc=customer_confirm(&w->customer,&s->admin,&t,s->billing,now,today,owner,in+74);
+        if (!rc) {
+            encode(out+1,8,owner);
+            size=9;
+        }
+        if (rc==DB_ERROR) w->disabled=true;
+    }
+    OPENSSL_cleanse(&t,sizeof t);
+    out[0]=!rc ? 0 : rc==MISSING ? 1 : rc==FORBIDDEN ? 2 :
+           rc==DB_ERROR || rc==AUTH_ERROR ? 5 : 4;
+    return size;
+}
+
 static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
 {
     Writer *w=context;
@@ -104,10 +164,13 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         clock_gettime(CLOCK_REALTIME,&wall) || !report_day(wall.tv_sec)) {
         w->disabled=true;
         payment_clear(&w->review);
+        customer_clear(&w->customer);
         OPENSSL_cleanse(&w->walk,sizeof w->walk);
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
+    if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=16)
+        return customer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==12) {
         out[0]=4;
         if (n!=82 || number(in+66)<=0 || number(in+74)<=0) return 1;
@@ -132,6 +195,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
         if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) {
             payment_clear(&w->review);
+            customer_clear(&w->customer);
             OPENSSL_cleanse(&w->walk,sizeof w->walk);
         }
         return size;
