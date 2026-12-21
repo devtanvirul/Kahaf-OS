@@ -151,13 +151,15 @@ int main(void)
 int panel_request(FILE *out,const char *route,const char *cookie,
                   const char *csrf,char *body,size_t len)
 {
-    if (!len || len>256 || memchr(body,0,len)) return error_reply(out,400);
+    if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
+        memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
     const char *routes[]={"","/api/login","/api/logout","/api/customers","/api/devices"};
     int op=1;
     while (op<=4 && strcmp(route,routes[op])) op++;
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+    if (op==5 && !strcmp(route,"/api/note")) op=12;
     if (op==5 && !strcmp(route,"/api/collection")) op=11;
     if (op==5 && !strcmp(route,"/api/review")) op=9;
     if (op==5 && !strcmp(route,"/api/confirm")) op=10;
@@ -168,7 +170,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
 #else
     if (op>4) return error_reply(out,400);
 #endif
-    uint8_t packet[258]={1,(uint8_t)op},reply[212];
+    uint8_t packet[BODY_LIMIT+2]={1,(uint8_t)op},reply[212];
     size_t bytes=66;
     if (op==1) {
         memcpy(packet+2,body,len);
@@ -190,7 +192,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
             if (!field(body,packet+66,0)) return error_reply(out,400);
             bytes=74;
         }
-        if (op==4 || op==7) {
+        if (op==4 || op==7 || op==12) {
             char *comma=strchr(body,',');
             if (!comma) return error_reply(out,400);
             *comma=0;
@@ -199,11 +201,22 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);
 #ifdef PANEL_PAYMENT_LAB
+    if (op==12 && !reply[0]) {
+        unsigned method=reply[17],length=reply[18];
+        if (memcmp(reply+1,packet+66,16) || method>5 || length>192 ||
+            (!method && length) || memchr(reply+19,0,length)) return error_reply(out,503);
+        for (size_t i=19+length;i<211;i++) if (reply[i]) return error_reply(out,503);
+        headers(out,200,NULL,0);
+        fprintf(out,"{\"method\":\"%s\",\"reference\":",methods[method]);
+        string(out,reply+19,length);
+        fputc('}',out);
+        return 0;
+    }
     if (op==11 && !reply[0]) return collection_reply(out,packet,reply+1);
 #endif
     if (op==8 && !reply[0]) return quote_reply(out,packet,reply+1);

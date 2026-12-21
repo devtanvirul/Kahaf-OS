@@ -69,6 +69,7 @@ with running() as url:
     request("usage", {}, 404)
     request("billing", {}, 404)
     request("quote", {}, 404)
+    request("note", {}, 404)
     request("collection", {}, 404)
     request("review", {}, 404)
     request("confirm", {}, 404)

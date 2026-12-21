@@ -51,6 +51,8 @@ def verify(folder, secret, native):
                         "application/octet-stream" if native else "application/json"}
             defaults.update(headers or {})
             conn = http.client.HTTPSConnection(address.hostname, address.port, context=tls, timeout=8)
+            if native and isinstance(body, str):
+                body = body.encode("utf-8")
             conn.request("POST", "/api/"+route, body if native else json.dumps(body), defaults)
             response = conn.getresponse()
             data = response.read()
@@ -76,6 +78,14 @@ def verify(folder, secret, native):
         assert initial["credit"] == "125" and not initial["next"]
         send("review", raw, 403, {**auth, "X-Kahaf-CSRF":"0"*64})
         send("review", raw+",x" if native else dict(raw, extra=True), 400, auth)
+        def tagged(method, reference):
+            return raw+","+method+","+reference if native else dict(raw,method=method,reference=reference)
+        old = "1,4" if native else {"owner":"1", "revision":"4"}
+        send("note", old, 403, {"Cookie": auth["Cookie"]})
+        assert send("note", old, 200, auth)[0] == {"method":"", "reference":""}
+        send("review", tagged("Invalid","test"), 400, auth)
+        send("review", tagged("Cash","x"*65), 400, auth)
+        send("review", tagged("Bank","ক"*64), 200, auth)
         entry, _ = send("review", raw, 200, auth)
         approval = entry["approval"]
         assert len(approval) == 32 and entry["revision"] == "5" and revision() == 4
@@ -128,11 +138,16 @@ def verify(folder, secret, native):
                 ledger.get_by_label("লেনদেন", exact=True).select_option(op)
                 if amount:
                     value.fill(amount)
+                    ledger.get_by_label("পেমেন্টের মাধ্যম").select_option("bKash" if op=="pay" else "Bank")
+                    ledger.get_by_label("রেফারেন্স").fill("রসিদ, <tag> ৫" if op=="pay" else "Changed")
                 else:
                     expect(value).to_be_hidden()
                 review.click()
                 expect(confirm).to_be_visible()
                 expect(ledger).to_contain_text("Lab · #1")
+                if op=="pay":
+                    expect(ledger).to_contain_text("bKash · রসিদ, <tag> ৫")
+                    assert not ledger.locator("tag").count()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 confirm.click()
                 expect(ledger).to_contain_text(label)
@@ -186,6 +201,17 @@ def verify(folder, secret, native):
             owner.press("Enter")
             expect(rows).to_have_count(3)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            query = page.get_by_label("Receipt search")
+            for text in ("bKASH", "রসিদ, <tag>"):
+                query.fill(text)
+                query.press("Enter")
+                expect(rows).to_have_count(1)
+                expect(rows.first).to_contain_text("KH-001 · #5")
+                expect(rows.first).to_contain_text("bKash · রসিদ, <tag> ৫")
+                assert not rows.first.locator("tag").count()
+            query.fill("Changed")
+            query.press("Enter")
+            expect(rows.first).to_contain_text("Bank · Changed")
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
@@ -194,6 +220,7 @@ def verify(folder, secret, native):
             expect(page.locator(".receipts")).to_be_empty()
             assert not page.locator("article").count() and not errors
             browser.close()
+        print("PASS payment method, reference, legacy receipt and search", "native" if native else "host")
         print("PASS monthly totals, receipt paging, status, exact owner and logout", "native" if native else "host")
         print("PASS Bengali review, cancel, correction, reversal and lost response", "native" if native else "host")
     finally:

@@ -49,6 +49,9 @@ int payment_confirm(PaymentReview *review, Admin *admin, const Ticket *ticket,
         CRYPTO_memcmp(token,review->token,PAYMENT_TOKEN)) return FORBIDDEN;
     Entry pending=review->entry;
     uint64_t version=review->profile.version;
+    PaymentNote note=review->note;
     payment_clear(review);
-    return store_confirm(db,&pending,version,today,out,duplicate);
+    rc=store_confirm_with(db,&pending,version,today,out,duplicate,note.method ? note_save : NULL,&note);
+    OPENSSL_cleanse(&note,sizeof note);
+    return rc;
 }

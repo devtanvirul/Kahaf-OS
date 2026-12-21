@@ -1,3 +1,6 @@
+# Phase 10v–10x · Receipt methods, references and search
+PR #49 merged at 9cb7d36f4b56b9761c6d20f6aba73367e13acec4 with all 13 checks passing. Added atomic payment notes and cross-page search to the payment lab. Local baseline, storage, admin, collection, core reports, script syntax and listener build passed. Confirm both Chrome payment method markers and SDK checks in Actions. No automatic collection or installed payment routes. Hardware verification is outstanding.
+
 # Phase 10s–10u · Monthly collections and receipts
 PR #48 merged at 36067078f9f5405d69d04a367806ce382ad80472 after all 13 checks including Bengali confirmation and dropped-response recovery. Added current-month net collections, active credit, free and due account counts, and bounded receipt walks to the isolated payment lab. Local baseline, release and sanitizer collection tests, report core, codecs and listener compilation passed. Hosted browser, guest and SDK evidence belongs to the latest PR head. No installed changes to routing or customer data. Historical method and reference are not yet captured.
 

@@ -265,6 +265,12 @@ static int active_profile(sqlite3 *db,uint64_t id,uint64_t version)
 int store_confirm(sqlite3 *db, const Entry *review, uint64_t profile_version,
                   int day, Entry *out, bool *duplicate)
 {
+    return store_confirm_with(db,review,profile_version,day,out,duplicate,NULL,NULL);
+}
+
+int store_confirm_with(sqlite3 *db,const Entry *review,uint64_t profile_version,
+                       int day,Entry *out,bool *duplicate,ReceiptHook hook,const void *context)
+{
     if (!db || !review || !out || !duplicate) return BAD_INPUT;
     const Account *a=&review->account;
     if (!valid_id(a->id) || !valid_id(a->revision) || !valid_id(a->last_request))
@@ -283,7 +289,9 @@ int store_confirm(sqlite3 *db, const Entry *review, uint64_t profile_version,
         if (rc) return finish(db,rc);
     }
     if (!same_entry(&next,review)) return finish(db,STALE);
-    rc=finish(db,exists ? OK : append(db,next));
+    if (!exists) rc=append(db,next);
+    if (!rc && hook) rc=hook(db,&next,exists,context);
+    rc=finish(db,rc);
     if (!rc) {
         *out=next;
         *duplicate=exists;
