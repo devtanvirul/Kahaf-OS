@@ -12,7 +12,7 @@ for mode in 0 1; do
   SANITIZE=$mode bash tests/enroll.sh
   python3 tests/identity.py "$PWD/native/kahaf-admin"
   PYTHONPATH=host python3 tests/interfaces.py
-  PYTHONPATH=host python3 tests/native.py "$tmp/$mode"
+  SANITIZE=$mode PYTHONPATH=host python3 tests/native.py "$tmp/$mode"
   mkdir -m 700 "$tmp/bootstrap-$mode"
   PYTHONPATH=host python3 tests/bootstrap.py "$tmp/bootstrap-$mode"
   mkdir -m 700 "$tmp/service-$mode"
