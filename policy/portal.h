@@ -22,7 +22,7 @@ typedef struct {
     Station station;
     bool pending;
     int due,end;
-    sqlite3_int64 version;
+    sqlite3_int64 version,settings_revision;
     uint64_t revision;
     int64_t fee,credit;
     char name[129],phone[33];

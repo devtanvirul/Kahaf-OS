@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 direct customer HTTP
+## Current checkpoint · Phase 10 portal storage
+Check phase-10/portal-storage and the latest main PR before resuming. The two-step checkpoint ends at storage. Next connect the customer renderer, then the authenticated private writer. Unmerged draft phase-10/portal-preferences at 797dc8829c11dbbf54c66c0bb421883860fa4d5f already contains both. Compare its files against current main. Port only remaining changes on a fresh branch, preserving new edits. Do not merge the draft wholesale or overwrite these handoff notes. In particular review policy/portal_worker.c, tests/policy.sh and portal fixture, client and pipe checks, then policy/payment_worker.c, tests/policy/report_service.sh and tests/policy/payment_socket.py. The draft architecture notes describe private opcodes 22–24. Those changes still require CI. The labs have separate disposable databases. Browser settings forms and an end-to-end admin-to-customer path remain outstanding. No physical router change or firmware flash without explicit approval.
+
+## History · Phase 10 direct customer HTTP
 Inspect phase-10/customer-http, current head and Actions. Require "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial" and all prior network markers. Next add atomic reviewed admin portal preferences, template limits and dial target validation, multiline Bengali fields and shared read-only rendering. Keep the customer process separate from admin credentials, bypass active customers, never intercept HTTPS and leave production packaging gated.
 
 ## History · Phase 10 billing notices

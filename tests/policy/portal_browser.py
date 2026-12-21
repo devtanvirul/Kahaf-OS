@@ -22,6 +22,7 @@ with sync_playwright() as pw:
         expect(page.locator("details p")).to_have_text("রিমা <img> {bill} · ৳500 · " +
                                                      ("04/03/2024" if grace else "28/02/2024"))
         if grace:
+            assert page.locator("main > p").first.inner_text()=="প্রথম লাইন\nদ্বিতীয় লাইন ৳500"
             expect(page.locator("a")).to_have_attribute("href","tel:+8801700000000")
             assert "01711112222" not in page.content()
         else:

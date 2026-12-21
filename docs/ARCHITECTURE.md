@@ -124,3 +124,7 @@ The native portal library has no listener. portal_resolve takes trusted ingress 
 
 ## Direct customer HTTP lab
 The non-root lab HTTP parent binds to labcust at 192.0.2.1 port 8080 only in the disposable test topology. The input firewall requires matching ingress interface, IPv4 address and Ethernet source before any request. The worker cross-checks the observed station against the current lease and registry. The server retains up to 128 private review contexts, issues random 120-second tokens, verifies the same origin, then resolves identity and rereads the ledger on acknowledgment. Profile and billing revisions invalidate old acknowledgments. No payment, password or admin operations are exposed.
+
+## Portal settings storage
+The isolated portal initializes a singleton settings row. The default hides customer phone and has no dial target. Version starts at 1. A single conditional UPDATE changes settings only at the reviewed revision. An edit invalidates outstanding acknowledgment contexts without erasing a committed acknowledgment for the bill. The storage function is internal. Do not call it from customer input.
+The UTF-8 payload joins brand, support, contact, grace title, grace body, expired title, expired body and the show-phone digit (0 or 1) with ASCII 31. Limits in UTF-16 units are 30, 24, 180, 90, 650, 90, 650. Only contact and bodies accept LF. Maximum payload 5150 bytes. Both templates are validated before saving. Customer delivery and authenticated editing remain separate steps.
