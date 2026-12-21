@@ -97,7 +97,14 @@ static int classify(FILE *out,const ShapingLease *leases,size_t count,
             if (fputs("counter accept\n",out)<0) return DB_ERROR;
         }
     }
-    if (fputs(" iifname \"labcust\" oifname \"labwan\" counter drop\n }\n"
+    for (size_t i=0;i<count;i++) {
+        unsigned h=leases[i].host;
+        if (fprintf(out," iifname \"labwan\" oifname \"labcust\" ip daddr 192.0.2.%u counter accept\n"
+                        " iifname \"labwan\" oifname \"labcust\" ip6 daddr 2001:db8:1::%x counter accept\n",
+                    h,h)<0) return DB_ERROR;
+    }
+    if (fputs(" iifname \"labwan\" oifname \"labcust\" counter drop\n"
+              " iifname \"labcust\" oifname \"labwan\" counter drop\n }\n"
               " chain translate {\n type nat hook postrouting priority srcnat; policy accept;\n"
               " iifname \"labcust\" oifname \"labwan\" ip saddr 192.0.2.0/24 masquerade\n"
               " }\n}\n",out)<0 || fflush(out)) return DB_ERROR;

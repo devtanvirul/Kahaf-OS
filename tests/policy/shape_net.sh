@@ -11,6 +11,7 @@ cleanup() {
     wait || true
 }
 trap cleanup EXIT
+trap 'echo "shape check failed at line $LINENO" >&2; nft list ruleset >&2; tc -s class show dev labwan >&2; tc -s class show dev labcust >&2; ip neigh >&2' ERR
 peer() {
     local n=$1
     shift
@@ -84,7 +85,7 @@ flow() {
     local mode=$1 i j script=tests/policy/shape_stream.py
     local -a src=(5 6) dst=(2 2) children=()
     case "$mode" in
-        down) src=(2 2); dst=(5 6);;
+        down|renewed) src=(2 2); dst=(5 6);;
         unlimited) src=(2 2); dst=(7 7);;
         high|low) src=(5 7);;
     esac
@@ -116,13 +117,70 @@ independent
 flow translated
 # A station cannot borrow another device's address. Exercise only the
 # unassigned address on this disposable bridge and prove recovery.
-peer 5 ip addr add 192.0.2.55/24 dev station
+peer 5 ping -n -I 192.0.2.2 -c 2 -W 2 -i .1 198.51.100.2
+peer 5 ip addr add 192.0.2.55/32 dev station
 rc=0
 peer 5 ping -n -I 192.0.2.55 -c 1 -W 1 198.51.100.2 >/dev/null || rc=$?
 [[ $rc == 1 ]]
 nft list chain inet labshape classify | grep -Eq "counter packets [1-9][0-9]* bytes [0-9]+ drop"
-peer 5 ip addr del 192.0.2.55/24 dev station
-peer 5 ping -n -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
+peer 5 ip addr del 192.0.2.55/32 dev station
+peer 5 ip route get 198.51.100.2
+peer 5 ping -n -I 192.0.2.2 -c 2 -W 2 -i .1 198.51.100.2
+# Block only the customer forwarding path while changing non-atomic tc
+# state. A failed update must leave the guard installed until recovery.
+nft -f - <<'RULES'
+table inet labhold {
+    chain hold {
+        type filter hook forward priority -20; policy accept;
+        iifname "labcust" oifname "labwan" counter drop
+        iifname "labwan" oifname "labcust" counter drop
+    }
+}
+RULES
+deny() {
+    local status=0
+    peer "$1" ping -n -c 1 -W 1 "$2" >/dev/null || status=$?
+    [[ $status == 1 ]]
+}
+reset_queues() {
+    local dev
+    for dev in labwan labcust; do
+        if tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'; then
+            tc qdisc del dev "$dev" root
+        fi
+    done
+}
+# Stop after the first queue has been installed, then start from the
+# observed partial state. Never republish the obsolete generation.
+reset_queues
+head -n 1 "$dir/refreshed" >"$dir/partial"
+tc -batch "$dir/partial"
+deny 5 198.51.100.2
+deny 2 2001:db8:1::3
+independent
+reset_queues
+tc -batch "$dir/refreshed"
+{
+    echo "delete table inet labshape"
+    cat "$dir/replacement"
+    echo "delete table inet labhold"
+} >"$dir/commit"
+nft -c -f "$dir/commit"
+nft -f "$dir/commit"
+# Station 6's old MAC and station 7's detached binding cannot upload.
+deny 6 198.51.100.2
+deny 7 198.51.100.2
+deny 7 2001:db8:2::2
+deny 2 192.0.2.4
+deny 2 2001:db8:1::4
+peer 6 ip link set station address 02:ab:00:00:00:12
+ip neigh flush dev labcust
+ip -6 neigh flush dev labcust
+peer 6 ping -n -c 2 -W 2 -i .1 2001:db8:2::2 >/dev/null
+flow refreshed
+flow renewed
+independent
+echo "PASS interrupted queue update, stale MAC denial, detached owner denial and renewed caps"
 nft delete table inet labshape
 echo "PASS pre-NAT classification, translated source, unknown address denial and recovery"
 for order in high low; do
