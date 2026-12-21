@@ -73,3 +73,26 @@ int portal_settings_save(sqlite3 *db,const PortalSettings *reviewed)
     if (sqlite3_finalize(q) || !ok) return DB_ERROR;
     return sqlite3_changes(db)==1 ? OK : STALE;
 }
+
+/* Trusted publication into a separate existing lab store. A retry is
+ * harmless, and a delayed publication cannot replace a newer revision. */
+int portal_settings_publish(sqlite3 *db,const PortalSettings *published)
+{
+    char scratch[PORTAL_MAX+1];
+    PortalPrefs view;
+    if (!published || published->revision<1 ||
+        !portal_decode(published->data,scratch,&view)) return BAD_INPUT;
+    sqlite3_stmt *q=NULL;
+    if (!sqlite3_get_autocommit(db) || sqlite3_prepare_v2(db,
+        "UPDATE portal_settings SET revision=?,payload=? WHERE id=1 AND revision<?",
+        -1,&q,NULL)) return DB_ERROR;
+    bool ok=!sqlite3_bind_int64(q,1,published->revision) &&
+        !sqlite3_bind_text(q,2,published->data,-1,SQLITE_TRANSIENT) &&
+        !sqlite3_bind_int64(q,3,published->revision) && sqlite3_step(q)==SQLITE_DONE;
+    if (sqlite3_finalize(q) || !ok) return DB_ERROR;
+    if (sqlite3_changes(db)==1) return OK;
+    PortalSettings current;
+    if (portal_settings_read(db,&current)) return DB_ERROR;
+    return current.revision==published->revision &&
+        !strcmp(current.data,published->data) ? OK : STALE;
+}

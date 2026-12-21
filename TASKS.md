@@ -86,6 +86,7 @@
   - [x] Connect authenticated host and native portal settings adapters.
   - [x] Add Bengali browser editor and safe template review.
   - [x] Exercise sequential delivery from a closed disposable admin ledger.
-  - Next · concurrent settings publication with isolated credentials and HTTP acknowledgment across edits and restart. No interception.
+  - [x] Exercise trusted settings-only publication with independent stores, atomic monotonic updates and concurrent rendering.
+  - Next · connect actual authenticated writer publication and HTTP acknowledgment across edits and restart. No interception.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
