@@ -1,3 +1,6 @@
+# Phase 10 · Reviewed device bindings
+PR #51 merged at 2ca4a956b9c3a43b2e78b5b1b62b9ef7b96d3c75 after 13 checks on 60ef24581030f8060b8d7fd84ef646cfbb7391bc including both enrollment markers. Device review is implemented in the disposable payment lab, pending hosted verification. Local baseline, release and sanitized admin tests, native listener build and report core passed using temporary SQLite declarations and leak detection disabled. Local Unix SOCK_SEQPACKET creation returned EPERM. Require hosted socket, browser, guest and SDK results. No physical verification.
+
 # Phase 10y–10z · Customer review and enrollment checkpoint
 PR #50 merged at df89ad1fc7982b2f98fb564417b01e1d2a8c9d7c after all 13 checks passed on ba1f35872322ba5a29736e890c345cd67dbc1d3c. Isolated native worker and two browser transports now have code for reviewed creation and profile-only edits. Local baseline, syntax, native listener compilation, admin tests and core service checks passed with temporary SQLite declarations and local leak checks disabled. Require the latest hosted results including both Chrome enrollment markers before accepting the branch. Existing plan edits, binding UI, production enablement and physical checks are still open.
 

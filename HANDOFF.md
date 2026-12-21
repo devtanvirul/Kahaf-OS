@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10y–10z
+## Current checkpoint · Phase 10 device bindings
+Check phase-10/device-review against GitHub. Require 11 regular and 2 SDK checks, both "PASS reviewed device attach, replace and detach" browser markers and "PASS pending device approval refused after writer restart". Local SOCK_SEQPACKET is denied. Merge only when verified. Next inspect v7.3 plan editing, storage revision and undo rules. Design and test atomic plan changes without losing credit, historical fees or payment identity. Keep installed routes read-only. No deployment or live tests.
+
+## History · Phase 10y–10z
 Resume branch phase-10/customer-review. Inspect the latest remote pull request, actual head SHA and all workflows before changing anything. The initial local release and sanitizer admin tests, core service and baseline passed. Look for PASS Bengali enrollment, review invalidation, profile edit and large owner on host and native in the HTTPS job. Check the two SDK jobs and the eleven standard jobs on the final head. Investigate failures before merging. Under the owner's standing authorization merge a verified head only. Next implement reviewed ATTACH, REPLACE_MAC and DETACH with duplicate and cap rejection, restart, history preservation, real authenticated browser tests and no live enforcement. Keep firmware, WAN, LAN4 and physical tests gated. Known gaps include name byte limits, existing plan editing, full emulator parity, production collection, shaping, portal, backup and recovery.
 
 ## History · Phase 10v–10x
