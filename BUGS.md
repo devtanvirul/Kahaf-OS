@@ -31,3 +31,4 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - NET-12 The 09d reader assumes trusted complete IPv4 snapshots and synchronized time. Producer restart, delayed updates across boots, actual lease file ownership, DHCPv6 and SLAAC remain open.
 - LAB-10 At c5b4dbf the monitor loss probe accepted traffic after five seconds. Numeric ubus respawn arguments did not establish a 12-second window. Use string arguments, read back the effective timeout and require no PID throughout the negative probe. Reproduce with the 09e suite.
 - NET-13 The guest uses a trusted launcher, simulated clock readiness and private DHCP files. Stable publication, durable restart state, process identity and real IPv6 attribution remain open.
+- NET-14 Producer metadata validation is scoped to an isolated boot. A complete-looking partial record set, reused metadata after cold boot and shared AP ownership need stronger source guarantees.

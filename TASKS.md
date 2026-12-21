@@ -22,7 +22,8 @@
 - [x] 09c Test multiple customers on one virtual interface, address turnover and bidirectional forwarding isolation. Hardware offload needs separate lab verification.
 - [x] 09d Validate scoped DHCPv4 snapshots and conflicting assignments in the guest. Test delayed revisions in C.
 - [x] 09e Exercise persistent DHCPv4 monitoring, restart resynchronization and grant expiry inside the guest. Test the IPv6 ownership predicate with synthetic evidence.
-- [ ] 09f Verify a trustworthy source of DHCPv6 and SLAAC ownership, stable snapshots and real time synchronization in isolation.
+- [x] 09f Check DHCPv6 and SLAAC observations on a private Linux link, lease read stability and guest NTP synchronization.
+- [ ] 09g Exercise retained state across cold boots and gate active grants on fresh evidence. Extend IPv6 checks to the OpenWrt guest.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

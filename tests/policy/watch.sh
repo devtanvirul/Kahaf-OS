@@ -56,6 +56,16 @@ second=$(watch_pid)
 [ "$second" -gt 1 ] && [ "$first" != "$second" ] || exit 1
 echo "WATCH_RESPAWN $first $second"
 sync_host watch_recovered
+# Same live PID, incompatible start tick. Retire this generation even
+# when the previous record is restored. Only a new generation can recover.
+cp "$dir/active" "$dir/saved"
+echo "1 $dns_pid $((started+1))" >"$dir/new"
+mv "$dir/new" "$dir/active"
+sleep 2
+sync_host wrong_identity
+mv "$dir/saved" "$dir/active"
+sleep 2
+sync_host retired_identity
 stop_dns
 sync_host producer_down
 start_generation 2
