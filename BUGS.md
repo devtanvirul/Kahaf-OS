@@ -101,3 +101,6 @@ Reproduce by replaying a previously exported revision after a newer one, or inte
 
 ## Portal publication while HTTP is serving
 Reproduce by retaining a customer HTTP acknowledgment token during an authenticated admin settings change. The concurrent lab verifies rejection of the old token, fresh acknowledgment persistence after listener restart and denial of cross-UID credential and ledger reads. See docs/TESTING.md for reproduction and rollback.
+
+## Stale traffic class after expiry
+When one lease expires, submitting all old bindings to the strict generator returns STALE. Keeping an old installation would leave obsolete permissions. Reproduce with tests/policy/shaping.c at time 102. The refresh path excludes unconfirmed stations and generates a full replacement. Keep the customer guard installed on apply failure. See docs/TESTING.md for regression and rollback.

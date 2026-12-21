@@ -1,3 +1,6 @@
+## Phase 10 · Lease turnover
+Filter expired bindings during a complete lab rebuild. Exercise the final lease expiring, stale class removal and a 2 to 4 Mbps upload change with active senders.
+
 ## Phase 10 · Concurrent portal HTTP verification
 Add a disposable multi-UID integration test with real authenticated admin review and settings-only publication, customer HTTP stale approval rejection and restart persistence.
 

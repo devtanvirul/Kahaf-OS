@@ -211,6 +211,7 @@ nft list chain inet labshape classify | grep -Eq "counter packets [1-9][0-9]* by
 peer 5 ip addr del 192.0.2.55/32 dev station
 peer 5 ip route get 198.51.100.2
 peer 5 ping -n -I 192.0.2.2 -c 2 -W 2 -i .1 198.51.100.2
+hold_customers() {
 # Block only the customer forwarding path while changing non-atomic tc
 # state. A failed update must leave the guard installed until recovery.
 nft -f - <<'RULES'
@@ -222,6 +223,7 @@ table inet labhold {
     }
 }
 RULES
+}
 deny() {
     local status=0
     peer "$1" ping -n -c 1 -W 1 "$2" >/dev/null || status=$?
@@ -235,6 +237,52 @@ reset_queues() {
         fi
     done
 }
+# Keep the same two translated flows open while one lease expires.
+turnover=tests/policy/shape_turnover.py
+peer 2 python3 "$turnover" "$dir" receive &
+receiver=$!
+for _ in {1..100}; do
+    [[ -f $dir/turnover.ready ]] && break
+    sleep .02
+done
+[[ -f $dir/turnover.ready ]]
+peer 5 python3 "$turnover" "$dir" 2 &
+survivor=$!
+peer 7 python3 "$turnover" "$dir" 4 &
+expiring=$!
+for _ in {1..400}; do
+    [[ -f $dir/turnover.before ]] && break
+    sleep .02
+done
+[[ -f $dir/turnover.before ]]
+tc class show dev labwan | grep -q 'htb 1:2 '
+hold_customers
+reset_queues
+tc -batch "$dir/expiry"
+{
+    echo "delete table inet labshape"
+    cat "$dir/survivors"
+    echo "delete table inet labhold"
+} >"$dir/expire-commit"
+nft -c -f "$dir/expire-commit"
+nft -f "$dir/expire-commit"
+touch "$dir/turnover.changed"
+for dev in labwan labcust; do
+    classes=$(tc class show dev "$dev")
+    [[ $classes == *"htb 1:1 "* && $classes != *"htb 1:2 "* ]]
+    filters=$(tc filter show dev "$dev" parent 1:)
+    [[ $filters != *"192.0.2.4"* && $filters != *"2001:db8:1::4"* ]]
+done
+independent
+wait "$receiver"
+wait "$survivor"
+wait "$expiring"
+deny 7 198.51.100.2
+deny 7 2001:db8:2::2
+deny 2 192.0.2.4
+deny 2 2001:db8:1::4
+echo "PASS DHCP expiry, active upload rate change and stale class removal"
+hold_customers
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
 reset_queues
