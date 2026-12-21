@@ -1,3 +1,6 @@
+## Phase 09y
+Replace manual worker relaunch in the report HTTPS guest with supervised recovery. Verify process identity, listener continuity, socket cleanup and unchanged state.
+
 ## Phase 09x
 Version existing scheduler stores offline. Keep directory reads available when accounting is absent and disable reports on file replacement until restart. Exercise actual scheduler writes through report delivery.
 

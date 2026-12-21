@@ -122,6 +122,11 @@ def test():
     request("/api/logout", "-", fresh)
     request("/api/usage", query, fresh, 403)
     ack("RESTORED")
+    wait_for("STOPPED")
+    with socket.socket() as sock:
+        sock.settimeout(3)
+        assert sock.connect_ex((ip, 8443)) == errno.ECONNREFUSED
+    ack("STOPPED")
     assert vm.wait(timeout=20) == 0
     print("PASS OpenWrt report HTTPS, shared login, worker outage, stale cursor and logout")
 
