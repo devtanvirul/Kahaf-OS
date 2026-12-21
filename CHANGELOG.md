@@ -1,3 +1,6 @@
+## Phase 10 · Portal editor
+Connect both isolated web adapters, add Bengali portal preview with single-use save and exercise delivery from the same disposable ledger after admin shutdown.
+
 ## Phase 10 · Portal delivery and private review
 Read settings and notice together, omit identity text from private acknowledgment proofs and reject stale revisions. Add authenticated, single-use review for Bengali templates and support settings.
 

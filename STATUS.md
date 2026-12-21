@@ -1,3 +1,6 @@
+# Phase 10 · Browser portal editing and delivery
+After #59 at 307a3e57b5d0ac52a0c7e865450d9cda6be26070, both isolated admin transports expose portal review. The Bengali editor previews templates before confirmation. A sequential test passes the closed disposable ledger to the customer renderer. Local baseline, pipe, core, admin and browser builds passed with temporary SQLite headers and leak detection disabled. See Actions for browser, network and SDK checks. Concurrent publication remains unverified.
+
 # Phase 10 · Customer delivery and private admin review
 Storage merged in #58 at 510bd44906888458fbd699063018c8f0d27b6446. Customer notices now read saved settings. The private payment lab worker accepts authenticated review and confirmation. Local baseline, portal pipe, admin and core checks passed using temporary SQLite declarations with leak detection disabled. Local socket restrictions leave integration checks to Actions. Labs still use separate stores. No deployment.
 

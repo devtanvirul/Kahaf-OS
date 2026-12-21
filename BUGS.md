@@ -92,3 +92,6 @@ PORTAL-02 · At 8a67558 there was no versioned preference storage. Test stale sa
 
 ## Portal proof privacy and consistency
 Reproduce in the lab by inspecting the private acknowledgment proof and changing settings between display and acknowledgment. Identity text was unnecessary in the proof and independent reads could mix revisions. Read one snapshot, omit name and phone and require a fresh display after changes. tests/policy/portal_pipe.py checks proof contents and a pending reminder after stale confirmation. Rollback is documented in docs/TESTING.md.
+
+## Portal edit during review
+Reproduce by previewing, then changing a field or advancing the stored revision in a second connection. The editor discards local approval and the worker rejects stale confirmation. tests/policy/payment_browser.py checks both paths and verifies the original approved text reaches the renderer. See docs/TESTING.md for rollback.
