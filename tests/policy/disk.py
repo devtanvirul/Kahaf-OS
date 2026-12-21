@@ -1,0 +1,39 @@
+"""Terminate the entire emulated machine twice without guest shutdown."""
+import os
+import signal
+import subprocess
+
+assert os.getuid() != 0
+common = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53",
+          "-m", "256M", "-display", "none", "-serial", "stdio", "-monitor", "none",
+          "-no-reboot", "-nic", "none", "-kernel", "generic-kernel.bin",
+          "-initrd", "diskram", "-drive", "if=none,id=lab,file=state.raw,format=raw,cache=none",
+          "-device", "virtio-blk-pci,drive=lab", "-append"]
+retained = []
+for stage, marker in (("pay", "CUT_COMMITTED"), ("dirty", "CUT_UNCOMMITTED"),
+                      ("verify", "DISK_RECOVERY_PASS")):
+    args = f"console=ttyAMA0 rdinit=/disk-init kahaf_disk=1 stage={stage} panic=1 quiet"
+    with subprocess.Popen(common + [args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as vm:
+        try:
+            for raw in vm.stdout:
+                line = raw.decode(errors="replace").strip()
+                print(line)
+                if line.startswith("RETAINED "):
+                    retained.append(line)
+                if line == marker:
+                    if stage != "verify":
+                        vm.kill()
+                        assert vm.wait(timeout=10) == -signal.SIGKILL
+                    else:
+                        assert vm.wait(timeout=10) == 0
+                    break
+                if "Kernel panic" in line:
+                    raise RuntimeError(stage)
+            else:
+                raise RuntimeError("missing " + marker)
+        finally:
+            if vm.poll() is None:
+                vm.kill()
+assert len(retained) == 2 and retained[0] == retained[1], retained
+print("PASS payment survived both cuts, replay rejected, hot journal recovered")
