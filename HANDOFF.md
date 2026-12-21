@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09p
+## Current checkpoint · Phase 09q
+PR #31 merged at 6da516e3400a6b24e5293702d064c607927dc99e. Continue phase-9/usage-reports until separately approved. Run bash tests/check.sh and bash tests/policy/rollup.sh. Read docs/TESTING.md and verify eleven jobs at the exact PR head. Check both compilers for calendar parity, measured-zero and overflow tests. Check shared-ipv6 for measured guest reports and all stale-reply drops. See the CI dependency note in BUGS.md.
+Next exercise paginated device breakdowns and reconciliation with account totals across replaced and retired bindings before adding an authenticated service endpoint. Do not change the frozen UI or production network.
+
+## Phase 09p history
 PR #30 merged at cc5a40a89fee351dcca69ddf0be54882b71a5a00. Continue phase-9/usage-retirement until separately approved. Run bash tests/check.sh and bash tests/policy/rollup.sh. Follow docs/TESTING.md and verify eleven hosted checks at HEAD. Require the interrupted MAC transfer and dated gap markers in both compiler logs, scheduler wakeup, guest midnight delivery and all four stale-reply drops.
 Next test bounded read-only usage reports for devices and customers by day, week, month and year. Carry incomplete or overdue evidence into the results. No automatic pruning or real router integration.
 

@@ -1,3 +1,6 @@
+## Phase 09q
+Add bounded read-only customer and device usage reports in C. Distinguish pending, incomplete, overdue and unrecorded usage from measured zero bytes. Limit hosted network lab dependencies to Ubuntu feeds.
+
 ## Phase 09p
 Close individual counter streams, replay captured usage to its original customer across a MAC transfer and distinguish an incomplete close from a confirmed final reading. Report the first overdue Dhaka day.
 
