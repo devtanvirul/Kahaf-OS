@@ -98,3 +98,6 @@ Reproduce by previewing, then changing a field or advancing the stored revision 
 
 ## Delayed portal publication
 Reproduce by replaying a previously exported revision after a newer one, or interrupting a transfer. The importer validates the complete frame and rejects lower revisions or conflicting equal revisions. The publication regression also checks exact retry and pending reminders after stale proofs. See docs/TESTING.md for rollback.
+
+## Portal publication while HTTP is serving
+Reproduce by retaining a customer HTTP acknowledgment token during an authenticated admin settings change. The concurrent lab verifies rejection of the old token, fresh acknowledgment persistence after listener restart and denial of cross-UID credential and ledger reads. See docs/TESTING.md for reproduction and rollback.
