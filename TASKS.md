@@ -35,7 +35,8 @@
   - 09m Transactional daily usage for multiple device bindings per account in the host lab.
   - 09n Validate ownership, replacement, restart and midnight deltas.
   - 09o Schedule captures and recover pending batches with exact midnight evidence.
-  - 09p Close streams, recover pending ownership changes and report gaps. Next verify bounded read-only period totals and completeness flags before UI integration.
+  - 09p Close streams, recover pending ownership changes and report gaps.
+  - 09q Read-only Dhaka period totals, coverage and scoped gap flags. Next verify bounded device pages and reconciliation before exposing reports to the admin service.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

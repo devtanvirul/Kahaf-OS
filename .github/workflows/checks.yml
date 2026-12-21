@@ -117,9 +117,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install disposable network lab tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
+        run: bash tests/policy/install-lab.sh nftables iproute2 iputils-ping libsqlite3-dev
       - name: Verify customer forwarding, billing transitions and independent paths
         run: bash tests/policy.sh
   openwrt-policy:
@@ -130,9 +128,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install isolated ARM64 lab tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev udhcpc gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+        run: bash tests/policy/install-lab.sh qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev udhcpc gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Verify established TCP revocation through OpenWrt firewall reload
         run: bash tests/policy/openwrt.sh
   ipv6-evidence:
@@ -143,9 +139,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install private IPv6 lab tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dnsmasq-base isc-dhcp-client iproute2 iputils-ping qemu-system-arm cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+        run: bash tests/policy/install-lab.sh dnsmasq-base isc-dhcp-client iproute2 iputils-ping qemu-system-arm cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Verify real DHCPv6 leases and SLAAC address observations
         run: bash tests/policy/live6.sh
   guest-durability:
@@ -156,9 +150,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install private disk lab tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio e2fsprogs libsqlite3-dev
+        run: bash tests/policy/install-lab.sh qemu-system-arm cpio e2fsprogs libsqlite3-dev
       - name: Interrupt OpenWrt before and after SQLite commit
         run: bash tests/policy/disk.sh
   shared-ipv6:
@@ -169,8 +161,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Install private bridge lab tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+        run: bash tests/policy/install-lab.sh qemu-system-arm cpio iproute2 iputils-ping libsqlite3-dev gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Verify shared IPv6 station conflict, turnover and timeout
         run: bash tests/policy/openwrt.sh turnover
