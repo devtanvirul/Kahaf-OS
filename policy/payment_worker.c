@@ -48,12 +48,22 @@ static size_t collection(Writer *w,unsigned char *in,size_t n,unsigned char *out
                          int64_t now,int today)
 {
     out[0]=4;
-    if (n!=75 && n!=91) return 1;
+    if (n<75) return 1;
+    const unsigned char *token=NULL;
+    char query[NOTE_BYTES+1]={0};
+    if (in[1]==13) {
+        if (n<76 || in[75]>1) return 1;
+        size_t start=in[75] ? 92u : 76u;
+        if (n<=start || n-start>NOTE_BYTES || memchr(in+start,0,n-start)) return 1;
+        if (in[75]) token=in+76;
+        memcpy(query,in+start,n-start);
+    } else if (n==91) token=in+75;
+    else if (n!=75) return 1;
     Ticket ticket;
     memcpy(&ticket,in+2,sizeof ticket);
     CollectionPage page;
-    int rc=collection_read(w->service.billing,&w->service.admin,&ticket,now,today,
-        number(in+66),in[74],n==91 ? in+75 : NULL,&w->walk,&page);
+    int rc=collection_search(query,w->service.billing,&w->service.admin,&ticket,now,today,
+        number(in+66),in[74],token,&w->walk,&page);
     OPENSSL_cleanse(&ticket,sizeof ticket);
     if (rc) {
         out[0]=rc==FORBIDDEN ? 2 : rc>0 ? 4 : 5;
@@ -98,7 +108,25 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
-    if (n>=2 && in[0]==1 && in[1]==11)
+    if (n>=2 && in[0]==1 && in[1]==12) {
+        out[0]=4;
+        if (n!=82 || number(in+66)<=0 || number(in+74)<=0) return 1;
+        Ticket t;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_authorized(&s->admin,&t,now.tv_sec);
+        OPENSSL_cleanse(&t,sizeof t);
+        if (!allowed) { out[0]=2; return 1; }
+        PaymentNote note;
+        int result=note_read(s->billing,number(in+66),number(in+74),&note);
+        if (result) { out[0]=result==MISSING ? 1 : 5; return 1; }
+        out[0]=0;
+        memcpy(out+1,in+66,16);
+        out[17]=note.method;
+        out[18]=(unsigned char)strlen(note.reference);
+        memcpy(out+19,note.reference,NOTE_BYTES);
+        return 211;
+    }
+    if (n>=2 && in[0]==1 && (in[1]==11 || in[1]==13))
         return collection(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n<2 || in[0]!=1 || (in[1]!=PREPARE && in[1]!=CONFIRM)) {
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
@@ -109,7 +137,14 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         return size;
     }
     out[0]=4;
-    if (n!=(in[1]==PREPARE ? 92u : 90u) || number(in+66)<=0) return 1;
+    if ((in[1]==PREPARE ? (n<92 || n>93+NOTE_BYTES) : n!=90) || number(in+66)<=0) return 1;
+    PaymentNote note={0};
+    if (in[1]==PREPARE && n>92) {
+        if (in[90]==UNDO || memchr(in+93,0,n-93)) return 1;
+        note.method=in[92];
+        memcpy(note.reference,in+93,n-93);
+        if (!note_valid(&note)) return 1;
+    }
     sqlite3_int64 owner=number(in+66);
     int day=report_day(wall.tv_sec);
     Ticket ticket;
@@ -122,6 +157,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
             rc=payment_prepare(&w->review,&s->admin,&ticket,s->billing,now.tv_sec,day,
                                owner,revision,(enum Operation)in[90],amount,(enum Basis)in[91]);
         if (!rc) {
+            w->review.note=note;
             report_entry(out+1,&w->review.entry);
             memcpy(out+81,w->review.token,PAYMENT_TOKEN);
             size=97;
@@ -154,6 +190,7 @@ int main(int argc,char **argv)
     ReportService *s=&w.service;
     bool ok=load_verifier(&s->verifier) && !lstat(FILE_NAME,&w.file) && verified(&w) &&
         !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
+
         service_loop(argv[3],dispatch,&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);

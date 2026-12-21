@@ -4,6 +4,11 @@
 #if defined(PANEL_PAYMENT_LAB) && (!defined(PANEL_REPORT_LAB) || defined(REPORT_GUEST) || !defined(PANEL_LIBRARY))
 #error "Payment lab requires the isolated loopback report listener"
 #endif
+#ifdef PANEL_PAYMENT_LAB
+#define BODY_LIMIT 288
+#else
+#define BODY_LIMIT 256
+#endif
 #define SECURITY "Connection: close\r\nCache-Control: no-store\r\n" \
     "Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'\r\n" \
     "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"

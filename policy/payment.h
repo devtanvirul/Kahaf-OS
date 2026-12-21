@@ -1,6 +1,7 @@
 #ifndef KAHAF_PAYMENT_H
 #define KAHAF_PAYMENT_H
 #include "../backend/admin.h"
+#include "payment_note.h"
 
 /* A single pending approval per authenticated writer. The caller owns this
  * memory, obtains trusted clocks and wipes pending state on session changes. */
@@ -10,6 +11,7 @@ typedef struct {
     unsigned char token[PAYMENT_TOKEN];
     int64_t deadline;
     Profile profile;
+    PaymentNote note;
     Entry entry;
 } PaymentReview;
 

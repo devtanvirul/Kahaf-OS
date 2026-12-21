@@ -60,7 +60,7 @@ def verify(folder, secret, query, big, native=False):
             return json.loads(payload), res.getheader("Set-Cookie")
 
         request(403)
-        for route in ("review", "confirm", "collection"):
+        for route in ("review", "confirm", "collection", "note"):
             request(400 if native else 404, "1,0", route=route)
         request(400 if native else 404, None if native else query, method="GET")
         login, cookie = request(200, {"password": secret.decode()}, route="login")

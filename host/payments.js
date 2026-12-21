@@ -3,9 +3,12 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (route === "collection") return [data.owner, data.filter, data.next].join(",");
+    if (route === "note") return data.owner + "," + data.revision;
+    if (route === "collection")
+      return [data.owner, data.filter, data.next, data.query || ""].join(",");
     if (route === "review")
-      return [data.owner, data.revision, data.amount, data.op, data.basis].join(",");
+      return [data.owner, data.revision, data.amount, data.op, data.basis].join(",") +
+        (data.method ? "," + data.method + "," + data.reference : "");
     if (route === "confirm") return data.owner + "," + data.approval;
     return standardBody(route, data);
   };
@@ -66,6 +69,14 @@ function paymentActions(owner, entry) {
     };
     presets.append(quick);
   }
+  const method = document.createElement("select");
+  method.setAttribute("aria-label", "পেমেন্টের মাধ্যম");
+  for (const label of ["Cash", "bKash", "Nagad", "Bank", "Other"]) method.add(new Option(label));
+  const reference = document.createElement("input");
+  reference.setAttribute("aria-label", "রেফারেন্স");
+  reference.placeholder = "রেফারেন্স (ঐচ্ছিক)";
+  reference.maxLength = 64;
+  reference.autocomplete = "off";
   const review = node("button", "হিসাব যাচাই করুন");
   const details = document.createElement("div");
   details.setAttribute("role", "status");
@@ -76,7 +87,7 @@ function paymentActions(owner, entry) {
     details.replaceChildren();
     review.disabled = false;
     presets.hidden = op.value !== "pay";
-    money.hidden = basis.hidden = op.value === "undo";
+    money.hidden = basis.hidden = method.hidden = reference.hidden = op.value === "undo";
     if (activePayment === reset) activePayment = null;
   }
   box.oninput = reset;
@@ -95,6 +106,7 @@ function paymentActions(owner, entry) {
     const request = {owner, revision:entry.revision, amount, op:op.value,
                      basis:basis.hidden ? "auto" : basis.value};
     try {
+      if (!method.hidden) Object.assign(request, {method:method.value, reference:reference.value});
       const result = await post("review", request);
       if (current !== serial || !box.isConnected) return;
       if (result.owner !== owner || result.revision !== String(BigInt(entry.revision)+1n)
@@ -108,6 +120,7 @@ function paymentActions(owner, entry) {
           node("p", action + " · ৳" + value + " · " + (op.value === "pay" ? "নতুন এন্ট্রি" :
               "আগের এন্ট্রি #" + entry.revision + " · ৳" + entry.amount)),
           node("p", "নতুন মেয়াদ " + date + " · জমা ৳" + result.credit));
+      if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
       const confirm = node("button", "নিশ্চিত করুন");
       const cancel = node("button", "ফিরে যান");
       cancel.onclick = () => { reset(); review.focus(); };
@@ -115,7 +128,7 @@ function paymentActions(owner, entry) {
         if (current !== serial || !box.isConnected || confirm.disabled || confirming) return;
         clearTimeout(expiry);
         confirming = true;
-        for (const field of [confirm, cancel, op, money, basis]) field.disabled = true;
+        for (const field of [confirm, cancel, op, money, basis, method, reference]) field.disabled = true;
         const session = generation;
         try {
           closeCollection();
@@ -123,6 +136,11 @@ function paymentActions(owner, entry) {
           if (["owner","revision","day","op","amount","months","credit","fee","end","base"]
               .some(key => receipt[key] !== result[key])) throw new Error("Receipt mismatch");
           if (session !== generation) return;
+          if (request.method) {
+            const saved = await post("note", {owner, revision:receipt.revision});
+            if (saved.method !== request.method || saved.reference !== request.reference)
+              throw new Error("Receipt details mismatch");
+          }
           const row = await post("customers", {after:String(BigInt(owner)-1n)});
           if (row?.id !== owner) throw new Error("Directory changed");
           const index = records.findIndex(item => item.row.id === owner);
@@ -158,7 +176,7 @@ function paymentActions(owner, entry) {
       }
     }
   };
-  box.append(op, money, basis, presets, review, details);
+  box.append(op, money, basis, presets, method, reference, review, details);
   return box;
 }
 
@@ -185,6 +203,11 @@ showReceipts.onclick = () => {
   owner.inputMode = "numeric";
   owner.maxLength = 22;
   owner.placeholder = "Customer ID · KH-001";
+  const query = document.createElement("input");
+  query.placeholder = "Customer, method or reference";
+  query.maxLength = 64;
+  query.autocomplete = "off";
+  query.setAttribute("aria-label", "Receipt search");
   const search = node("button", "Find receipts");
   const summary = document.createElement("div");
   summary.className = "collection-stats";
@@ -192,7 +215,7 @@ showReceipts.onclick = () => {
   list.setAttribute("aria-live", "polite");
   const next = node("button", "Older receipts");
   const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
-  const inputs = [owner, filter, search];
+  const inputs = [owner, query, filter, search];
   receipts.append(summary, ...inputs, list, next);
   async function load(token = "") {
     next.hidden = true;
@@ -207,10 +230,12 @@ showReceipts.onclick = () => {
     const id = raw ? String(BigInt(raw)) : "0";
     for (const control of inputs) control.disabled = true;
     try {
-      const page = await post("collection", {owner:id, filter:filter.value, next:token});
+      const page = await post("collection", {owner:id, filter:filter.value, next:token, query:query.value.trim()});
       if (!list.isConnected) return;
       const names = new Map();
       for (const row of page.rows) {
+        row.note = await post("note", {owner:row.owner, revision:row.revision});
+        if (!list.isConnected) return;
         if (names.has(row.owner)) continue;
         const customer = await post("customers", {after:String(BigInt(row.owner)-1n)});
         if (!list.isConnected) return;
@@ -231,6 +256,8 @@ showReceipts.onclick = () => {
                          (row.op === 2 ? " · Correction" : "") + " · " + date(row.day)),
                     node("div", "Amount paid ৳" + row.amount + " · Months " + row.months),
                     node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
+        if (row.note.method) item.append(node("div", row.note.method +
+          (row.note.reference ? " · " + row.note.reference : "")));
         list.append(item);
       }
       if (!page.rows.length) list.append(node("p", "No matching receipts."));
@@ -244,12 +271,12 @@ showReceipts.onclick = () => {
       for (const control of inputs) control.disabled = false;
     }
   }
-  owner.oninput = () => {
+  owner.oninput = query.oninput = () => {
     list.replaceChildren();
     next.hidden = true;
     next.onclick = null;
   };
-  owner.onkeydown = e => { if (e.key === "Enter") load(); };
+  owner.onkeydown = query.onkeydown = e => { if (e.key === "Enter") load(); };
   filter.onchange = search.onclick = () => load();
   load();
 };

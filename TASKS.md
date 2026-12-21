@@ -68,5 +68,8 @@
   - 10s Calculate Dhaka month collections without counting replaced or undone payments.
   - 10t Bind paged receipts to authenticated sessions and reject concurrent changes.
   - 10u Display totals, exact customer and status filters with three receipts per page.
+  - 10v Bind method and reference to reviewed payments and persist them atomically.
+  - 10w Verify exact receipt details through both isolated browsers.
+  - 10x Search current names, payment methods and references with scoped continuation.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

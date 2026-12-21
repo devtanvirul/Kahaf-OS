@@ -172,3 +172,6 @@ Run bash tests/check.sh and bash tests/https.sh. Require both Bengali review mar
 
 ## 10s–10u
 Run bash tests/check.sh, bash tests/admin.sh and bash tests/https.sh. Require monthly collection checks on GCC, Clang and ARM64 and receipt paging markers on both Chrome transports. Exercise corrections across months, reversal chains, intervening policy, partial credit, free and due counts, exact owner, expired/replayed handles, other-connection and same-connection writes. Verify the other listeners deny collection access. Revert the batch and discard the disposable payment database for rollback. No installed migration.
+
+## Phase 10v–10x
+Run bash tests/check.sh, bash tests/admin.sh, bash tests/storage.sh and bash tests/https.sh. Require both payment method browser markers, malformed UTF-8 refusal, the 64-unit Bengali boundary, comma and markup text, legacy reads, method and reference filters, atomic rollback on a forced insert error, restart and duplicate checks. Confirm Linux, guest and SDK results at the exact head. Revert the batch for rollback. Keep any lab data with its notes together. No installed store is modified.
