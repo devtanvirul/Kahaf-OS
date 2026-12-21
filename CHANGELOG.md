@@ -1,3 +1,6 @@
+## Phase 10 · Pre-NAT shaping
+Add an isolated nftables classifier bound to the approved customer interface, Ethernet address and dual-stack source evidence before masquerade. Test the translated source, aggregate traffic cap and unapproved address rejection. Record OpenWrt guest traffic control inventory.
+
 ## Phase 10 · Shaping identity and contention
 Require independently validated IPv4 leases and IPv6 station evidence for rate classes in the lab. Exercise three station namespaces behind a transparent bridge. Add a shared capped pool and test priority reversal. Share sanitizer login instrumentation between bootstrap and worker tests.
 

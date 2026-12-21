@@ -1,4 +1,5 @@
 # Open verification items
+- NAT-LAB The classifier is scoped to the isolated laboratory topology and assumes exclusive ownership of its class handles. No production integration, offload guarantee or live lease refresh. The guest inventory records observable files and loaded modules only.
 - ARM-BOOT Run 50831636436 passed on retry after an initial failure during instrumented ARM64 bootstrap login. Adjacent login measurements were 6–7 seconds, above the 5 second release harness. Reproduce with bash tests/native.sh on ARM64. Use the same test-only login window as tests/native.py for sanitizer builds and assert restoration of the original 5 second socket deadline. No release, password cost or service timeout change.
 - SHAPE-ID The fixture has a fixed address pair per station, one customer prefix and no NAT or offload. Evidence is checked at batch generation. Automatic lease refresh, replacement and invalidation are still required before production.
 - RATE-UI First hosted rate run could not locate the exact Bengali download label. Give each select its own accessible name independent of option text. Keep the original exact-label browser test.
