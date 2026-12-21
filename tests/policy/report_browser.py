@@ -10,14 +10,16 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 
-def verify(folder, secret, query, big):
+def verify(folder, secret, query, big, native=False):
     key, cert = folder / "server.key", folder / "server.crt"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                     "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
                     "-keyout", key, "-out", cert], stderr=subprocess.DEVNULL, check=True)
     key.chmod(0o600)
     tls = ssl.create_default_context(cafile=str(cert))
-    proc = subprocess.Popen([sys.executable, "host/server.py", "reports", folder, "0"],
+    command = ([folder / "report-https", "lo", "-", "127.0.0.1"] if native else
+               [sys.executable, "host/server.py", "reports", folder, "0"])
+    proc = subprocess.Popen(command,
                             stdout=subprocess.PIPE, text=True)
     try:
         origin = proc.stdout.readline().strip()
@@ -27,8 +29,19 @@ def verify(folder, secret, query, big):
         def request(code, data=query, headers=None, route="usage", method="POST"):
             conn = http.client.HTTPSConnection(host.hostname, host.port, context=tls, timeout=6)
             with_headers = {"Origin": origin, "Content-Type": "application/json"}
+            if native:
+                with_headers["Content-Type"] = "application/octet-stream"
+                if route == "login":
+                    data = data["password"]
+                elif route == "logout":
+                    data = "-"
+                elif route == "customers":
+                    data = data["after"]
+                elif isinstance(data, dict):
+                    data = ",".join(map(str, (data["kind"], data["owner"], data["device"],
+                                              data["period"], -data["offset"], data["next"])))
             with_headers.update(headers or {})
-            conn.request(method, "/api/" + route, data if isinstance(data, str) else json.dumps(data),
+            conn.request(method, "/api/" + route, data if data is None or isinstance(data, str) else json.dumps(data),
                          with_headers)
             res = conn.getresponse()
             payload = res.read()
@@ -37,21 +50,32 @@ def verify(folder, secret, query, big):
             assert res.getheader("Cache-Control") == "no-store"
             assert "Access-Control-Allow-Origin" not in res.headers
             if code != 200:
+                if native and code == 400 and not payload:
+                    return {}, None
                 assert payload == b"{}"
             return json.loads(payload), res.getheader("Set-Cookie")
 
         request(403)
-        request(404, method="GET")
+        request(400 if native else 404, None if native else query, method="GET")
         login, cookie = request(200, {"password": secret.decode()}, route="login")
         assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=Strict"))
         auth = {"Cookie": cookie.split(";")[0], "X-Kahaf-CSRF": login["csrf"]}
         for key_name, value in (("Origin", "null"), ("Origin", "https://elsewhere.invalid"),
                                 ("Host", "wrong.invalid"), ("Sec-Fetch-Site", "cross-site"),
                                 ("X-Kahaf-CSRF", "0"*64), ("Cookie", "")):
-            request(403, headers={**auth, key_name: value})
+            framing = key_name in ("Host", "Origin", "Sec-Fetch-Site")
+            request(400 if native and framing else 403, headers={**auth, key_name: value})
         request(403, headers={"Cookie": auth["Cookie"]})
         request(400, '{"owner":"1","owner":"2"}', auth)
-        request(400, dict(query, ticket="invalid"), auth)
+        if native:
+            for invalid in ("devices,1,0,0,1,,ticket", "devices,1,0,0,1", "devices,1,0,0,1,00",
+                            "chart,01,0,0,1,", "devices,1,1,0,1,", "chart,1,0,4,1,",
+                            "chart,1,0,0,30001,", "chart,1,0,0,-1,", "unknown,1,0,0,1,"):
+                request(400, invalid, auth)
+            chart, _ = request(200, dict(query, kind="chart", device=str(big)), auth)
+            assert chart["summary"]["up"] == str(big)
+        else:
+            request(400, dict(query, ticket="invalid"), auth)
         request(404, dict(query, owner="2"), auth)
         first, _ = request(200, headers=auth)
         assert first["summary"]["total"] == str(big+91)
@@ -97,7 +121,8 @@ def verify(folder, secret, query, big):
             expect(page.locator("#login")).to_be_visible()
             assert not page.locator("article").count() and not page.context.cookies() and not errors
             browser.close()
-        print("PASS report HTTPS, origin, CSRF, no-store, one Chrome session, mobile paging, timeline and logout")
+        print("PASS native report HTTPS, C adapter and Chrome" if native else
+              "PASS report HTTPS, origin, CSRF, no-store, one Chrome session, mobile paging, timeline and logout")
     finally:
         proc.terminate()
-        assert proc.wait(timeout=10)==0
+        assert proc.wait(timeout=10) == (-15 if native else 0)

@@ -48,7 +48,7 @@ static void asset(SSL *tls,const char *path,const char *type)
 }
 
 struct request {
-    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -81,6 +81,9 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"Content-Type")) r->type=v;
         else if (!strcasecmp(s,"Cookie")) r->cookie=v;
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
+#ifdef PANEL_REPORT_LAB
+        else if (!strcasecmp(s,"Sec-Fetch-Site")) r->site=v;
+#endif
         else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Upgrade") ||
                  !strcasecmp(s,"Expect") || !strcasecmp(s,"Content-Encoding") ||
                  !strcasecmp(s,"Forwarded") || !strncasecmp(s,"X-Forwarded-",12)) return 0;
@@ -110,6 +113,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!parse(buf,&r)) { reject(tls); return; }
     int trusted=r.host && !strcmp(r.host,origin+8) &&
                 (!r.origin || !strcmp(r.origin,origin));
+#ifdef PANEL_REPORT_LAB
+    /* Handle site denial like Origin so a separate POST body record is drained. */
+    if (r.site && strcmp(r.site,"same-origin") && strcmp(r.site,"none")) trusted=0;
+#endif
     if (!strncmp(r.line,"GET ",4)) {
         if (!trusted || r.length || head!=n) { reject(tls); return; }
         if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html"); return; }
@@ -141,6 +148,9 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     }
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
+#ifdef PANEL_REPORT_LAB
+    if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+#endif
     for (size_t i=0;i<4;i++) {
         char line[64];
         snprintf(line,sizeof line,"POST %s HTTP/1.1",routes[i]);
@@ -199,8 +209,17 @@ int main(int argc,char **argv)
         if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
         alarm(0);
     }
+#ifdef PANEL_REPORT_LAB
+    if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;
+    int listener=management_socket("lo",NULL,ip,PORT);
+#else
     int listener=management_socket(argv[1],argv[2],ip,PORT);
+#endif
     if (listener<0 || listen(listener,8)) return 1;
+#ifdef PANEL_REPORT_LAB
+    puts(origin);
+    fflush(stdout);
+#endif
     signal(SIGPIPE,SIG_IGN);
     pid_t parent=getpid();
     unsigned active=0;

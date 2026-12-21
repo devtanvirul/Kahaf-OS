@@ -29,7 +29,7 @@ static const char *env(const char *key)
 static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
-        status==403?"Forbidden":status==429?"Too Many Requests":"Service Unavailable";
+        status==404?"Not Found":status==403?"Forbidden":status==429?"Too Many Requests":"Service Unavailable";
 #ifdef PANEL_LIBRARY
     fprintf(out,"HTTP/1.1 %d %s\r\n" SECURITY
             "Content-Type: application/json; charset=utf-8\r\n",status,reason);
@@ -70,11 +70,11 @@ static int field(const char *s,uint8_t *dest,int owner)
     return 1;
 }
 
-static int unhex(const char *s,uint8_t *dest)
+static int unhex(const char *s,uint8_t *dest,size_t bytes)
 {
     const char *hex="0123456789abcdef";
-    if (strlen(s)!=64) return 0;
-    for (int i=0;i<32;i++) {
+    if (strlen(s)!=2*bytes) return 0;
+    for (size_t i=0;i<bytes;i++) {
         const char *a=strchr(hex,s[2*i]), *b=strchr(hex,s[2*i+1]);
         if (!a || !b) return 0;
         dest[i]=(uint8_t)((a-hex)*16+(b-hex));
@@ -111,6 +111,10 @@ static uint64_t value(const uint8_t *p)
     for (int i=0;i<8;i++) n=(n<<8)|p[i];
     return n;
 }
+
+#ifdef PANEL_REPORT_LAB
+#include "usage.h"
+#endif
 
 static void string(FILE *out,const uint8_t *s,size_t n)
 {
@@ -152,7 +156,11 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     const char *routes[]={"","/api/login","/api/logout","/api/customers","/api/devices"};
     int op=1;
     while (op<=4 && strcmp(route,routes[op])) op++;
+#ifdef PANEL_REPORT_LAB
+    if (op==5 && strcmp(route,"/api/usage")) return error_reply(out,400);
+#else
     if (op>4) return error_reply(out,400);
+#endif
     uint8_t packet[258]={1,(uint8_t)op},reply[212];
     size_t bytes=66;
     if (op==1) {
@@ -160,8 +168,11 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         bytes=len+2;
     } else {
         if (strncmp(cookie,COOKIE,strlen(COOKIE)) ||
-            !unhex(cookie+strlen(COOKIE),packet+2) ||
-            !unhex(csrf,packet+34)) return error_reply(out,403);
+            !unhex(cookie+strlen(COOKIE),packet+2,32) ||
+            !unhex(csrf,packet+34,32)) return error_reply(out,403);
+#ifdef PANEL_REPORT_LAB
+        if (op==5 && !(bytes=usage_request(body,packet))) return error_reply(out,400);
+#endif
         if (op==2 && strcmp(body,"-")) return error_reply(out,400);
         if (op==3) {
             if (!field(body,packet+66,0)) return error_reply(out,400);
@@ -176,8 +187,12 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21};
+    const int expected[]={0,65,1,211,21,191};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
+#ifdef PANEL_REPORT_LAB
+    if (op==5 && !reply[0]) return usage_reply(out,reply);
+    if (op==5 && reply[0]==1) return error_reply(out,404);
+#endif
     if (reply[0]==1 && op>=3) {
         headers(out,200,NULL,0);
         fprintf(out,"null");

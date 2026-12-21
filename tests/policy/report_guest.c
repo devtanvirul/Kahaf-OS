@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "../../native/panel/panel.h"
 #include <assert.h>
 #include <errno.h>
 #include <grp.h>
@@ -103,6 +104,31 @@ static void first(void)
     memcpy(request+85,reply+3,16);
 }
 
+/* Use the same ticket as the raw directory walk. No second login. */
+static void panel(int status)
+{
+    char cookie[90]="__Host-kahaf=",csrf[65],body[]="devices,1,0,0,1,";
+    size_t prefix=strlen(cookie);
+    for (int i=0;i<32;i++) {
+        sprintf(cookie+prefix+2*i,"%02x",request[2+i]);
+        sprintf(csrf+2*i,"%02x",request[34+i]);
+    }
+    char *response=NULL;
+    size_t size=0;
+    FILE *out=open_memstream(&response,&size);
+    assert(out && !panel_request(out,"/api/usage",cookie,csrf,body,strlen(body)));
+    assert(!fclose(out) && size && strstr(response,"Cache-Control: no-store"));
+    int code=0;
+    assert(sscanf(response,"HTTP/1.1 %d",&code)==1 && code==status);
+    if (status==200) {
+        assert(strstr(response,"\"total\":\"9007199254741084\""));
+        assert(strstr(response,"\"id\":\"3\""));
+    } else {
+        assert(strstr(response,"Max-Age=0") && strstr(response,"\r\n\r\n{}"));
+    }
+    free(response);
+}
+
 int main(void)
 {
     assert(getppid()==1 && !geteuid());
@@ -132,15 +158,20 @@ int main(void)
     assert(!kill(worker,SIGKILL) && waitpid(worker,&status,0)==worker);
     assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGKILL);
     assert(!access(ENDPOINT,F_OK) && dial()==-1);
+    panel(503);
     worker=start();
+    panel(403);
     exchange(request,101,1,2);
     authenticate();
     exchange(request,101,1,4);
     first();
+    panel(200);
     request[1]=2;
     exchange(request,66,1,0);
     request[1]=5;
     exchange(request,101,1,2);
+    panel(403);
+    puts("PASS guest native report adapter, exact totals, unavailable worker and invalid sessions");
     assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
     assert(WIFEXITED(status) && !WEXITSTATUS(status));
     assert(access(ENDPOINT,F_OK)==-1 && errno==ENOENT);
