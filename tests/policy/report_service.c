@@ -1,5 +1,6 @@
 #include "../../policy/report_service.h"
 #include "../../policy/scheduler.h"
+#include "../../policy/usage_store.h"
 #include "../../native/credentials.h"
 #include <assert.h>
 #include <stdio.h>
@@ -12,6 +13,20 @@ static const int64_t wall=1798739999;
 static unsigned char in[INPUT+1],out[OUTPUT],ticket[64];
 static const sqlite3_int64 big=9007199254740993LL;
 
+static int capture(void *context,sqlite3_int64 requested,Snapshot *out)
+{
+    char (*mac)[13]=context;
+    out->stamp=requested;
+    out->count=7;
+    for (int i=0;i<7;i++) {
+        sqlite3_int64 device=i==6 ? big : i+1;
+        bool final=requested==wall;
+        out->rows[i]=(Counter){device,i+2,mac[i],1,final ? 2 : 1,
+            final ? device : 0,final ? 10 : 0};
+    }
+    return SQLITE_OK;
+}
+
 static void fixture(int dir)
 {
     sqlite3 *w=NULL;
@@ -21,21 +36,22 @@ static void fixture(int dir)
     assert(!registry_change(w,&c));
     c.customer=big;
     assert(!registry_change(w,&c));
+    char mac[7][13];
     for (int i=1;i<=7;i++) {
-        char mac[]="02AB00000000";
-        mac[11]=(char)('0'+i);
+        strcpy(mac[i-1],"02AB00000000");
+        mac[i-1][11]=(char)('0'+i);
         ChangeSet device={.change=ATTACH,.customer=1,.expected=i,.request=i+1,
-            .device=i==7 ? big : i,.day=20260101,.mac=mac};
+            .device=i==7 ? big : i,.day=20260101,.mac=mac[i-1]};
         assert(!registry_change(w,&device));
     }
     assert(!sqlite3_close(w));
     assert(!sqlite3_open("usage.db",&w) && !schedule_init(w));
-    DeviceReading rows[7];
-    for (int i=0;i<7;i++)
-        rows[i]=(DeviceReading){i==6 ? big : i+1,{1,1,1,i==6 ? big : i+1,10}};
-    assert(!rollup_apply(w,20261231,rows,7));
-    assert(!sqlite3_exec(w,"INSERT INTO usage_source SELECT device,device,1798739999 "
-        "FROM usage_cursor",NULL,NULL,NULL));
+    sqlite3 *registry=NULL;
+    assert(!sqlite3_open_v2("billing.db",&registry,SQLITE_OPEN_READONLY,NULL));
+    assert(!usage_tick(w,registry,wall-60,true,capture,mac));
+    assert(!usage_tick(w,registry,wall,true,capture,mac));
+    assert(!sqlite3_close(registry));
+    assert(usage_upgrade(w) && usage_current(w));
     assert(!sqlite3_close(w));
     assert(provision(dir,"init"));
 }

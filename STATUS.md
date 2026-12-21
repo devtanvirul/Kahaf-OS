@@ -1,3 +1,6 @@
+# Phase 09x · persistent report ledger
+PR #38 merged at 74b4cf2cb08edcf191f2a008dd5b8217e3e1c834. Scheduler captures feed the report fixture through a versioned store. Local baseline, release and sanitizer core checks passed with temporary SQLite declarations and leak detection disabled. Hosted checks cover sockets and ARM64. The package and hardware are unchanged.
+
 # Phase 09w · isolated management HTTPS
 PR #37 merged at 3525eb236daf20bd4ef20d6f1d5d42241f4056b9. The report lab now combines a native TLS listener, private worker and separate management/customer links in a disposable ARM64 OpenWrt guest. Local baseline and static builds passed on x86. Verify the guest markers and SDK checks on the PR. No installed usage route or physical router change.
 

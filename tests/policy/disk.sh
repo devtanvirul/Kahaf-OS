@@ -29,7 +29,7 @@ fi
 mkdir "$tmp/reports"
 common=(-std=c11 -O2 -Wall -Wextra -Werror -static
         backend/{billing,storage,registry,admin}.c native/credentials.c
-        policy/{usage,rollup,collector,scheduler,report,pages,report_service}.c)
+        policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service}.c)
 read -ra crypto <<<"$(pkg-config --static --libs openssl)"
 libs=(-lsqlite3 -lm -ldl -pthread "${crypto[@]}")
 cc "${common[@]}" tests/policy/report_service.c "${libs[@]}" -o "$tmp/reports/report-check"

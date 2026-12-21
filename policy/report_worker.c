@@ -1,22 +1,27 @@
 #define _POSIX_C_SOURCE 200809L
 #include "report_service.h"
+#include "usage_store.h"
+#include <errno.h>
+#include <string.h>
 #include "../native/credentials.h"
 #include <openssl/crypto.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
-static bool open_reader(const char *name,sqlite3 **out)
+static bool open_store(const char *name,sqlite3 **out,bool upgrade)
 {
     struct stat st;
     if (lstat(name,&st) || !S_ISREG(st.st_mode) || st.st_uid!=geteuid() ||
         st.st_nlink!=1 || (st.st_mode&0077)) return false;
-    return !sqlite3_open_v2(name,out,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) &&
-        sqlite3_db_readonly(*out,"main")==1 &&
-        !sqlite3_exec(*out,"PRAGMA query_only=ON; PRAGMA trusted_schema=OFF",NULL,NULL,NULL);
+    int flags=upgrade ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY;
+    return !sqlite3_open_v2(name,out,flags|SQLITE_OPEN_NOFOLLOW,NULL) &&
+        sqlite3_db_readonly(*out,"main")==!upgrade &&
+        !sqlite3_exec(*out,"PRAGMA trusted_schema=OFF",NULL,NULL,NULL) &&
+        (upgrade || !sqlite3_exec(*out,"PRAGMA query_only=ON",NULL,NULL,NULL));
 }
 
-static bool valid_stores(ReportService *s)
+static bool valid_billing(ReportService *s)
 {
     sqlite3_stmt *q=NULL;
     const char *sql="SELECT application_id,user_version FROM pragma_application_id,"
@@ -25,14 +30,13 @@ static bool valid_stores(ReportService *s)
     bool ok=!sqlite3_prepare_v2(s->billing,sql,-1,&q,NULL) && sqlite3_step(q)==SQLITE_ROW &&
         sqlite3_column_int64(q,0)==1262572358 && sqlite3_column_int(q,1)==2;
     sqlite3_finalize(q);
-    if (!ok) return false;
-    sql="SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN "
-        "('usage_daily','usage_cursor','usage_source','usage_retired','usage_pending')";
-    ok=!sqlite3_prepare_v2(s->ledger,sql,-1,&q,NULL) && sqlite3_step(q)==SQLITE_ROW &&
-        sqlite3_column_int(q,0)==5;
-    sqlite3_finalize(q);
     return ok;
 }
+
+typedef struct {
+    ReportService service;
+    struct stat ledger;
+} Reader;
 
 static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
 {
@@ -41,23 +45,48 @@ static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
         out[0]=5;
         return 1;
     }
-    return report_request(ctx,in,n,out,elapsed.tv_sec,wall.tv_sec);
+    Reader *reader=ctx;
+    ReportService *s=&reader->service;
+    if (s->ledger && n>=2 && (in[1]==5 || in[1]==6)) {
+        struct stat st;
+        if (lstat("usage.db",&st) || st.st_dev!=reader->ledger.st_dev ||
+            st.st_ino!=reader->ledger.st_ino || st.st_uid!=geteuid() ||
+            st.st_nlink!=1 || (st.st_mode&0077)) {
+            /* Do not follow a replacement or continue serving an unlinked file.
+             * A clean restart must validate the new store before resuming. */
+            OPENSSL_cleanse(&s->walk,sizeof s->walk);
+            sqlite3_close(s->ledger);
+            s->ledger=NULL;
+        }
+    }
+    return report_request(s,in,n,out,elapsed.tv_sec,wall.tv_sec);
 }
 
 /* Isolated lab executable. No network endpoint or production startup hook. */
 int main(int argc,char **argv)
 {
-    if (argc!=3 || !geteuid() || !getegid() || argv[1][0]!='/' || argv[2][0]!='/') return 1;
+    if (argc!=3 || !geteuid() || !getegid()) return 1;
+    bool upgrade=!strcmp(argv[1],"--upgrade-usage");
+    const char *state=argv[upgrade ? 2 : 1];
+    if (state[0]!='/' || (!upgrade && argv[2][0]!='/')) return 1;
     umask(0077);
-    int dir=state_lock(argv[1]);
+    int dir=state_lock(state);
     if (dir<0) return 1;
-    ReportService s={0};
-    bool ok=load_verifier(&s.verifier) && open_reader("billing.db",&s.billing) &&
-        open_reader("usage.db",&s.ledger) &&
-        valid_stores(&s) && service_loop(argv[2],dispatch,&s);
-    if (s.billing) sqlite3_close(s.billing);
-    if (s.ledger) sqlite3_close(s.ledger);
-    OPENSSL_cleanse(&s,sizeof s);
+    Reader reader={0};
+    ReportService *s=&reader.service;
+    bool ok=load_verifier(&s->verifier) && open_store("billing.db",&s->billing,false) &&
+        valid_billing(s);
+    if (ok && !upgrade && lstat("usage.db",&reader.ledger) && errno==ENOENT) {
+        /* No ledger. Keep authenticated directory reads available. */
+        ok=service_loop(argv[2],dispatch,&reader);
+    } else if (ok) {
+        ok=open_store("usage.db",&s->ledger,upgrade);
+        if (ok) ok=upgrade ? usage_upgrade(s->ledger) :
+            usage_current(s->ledger) && service_loop(argv[2],dispatch,&reader);
+    }
+    if (s->billing) sqlite3_close(s->billing);
+    if (s->ledger) sqlite3_close(s->ledger);
+    OPENSSL_cleanse(&reader,sizeof reader);
     close(dir);
     return ok ? 0 : 1;
 }

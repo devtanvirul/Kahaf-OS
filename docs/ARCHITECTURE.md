@@ -62,3 +62,7 @@ PANEL_REPORT_LAB enables POST /api/usage in a dedicated loopback listener. The s
 
 ## 09w · guest management boundary
 Only the disposable build defining both PANEL_REPORT_LAB and REPORT_GUEST accepts eth0, eth1 and 10.23.1.1 as its fixed management interface, customer interface and listener address. The standard report lab remains loopback only. The installed listener does not enable the report route. Separate TAP links and source routing exercise both guest addresses from customer ingress while the management client verifies the temporary certificate and drives the worker lifecycle via the guest console.
+
+## 09x · persistent usage storage
+The private report worker supports an offline --upgrade-usage STATE operation under the same state lock as the reader. It opens an existing private usage.db without CREATE, verifies the entire scheduler schema against the writer, and tags an unversioned store with application_id 0x4b555347 and user_version 1 in a FULL synchronous transaction. A current store is a no-op. Other identities, versions, schemas and non-delete journals are rejected.
+Ordinary startup is read-only. A missing ledger permits directory authentication and returns unavailable for authenticated reports. An existing invalid file refuses startup. Replacement, removal or unsafe permissions detected during reads disable reporting until restart. The installed worker is unchanged.
