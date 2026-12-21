@@ -489,16 +489,22 @@ def handover_checks(ready, ack, measured):
         assert measured == expected, (measured, expected)
         print("PASS exact customer byte deltas", measured)
         personal = [stack.enter_context(pair(7, af)) for af in families]
+        # Loss probes leave unacknowledged data on both send queues. Keep
+        # independent established sockets idle until the address changes owner.
+        loss_tcp = [stack.enter_context(pair(3, af)) for af in families]
         old_tcp = [stack.enter_context(pair(3, af)) for af in families]
         old_udp = [udp_binding(stack, af) for af in families]
-        for flow in personal + old_tcp:
+        for flow in personal + loss_tcp:
             check(flow, True)
+        for client, remote in old_tcp:
+            # End with client data so the upstream reply is acknowledged.
+            check((remote, client), True)
         for af in families:
             with pair(6, af) as other:
                 check(other, True)
         ack("owner_first")
         ready("owner_lost")
-        for flow in old_tcp:
+        for flow in loss_tcp:
             check(flow, False)
         for flow in personal:
             check(flow, True)
