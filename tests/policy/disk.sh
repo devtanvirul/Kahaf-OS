@@ -21,24 +21,48 @@ truncate -s 48M state.raw
 mkfs.ext4 -q -F -O ^orphan_file state.raw
 timeout 120s python3 -I -u "$lab/disk.py"
 
-# A separate boot reuses the pinned downloads but has no disk or NIC.
+# A separate boot reuses the pinned downloads but uses only two private TAP links and no disk.
 cd "$lab/../.."
+if ! command -v ping >/dev/null || ! command -v ip >/dev/null || ! pkg-config --exists openssl; then
+    bash "$lab/install-lab.sh" iproute2 iputils-ping pkg-config libssl-dev
+fi
 mkdir "$tmp/reports"
 common=(-std=c11 -O2 -Wall -Wextra -Werror -static
         backend/{billing,storage,registry,admin}.c native/credentials.c
         policy/{usage,rollup,collector,scheduler,report,pages,report_service}.c)
-libs=(-lsqlite3 -lcrypto -lm -ldl -pthread)
+read -ra crypto <<<"$(pkg-config --static --libs openssl)"
+libs=(-lsqlite3 -lm -ldl -pthread "${crypto[@]}")
 cc "${common[@]}" tests/policy/report_service.c "${libs[@]}" -o "$tmp/reports/report-check"
 cc "${common[@]}" native/service.c policy/report_worker.c "${libs[@]}" -o "$tmp/reports/report-worker"
 cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB \
     -DRUNTIME='"/tmp/report-run"' native/panel/adapter.c tests/policy/report_guest.c -o "$tmp/reports/report-probe"
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DREPORT_GUEST \
+    -Inative -DRUNTIME='"/tmp/report-run"' -DTLS_DIR='"/report-tls/"' -DASSETS='"/report-ui/"' \
+    native/panel/{adapter,https,enroll}.c native/management.c "${crypto[@]}" -o "$tmp/reports/report-https"
+mkdir "$tmp/reports/report-ui" "$tmp/reports/report-tls"
+cp host/index.html "$tmp/reports/report-ui/"
+cat native/panel/{transport,usage}.js host/{app,reports}.js > "$tmp/reports/report-ui/app.js"
+cat host/{style,reports}.css > "$tmp/reports/report-ui/style.css"
 cd "$tmp"
+umask 077
+openssl rand -hex 16 >reports/report-secret
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj /CN=lab -addext 'subjectAltName=IP:10.23.1.1' \
+    -keyout reports/report-tls/server.key -out reports/report-tls/server.crt
+chmod 644 reports/report-tls/server.crt
 install -m 755 "$lab/report-init" reports/report-init
 gzip -dc rootfs.cpio.gz >reportram
 (cd reports; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>reportram
-timeout 125s qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
-    -display none -serial stdio -monitor none -no-reboot -nic none \
-    -kernel generic-kernel.bin -initrd reportram \
-    -append 'console=ttyAMA0 rdinit=/report-init kahaf_reports=1 panic=1 quiet' \
-    </dev/null | tee report.log
+sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" timeout 180s \
+    /usr/bin/python3 -I -u "$lab/report_https.py" \
+    qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
+    -display none -serial stdio -monitor none -no-reboot \
+    -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
+    -netdev tap,id=n2,ifname=tap2,script=no,downscript=no -device virtio-net-pci,netdev=n2,romfile=,mac=52:54:00:00:00:02 \
+    -device virtio-rng-device -kernel generic-kernel.bin -initrd reportram \
+    -append 'console=ttyAMA0 rdinit=/report-init kahaf_reports=1 panic=1 quiet' || {
+    tail -50 report.log
+    exit 1
+}
+grep -E '^PASS |^REPORT_GUEST_PASS' report.log
 grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
