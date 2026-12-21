@@ -35,6 +35,10 @@ def verify(folder, secret, query, big, native=False):
                     data = data["password"]
                 elif route == "logout":
                     data = "-"
+                elif route == "quote":
+                    data = ",".join(data[k] for k in ("owner", "value", "unit", "basis"))
+                elif route == "billing":
+                    data = data["owner"] + "," + data["before"]
                 elif route == "customers":
                     data = data["after"]
                 elif isinstance(data, dict):
@@ -78,14 +82,36 @@ def verify(folder, secret, query, big, native=False):
             request(400, dict(query, ticket="invalid"), auth)
         request(404, dict(query, owner="2"), auth)
         request(404, dict(query, owner=str(big), kind="chart", device=str(big)), auth)
+        quote = dict(owner="1", value="2", unit="months", basis="paid")
+        request(403, quote, {"Cookie": auth["Cookie"]}, "quote")
+        for patch in (dict(value="121"), dict(value="0"), dict(value="02"),
+                      dict(basis="fake"), dict(unit="years"), dict(value=str(2**63))):
+            request(400, dict(quote, **patch), auth, "quote")
+        estimate, _ = request(200, quote, auth, "quote")
+        assert estimate["amount"] == "875" and estimate["credit"] == "0"
+        assert estimate["end"] == "20270331" and estimate["revision"] == "4"
+        request(404, dict(quote, owner="2"), auth, "quote")
+        history = dict(owner="1", before="0")
+        request(403, history, {"Cookie": auth["Cookie"]}, "billing")
+        request(403, history, {**auth, "X-Kahaf-CSRF":"0"*64}, "billing")
+        request(400, dict(history, owner="01"), auth, "billing")
+        request(400, dict(history, before="-1"), auth, "billing")
+        request(404, dict(history, owner="2"), auth, "billing")
+        request(404, dict(history, before="6"), auth, "billing")
+        account, _ = request(200, dict(history, owner=str(big)), auth, "billing")
+        assert account["owner"] == str(big) and account["revision"] == account["amount"] == "0"
         first, _ = request(200, headers=auth)
         assert first["summary"]["total"] == str(big+91)
         assert request(200, {"after": "0"}, auth, "customers")[0]["id"] == "1"
         token = dict(query, next=first["next"])
+        payment, _ = request(200, history, auth, "billing")
+        assert payment["credit"] == "125" and payment["amount"] == "625"
         request(200, token, auth)
         request(400, token, auth)
         request(200, {}, auth, "logout")
         request(403, headers=auth)
+        request(403, history, auth, "billing")
+        request(403, quote, auth, "quote")
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
@@ -98,6 +124,39 @@ def verify(folder, secret, query, big, native=False):
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("article")).to_have_count(2)
             card = page.locator("article").first
+            history_button = card.get_by_role("button", name="Billing history")
+            history_button.click()
+            ledger = card.locator(".billing")
+            expect(ledger).to_contain_text("Payment · #4")
+            expect(ledger).to_contain_text("Credit ৳125")
+            expect(ledger).to_contain_text("31/01/2027")
+            preview = ledger.get_by_role("button", name="Preview payment")
+            value = ledger.get_by_label("Value to preview")
+            result = ledger.locator("output")
+            value.fill("125")
+            preview.click()
+            expect(result).to_contain_text("Months added 0 · Credit ৳250")
+            ledger.get_by_label("Calculate from").select_option("months")
+            expect(result).to_be_empty()
+            value.fill("121")
+            preview.click()
+            expect(result).to_contain_text("1–120")
+            value.fill("2")
+            ledger.get_by_label("Renewal basis").select_option("paid")
+            preview.click()
+            expect(result).to_contain_text("৳875 · Months added 2 · Credit ৳0 · Paid through 31/03/2027")
+            older = ledger.get_by_role("button", name="Older entry")
+            for heading, detail in (("Reversal · #3", "Reverses #2"), ("Correction · #2", "Replaces #1"),
+                                    ("Payment · #1", "৳500"), ("Opening plan · #0", "Credit ৳0")):
+                older.click()
+                expect(ledger).to_contain_text(heading)
+                expect(ledger).to_contain_text(detail)
+            expect(older).to_have_count(0)
+            ledger.get_by_role("button", name="Latest entry").click()
+            expect(ledger).to_contain_text("৳625")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            history_button.click()
+            expect(ledger).not_to_contain_text("৳625")
             card.get_by_role("button", name="Data usage").click()
             panel = card.locator(".usage")
             expect(panel).to_contain_text(str(big+91) + " bytes")
@@ -206,6 +265,8 @@ def verify(folder, secret, query, big, native=False):
             expect(page.locator("#login")).to_be_visible()
             assert not page.locator("article").count() and not page.context.cookies() and not errors
             browser.close()
+        print("PASS non-mutating payment previews and credit", "native" if native else "host")
+        print("PASS billing history, credit, correction, reversal and session checks", "native" if native else "host")
         print("PASS range navigation, exact GB rounding and incremental traffic chart", "native" if native else "host")
         print("PASS current MAC, detached history, reassignment and direct links", "native" if native else "host")
         print("PASS device timelines, exact ID, scope isolation, paging and account return",

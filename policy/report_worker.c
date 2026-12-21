@@ -35,8 +35,16 @@ static bool valid_billing(ReportService *s)
 
 typedef struct {
     ReportService service;
-    struct stat ledger;
+    struct stat ledger,billing;
 } Reader;
+
+static bool same_store(const char *path,const struct stat *saved)
+{
+    struct stat st;
+    return !lstat(path,&st) && S_ISREG(st.st_mode) && st.st_dev==saved->st_dev &&
+        st.st_ino==saved->st_ino && st.st_uid==geteuid() && st.st_nlink==1 &&
+        !(st.st_mode&0077);
+}
 
 static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
 {
@@ -47,11 +55,18 @@ static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
     }
     Reader *reader=ctx;
     ReportService *s=&reader->service;
+    /* Every authenticated read depends on the directory. Never resume an
+     * old session after losing the identity or privacy of the billing file. */
+    if (!s->billing || !same_store("billing.db",&reader->billing)) {
+        OPENSSL_cleanse(&s->admin,sizeof s->admin);
+        OPENSSL_cleanse(&s->walk,sizeof s->walk);
+        if (s->billing) sqlite3_close(s->billing);
+        s->billing=NULL;
+        out[0]=5;
+        return 1;
+    }
     if (s->ledger && n>=2 && (in[1]==5 || in[1]==6)) {
-        struct stat st;
-        if (lstat("usage.db",&st) || st.st_dev!=reader->ledger.st_dev ||
-            st.st_ino!=reader->ledger.st_ino || st.st_uid!=geteuid() ||
-            st.st_nlink!=1 || (st.st_mode&0077)) {
+        if (!same_store("usage.db",&reader->ledger)) {
             /* Do not follow a replacement or continue serving an unlinked file.
              * A clean restart must validate the new store before resuming. */
             OPENSSL_cleanse(&s->walk,sizeof s->walk);
@@ -74,7 +89,8 @@ int main(int argc,char **argv)
     if (dir<0) return 1;
     Reader reader={0};
     ReportService *s=&reader.service;
-    bool ok=load_verifier(&s->verifier) && open_store("billing.db",&s->billing,false) &&
+    bool ok=load_verifier(&s->verifier) && !lstat("billing.db",&reader.billing) &&
+        open_store("billing.db",&s->billing,false) && same_store("billing.db",&reader.billing) &&
         valid_billing(s);
     if (ok && !upgrade && lstat("usage.db",&reader.ledger) && errno==ENOENT) {
         /* No ledger. Keep authenticated directory reads available. */

@@ -64,6 +64,11 @@ static void fixture(int dir)
     change=(ChangeSet){.change=ATTACH,.customer=1,.expected=10,.request=11,
                        .device=8,.day=20261231,.mac="02AB00000002"};
     assert(!registry_change(w,&change));
+    Entry entry;
+    assert(!store_apply(w,1,0,1,20260101,PAY,500,AUTO,&entry));
+    assert(!store_apply(w,1,1,2,20260101,CORRECT,750,AUTO,&entry));
+    assert(!store_apply(w,1,2,3,20260101,UNDO,0,AUTO,&entry));
+    assert(!store_apply(w,1,3,4,20260101,PAY,625,AUTO,&entry));
     assert(!sqlite3_close(w));
     assert(provision(dir,"init"));
 }
@@ -109,7 +114,28 @@ int main(int argc,char **argv)
     assert(!admin_provision(pw,&s.verifier));
     first();
     expect(85,1,2);
+    in[1]=7;
+    expect(82,1,2);
     login(pw,10);
+    first();
+    in[1]=7;
+    assert(report_request(&s,in,82,out,10,wall)==81 && !out[0]);
+    assert(out[8]==1 && out[16]==4 && out[24]==PAY && out[64]==125);
+    in[1]=8;
+    in[81]=2;
+    in[82]=1;
+    assert(report_request(&s,in,84,out,10,wall)==65 && !out[0]);
+    assert(out[31]==3 && out[32]==107 && out[40]==2 && !out[56]);
+    in[81]=121;
+    expect(84,10,4);
+    in[1]=7;
+    in[81]=2;
+    assert(report_request(&s,in,82,out,10,wall)==81 && out[16]==1 && out[24]==PAY);
+    in[81]=6;
+    expect(82,10,1);
+    in[34]^=1;
+    expect(82,10,2);
+    expect(81,10,4);
     first();
     in[2]^=1;
     expect(85,11,2);
