@@ -1,8 +1,9 @@
-#include "portal.h"
+#include "portal_settings.h"
 #include <string.h>
 
 int portal_init(sqlite3 *db)
 {
+    if (portal_settings_init(db)) return DB_ERROR;
     return sqlite3_exec(db,"CREATE TABLE IF NOT EXISTS portal_ack("
         "owner INTEGER NOT NULL REFERENCES customer(id),paid_through INTEGER NOT NULL,"
         "seen_day INTEGER NOT NULL,PRIMARY KEY(owner,paid_through)) STRICT, WITHOUT ROWID",
@@ -52,6 +53,9 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n)
         return OK;
     }
     n->access=state==GRACE ? ALLOW_GRACE : NOTICE_ONLY;
+    PortalSettings settings;
+    if (portal_settings_read(db,&settings)) return DB_ERROR;
+    n->settings_revision=settings.revision;
     n->station=*s;
     n->version=p.version;
     n->revision=e.account.revision;
@@ -98,7 +102,7 @@ int portal_ack(sqlite3 *db,const Station *s,int today,const Notice *displayed)
     int rc=snapshot(db,s,today,&now);
     if (!rc && (!now.pending || s->owner!=displayed->station.owner || s->device!=displayed->station.device ||
         memcmp(s->mac,displayed->station.mac,13) || now.version!=displayed->version ||
-        now.revision!=displayed->revision || now.end!=displayed->end)) rc=STALE;
+        now.settings_revision!=displayed->settings_revision || now.revision!=displayed->revision || now.end!=displayed->end)) rc=STALE;
     if (!rc) {
         sqlite3_stmt *q=NULL;
         if (sqlite3_prepare_v2(db,"INSERT INTO portal_ack VALUES(?,?,?)",-1,&q,NULL) ||

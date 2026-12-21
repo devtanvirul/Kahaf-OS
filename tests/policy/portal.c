@@ -1,4 +1,4 @@
-#include "../../policy/portal.h"
+#include "../../policy/portal_settings.h"
 #include <assert.h>
 #include <limits.h>
 #include <string.h>
@@ -6,6 +6,45 @@
 static PortalPrefs prefs={"Kahaf OS","+৮৮০ ১৭০০ ০০০০০০","{name} · {bill} · {date}",
     "বিল পরিশোধের সময় হয়েছে","আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।",
     "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false};
+
+static void settings_checks(sqlite3 *db)
+{
+    PortalSettings old,current;
+    assert(!portal_settings_read(db,&old) && old.revision==1);
+    PortalSettings draft=old;
+    strcpy(draft.data,"Kahaf\037+৮৮০ ১৭০০ ০০০০০০\037প্রথম লাইন\nপরের লাইন\037"
+        "গ্রেস\037{name}\n{bill} · {date}\037শেষ\037বিল দিন\0370");
+    assert(!portal_settings_save(db,&draft));
+    assert(portal_settings_save(db,&old)==STALE);
+    assert(!portal_settings_read(db,&current) && current.revision==2 &&
+           !strcmp(current.data,draft.data));
+    const char *bad[]={"A\037javascript:alert(1)\037\037g\037m\037e\037x\0370",
+        "A\0371234\037\037g\037m\037e\037x\0371",
+        "A\037\037\037g\037m\037e\037\n \0370",
+        "A\037\037\037g\037m\037e\037x\0372",
+        "A\037\037\037g\037m\037e\037x\0370\037",
+        "A\037\037\037g\037m\037e\037x\r\0370",
+        "A\037\037\037g\037m\037e\037\xff\0370"};
+    for (size_t i=0;i<sizeof bad/sizeof *bad;i++) {
+        strcpy(current.data,bad[i]);
+        assert(portal_settings_save(db,&current)==BAD_INPUT);
+    }
+    char message[1954]={0};
+    for (int i=0;i<651;i++) memcpy(message+3*i,"ক",3);
+    PortalPrefs view=prefs;
+    view.expired_message=message;
+    assert(!portal_valid(&view));
+    message[1950]=0;
+    assert(portal_valid(&view));
+    assert(!sqlite3_exec(db,"CREATE TEMP TRIGGER refuse BEFORE UPDATE ON portal_settings "
+        "BEGIN SELECT RAISE(ABORT,'cut'); END",NULL,NULL,NULL));
+    old.revision=2;
+    assert(portal_settings_save(db,&old)==DB_ERROR);
+    assert(!sqlite3_exec(db,"DROP TRIGGER refuse",NULL,NULL,NULL));
+    assert(!portal_settings_read(db,&current) && current.revision==2 &&
+           !strcmp(current.data,draft.data));
+    puts("PASS settings revision, Unicode limits, multiline, unsafe dial and rollback");
+}
 
 int main(int argc,char **argv)
 {
@@ -50,6 +89,10 @@ int main(int argc,char **argv)
     assert(!portal_read(db,&a,20240228,&n) && n.access==ALLOW && !*n.name);
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
     assert(!portal_read(db,&a,20240229,&n) && n.access==ALLOW_GRACE && n.pending && n.due==20240304);
+    settings_checks(db);
+    assert(portal_ack(db,&a,20240229,&n)==STALE);
+    assert(!portal_read(db,&a,20240229,&n) && n.settings_revision==2);
+    prefs.grace_message="প্রথম লাইন\nদ্বিতীয় লাইন {bill}";
     FILE *f=fopen(argv[2],"wx");
     assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
     assert(portal_ack(db,&b,20240229,&n)==STALE);
@@ -60,6 +103,8 @@ int main(int argc,char **argv)
     assert(!portal_ack(db,&a,20240229,&n));
     assert(portal_ack(db,&a,20240229,&n)==STALE);
     assert(!sqlite3_close(db) && !store_open(argv[1],false,&db) && !portal_init(db));
+    PortalSettings reloaded;
+    assert(!portal_settings_read(db,&reloaded) && reloaded.revision==2);
     assert(!portal_read(db,&b,20240304,&n) && !n.pending && n.access==ALLOW_GRACE);
     assert(!portal_read(db,&a,20240305,&n) && n.access==NOTICE_ONLY && !n.pending);
     prefs.show_phone=true;

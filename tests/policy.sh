@@ -17,7 +17,7 @@ sudo unshare --net -- bash tests/policy/forward.sh "$tmp/records"
 mkdir -m 700 "$tmp/portal"
 for source in policy/portal_worker.c tests/policy/portal_fixture.c; do
   "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
-    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,payment_note}.c \
+    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note}.c \
     "$source" "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal/$(basename "$source" .c)"
 done
 (cd "$tmp/portal" && ./portal_fixture)

@@ -1,3 +1,6 @@
+# Phase 10 · Portal preference storage
+PR #57 merged at fb9b4d3daf5a6e672e90797116033cc34f04f1e4 after 11 successful checks including station isolation. Portal settings now have a versioned store, atomic updates, validated templates and multiline rendering. Local baseline and release/sanitizer admin checks passed using temporary SQLite declarations with leak detection disabled. The customer HTTP worker still uses defaults. No physical or installed changes.
+
 # Phase 10 · Direct customer HTTP lab
 PR #56 merged at d8c6925c9bad8e1a3b4bf8057e8fc6a8bb46b2a6 after 13 checks. Its head d78fa7962260b136b7abab5d9cb870ec14eabe7d passed native portal transitions and the Chrome 360px privacy marker. A new separate lab listener queries the C worker over private pipes. Local worker and acknowledgment checks passed with temporary SQLite declarations. Require the forwarded namespace suite before accepting network isolation. No installed server, live changes, automatic captive detection or TLS interception.
 
