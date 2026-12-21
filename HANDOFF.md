@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09f
+## Current checkpoint · Phase 09g
+PR #21 merged at 2754651187c33acdc4b64fb4ba3249eb42598987. Continue phase-9/cold-boot until merged with owner approval. Require nine checks on the latest commit. Follow docs/TESTING.md and inspect openwrt-policy for retained SQLite decisions, BOOT_CHANGED, boot_replay, boot_retired, boot_empty, boot_bound, guest upstream SLAAC and COLD_BOOT_PASS. No hardware or package changes.
+Next test guest-local persistent storage and downstream DHCPv6/SLAAC attribution before enabling customer IPv6. Preserve gates 04 and 08b.
+
+## Phase 09f history
 PR #20 merged at 2172f54a14701b789c23a94521576ebea981bb54. Continue phase-9/binding-evidence until PR #21 is merged. See docs/TESTING.md for policy/source.c, tests/policy and checks.yml. Require nine green checks on the exact SHA including ipv6-evidence, both compiler jobs, guest NTP correction, wrong_identity, retired_identity and WATCH_RESYNC_PASS. No changes to deployed networks or packages.
 Next verify fresh boot behavior from a retained disk fixture and invalidation of persisted grants. Bring IPv6 evidence to the guest before considering deployment. Keep recovery task 04 and hardware offload gated. Require owner approval before merging.
 
