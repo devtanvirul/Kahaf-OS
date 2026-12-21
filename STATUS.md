@@ -1,3 +1,6 @@
+# Phase 09n · registry-backed counter continuity
+PR #28 merged at 54663f601718089a4cd45ff1f7bf288efdf479f2. A host collector verifies registry ownership and binding versions, preserves cursors across process restarts and closes intervals at Dhaka midnight. Local release and sanitizer runs passed with a temporary SQLite header and local leak checks off. Check all eleven hosted jobs at the new head. Input epochs, timestamps and sampling remain lab-controlled. No deployment or package changes.
+
 # Phase 09m · daily usage lab
 PR #27 merged at 97f23a94f54b73885b34d24894cce628225f6853. The isolated SQLite collector commits per-binding cursors and device and account totals together. Local GCC release and sanitizer checks cover resets, replay, locks and interrupted writes. Verify all eleven hosted jobs at the PR head. The guest supplies measurements to the host. No package, production database or hardware changes.
 
