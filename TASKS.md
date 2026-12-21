@@ -21,7 +21,8 @@
 - [x] 09b Exercise TCP revocation across fw4 reload with offload disabled and a lab configuration guard. Require the OpenWrt guest job.
 - [x] 09c Test multiple customers on one virtual interface, address turnover and bidirectional forwarding isolation. Hardware offload needs separate lab verification.
 - [x] 09d Validate scoped DHCPv4 snapshots and conflicting assignments in the guest. Test delayed revisions in C.
-- [ ] 09e Exercise a long-running binding consumer, restart resynchronization and lease expiry inside the guest. Verify DHCPv6 and SLAAC ownership separately.
+- [x] 09e Exercise persistent DHCPv4 monitoring, restart resynchronization and grant expiry inside the guest. Test the IPv6 ownership predicate with synthetic evidence.
+- [ ] 09f Verify a trustworthy source of DHCPv6 and SLAAC ownership, stable snapshots and real time synchronization in isolation.
 - [ ] 08b Integrate on isolated hardware after task 04. Test dependency resolution, uninstall and recovery.
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.

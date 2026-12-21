@@ -29,3 +29,5 @@ For each issue add steps, expected/actual, severity, affected commit, fix and re
 - NET-10 The 09b lab maps return traffic to dedicated customer links. Do not deploy this mapping on a shared AP. Real address churn and accelerated traffic remain open.
 - NET-11 Shared-bridge checks use controlled lease handoff. Real assignment event ordering, duplicate IPs, stale neighbors and delayed revocation still need dedicated testing. Do not deploy lab rules.
 - NET-12 The 09d reader assumes trusted complete IPv4 snapshots and synchronized time. Producer restart, delayed updates across boots, actual lease file ownership, DHCPv6 and SLAAC remain open.
+- LAB-10 At c5b4dbf the monitor loss probe accepted traffic after five seconds. Numeric ubus respawn arguments did not establish a 12-second window. Use string arguments, read back the effective timeout and require no PID throughout the negative probe. Reproduce with the 09e suite.
+- NET-13 The guest uses a trusted launcher, simulated clock readiness and private DHCP files. Stable publication, durable restart state, process identity and real IPv6 attribution remain open.
