@@ -9,12 +9,16 @@ typedef struct {
     Profile profile;
     Plan plan;
     int day;
-    bool create;
+    enum Change change;
+    Binding binding;
 } CustomerReview;
 
 void customer_clear(CustomerReview *review);
 int customer_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                      int64_t now,int today,const Profile *input,int fee,int end,int grace);
+int device_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                   int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version,
+                   sqlite3_int64 device,const char *previous,const char *next);
 int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                      int64_t now,int today,sqlite3_int64 owner,const unsigned char token[16]);
 #endif

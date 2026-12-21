@@ -1,3 +1,6 @@
+## Phase 10 · Reviewed device bindings
+Add Bengali attach, MAC replacement and detach controls on both payment lab transports. Check the displayed binding, profile revision, unique address and cap. Keep the device row and audit trail on detach. No installed route, migration or network changes.
+
 ## Phase 10y–10z
 Review new customers and profile edits in the isolated writer. Include Bengali controls, plan validation, unlimited cap and session-bound confirmation.
 

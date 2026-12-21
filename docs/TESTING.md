@@ -178,3 +178,6 @@ Run bash tests/check.sh, bash tests/admin.sh, bash tests/storage.sh and bash tes
 
 ## Phase 10y–10z
 Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and bash tests/https.sh. Check the Bengali enrollment and profile edit markers over host and native HTTPS. Require invalid dates, stale revisions, conflicts, expiry, CSRF and an owner above 2^53. Check ARM64, guest and both SDK jobs. Revert this batch to remove the lab customer controls. Do not downgrade a database.
+
+## Reviewed device bindings
+Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and the HTTPS browser workflow. Verify duplicate and malformed MAC rejection, cap, stale previous address, failed update rollback, durable reattachment under a new ID, and writer restart rejection. Both Chrome paths must show the Bengali review flow and exact audit triples for a device above the JavaScript safe integer limit. Roll back by reverting the feature commit and stopping the disposable writer. No schema change.

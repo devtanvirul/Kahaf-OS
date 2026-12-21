@@ -204,6 +204,15 @@ def customer_action(sock, action, body, ticket):
     if action == 16:
         if set(body) != {"owner"}:
             raise ValueError
+    elif action == 17:
+        if set(body) != {"owner","version","device","previous","next"} or not owner:
+            raise ValueError
+        old, new = body["previous"], body["next"]
+        if not all(isinstance(x,str) and len(x) in (0,12) and
+                   all(c in "0123456789ABCDEF" for c in x) for x in (old,new)):
+            raise ValueError
+        packet += struct.pack(">QQB",cursor(body["version"]),cursor(body["device"]),len(old))
+        packet += (old+new).encode("ascii")
     elif action == 15:
         if set(body) != {"owner", "approval"} or not owner:
             raise ValueError
@@ -224,7 +233,7 @@ def customer_action(sock, action, body, ticket):
                 or end>21991231 or grace>9999 or b"\0" in name+phone):
             raise ValueError
         packet += struct.pack(">Q4IB",cursor(body["version"]),cap,fee,end,grace+1,len(name))+name+phone
-    rc, data = exchange(sock, packet, {14:24,15:8,16:186}[action])
+    rc, data = exchange(sock, packet, {14:24,15:8,16:186,17:24}[action])
     if rc:
         return {1:404, 2:403, 4:400}.get(rc, 503), {}
     ident = int.from_bytes(data[:8], "big")
@@ -235,6 +244,6 @@ def customer_action(sock, action, body, ticket):
         version, cap, today, name, phone = struct.unpack(">QII129s33s", data[8:])
         result.update(version=str(version), cap=str(cap), today=str(today),
                       name=name.rstrip(b"\0").decode(), phone=phone.rstrip(b"\0").decode())
-    if action == 14:
+    if action in (14,17):
         result["approval"] = data[8:].hex()
     return 200, result

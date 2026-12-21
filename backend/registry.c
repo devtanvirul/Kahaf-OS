@@ -54,7 +54,7 @@ int registry_upgrade(sqlite3 *db)
 }
 
 /* Accept a compact address or six octets separated consistently by : or -. */
-static bool normalize(const char *src, char out[13])
+bool registry_mac(const char *src, char out[13])
 {
     if (!src) return false;
     size_t n=strlen(src);
@@ -173,7 +173,7 @@ int registry_change(sqlite3 *db, const ChangeSet *c)
     char buf[13];
     const char *mac=NULL;
     if (c->change==ATTACH || c->change==REPLACE_MAC) {
-        if (!normalize(c->mac,buf)) return BAD_INPUT;
+        if (!registry_mac(c->mac,buf)) return BAD_INPUT;
         mac=buf;
     }
     if (exec_sql(db,"BEGIN IMMEDIATE")) return DB_ERROR;
@@ -185,7 +185,7 @@ int registry_access(sqlite3 *db, const char *mac, int day, enum Access *result)
     if (!result) return BAD_INPUT;
     *result=DENY;
     char buf[13];
-    if (!db || !normalize(mac,buf)) return BAD_INPUT;
+    if (!db || !registry_mac(mac,buf)) return BAD_INPUT;
     if (exec_sql(db,"BEGIN")) return DB_ERROR;
     sqlite3_stmt *s=NULL;
     const char *sql="SELECT owner,day FROM device JOIN customer ON customer.id=owner "

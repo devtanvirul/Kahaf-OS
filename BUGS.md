@@ -1,4 +1,5 @@
 # Open verification items
+- DEV-REVIEW Report collection and the disposable writer use separate databases. A lab binding edit does not update live network policy or telemetry. Require end-to-end accounting continuity before enabling a production writer.
 - UI-01 Mobile visual checks pending. Run browser suite and inspect device, collection and receipt cards.
 - HW-01 Hardware recovery and AP topology unverified. No live changes.
 - NET-01 Client portal detection and offload accounting require physical testing.
