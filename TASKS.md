@@ -44,7 +44,8 @@
   - 09v Native usage adapter in isolated builds.
   - 09w Test management HTTPS reports, customer denial and worker restart together.
   - 09x Verify persistent scheduler-to-report storage, offline migration and missing or changed files.
-  - 09y Verify procd recovery and stop of the private report service. Next integrate persistent counter ingestion with the isolated collector.
+  - 09y Verify procd recovery and stop of the private report service.
+  - 09z Ingest bounded counter batches through the scheduler and verify persisted report totals after reopen and replay.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

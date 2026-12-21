@@ -142,3 +142,6 @@ Run bash tests/check.sh and bash tests/policy/report_service.sh --core. Require 
 
 ## Phase 09y
 Run the 09w guest suite with bash tests/policy/disk.sh. For the HTTPS walk, the isolated guest starts both processes once under procd. Confirm a changed reader PID with matching socket credentials, the same listener PID, denied stale sessions, exact report totals and both customer denials. Require PASS procd report recovery, PASS supervised stop and REPORT_GUEST_PASS. After intentional stop wait beyond the respawn delay, check for removed processes and socket, refused TCP and unchanged file hashes. Revert 09y to restore the prior manual HTTPS restart test.
+
+## Phase 09z
+Run bash tests/policy/rollup.sh and bash tests/policy/openwrt.sh turnover on the shared-ipv6 runner. Require four RAW_METER records, the live stream marker and exact totals for both devices in both builds. Map keys 3 and 6 independently of the delta oracle. Reject incomplete, overflowing, stale and wrongly bound batches. The lab uses simulated timestamps to test missed midnight and real forwarded IPv4/IPv6 bytes. Revert 09z and discard the temporary databases to roll back.
