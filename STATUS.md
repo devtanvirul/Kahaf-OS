@@ -1,4 +1,5 @@
 # Phase 10 · Pre-NAT shaping
+The refresh test changes approved station MAC, lease snapshot and rates under a customer-only guard. A partial queue installation must remain closed until both trees and the validated replacement are ready. Hosted results pending.
 PR #54 merged at 4c2f5625e5e37b0c9f50b650d1d82985e83f0f2f after 11 checks. It exercised three independent stations in Linux. With the first owner preferred, the two streams delivered 901000 and 295000 payload bytes. Reversing priorities yielded 301000 and 883000 bytes. ARM64 bootstrap passed. The next batch verifies translated uploads and records available traffic-control components inside the pinned OpenWrt test guest. No physical verification or packaged enforcement.
 
 # Phase 10 · Shaping identity and contention

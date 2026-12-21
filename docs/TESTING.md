@@ -193,3 +193,6 @@ Run bash tests/policy.sh in disposable Linux CI. A second fresh network namespac
 
 ## Pre-NAT classification
 Check the actual UDP peer address at the uplink after IPv4 masquerade and require unchanged IPv6 source and a shared 2 Mbps upload ceiling. Probe an unknown source and check the drop counter. Remove the lab table and both trees, then verify restored bandwidth. The OpenWrt guest records tc readability and observable sch_htb and cls_flower module state. Unobserved is not proof that a feature was compiled out. The namespace lifetime bounds all state.
+
+## Customer reconfiguration
+Verify the temporary customer-only guard denies both forwarding directions while one queue is missing. Check independent access, regenerate both HTB trees, and atomically replace packet classification and release the guard. The old MAC and detached owner must lose access. The new station shares the updated 3 Mbps upload and 6 Mbps download limits. A stale binding or expired evidence must emit no usable batch. This controlled harness does not yet implement unattended lease refresh.

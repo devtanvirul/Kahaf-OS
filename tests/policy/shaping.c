@@ -5,7 +5,7 @@
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
-    assert(argc==5 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    assert(argc==7 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -72,6 +72,32 @@ int main(int argc,char **argv)
         FILE *pool=fopen(argv[i+2],"wx");
         assert(pool && !shaping_batch(db,leases,3,&evidence,pool,NULL) && !fclose(pool));
     }
+    /* Retire the second owner’s only binding. Rebind station 2,
+     * renew the DHCP snapshot and change the remaining account rate. */
+    ChangeSet edit={.change=DETACH,.customer=1,.device=3,.expected=2,.request=3,.day=day};
+    assert(!registry_change(db,&edit));
+    edit=(ChangeSet){.change=REPLACE_MAC,.customer=big,.device=2,.expected=3,.request=4,
+                     .day=day,.mac="02AB00000012"};
+    assert(!registry_change(db,&edit));
+    evidence.pool_up=0;
+    evidence.now=102;
+    FILE *batch=fopen(argv[5],"wx"),*replacement=fopen(argv[6],"wx");
+    assert(batch && replacement);
+    assert(shaping_batch(db,leases,3,&evidence,batch,replacement)==STALE);
+    strcpy(leases[1].mac,edit.mac);
+    assert(shaping_batch(db,leases,2,&evidence,batch,replacement)==STALE);
+    assert(!ftell(batch) && !ftell(replacement));
+    source=tmpfile();
+    assert(source && fputs("200 02:ab:00:00:00:01 192.0.2.2 * *\n"
+                           "200 02:ab:00:00:00:12 192.0.2.3 * *\n",source)>=0);
+    rewind(source);
+    assert(lease_update(&table,source,0xc0000201u,2,102)==LEASE_OK);
+    assert(!fclose(source));
+    bindings[1].station[5]=0x12;
+    evidence.count=2;
+    assert(!rates_append(db,big,4,&(Rates){3,day,6,3,0}));
+    assert(!shaping_batch(db,leases,2,&evidence,batch,replacement));
+    assert(!fclose(batch) && !fclose(replacement));
     evidence.now=200;
     assert(shaping_batch(db,leases,3,&evidence,stdout,NULL)==STALE);
     assert(!sqlite3_close(db));
