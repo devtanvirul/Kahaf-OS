@@ -27,7 +27,7 @@ static int seen(sqlite3 *db,sqlite3_int64 owner,int end,int today,bool *pending)
     return sqlite3_finalize(q) ? DB_ERROR : rc;
 }
 
-static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n)
+static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSettings *settings)
 {
     if (!s || s->owner<=0 || s->device<=0 || s->mac[12]) return BAD_INPUT;
     Binding b;
@@ -53,9 +53,8 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n)
         return OK;
     }
     n->access=state==GRACE ? ALLOW_GRACE : NOTICE_ONLY;
-    PortalSettings settings;
-    if (portal_settings_read(db,&settings)) return DB_ERROR;
-    n->settings_revision=settings.revision;
+    if (portal_settings_read(db,settings)) return DB_ERROR;
+    n->settings_revision=settings->revision;
     n->station=*s;
     n->version=p.version;
     n->revision=e.account.revision;
@@ -84,11 +83,18 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n)
 
 int portal_read(sqlite3 *db,const Station *s,int today,Notice *out)
 {
-    if (!out) return BAD_INPUT;
+    PortalSettings settings;
+    return portal_display(db,s,today,out,&settings);
+}
+
+int portal_display(sqlite3 *db,const Station *s,int today,Notice *out,PortalSettings *settings)
+{
+    if (!out || !settings) return BAD_INPUT;
     *out=(Notice){0};
+    *settings=(PortalSettings){0};
     if (!db || sqlite3_exec(db,"BEGIN",NULL,NULL,NULL)) return DB_ERROR;
     Notice n={0};
-    int rc=snapshot(db,s,today,&n);
+    int rc=snapshot(db,s,today,&n,settings);
     if (sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL)) return DB_ERROR;
     if (!rc) *out=n;
     return rc;
@@ -99,7 +105,8 @@ int portal_ack(sqlite3 *db,const Station *s,int today,const Notice *displayed)
     if (!db || !displayed || !displayed->pending || displayed->access!=ALLOW_GRACE) return BAD_INPUT;
     if (sqlite3_exec(db,"BEGIN IMMEDIATE",NULL,NULL,NULL)) return DB_ERROR;
     Notice now={0};
-    int rc=snapshot(db,s,today,&now);
+    PortalSettings settings;
+    int rc=snapshot(db,s,today,&now,&settings);
     if (!rc && (!now.pending || s->owner!=displayed->station.owner || s->device!=displayed->station.device ||
         memcmp(s->mac,displayed->station.mac,13) || now.version!=displayed->version ||
         now.settings_revision!=displayed->settings_revision || now.revision!=displayed->revision || now.end!=displayed->end)) rc=STALE;

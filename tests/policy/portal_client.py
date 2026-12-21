@@ -44,6 +44,8 @@ elif mode=="grace":
     else:
         raise AssertionError("listener startup")
     assert "গ্রাহক এক" in page and "গ্রাহক দুই" not in page and "0123456789" not in page
+    assert "পরীক্ষা নেট" in page and "বিল দিন &lt;এখানে&gt;" in page
+    assert "tel:+8801700000000" in page and "{name}" not in page
     assert "form-action 'self'" in page
     proof=re.search('name="token" value="([0-9a-f]{32})"',page)[1]
     request("/api/login",404)
@@ -58,6 +60,7 @@ elif mode=="grace":
 elif mode=="expired":
     data=request(headers={"X-Forwarded-For":"192.0.2.2"})
     assert "গ্রাহক দুই" in data and "গ্রাহক এক" not in data
+    assert "পরীক্ষা নেট" in data and "tel:+8801700000000" in data and "0123456789" not in data
     assert "ইন্টারনেটের মেয়াদ শেষ" in data and "<form" not in data
 elif mode=="free":
     request(status=204)

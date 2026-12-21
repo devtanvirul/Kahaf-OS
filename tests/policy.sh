@@ -21,4 +21,5 @@ for source in policy/portal_worker.c tests/policy/portal_fixture.c; do
     "$source" "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal/$(basename "$source" .c)"
 done
 (cd "$tmp/portal" && ./portal_fixture)
+(cd "$tmp/portal" && python3 -I "$OLDPWD/tests/policy/portal_pipe.py")
 sudo unshare --net -- bash tests/policy/shape_net.sh "$tmp"

@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "../../policy/portal.h"
+#include "../../policy/portal_settings.h"
 #include <assert.h>
 #include <time.h>
 
@@ -11,6 +11,9 @@ int main(void)
     assert(gmtime_r(&last,&t));
     int day=(t.tm_year+1900)*10000+100*(t.tm_mon+1)+t.tm_mday;
     assert(!store_open("portal-lab.db",true,&db) && !registry_upgrade(db) && !portal_init(db));
+    PortalSettings settings={.revision=1,.data="পরীক্ষা নেট\037+৮৮০ ১৭০০ ০০০০০০\037{bill} · {date}\037"
+        "বিল স্মরণিকা\037{name}\nবিল দিন <এখানে>\037ইন্টারনেটের মেয়াদ শেষ\037মেয়াদ শেষ {date}\0370"};
+    assert(!portal_settings_save(db,&settings));
     FILE *f=fopen("portal.leases","wx");
     assert(f);
     for (int i=1;i<=3;i++) {
