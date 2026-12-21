@@ -11,9 +11,9 @@ echo "PASS registry decisions, final grace day, expiry, payment and reopen"
 if [[ ${1:-} == --records-only ]]; then cat "$tmp/records"; exit 0; fi
 sudo unshare --net -- bash tests/policy/forward.sh "$tmp/records"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
-  backend/{billing,storage,registry}.c policy/{rates,shaping,leases,ownership6}.c tests/policy/shaping.c \
+  backend/{billing,storage,registry}.c policy/{rates,shaping,shape_timer,leases,ownership6}.c tests/policy/shaping.c \
   "${SQLITE_LIB:--lsqlite3}" -o "$tmp/shape"
-"$tmp/shape" "$tmp/shape.db" "$tmp/high" "$tmp/low" "$tmp/classifier" "$tmp/refreshed" "$tmp/replacement" "$tmp/expiry" "$tmp/survivors" >"$tmp/batch"
+"$tmp/shape" "$tmp/shape.db" "$tmp/high" "$tmp/low" "$tmp/classifier" "$tmp/refreshed" "$tmp/replacement" "$tmp/expiry" "$tmp/survivors" "$tmp/reuse" "$tmp/reassigned" >"$tmp/batch"
 mkdir -m 700 "$tmp/portal"
 for source in policy/portal_worker.c policy/portal_publish.c tests/policy/portal_fixture.c; do
   "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \

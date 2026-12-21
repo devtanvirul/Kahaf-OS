@@ -89,6 +89,8 @@
   - [x] Exercise sequential delivery from a closed disposable admin ledger.
   - [x] Exercise trusted settings-only publication with independent stores, atomic monotonic updates and concurrent rendering.
   - [x] Exercise actual private authenticated writer and customer HTTP together with separate Unix identities, stale HTTP acknowledgment and restart persistence.
-  - Next · timer-driven expiry, renewal and address reuse under traffic, then evaluate remaining Phase 10 integration gates. Automatic installed publication remains gated. No interception.
+  - [x] Trigger the lab queue refresh at the renewed DHCP deadline.
+  - [x] Exercise active address reuse, deny old MAC uploads and verify shared limits.
+  - Next · changing lease-file monitoring and restart recovery, then verify return traffic during address reuse without a pinned neighbor. Automatic installed publication remains gated.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
