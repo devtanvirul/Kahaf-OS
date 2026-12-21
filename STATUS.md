@@ -1,3 +1,6 @@
+# Phase 09f · source consistency, time and IPv6 lab
+PR #20 merged at 2172f54a14701b789c23a94521576ebea981bb54. PR #21 adds read consistency checks, producer start tick verification, OpenWrt guest NTP and independent IPv6 observations on Linux. Local baseline, C source validation with sanitizers, billing, storage and admin passed with the existing temporary SQLite header and ptrace limits. Verify hosted evidence at HEAD. No device or APK changes.
+
 # Phase 09e · lease monitoring lab
 PR #19 merged at 43ee4e218e01a3edb0ce4268ccfcf8b2cc9e9acf. PR #20 adds an isolated procd-supervised DHCPv4 consumer and separate synthetic IPv6 ownership checks. Local GCC sanitizers, baseline, billing, registry, storage and admin passed with temporary SQLite declarations and leak detection disabled under ptrace. The [guest run](https://github.com/devtanvirul/Kahaf-OS/actions/runs/50719678286/job/156508781397) at 3e22ac2 passed loss, automatic restart, new producer generation and clock gating. Confirm the latest PR results at HEAD. No changes to the live router or APK.
 
