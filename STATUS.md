@@ -1,3 +1,8 @@
+# Phase 10 · Customer billing notices
+PR #55 merged at 5ec67443e0326d388093b564a3caf47163226555 after 11 checks on 0fe40f1051d55d0cad5f36835ce5b650bd420bda. Linux delivered 1.91 Mbps through NAT, 2.86 up and 5.71 down after refresh. FQ-CoDel delivered 451000 and 443000 bytes after upload renewal. The test guest reported no tc executable and no observed HTB, flower or FQ-CoDel modules. No hardware or production results.
+
+The new portal library resolves trusted lease evidence, reads actual active registry and ledger state and renders Bengali HTML. Local disposable database tests passed with temporary SQLite declarations and leak checks disabled. Chrome checks target rendered output. The customer-facing listener, trusted ingress acquisition, configurable admin preferences, automatic detection and production deployment remain open.
+
 # Phase 10 · Pre-NAT shaping
 The bounded FIFO restored prompt replies but starved one stream. FQ-CoDel with bounded flow and packet counts is under test. The lab needs sch_fq_codel in addition to HTB and flower.
 The pinned guest reported tc absent and HTB and flower modules unobserved. Linux traffic evidence cannot establish guest or hardware support. Bound lab leaf queues after the post-load probe failed on 7940a4d.

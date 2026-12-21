@@ -1,0 +1,37 @@
+#ifndef KAHAF_PORTAL_H
+#define KAHAF_PORTAL_H
+#include "../backend/registry.h"
+#include <stdio.h>
+#include "leases.h"
+
+/* Resolve this binding on the trusted customer interface. Never take a
+ * device ID, MAC, account or calendar date from a browser request. */
+typedef struct {
+    sqlite3_int64 owner,device;
+    char mac[13];
+} Station;
+
+typedef struct {
+    const char *brand,*support,*contact;
+    const char *grace_title,*grace_message,*expired_title,*expired_message;
+    bool show_phone;
+} PortalPrefs;
+
+typedef struct {
+    enum Access access;
+    Station station;
+    bool pending;
+    int due,end;
+    sqlite3_int64 version;
+    uint64_t revision;
+    int64_t fee,credit;
+    char name[129],phone[33];
+} Notice;
+
+int portal_resolve(sqlite3 *db,LeaseTable *leases,uint64_t now,uint32_t peer,
+                   const uint8_t mac[6],Station *out);
+int portal_init(sqlite3 *db);
+int portal_read(sqlite3 *db,const Station *station,int today,Notice *out);
+int portal_ack(sqlite3 *db,const Station *station,int today,const Notice *displayed);
+int portal_render(FILE *out,const Notice *notice,const PortalPrefs *prefs);
+#endif

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 pre-NAT shaping
+## Current checkpoint · Phase 10 billing notices
+Resume phase-10/portal-notices. Inspect the exact remote PR and checks, including both SDK jobs after the billing change. Check the native portal restart and browser privacy markers. Next implement a separate customer-only HTTP lab listener using trusted station evidence. Re-resolve before acknowledging, do not accept a browser-supplied MAC or owner, do not intercept TLS and never publish admin routes. Keep deployment gated. Network work outstanding includes automatic lease refresh, offload and a guest with verified traffic-control components.
+
+## History · Phase 10 pre-NAT shaping
 Inspect phase-10/nat-shaping and GitHub checks. Verify both the translated source marker and the SHAPING_INVENTORY line. Guest reported tc absent and HTB and flower unobserved. Recheck after any image change. Check the interrupted queue update and renewed caps marker. Diagnose all failing probes from the isolated counters. Next exercise expiry-driven refresh inside disposable namespaces. Prevent stale queue assignments when rates, leases or MACs change. Check interrupted updates, bounded recovery, offload behavior and personal and management independence. Never touch physical equipment or deploy.
 
 ## History · Phase 10 shaping identity
