@@ -465,6 +465,12 @@ def handover_checks(ready, ack):
             with pair(6, af) as other:
                 check(other, True)
         ack("owner_first")
+        ready("owner_lost")
+        for flow in old_tcp:
+            check(flow, False)
+        for flow in personal:
+            check(flow, True)
+        ack("owner_lost")
         ready("owner_gap")
         for af in families:
             new_denied(3, af)
@@ -499,6 +505,24 @@ def handover_checks(ready, ack):
         for flow in personal:
             check(flow, True)
         ack("owner_second")
+        ready("udp_idle")
+        for af, (_, remote) in zip(families, old_udp):
+            with endpoint(6, af, socket.SOCK_DGRAM) as same:
+                same.bind(remote.getpeername())
+                same.connect(remote.getsockname())
+                remote.sendall(b"unsolicited")
+                same.settimeout(.7)
+                try:
+                    same.recv(32)
+                except TimeoutError:
+                    pass
+                else:
+                    raise AssertionError("unsolicited reply after UDP expiry")
+                check((same, remote), True)
+                print("PASS identical UDP tuple after idle", af.name)
+        for flow in personal:
+            check(flow, True)
+        ack("udp_idle")
         ready("done")
 
 
