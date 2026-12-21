@@ -1,3 +1,6 @@
+## Phase 09m
+Persist daily device and account traffic in a separate SQLite lab database. Exercise transactional recovery and replay the measured OpenWrt interval on the host.
+
 ## Phase 09l
 Add bounded block reservations, reboot recovery lab, collision denial for unconfirmed new connections and C usage deltas checked against OpenWrt counters.
 
