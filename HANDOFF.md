@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10p–10r
+## Current checkpoint · Phase 10s–10u
+Branch phase-10/collection-ledger. Check the remote SHA, both Chrome receipt markers, C collection tests on GCC, Clang and ARM64, guest and SDK runs. Next bind payment method and optional reference to the reviewed transaction. Store metadata atomically, retain legacy rows without invented values, support method/reference lookup and verify rollback after failed writes. Keep the writer isolated.
+
+## History · Phase 10p–10r
 Branch phase-10/payment-panel. Check both Bengali review Chrome markers and the SDK checks on the exact remote SHA. Next review the original collection and receipt controls and implement a bounded, authenticated collection list with corrections and reversals distinguished from revenue. Keep the separate writable lab isolated and preserve the read-only package. No hardware or deployment changes.
 
 ## History · Phase 10l–10o

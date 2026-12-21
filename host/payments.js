@@ -3,6 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
+    if (route === "collection") return [data.owner, data.filter, data.next].join(",");
     if (route === "review")
       return [data.owner, data.revision, data.amount, data.op, data.basis].join(",");
     if (route === "confirm") return data.owner + "," + data.approval;
@@ -117,6 +118,7 @@ function paymentActions(owner, entry) {
         for (const field of [confirm, cancel, op, money, basis]) field.disabled = true;
         const session = generation;
         try {
+          closeCollection();
           const receipt = await post("confirm", {owner, approval:result.approval});
           if (["owner","revision","day","op","amount","months","credit","fee","end","base"]
               .some(key => receipt[key] !== result[key])) throw new Error("Receipt mismatch");
@@ -159,3 +161,95 @@ function paymentActions(owner, entry) {
   box.append(op, money, basis, presets, review, details);
   return box;
 }
+
+const receipts = document.createElement("section");
+receipts.className = "receipts";
+const showReceipts = node("button", "Payment history");
+showReceipts.setAttribute("aria-expanded", "false");
+byId("directory").prepend(showReceipts, receipts);
+
+function closeCollection() {
+  showReceipts.setAttribute("aria-expanded", "false");
+  receipts.replaceChildren();
+}
+
+showReceipts.onclick = () => {
+  if (receipts.hasChildNodes()) return closeCollection();
+  if (confirming) return;
+  showReceipts.setAttribute("aria-expanded", "true");
+  const filter = document.createElement("select");
+  filter.setAttribute("aria-label", "Receipt status");
+  ["All records", "Recorded", "Reversed"].forEach((name, i) => filter.add(new Option(name, String(i))));
+  const owner = document.createElement("input");
+  owner.setAttribute("aria-label", "Receipt customer ID");
+  owner.inputMode = "numeric";
+  owner.maxLength = 22;
+  owner.placeholder = "Customer ID · KH-001";
+  const search = node("button", "Find receipts");
+  const summary = document.createElement("div");
+  summary.className = "collection-stats";
+  const list = document.createElement("div");
+  list.setAttribute("aria-live", "polite");
+  const next = node("button", "Older receipts");
+  const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
+  const inputs = [owner, filter, search];
+  receipts.append(summary, ...inputs, list, next);
+  async function load(token = "") {
+    next.hidden = true;
+    next.onclick = null;
+    list.textContent = "Loading…";
+    summary.replaceChildren();
+    const raw = owner.value.trim().replace(/^(KH-|#)/i, "");
+    if (owner.value && (!/^[0-9]+$/.test(raw) || BigInt(raw) < 1n || BigInt(raw) >= 2n**63n)) {
+      list.textContent = "Enter a valid customer ID.";
+      return;
+    }
+    const id = raw ? String(BigInt(raw)) : "0";
+    for (const control of inputs) control.disabled = true;
+    try {
+      const page = await post("collection", {owner:id, filter:filter.value, next:token});
+      if (!list.isConnected) return;
+      const names = new Map();
+      for (const row of page.rows) {
+        if (names.has(row.owner)) continue;
+        const customer = await post("customers", {after:String(BigInt(row.owner)-1n)});
+        if (!list.isConnected) return;
+        names.set(row.owner, customer?.id === row.owner ? customer.name : "");
+      }
+      summary.append(node("strong", "All accounts · " + date(page.today)),
+                     node("div", "Collected this month ৳" + page.collected),
+                     node("div", "Due accounts " + page.due + " · Free plans " + page.free),
+                     node("div", "Credit balance ৳" + page.credit));
+      list.replaceChildren();
+      for (const row of page.rows) {
+        const item = document.createElement("section");
+        item.className = "receipt";
+        const label = names.get(row.owner);
+        item.append(node("strong", (label ? label + " · " : "") + customerId(row.owner) +
+                           " · #" + row.revision),
+                    node("small", (row.reversed ? "Reversed" : "Recorded") +
+                         (row.op === 2 ? " · Correction" : "") + " · " + date(row.day)),
+                    node("div", "Amount paid ৳" + row.amount + " · Months " + row.months),
+                    node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
+        list.append(item);
+      }
+      if (!page.rows.length) list.append(node("p", "No matching receipts."));
+      if (page.next) {
+        next.onclick = () => load(page.next);
+        next.hidden = false;
+      }
+    } catch {
+      list.textContent = "Receipts unavailable or changed. Search again.";
+    } finally {
+      for (const control of inputs) control.disabled = false;
+    }
+  }
+  owner.oninput = () => {
+    list.replaceChildren();
+    next.hidden = true;
+    next.onclick = null;
+  };
+  owner.onkeydown = e => { if (e.key === "Enter") load(); };
+  filter.onchange = search.onclick = () => load();
+  load();
+};
