@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09u
+## Current checkpoint · Phase 09v
+Continue phase-9/native-reports after #36. Require native Chrome and guest adapter markers plus eleven green jobs. Next exercise the complete native HTTPS path inside a management-isolated OpenWrt guest, including customer-side denial and worker restart. Keep production packaging gated. Separate approval before merge.
+
+## Phase 09u history
 Continue phase-9/guest-reports after #35. Require all eleven jobs and REPORT_GUEST_PASS in guest-durability. Keep the APK unchanged. Next verify a native management adapter translating usage pages with the same authenticated session in isolation. No live deployment or merge without approval.
 
 ## Phase 09t history

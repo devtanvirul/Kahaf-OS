@@ -30,7 +30,8 @@ common=(-std=c11 -O2 -Wall -Wextra -Werror -static
 libs=(-lsqlite3 -lcrypto -lm -ldl -pthread)
 cc "${common[@]}" tests/policy/report_service.c "${libs[@]}" -o "$tmp/reports/report-check"
 cc "${common[@]}" native/service.c policy/report_worker.c "${libs[@]}" -o "$tmp/reports/report-worker"
-cc -std=c11 -O2 -Wall -Wextra -Werror -static tests/policy/report_guest.c -o "$tmp/reports/report-probe"
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB \
+    -DRUNTIME='"/tmp/report-run"' native/panel/adapter.c tests/policy/report_guest.c -o "$tmp/reports/report-probe"
 cd "$tmp"
 install -m 755 "$lab/report-init" reports/report-init
 gzip -dc rootfs.cpio.gz >reportram
