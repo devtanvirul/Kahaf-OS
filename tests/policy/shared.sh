@@ -3,9 +3,9 @@
 nft -f - <<'RULES'
 table inet kahaf_shared {
     set send4 { type ether_addr . ipv4_addr; flags timeout; }
-    set send6 { type ether_addr . ipv6_addr; }
+    set send6 { type ether_addr . ipv6_addr; flags timeout; }
     set recv4 { type ipv4_addr; flags timeout; }
-    set recv6 { type ipv6_addr; }
+    set recv6 { type ipv6_addr; flags timeout; }
     chain gate {
         type filter hook forward priority -10; policy accept;
         iifname "eth0" oifname "eth2" ether saddr . ip saddr @send4 accept

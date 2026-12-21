@@ -1,3 +1,6 @@
+## Phase 09i
+Test IPv6 forwarding through a shared OpenWrt guest with four stations, conflicting claims, address rotation, timeout and independent personal traffic.
+
 ## Phase 09h
 Add ARM64 OpenWrt guest SQLite crash recovery on a private raw disk and downstream DHCPv6/SLAAC packet checks. Share pinned image inputs across labs.
 

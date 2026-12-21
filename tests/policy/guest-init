@@ -24,7 +24,7 @@ for n in $links; do
     i=$((i+1))
 done
 cold=0
-if grep -qw kahaf_cold=1 /proc/cmdline; then
+if grep -Eq "kahaf_(cold|turnover)=1" /proc/cmdline; then
     cold=1
     . /shared.sh
 fi
@@ -71,6 +71,7 @@ for flag in flow_offloading flow_offloading_hw; do
 done
 eligible
 echo POLICY_OFFLOAD_GUARD_PASS
+if grep -qw kahaf_turnover=1 /proc/cmdline; then . /turnover.sh; fi
 if grep -qw kahaf_shared=1 /proc/cmdline; then
     # Short cache lifetimes to exercise address turnover inside the CI window.
     for family in ipv4 ipv6; do

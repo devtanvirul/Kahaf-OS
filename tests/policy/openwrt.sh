@@ -20,9 +20,18 @@ install -m 644 "$lab/cold.sh" extra/cold.sh
 install -m 644 "$lab/watch.sh" extra/watch.sh
 aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
     "$lab/../../policy/leases.c" "$lab/../../policy/monitor.c" "$lab/../../policy/source.c" "$lab/watch.c" -o extra/lease-watch
+if [[ ${1:-} == turnover ]]; then
+    install -m 644 "$lab/turnover.sh" extra/turnover.sh
+    aarch64-linux-gnu-gcc -std=c11 -Os -Wall -Wextra -Werror -static \
+        "$lab/../../policy/ownership6.c" "$lab/grant6.c" -o extra/grant6
+fi
 . "$lab/image.sh"
 gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
+if [[ ${1:-} == turnover ]]; then
+    sudo unshare --net -- timeout 120s /usr/bin/python3 -I -u "$lab/guest.py" turnover
+    exit 0
+fi
 sudo unshare --net -- timeout 150s /usr/bin/python3 -I -u "$lab/guest.py"
 sudo unshare --net -- timeout 210s /usr/bin/python3 -I -u "$lab/guest.py" shared | tee first.log
 # Only the unprivileged runner writes the second initramfs.

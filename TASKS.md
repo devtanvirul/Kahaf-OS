@@ -28,6 +28,7 @@
 - [ ] 09 Verify customer-only IPv4/IPv6 enforcement, accounting and speed limits.
   - 09g Test host SQLite reopen, cross-boot lease replay and guest upstream SLAAC. Guest disk durability and downstream attribution remain open.
   - 09h Guest ext4 recovery and single-station IPv6 observations. Next verify multiple stations, expiry and withdrawal. Physical storage remains gated.
+  - 09i Test multi-station SLAAC turnover and bounded grants. Next cover allowed-to-allowed address reuse and stale return flows.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
