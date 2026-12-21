@@ -1,0 +1,142 @@
+#include "../../policy/report_service.h"
+#include "../../policy/scheduler.h"
+#include "../../native/credentials.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static ReportService s;
+static const int64_t wall=1798739999;
+static unsigned char in[INPUT+1],out[OUTPUT],ticket[64];
+static const sqlite3_int64 big=9007199254740993LL;
+
+static void fixture(int dir)
+{
+    sqlite3 *w=NULL;
+    assert(!store_open("billing.db",true,&w) && !registry_upgrade(w));
+    ChangeSet c={ENROLL,1,0,1,0,20260101,"Lab","",NULL,8,
+                 {20261231,31,5,500,0,false,false}};
+    assert(!registry_change(w,&c));
+    c.customer=big;
+    assert(!registry_change(w,&c));
+    for (int i=1;i<=7;i++) {
+        char mac[]="02AB00000000";
+        mac[11]=(char)('0'+i);
+        ChangeSet device={.change=ATTACH,.customer=1,.expected=i,.request=i+1,
+            .device=i==7 ? big : i,.day=20260101,.mac=mac};
+        assert(!registry_change(w,&device));
+    }
+    assert(!sqlite3_close(w));
+    assert(!sqlite3_open("usage.db",&w) && !schedule_init(w));
+    DeviceReading rows[7];
+    for (int i=0;i<7;i++)
+        rows[i]=(DeviceReading){i==6 ? big : i+1,{1,1,1,i==6 ? big : i+1,10}};
+    assert(!rollup_apply(w,20261231,rows,7));
+    assert(!sqlite3_exec(w,"INSERT INTO usage_source SELECT device,device,1798739999 "
+        "FROM usage_cursor",NULL,NULL,NULL));
+    assert(!sqlite3_close(w));
+    assert(provision(dir,"init"));
+}
+
+static void expect(size_t n,int64_t now,int code)
+{
+    memset(out,0x55,sizeof out);
+    assert(report_request(&s,in,n,out,now,wall)==(code ? 1u : REPORT_PACKET));
+    assert(out[0]==code);
+    if (code) for (int i=1;i<OUTPUT;i++) assert(!out[i]);
+}
+
+static void login(const char *password,int64_t now)
+{
+    in[0]=1;
+    in[1]=1;
+    memcpy(in+2,password,strlen(password));
+    assert(report_request(&s,in,2+strlen(password),out,now,wall)==65 && !out[0]);
+    memcpy(ticket,out+1,64);
+}
+
+static void first(void)
+{
+    memset(in,0,sizeof in);
+    in[0]=1;
+    in[1]=5;
+    memcpy(in+2,ticket,64);
+    in[73]=1;
+    in[82]=3;
+}
+
+int main(int argc,char **argv)
+{
+    assert(argc==2);
+    umask(0077);
+    int dir=state_lock(argv[1]);
+    assert(dir>=0);
+    fixture(dir);
+    assert(!sqlite3_open_v2("billing.db",&s.billing,SQLITE_OPEN_READONLY,NULL));
+    assert(!sqlite3_open_v2("usage.db",&s.ledger,SQLITE_OPEN_READONLY,NULL));
+    /* Use a separate real verifier for deterministic clock and wire tests. */
+    const char *pw="isolated service test credential";
+    assert(!admin_provision(pw,&s.verifier));
+    first();
+    expect(85,1,2);
+    login(pw,10);
+    first();
+    in[2]^=1;
+    expect(85,11,2);
+    first();
+    in[34]^=1;
+    expect(85,12,2);
+    first();
+    expect(84,13,4);
+    expect(86,13,4);
+    expect(102,13,4);
+    expect(INPUT+1,13,4);
+    in[66]=128;
+    expect(85,13,4);
+    first();
+    expect(85,14,0);
+    assert(out[1]==3 && out[2]==1);
+    memcpy(in+85,out+3,16);
+    in[82]=1;
+    expect(101,15,4);
+    in[82]=3;
+    expect(101,16,0);
+    expect(101,17,4);
+    first();
+    expect(85,18,0);
+    memcpy(in+85,out+3,16);
+    expect(101,78,4);
+    first();
+    expect(85,909,0);
+    memcpy(in+85,out+3,16);
+    expect(101,910,2);
+    login(pw,920);
+    first();
+    in[1]=6;
+    expect(85,921,0);
+    assert(out[1]==3 && out[2]==1);
+    unsigned char previous[16];
+    memcpy(previous,out+3,16);
+    login(pw,922);
+    first();
+    in[1]=6;
+    memcpy(in+85,previous,16);
+    expect(101,923,4);
+    expect(85,924,0);
+    memcpy(in+85,out+3,16);
+    sqlite3 *w=NULL;
+    assert(!sqlite3_open("usage.db",&w));
+    assert(!sqlite3_exec(w,"UPDATE usage_daily SET up=up+1 WHERE device IN (0,1)",NULL,NULL,NULL));
+    expect(101,925,5);
+    assert(!sqlite3_exec(w,"UPDATE usage_daily SET up=up-1 WHERE device IN (0,1)",NULL,NULL,NULL));
+    assert(!sqlite3_close(w));
+    first();
+    expect(85,926,0);
+    expect(85,925,2);
+    expect(85,927,2);
+    assert(!sqlite3_close(s.billing) && !sqlite3_close(s.ledger));
+    close(dir);
+    puts("PASS report sessions, CSRF, framing, rotating cursor, expiry, stale ledger and clock rollback");
+}
