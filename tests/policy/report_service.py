@@ -1,5 +1,4 @@
 """Run the isolated service as the runner user, with a fresh private verifier."""
-import calendar
 import datetime
 import hashlib
 import json
@@ -39,7 +38,8 @@ if sys.argv[4] == "--core":
 
 # Match the real worker clock without exposing a clock override in the protocol.
 zone = datetime.timezone(datetime.timedelta(hours=6))
-yesterday = datetime.datetime.now(zone).date() - datetime.timedelta(days=1)
+today = datetime.datetime.now(zone).date()
+yesterday = today - datetime.timedelta(days=1)
 end = int(datetime.datetime.combine(yesterday + datetime.timedelta(days=1),
                                    datetime.time(), zone).timestamp())
 with sqlite3.connect(ledger) as db:
@@ -134,7 +134,8 @@ try:
     assert str(big) in json.dumps(last)
     day = read(ticket,kind="chart",device=str(big))
     assert day["summary"]["up"]==str(big) and len(day["rows"])==1
-    for mode, length in ((1,7),(2,calendar.monthrange(yesterday.year,yesterday.month)[1]),(3,12)):
+    month_end = today.replace(day=1) - datetime.timedelta(days=1)
+    for mode, length in ((1,7),(2,month_end.day),(3,12)):
         data = read(ticket,kind="chart",period=mode)
         rows = data["rows"]
         while data["next"]:
@@ -142,7 +143,11 @@ try:
             data = read(ticket,kind="chart",period=mode,next=data["next"])
             rows += data["rows"]
         assert [int(x["id"]) for x in rows]==list(range(1,len(rows)+1))
-        assert len(rows)==length
+        assert len(rows)==length, (mode, length, len(rows))
+        if mode == 2:
+            for i, row in enumerate(rows, 1):
+                key = int(month_end.replace(day=i).strftime("%Y%m%d"))
+                assert row["usage"]["first"] == row["usage"]["last"] == key
     old = read(ticket)["next"]
     assert client.exchange(b"\x01\x02"+ticket,0)==(0,b"")
     read(ticket,403,next=old)
