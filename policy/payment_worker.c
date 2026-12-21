@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "payment.h"
+#include "portal_settings.h"
+#include <openssl/rand.h>
 #include "customer_review.h"
 #include <limits.h>
 #include "collection.h"
@@ -15,7 +17,15 @@
 #define FILE_NAME "payments-lab.db"
 enum { PREPARE=9, CONFIRM=10 };
 typedef struct {
+    PortalSettings settings;
+    size_t used;
+    int64_t started;
+    unsigned char token[16];
+    bool ready;
+} PortalDraft;
+typedef struct {
     ReportService service;
+    PortalDraft portal;
     PaymentReview review;
     CustomerReview customer;
     CollectionWalk walk;
@@ -45,6 +55,75 @@ static void encode(unsigned char *p,int size,uint64_t value)
         p[--size]=(unsigned char)value;
         value>>=8;
     }
+}
+
+/* Private writer only. Never send a ticket or approval to a customer.
+ * Each continuation must present the preceding random handle and offset. */
+static size_t preferences(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n<66) return 1;
+    Ticket ticket;
+    memcpy(&ticket,in+2,sizeof ticket);
+    bool authorized=admin_authorized(&w->service.admin,&ticket,now);
+    OPENSSL_cleanse(&ticket,sizeof ticket);
+    if (!authorized) { out[0]=2; return 1; }
+    PortalDraft *d=&w->portal;
+    if (now<d->started || now-d->started>=120) OPENSSL_cleanse(d,sizeof *d);
+    sqlite3 *db=w->service.billing;
+    if (in[1]==24) {
+        if (n!=82 || !d->ready || CRYPTO_memcmp(in+66,d->token,16)) return 1;
+        int rc=portal_settings_save(db,&d->settings);
+        sqlite3_int64 rev=d->settings.revision;
+        OPENSSL_cleanse(d,sizeof *d);
+        if (rc) { out[0]=rc==DB_ERROR ? 5 : 4; return 1; }
+        out[0]=0;
+        encode(out+1,8,rev+1);
+        return 9;
+    }
+    if (n<76) return 1;
+    sqlite3_int64 revision=number(in+66);
+    size_t offset=(size_t)in[74]*256+in[75];
+    PortalSettings current;
+    if (portal_settings_read(db,&current)) { out[0]=5; return 1; }
+    if (in[1]==22) {
+        size_t total=strlen(current.data);
+        if (n!=76 || offset>=total || (revision!=current.revision && (offset || revision))) return 1;
+        memset(out,0,211);
+        encode(out+1,8,current.revision);
+        encode(out+9,2,total);
+        memcpy(out+11,current.data+offset,total-offset>200 ? 200 : total-offset);
+        return 211;
+    }
+    if (n<94 || n>285 || in[76]>1 || revision!=current.revision ||
+        offset+n-93>PORTAL_MAX || memchr(in+93,0,n-93)) return 1;
+    if (!offset) {
+        static const unsigned char zero[16]={0};
+        if (memcmp(in+77,zero,16)) return 1;
+        OPENSSL_cleanse(d,sizeof *d);
+        d->started=now;
+        d->settings.revision=revision;
+    } else if (d->ready || offset!=d->used || d->settings.revision!=revision ||
+               CRYPTO_memcmp(in+77,d->token,16)) return 1;
+    memcpy(d->settings.data+offset,in+93,n-93);
+    d->used+=n-93;
+    if (in[76]) {
+        PortalPrefs view;
+        char scratch[PORTAL_MAX+1];
+        if (!portal_decode(d->settings.data,scratch,&view)) {
+            OPENSSL_cleanse(d,sizeof *d);
+            return 1;
+        }
+        d->ready=true;
+    }
+    if (RAND_bytes(d->token,16)!=1) {
+        OPENSSL_cleanse(d,sizeof *d);
+        out[0]=5;
+        return 1;
+    }
+    out[0]=0;
+    memcpy(out+1,d->token,16);
+    return 17;
 }
 
 static size_t collection(Writer *w,unsigned char *in,size_t n,unsigned char *out,
@@ -227,6 +306,8 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
+    if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
+        return preferences(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
         return customer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==12) {
@@ -252,6 +333,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     if (n<2 || in[0]!=1 || (in[1]!=PREPARE && in[1]!=CONFIRM)) {
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
         if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) {
+            OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);
             customer_clear(&w->customer);
             OPENSSL_cleanse(&w->walk,sizeof w->walk);
@@ -312,7 +394,7 @@ int main(int argc,char **argv)
     ReportService *s=&w.service;
     bool ok=load_verifier(&s->verifier) && !lstat(FILE_NAME,&w.file) && verified(&w) &&
         !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
-        !rates_init(s->billing) &&
+        !rates_init(s->billing) && !portal_settings_init(s->billing) &&
         service_loop(argv[3],dispatch,&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);

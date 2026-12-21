@@ -1,3 +1,6 @@
+# Phase 10 · Customer delivery and private admin review
+Storage merged in #58 at 510bd44906888458fbd699063018c8f0d27b6446. Customer notices now read saved settings. The private payment lab worker accepts authenticated review and confirmation. Local baseline, portal pipe, admin and core checks passed using temporary SQLite declarations with leak detection disabled. Local socket restrictions leave integration checks to Actions. Labs still use separate stores. No deployment.
+
 # Phase 10 · Portal preference storage
 PR #57 merged at fb9b4d3daf5a6e672e90797116033cc34f04f1e4 after 11 successful checks including station isolation. Portal settings now have a versioned store, atomic updates, validated templates and multiline rendering. Local baseline and release/sanitizer admin checks passed using temporary SQLite declarations with leak detection disabled. The customer HTTP worker still uses defaults. No physical or installed changes.
 

@@ -10,6 +10,8 @@ typedef struct {
     char data[PORTAL_MAX+1];
 } PortalSettings;
 
+/* Read the notice and preferences in one SQLite snapshot. */
+int portal_display(sqlite3 *db,const Station *station,int today,Notice *out,PortalSettings *settings);
 int portal_settings_init(sqlite3 *db);
 int portal_settings_read(sqlite3 *db,PortalSettings *out);
 int portal_settings_save(sqlite3 *db,const PortalSettings *reviewed);

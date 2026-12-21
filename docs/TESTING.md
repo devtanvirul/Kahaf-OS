@@ -205,3 +205,6 @@ Run bash tests/policy.sh on the disposable CI runner. The non-root portal starts
 
 ## Portal settings storage
 Run bash tests/check.sh, bash tests/admin.sh and bash tests/https.sh. Require rollback on failed save, 650 vs 651 Bengali units, invalid dialing, stale update and acknowledgment refusal, reopen and correct multiline rendering at 360px. Run bash tests/policy.sh to confirm existing direct HTTP isolation. This checkpoint does not enable editing from a browser. Revert the checkpoint and discard disposable databases for rollback.
+
+## Phase 10 portal delivery and review
+Run bash tests/check.sh and the isolated customer-policy job. Expect "PASS saved portal support and private proof minimization", "PASS changed portal revision rejected stale proof without consuming reminder" and "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial". In billing GCC, Clang and native ARM64 look for "PASS portal settings authenticated chunks, CSRF, exact Bengali, replay and restart". These exercise separate temporary databases. To roll back, stop the lab workers, revert this batch to #58 and recreate the disposable fixtures.
