@@ -50,6 +50,9 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=lab -addext 'subjectAltName=IP:10.23.1.1' \
     -keyout reports/report-tls/server.key -out reports/report-tls/server.crt
 chmod 644 reports/report-tls/server.crt
+mkdir -p reports/etc/init.d
+chmod 755 reports/etc reports/etc/init.d
+install -m 755 "$lab/report-procd" reports/etc/init.d/reportlab
 install -m 755 "$lab/report-init" reports/report-init
 gzip -dc rootfs.cpio.gz >reportram
 (cd reports; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>reportram
@@ -66,3 +69,5 @@ sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" timeout 180s \
 }
 grep -E '^PASS |^REPORT_GUEST_PASS' report.log
 grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
+grep -q '^PASS procd report recovery ' report.log
+grep -q '^PASS supervised stop ' report.log
