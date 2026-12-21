@@ -21,5 +21,78 @@ chown 1500:1500 /report-tls/server.key /report-secret
 export TZ=UTC0
 date -s '2027-01-01 06:00:00'
 /report-probe
+
+# The direct IPC tests have exited. From here only procd owns the processes.
+mkdir -p /var/run/ubus /var/lock /tmp/.uci
+echo 'reportlab:x:1500:' >>/etc/group
+echo 'reportlab:x:1500:1500:Report lab:/tmp:/bin/false' >>/etc/passwd
+/sbin/ubusd &
+/sbin/procd -S &
+supervisor=$!
+i=0
+until ubus -t 1 list service 2>/dev/null | grep -q '^service$'; do
+    i=$((i+1))
+    [ "$i" -lt 20 ]
+    sleep 1
+done
+
+instance() {
+    ubus -t 2 call service list '{"name":"reportlab"}' |
+        jsonfilter -e "@.reportlab.instances.$1.pid"
+}
+
+await_reader() {
+    i=0
+    while [ "$i" -lt 35 ]; do
+        pid=$(instance reader)
+        case "$pid" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$pid" != "$1" ] && [ "$pid" -gt 1 ] && /report-probe "$pid"; then
+                    return 0
+                fi ;;
+        esac
+        sleep 1
+        i=$((i+1))
+    done
+    return 1
+}
+
+stage() {
+    echo "REPORT_STAGE_$1"
+    read -r answer
+    [ "$answer" = "$1" ]
+}
+
+before=$(sha256sum /tmp/report-state/usage.db /tmp/report-state/billing.db /tmp/report-state/admin.verifier)
+/etc/init.d/reportlab start
+await_reader 0
+old=$pid
+panel=$(instance panel)
+[ "$panel" -gt 1 ]
+grep -Eq '^Uid:[[:space:]]+1500[[:space:]]+1500' "/proc/$panel/status"
+stage READY
+kill -9 "$old"
+i=0
+while kill -0 "$old" 2>/dev/null; do
+    i=$((i+1))
+    [ "$i" -lt 5 ]
+    sleep 1
+done
+stage DOWN
+await_reader "$old"
+kill -0 "$supervisor"
+[ "$(instance panel)" = "$panel" ]
+echo "PASS procd report recovery old=$old new=$pid panel=$panel"
+stage RESTORED
+/etc/init.d/reportlab stop
+sleep 10
+kill -0 "$supervisor"
+ubus -t 2 call service list >/dev/null
+if kill -0 "$pid" 2>/dev/null || kill -0 "$panel" 2>/dev/null; then exit 1; fi
+[ ! -S /tmp/report-run/control.sock ]
+[ "$before" = "$(sha256sum /tmp/report-state/usage.db /tmp/report-state/billing.db /tmp/report-state/admin.verifier)" ]
+stage STOPPED
+echo "PASS supervised stop removed socket and preserved stores"
 echo REPORT_GUEST_PASS
 reboot -f

@@ -139,3 +139,6 @@ Require REPORT_GUEST_PASS, two customer denial markers with working routed ping,
 
 ## Phase 09x
 Run bash tests/check.sh and bash tests/policy/report_service.sh --core. Require two actual scheduler captures, all seven devices, migration preserving rows, idempotent rerun and rejection of foreign, partial and newer stores. Run bash tests/policy/report_service.sh on unprivileged Linux for lock exclusion, missing ledger, live replacement during a walk, retained directory access and recovery after restart. Require unmodified files after reporting. The existing HTTPS and ARM64 guest jobs exercise the same fixture. Revert this phase and discard disposable state for rollback. Never test migration against a live database.
+
+## Phase 09y
+Run the 09w guest suite with bash tests/policy/disk.sh. For the HTTPS walk, the isolated guest starts both processes once under procd. Confirm a changed reader PID with matching socket credentials, the same listener PID, denied stale sessions, exact report totals and both customer denials. Require PASS procd report recovery, PASS supervised stop and REPORT_GUEST_PASS. After intentional stop wait beyond the respawn delay, check for removed processes and socket, refused TCP and unchanged file hashes. Revert 09y to restore the prior manual HTTPS restart test.
