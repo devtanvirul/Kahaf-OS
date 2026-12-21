@@ -199,3 +199,6 @@ Verify the temporary customer-only guard denies both forwarding directions while
 
 ## Customer billing notices
 Use bash tests/admin.sh for ledger transitions and restart. Run bash tests/https.sh for mobile Chromium inspection of the native output files. Require escaped template content, no scripts or external requests, support-only dial target, optional hidden customer number and correct leap date. This does not exercise an HTTP portal. Rollback removes the caller and leaves the optional portal_ack table untouched.
+
+## Direct customer HTTP lab
+Run bash tests/policy.sh on the disposable CI runner. The non-root portal starts only after the namespace, isolated station links and input gate are ready. Exercise a real HTTP request per customer, a forged forwarding header, cross-origin and replay rejection, empty bypass and denial from management, personal and uplink peers. Removing the namespace removes all routes and rules. The test uses only temporary customer data.

@@ -1,3 +1,6 @@
+# Phase 10 · Direct customer HTTP lab
+PR #56 merged at d8c6925c9bad8e1a3b4bf8057e8fc6a8bb46b2a6 after 13 checks. Its head d78fa7962260b136b7abab5d9cb870ec14eabe7d passed native portal transitions and the Chrome 360px privacy marker. A new separate lab listener queries the C worker over private pipes. Local worker and acknowledgment checks passed with temporary SQLite declarations. Require the forwarded namespace suite before accepting network isolation. No installed server, live changes, automatic captive detection or TLS interception.
+
 # Phase 10 · Customer billing notices
 PR #55 merged at 5ec67443e0326d388093b564a3caf47163226555 after 11 checks on 0fe40f1051d55d0cad5f36835ce5b650bd420bda. Linux delivered 1.91 Mbps through NAT, 2.86 up and 5.71 down after refresh. FQ-CoDel delivered 451000 and 443000 bytes after upload renewal. The test guest reported no tc executable and no observed HTB, flower or FQ-CoDel modules. No hardware or production results.
 
