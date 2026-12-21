@@ -1,3 +1,6 @@
+## Phase 09j
+Test active IPv4 and IPv6 address transfer with per-grant connection marks in a disposable VM. Extend downstream observations to two DHCPv6 clients.
+
 ## Phase 09i
 Test IPv6 forwarding through a shared OpenWrt guest with four stations, conflicting claims, address rotation, timeout and independent personal traffic.
 

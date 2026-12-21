@@ -16,6 +16,7 @@ ip -6 addr add fd90:3::100/64 dev eth0
 sleep 3
 echo DOWNSTREAM_START
 read -r dhcp expiry auto lifetime
+read -r dhcp2 expiry2 auto2 lifetime2
 # Inputs are canonical addresses and integer deadlines from the private host.
 nft -f - <<RULES
 table inet observations {
@@ -23,6 +24,8 @@ table inet observations {
         type filter hook input priority -10; policy accept;
         iifname "eth0" icmpv6 type echo-request ether saddr 02:00:00:00:00:03 ip6 saddr $dhcp counter accept
         iifname "eth0" icmpv6 type echo-request ether saddr 02:00:00:00:00:03 ip6 saddr $auto counter accept
+        iifname "eth0" icmpv6 type echo-request ether saddr 02:00:00:00:00:04 ip6 saddr $dhcp2 counter accept
+        iifname "eth0" icmpv6 type echo-request ether saddr 02:00:00:00:00:04 ip6 saddr $auto2 counter accept
         iifname "eth0" icmpv6 type echo-request counter drop
     }
 }
@@ -32,8 +35,9 @@ read -r result
 [ "$result" = probes ]
 nft list table inet observations >/tmp/counters
 cat /tmp/counters
-[ "$(grep -Ec 'counter packets [1-9][0-9]* bytes [0-9]+ accept' /tmp/counters)" = 2 ]
+[ "$(grep -Ec 'counter packets [1-9][0-9]* bytes [0-9]+ accept' /tmp/counters)" = 4 ]
 grep -Eq 'counter packets [1-9][0-9]* bytes [0-9]+ drop' /tmp/counters
-/confirm "$dhcp" "$expiry" "$auto" "$lifetime"
+/confirm "$dhcp" "$expiry" "$auto" "$lifetime" 3
+/confirm "$dhcp2" "$expiry2" "$auto2" "$lifetime2" 4
 echo DOWNSTREAM_PASS
 reboot -f
