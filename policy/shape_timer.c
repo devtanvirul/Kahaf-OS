@@ -37,3 +37,48 @@ int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size
     int rc=shaping_refresh(db,candidates,count,e,queues,rules);
     return rc ? rc : shaping_timer_arm(fd,e);
 }
+
+#include "source.h"
+#include <poll.h>
+#include <string.h>
+
+/* Run in the private lab producer directory. Always rescan on startup,
+ * at a deadline and every 200 ms, even without filesystem notifications.
+ * Return one complete generation per change, including empty withdrawals. */
+int shaping_watch_next(int fd,uint64_t generation,sqlite3 *db,const ShapingLease *candidates,
+                       size_t count,ShapingEvidence *e,FILE *queues,FILE *rules)
+{
+    if (fd<0 || !generation || !e || !e->v4 || e->v4->count>LEASE_LIMIT) return BAD_INPUT;
+    LeaseTable *table=e->v4;
+    for (;;) {
+        bool initial=!table->revision;
+        struct pollfd p={.fd=fd,.events=POLLIN};
+        int rc=poll(&p,1,initial ? 0 : 200);
+        if (rc<0 && errno==EINTR) continue;
+        if (rc<0 || (p.revents & ~POLLIN)) return DB_ERROR;
+        if (rc) {
+            uint64_t ticks;
+            if (read(fd,&ticks,sizeof ticks)!=(ssize_t)sizeof ticks) return STALE;
+        }
+        struct timespec stamp;
+        if (clock_gettime(CLOCK_REALTIME,&stamp)) return STALE;
+        time_t now=stamp.tv_sec;
+        if (now<=0 || (uint64_t)now<table->clock || table->revision==UINT64_MAX) return STALE;
+        LeaseSource src;
+        FILE *file=source_open(&src,generation);
+        LeaseTable fresh={0};
+        enum LeaseResult result=lease_update(&fresh,file,0xc0000201u,table->revision+1,now);
+        if (!source_finish(&src) || result!=LEASE_OK) fresh.count=0;
+        bool changed=initial || rc || fresh.count!=table->count;
+        for (size_t i=0;!changed && i<fresh.count;i++) {
+            const Lease *a=&fresh.items[i],*b=&table->items[i];
+            changed=a->expires!=b->expires || a->address!=b->address ||
+                a->conflict!=b->conflict || memcmp(a->mac,b->mac,6);
+        }
+        *table=fresh;
+        e->now=now;
+        if (!changed) continue;
+        int status=shaping_refresh(db,candidates,count,e,queues,rules);
+        return status ? status : shaping_timer_arm(fd,e);
+    }
+}

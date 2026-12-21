@@ -91,6 +91,8 @@
   - [x] Exercise actual private authenticated writer and customer HTTP together with separate Unix identities, stale HTTP acknowledgment and restart persistence.
   - [x] Trigger the lab queue refresh at the renewed DHCP deadline.
   - [x] Exercise active address reuse, deny old MAC uploads and verify shared limits.
-  - Next · changing lease-file monitoring and restart recovery, then verify return traffic during address reuse without a pinned neighbor. Automatic installed publication remains gated.
+  - [x] Reconcile a changing lease file, invalid snapshots and watcher restart with timer-driven shaping in the lab.
+  - [x] Verify IPv4 UDP download handover, stale mapping removal and dynamic neighbor selection.
+  - Next · established TCP downloads and IPv6 return-path isolation during reassignment. Automatic installed publication remains gated.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
