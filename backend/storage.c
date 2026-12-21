@@ -314,3 +314,26 @@ int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
     if (!rc) *out=next;
     return rc;
 }
+
+int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+               int day,Plan requested)
+{
+    if (!db || !valid_id(id) || revision>=INT64_MAX) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    int rc=active_profile(db,id,profile_version);
+    Entry latest;
+    if (!rc) rc=store_latest(db,id,&latest);
+    if (rc) return finish(db,rc);
+    Account a=latest.account;
+    if (a.revision!=revision) return finish(db,STALE);
+    if (a.last_request>=INT64_MAX) return finish(db,RANGE_ERROR);
+    if (day<a.last_day) return finish(db,CLOCK_BACK);
+    requested.credit=a.plan.credit;
+    requested.anchor=requested.end==a.plan.end ? a.plan.anchor : requested.end%100;
+    if (billing_state(&requested,day)==INVALID) return finish(db,BAD_INPUT);
+    a.plan=requested;
+    a.last_day=day;
+    a.last_request++;
+    a.revision++;
+    return finish(db,append(db,(Entry){a,POLICY,AUTO,revision,0,0}));
+}

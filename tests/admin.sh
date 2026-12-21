@@ -20,7 +20,7 @@ for mode in release sanitized; do
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/collection"
   "$tmp/collection" "$tmp/$mode-collection.db"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
-    backend/{billing,storage,registry,admin}.c policy/{customer_review,payment_note}.c \
+    backend/{billing,storage,registry,admin}.c policy/{customer_review,rates,payment_note}.c \
     tests/policy/customer_review.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/customer"
   "$tmp/customer" "$tmp/$mode-customer.db"
 done
