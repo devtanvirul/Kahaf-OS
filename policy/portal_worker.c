@@ -1,7 +1,7 @@
 /* One-shot renderer for the isolated customer HTTP lab. The parent
  * supplies the actual peer and observed link identity over a private pipe. */
 #define _POSIX_C_SOURCE 200809L
-#include "portal.h"
+#include "portal_settings.h"
 #include <arpa/inet.h>
 #include <inttypes.h>
 #include <string.h>
@@ -11,9 +11,6 @@
 int main(void)
 {
     if (!getuid() || !geteuid()) return 1;
-    static const PortalPrefs prefs={"Kahaf OS","","",
-        "বিল পরিশোধের সময় হয়েছে","আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।",
-        "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false};
     uint8_t wire[11];
     if (fread(wire,1,sizeof wire,stdin)!=sizeof wire || wire[0]>1) return 1;
     Notice prior={0};
@@ -38,7 +35,13 @@ int main(void)
     Notice n={0};
     rc=portal_resolve(db,&leases,(uint64_t)now,ntohl(address),wire+5,&station);
     if (!rc && wire[0]) rc=portal_ack(db,&station,day,&prior);
-    if (!rc && !wire[0]) rc=portal_read(db,&station,day,&n);
+    PortalSettings settings;
+    if (!rc && !wire[0]) rc=portal_display(db,&station,day,&n,&settings);
+    PortalPrefs prefs;
+    char scratch[PORTAL_MAX+1];
+    if (!rc && !wire[0] && (n.access==ALLOW_GRACE || n.access==NOTICE_ONLY)) {
+        if (!portal_decode(settings.data,scratch,&prefs)) rc=DB_ERROR;
+    }
     if (sqlite3_close(db)) return 1;
     if (rc==MISSING || rc==STALE) return 2;
     if (rc) return 1;
@@ -46,6 +49,16 @@ int main(void)
     if (n.access==DENY) return 2;
     /* Binary review context never leaves the trusted listener. */
     printf("%zu\n",n.pending ? sizeof n : (size_t)0);
-    if (n.pending && fwrite(&n,1,sizeof n,stdout)!=sizeof n) return 1;
+    if (n.pending) {
+        Notice proof={0};
+        proof.access=n.access;
+        proof.station=n.station;
+        proof.pending=true;
+        proof.end=n.end;
+        proof.version=n.version;
+        proof.settings_revision=n.settings_revision;
+        proof.revision=n.revision;
+        if (fwrite(&proof,1,sizeof proof,stdout)!=sizeof proof) return 1;
+    }
     return portal_render(stdout,&n,&prefs)==OK ? 0 : 1;
 }

@@ -127,4 +127,12 @@ The non-root lab HTTP parent binds to labcust at 192.0.2.1 port 8080 only in the
 
 ## Portal settings storage
 The isolated portal initializes a singleton settings row. The default hides customer phone and has no dial target. Version starts at 1. A single conditional UPDATE changes settings only at the reviewed revision. An edit invalidates outstanding acknowledgment contexts without erasing a committed acknowledgment for the bill. The storage function is internal. Do not call it from customer input.
-The UTF-8 payload joins brand, support, contact, grace title, grace body, expired title, expired body and the show-phone digit (0 or 1) with ASCII 31. Limits in UTF-16 units are 30, 24, 180, 90, 650, 90, 650. Only contact and bodies accept LF. Maximum payload 5150 bytes. Both templates are validated before saving. Customer delivery and authenticated editing remain separate steps.
+The UTF-8 payload joins brand, support, contact, grace title, grace body, expired title, expired body and the show-phone digit (0 or 1) with ASCII 31. Limits in UTF-16 units are 30, 24, 180, 90, 650, 90, 650. Only contact and bodies accept LF. Maximum payload 5150 bytes. Both templates are validated before saving. The customer worker reads settings and notice in a single snapshot. Normalize CRLF to LF before preview. Invalidate approval on any edit.
+
+## Portal settings · private lab protocol
+All requests use byte 1 for the version, an opcode and the normal 64-byte authenticated ticket. Integers are big-endian. Status is separate from the following success data.
+- 22 reads a revision (8) and offset (2). Start with both zero. Success returns revision (8), total bytes (2) and 200 bytes padded with zeros. Subsequent reads must use the returned revision.
+- 23 takes revision (8), byte offset (2), final flag (1), previous handle (16), and 1–192 data bytes. Start at offset zero with a zero handle. Each accepted chunk returns a fresh 16-byte handle. Only the last one after full validation can confirm. The whole walk lasts 120 seconds from first chunk. A new first chunk replaces the old draft.
+- 24 takes only the final handle (16). A successful single-use confirmation returns the new revision (8). Stale or malformed drafts return status 4. Re-read after any uncertain result. Successful login, logout and process restart invalidate drafts.
+
+No admin HTTP API for these operations yet. The customer HTTP process never accepts these opcodes or browser-provided account data.
