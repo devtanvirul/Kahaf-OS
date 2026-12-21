@@ -24,6 +24,11 @@ int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out);
 /* v2 only. Uses the same revision and request sequence as payments. */
 int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                  int day, bool blocked, bool forced);
+/* Trusted writer only. Never deserialize an Entry from the browser. */
+int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,
+                  int64_t amount, enum Basis basis, Entry *out);
+int store_confirm(sqlite3 *db, const Entry *review, uint64_t profile_version,
+                  int day, Entry *out, bool *duplicate);
 int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                 int day, enum Operation op, int64_t amount, enum Basis basis,
                 Entry *out);

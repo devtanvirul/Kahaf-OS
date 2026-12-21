@@ -163,3 +163,6 @@ Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.s
 
 ## Phase 10k
 Require the non-mutating preview markers over both HTTPS transports and the OpenWrt guest quote. Exercise zero, malformed decimal strings, 121 months, an unknown owner, logout, a partial payment and a two-month extension using ৳125 credit. Verify unchanged database hashes and latest revision. Revert with 10h–10j.
+
+## Phase 10l–10o
+Run bash tests/check.sh, bash tests/storage.sh, bash tests/admin.sh and bash tests/policy/report_service.sh on non-root Linux. Require one append across four concurrent confirmations, injected commit rejection and reopen, replay after later revisions, profile and policy races, bad session, expiry, midnight, correction, reversal and retirement. Require the private payment socket crash marker on gcc, clang and ARM64. The test uses a separate writable copy and rechecks the original database hashes. Roll back by reverting this batch and discarding only the disposable writer state. No migration.
