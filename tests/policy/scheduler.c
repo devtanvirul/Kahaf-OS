@@ -1,9 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
 #include "../../policy/scheduler.h"
 #include "../../backend/registry.h"
 #include <assert.h>
 #include <stdio.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
 
 static const sqlite3_int64 midnight=1798740000;
 static const char *one="02ABCD000001",*two="02ABCD000002",*three="02ABCD000003";
@@ -88,6 +90,19 @@ int main(int argc,char **argv)
     assert(usage_wait_tick(db,registry,read_sample,&sample)==SQLITE_NOTFOUND);
     assert(calls==1);
     calls=0;
+    /* Exercise the absolute wait with one second left on a synthetic deadline.
+     * An intervening Dhaka midnight may require immediate archive lookup. */
+    struct timespec clock;
+    assert(!clock_gettime(CLOCK_REALTIME,&clock));
+    sqlite3_stmt *seed=NULL;
+    assert(!sqlite3_prepare_v2(db,"INSERT INTO usage_source VALUES(11,2,?)",-1,&seed,NULL));
+    assert(!sqlite3_bind_int64(seed,1,clock.tv_sec-299));
+    assert(sqlite3_step(seed)==SQLITE_DONE && !sqlite3_finalize(seed));
+    assert(usage_wait_tick(db,registry,read_sample,&sample)==SQLITE_NOTFOUND);
+    assert(calls==1);
+    calls=0;
+    assert(!sqlite3_exec(db,"DELETE FROM usage_source",NULL,NULL,NULL));
+    puts("PASS absolute scheduler wakeup requested the due reading");
     snapshot(-350,1,0);
     assert(!tick(-350,false));
     sqlite3_int64 due;

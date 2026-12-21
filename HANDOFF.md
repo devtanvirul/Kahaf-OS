@@ -2,6 +2,7 @@
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint · Phase 09o
+Check the absolute scheduler wakeup marker in both compiler logs for USAGE-04.
 PR #29 merged at 54d658dcea4efa66da192c9b7bdc8f9b55839bb9. Continue phase-9/usage-scheduler until separately approved. Run bash tests/check.sh and bash tests/policy/rollup.sh. Follow docs/TESTING.md and check all eleven jobs at HEAD. Require the scheduled capture and guest midnight markers, LAB-12 counters and ARM64 logins.
 Next exercise controlled retirement and removal of streams, recovery when ownership changes during pending delivery and explicit reporting of missing midnight evidence. No automatic estimates, pruning, firmware or live changes.
 

@@ -1,4 +1,5 @@
 # Phase 09o · scheduled usage and crash recovery
+USAGE-04 was reproduced locally. The blocking scheduler now uses the same precise realtime clock for both deadline reads. The release and sanitized wakeup regressions passed.
 PR #29 merged at 54d658dcea4efa66da192c9b7bdc8f9b55839bb9. A host scheduler queues one validated batch, retries it on restart and requires exact Dhaka midnight evidence. A forced final reading precedes controlled MAC replacement. Local GCC release and sanitizer tests passed with a temporary SQLite header and leak checks off. Check all eleven hosted jobs at HEAD. No production worker, package, network or hardware changes.
 
 # Phase 09n · registry-backed counter continuity
