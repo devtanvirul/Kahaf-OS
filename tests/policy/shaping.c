@@ -5,7 +5,7 @@
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
-    assert(argc==2 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    assert(argc==4 && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -22,20 +22,54 @@ int main(int argc,char **argv)
     }
     assert(!rates_append(db,big,3,&(Rates){0,day,4,2,1}));
     assert(!rates_append(db,1,2,&(Rates){0,day,0,5,2}));
+    LeaseTable table={0};
+    Binding6 bindings[4]={0};
+    FILE *source=tmpfile();
+    assert(source);
+    for (int i=0;i<3;i++) {
+        fprintf(source,"200 02:ab:00:00:00:0%d 192.0.2.%d * *\n",i+1,i+2);
+        bindings[i]=(Binding6){.address={0x20,1,0xd,0xb8,0,1,[15]=i+2},
+            .station={2,0xab,0,0,0,i+1},.origin=DHCP6_RESOLVED,.interface=3,
+            .expires=201,.confirmed=true};
+    }
+    rewind(source);
+    assert(lease_update(&table,source,0xc0000201u,1,100)==LEASE_OK);
+    assert(!fclose(source));
+    ShapingEvidence evidence={&table,bindings,3,3,101,0,0};
     FILE *f=tmpfile();
     assert(f);
     leases[1].host=2;
-    assert(shaping_batch(db,leases,3,f)==EXISTS);
+    assert(shaping_batch(db,leases,3,&evidence,f)==EXISTS);
     leases[1].host=3;
     leases[0].mac[2]='F';
-    assert(shaping_batch(db,leases,3,f)==STALE && !ftell(f));
+    assert(shaping_batch(db,leases,3,&evidence,f)==STALE && !ftell(f));
     leases[0].mac[2]='A';
-    assert(!shaping_batch(db,leases,3,f));
+    bindings[3]=bindings[0];
+    bindings[3].station[5]=8;
+    evidence.count=4;
+    assert(shaping_batch(db,leases,3,&evidence,f)==STALE);
+    evidence.count=3;
+    bindings[1].confirmed=false;
+    assert(shaping_batch(db,leases,3,&evidence,f)==STALE);
+    bindings[1].confirmed=true;
+    table.items[2].conflict=true;
+    assert(shaping_batch(db,leases,3,&evidence,f)==STALE && !ftell(f));
+    table.items[2].conflict=false;
+    assert(!shaping_batch(db,leases,3,&evidence,f));
     rewind(f);
     char buf[4096]={0};
     assert(fread(buf,1,sizeof buf-1,f)>0);
     assert(strstr(buf,"rate 4mbit ceil 4mbit prio 0") && strstr(buf,"rate 5mbit ceil 5mbit prio 6"));
     assert(!strstr(buf,"dst_ip 192.0.2.4") && strstr(buf,"src_ip 2001:db8:1::4/128 classid 1:2"));
-    assert(!fclose(f) && !shaping_batch(db,leases,3,stdout));
+    assert(!fclose(f) && !shaping_batch(db,leases,3,&evidence,stdout));
+    evidence.pool_up=4;
+    for (int i=0;i<2;i++) {
+        assert(!rates_append(db,big,3,&(Rates){1+i,day,4,4,1+i}));
+        assert(!rates_append(db,1,2,&(Rates){1+i,day,0,4,2-i}));
+        FILE *pool=fopen(argv[i+2],"wx");
+        assert(pool && !shaping_batch(db,leases,3,&evidence,pool) && !fclose(pool));
+    }
+    evidence.now=200;
+    assert(shaping_batch(db,leases,3,&evidence,stdout)==STALE);
     assert(!sqlite3_close(db));
 }

@@ -1,51 +1,50 @@
-"""Two real UDP streams on documentation addresses in disposable namespaces."""
-import selectors
+"""Real UDP streams between isolated customer stations and the test uplink."""
 import socket
 import sys
 import time
+from pathlib import Path
 
-mode, direction, expected, ready = sys.argv[1:]
-target = float(expected)
-pairs = [("192.0.2.2", "198.51.100.2"), ("2001:db8:1::3", "2001:db8:2::2")]
-if direction == "down":
-    pairs = [(b,a) for a,b in pairs]
-if direction == "unlimited":
-    pairs = [("198.51.100.2","192.0.2.4"),("2001:db8:2::2","2001:db8:1::4")]
-selector = selectors.DefaultSelector()
-streams = []
-for i, (source, dest) in enumerate(pairs):
-    client = socket.socket(socket.AF_INET6 if i else socket.AF_INET, socket.SOCK_DGRAM)
-    if mode == "receive":
-        client.bind((dest, 40000+i))
-        selector.register(client, selectors.EVENT_READ, i)
-    else:
-        client.bind((source, 0))
-        client.connect((dest, 40000+i))
-    streams.append(client)
-
-if mode == "receive":
-    with open(ready, "x"):
-        pass
-    assert selector.select(6), "no traffic reached receiver"
-    total = [0,0]
-    start = time.monotonic()
-    end = start+3
-    while time.monotonic()<end:
-        for key,_ in selector.select(0.05):
-            data = key.fileobj.recv(1500)
-            if time.monotonic()>=start+0.5:
-                total[key.data] += len(data)
-    rate = sum(total)*8/2.5e6
-    print(f"UDP {direction} {rate:.2f} Mbps, payload bytes {total}",flush=True)
-    assert min(total)>20000
+mode, direction, folder = sys.argv[1:4]
+root = Path(folder)
+if mode == "verify":
+    totals = [int((root / f"{direction}-{i}.bytes").read_text()) for i in range(2)]
+    rate = sum(totals)*8/2.5e6
+    print(f"UDP {direction} {rate:.2f} Mbps, payload bytes {totals}",flush=True)
+    assert min(totals)>20000
+    target = {"up":2, "down":4, "high":4, "low":4}.get(direction)
     assert (rate>8 if not target else 0.70*target < rate < 1.17*target)
-    # Keep both sockets open until the sender finishes, including queued packets.
+    if direction in ("high","low"):
+        preferred = int(direction=="low")
+        assert totals[preferred]>1.6*totals[1-preferred]
+        assert totals[1-preferred]>180000
+    sys.exit(0)
+
+i = int(sys.argv[4])
+station = 4 if direction=="unlimited" or (i and direction in ("high","low")) else 2+i
+client = f"2001:db8:1::{station}" if i else f"192.0.2.{station}"
+server = "2001:db8:2::2" if i else "198.51.100.2"
+source, dest = (server, client) if direction in ("down","unlimited") else (client,server)
+sock = socket.socket(socket.AF_INET6 if i else socket.AF_INET, socket.SOCK_DGRAM)
+if mode == "receive":
+    sock.bind((dest,40000+i))
+    (root / f"{direction}-{i}.ready").touch(exist_ok=False)
+    sock.settimeout(6)
+    sock.recv(1500)
+    total = 0
+    start = time.monotonic()
+    while time.monotonic()<start+3:
+        data = sock.recv(1500)
+        if time.monotonic()>=start+0.5:
+            total += len(data)
+    (root / f"{direction}-{i}.bytes").write_text(str(total))
     time.sleep(1)
 else:
+    sock.bind((source,0))
+    sock.connect((dest,40000+i))
     payload = bytes(1000)
     start = time.monotonic()
-    for i in range(6400):
-        pause = start+i/2000-time.monotonic()
+    for j in range(3200):
+        pause = start+j/1000-time.monotonic()
         if pause>0:
             time.sleep(pause)
-        streams[i%2].send(payload)
+        sock.send(payload)

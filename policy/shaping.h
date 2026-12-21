@@ -1,6 +1,8 @@
 #ifndef KAHAF_SHAPING_H
 #define KAHAF_SHAPING_H
 #include "rates.h"
+#include "leases.h"
+#include "ownership6.h"
 #include <stdio.h>
 
 /* Test topology only. The caller supplies verified address ownership
@@ -11,5 +13,15 @@ typedef struct {
     char mac[13];
 } ShapingLease;
 
-int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,FILE *out);
+typedef struct {
+    LeaseTable *v4;
+    const Binding6 *v6;
+    size_t count;
+    unsigned interface;
+    uint64_t now;
+    unsigned pool_up,pool_down; /* Mbps for capped accounts, 0 for independent ceilings. */
+} ShapingEvidence;
+
+int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
+                  const ShapingEvidence *evidence,FILE *out);
 #endif
