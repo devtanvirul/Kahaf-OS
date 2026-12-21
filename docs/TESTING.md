@@ -154,3 +154,6 @@ Run bash tests/check.sh and bash tests/https.sh. Require both PASS device timeli
 
 ## Phase 10c–10d
 Run bash tests/check.sh and bash tests/https.sh. Require both current MAC markers at 360 px. Check exact matches, the gap at ID 2, no transfer of history when ID 8 reuses the address, replacement on the last page, direct links and return. Verify packaged panel tests on both SDK jobs. Revert this batch to roll back. No schema changes.
+
+## Phase 10e–10g
+Run bash tests/check.sh from the repository root for rounding, leap February and deliberately inconsistent chart pages. Run bash tests/https.sh on Linux and require both range navigation markers. At 360 px verify previous/current and older periods, disabled forward navigation, exact byte strings, incremental 3/6/7 weekly intervals, page reset, missing history and session clearing. Revert this batch to restore 10d. No database changes.
