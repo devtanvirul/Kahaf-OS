@@ -52,3 +52,6 @@ Added a disposable OpenWrt TCP forwarding and firewall reload test. No productio
 
 ## Phase 09c
 Added a second OpenWrt guest with three stations sharing one interface, IPv4 and IPv6 reassignment and independent active sessions. No production changes.
+
+## Phase 09d
+Added bounded DHCPv4 validation and an isolated dnsmasq lab for duplicate assignments, malformed snapshots and reconnect. No firmware changes.

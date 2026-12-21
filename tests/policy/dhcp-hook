@@ -1,0 +1,6 @@
+#!/bin/sh
+# Return the address to the isolated harness. Ignore all other DHCP options.
+case "$1" in
+    bound|renew) printf 'LEASE=%s\n' "$ip" ;;
+esac
+exit 0

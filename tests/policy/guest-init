@@ -73,6 +73,7 @@ if grep -qw kahaf_shared=1 /proc/cmdline; then
         echo 1 > /proc/sys/net/$family/neigh/eth0/delay_first_probe_time
     done
     . /shared.sh
+    . /dhcp.sh
     echo POLICY_READY done
     reboot -f
     exit 0
