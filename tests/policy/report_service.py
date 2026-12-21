@@ -165,6 +165,7 @@ try:
     if sys.argv[4] == "--browser":
         from report_browser import verify
         verify(folder, secret, base, big)
+        verify(folder, secret, base, big, native=True)
 finally:
     stop(p)
 assert not endpoint.exists() and before==hashes()

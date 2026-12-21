@@ -56,3 +56,6 @@ Private big-endian requests contain version 1, opcode 5 for devices or 6 for cha
 
 ## 09t · isolated host browser
 Only host/server.py reports enables POST /api/usage and appends reports.js and reports.css to the host assets. Login, directory, device, report and logout requests use the same private service, ticket and authenticated worker. Directory reads use the v1 wire layout and do not consume the report walk. Device and chart pages reuse 09s validation. A new report replaces the previous walk. IDs and counters stay decimal strings. No browser storage or URL parameters. The installed panel is unchanged.
+
+## 09v · isolated native panel
+PANEL_REPORT_LAB enables POST /api/usage in a dedicated loopback listener. The six comma-separated octet-stream fields are kind (devices or chart), owner, device, period, nonnegative periods back and a lowercase hex continuation (empty for page one). Cookie and CSRF supply the same ticket as directory reads. Only the adapter chooses the opcode. It validates the complete 191-byte success reply, including unused slots, flags and overflow, before emitting JSON with decimal IDs and counters. The lab adds usage.js and the shared report assets. The APK build omits the flag and assets.

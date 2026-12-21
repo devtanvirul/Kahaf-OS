@@ -1,3 +1,6 @@
+## Phase 09v
+Translate native usage requests and validate entire report replies before JSON output. Exercise the native TLS listener on loopback and the same adapter inside OpenWrt.
+
 ## Phase 09t
 Add opt-in loopback usage pages, shared authenticated directory reads, strict duplicate input handling and Chrome coverage.
 
