@@ -226,3 +226,6 @@ Run bash tests/policy.sh. Look for "PASS timer rearmed after DHCP renewal and fi
 
 ## Lease file and return traffic
 Run bash tests/policy.sh with the customer-policy dependencies including conntrack. Require "PASS stable lease-file rescan, malformed withdrawal and watcher restart", "UDP new-owner download bytes" and "PASS dynamic ARP, retired NAT mapping and isolated UDP download". The fixture replaces a file without notifications, rejects a truncated snapshot and recreates watcher state. The namespace verifies an established NAT mapping before deletion, sends replies to its retired tuple and checks the new station receives only fresh payloads. Roll back by discarding the namespace and reverting this batch to #64.
+
+## Dual-stack download ownership
+Run bash tests/check.sh and bash tests/policy.sh in disposable Linux CI. Require TCP download Mbps for both families with old 6 Mbps and new 4 Mbps ceilings. Count verified application bytes after warm-up. Require kernel retirement on both ends of both original streams, a positive IPv6 stale-return drop counter and zero wrong-port packets at both station input hooks. Reject a Python timeout or graceful test closure as proof. Verify the markers PASS established TCP downloads retired and PASS IPv6 reassignment, plus independent paths. Discard the namespace and revert the batch to #65 for rollback.

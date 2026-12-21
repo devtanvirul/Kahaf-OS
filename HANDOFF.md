@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 lease-file monitoring and UDP return traffic
+## Current checkpoint · Phase 10 dual-stack downloads
+Check main, phase-10/dual-stack-downloads and current PR checks before coding. Require both download markers, four TCP retirement records, old/new rates for both families and the prior UDP tests. After a verified merge, next exercise dynamic IPv6 neighbor ownership under duplicate addresses and delayed NDP after reassignment, then same-port TCP reuse. The current lab pins only the verified pair during the duplicate interval and uses distinct new ports. Verify rollback and unrelated flows. No hardware, offload or installed monitoring claims. Keep WAN, LAN4, recovery and management independent.
+
+## History · Phase 10 lease-file monitoring and UDP return traffic
 Check phase-10/lease-watch, latest main and open PRs. Verify the watcher, dynamic ARP and new-owner download markers in customer-policy. This is a private Linux namespace with a controlled file producer, watcher state reinitialization and an IPv4 UDP handover. Next exercise an established TCP download across address reassignment and verify IPv6 return-path ownership changes and stale flows in the same shaping lab. Installed monitoring, guest tc capabilities, offload and hardware still require independent validation. Never change live networks or flash firmware without explicit permission.
 
 ## History · Phase 10 direct customer HTTP

@@ -1,3 +1,6 @@
+# Phase 10 · Established downloads across reassignment
+PR #65 merged at 8832df97899517f52d87326fbc62278fece2c7b6 with all 11 main checks passing. The next lab batch exercises IPv4 NAT and routed IPv6 TCP downloads across a guarded ownership change. Local v7.3 baseline and syntax checks passed. Verify the customer-policy markers and all checks on the actual PR head. The workspace denies netlink and lacks SQLite development headers. No physical tests, deployments or installed policy changes.
+
 # Phase 10 · Lease-file monitoring and UDP return traffic
 After #64 at 5d25cc8d2038fb106349c9e2dc24604d5a0c52b9 the lab reads a private lease file at startup, on timer deadlines and at 200 ms intervals. Local baseline and renewal fixture passed after switching expiry checks to clock_gettime. The namespace harness retires the old IPv4 conntrack mappings and checks dynamic ARP, stale replies and new-owner downloads. See customer-policy for network results. No installed daemon or physical changes.
 

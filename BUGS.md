@@ -110,3 +110,6 @@ A stale deadline can cut off a renewed station. Reproduce by extending the three
 
 ## Early lease deadline and stale return traffic
 The timed fixture observed an elapsed six seconds on a seven-second wake with time(). Read CLOCK_REALTIME with clock_gettime to match timerfd precision. Reproduce with the renewal fixture in tests/policy/shaping.c. During IPv4 reassignment withdraw stale NAT mappings before accepting replies for the new binding. See docs/TESTING.md for regression and rollback.
+
+## Dual-stack download ownership
+A deleted NAT entry alone does not prove that old TCP endpoints stop or that IPv6 packets never reach the replacement station. Run bash tests/policy.sh and inspect both input counters and kernel errors. The new positive flows use different ports. Duplicate addresses use verified temporary neighbor entries. Dynamic IPv6 neighbor learning, same-port TCP reuse and offload remain open.
