@@ -34,7 +34,8 @@
   - 09l New-flow mark collision, boot-scoped exhaustion recovery and initial upload/download accounting.
   - 09m Transactional daily usage for multiple device bindings per account in the host lab.
   - 09n Validate ownership, replacement, restart and midnight deltas.
-  - 09o Schedule captures and recover pending batches with exact midnight evidence. Next handle roster retirement, blocked delivery and explicit gap reporting.
+  - 09o Schedule captures and recover pending batches with exact midnight evidence.
+  - 09p Close streams, recover pending ownership changes and report gaps. Next verify bounded read-only period totals and completeness flags before UI integration.
 - [ ] 10 Wire real UI, network profiles and local billing portal. Test AP and NAT.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
