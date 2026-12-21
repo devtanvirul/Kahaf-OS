@@ -293,9 +293,31 @@ deny 2 2001:db8:1::4
 echo "PASS DHCP expiry, active upload rate change and stale class removal"
 hold_customers
 # Reuse .4 on station 6 while station 7 keeps sending with that source.
-# Pin the lab return path to the current station during the duplicate-IP test.
+# Withdraw the old IPv4 NAT mappings under the forwarding guard. Never
+# flush unrelated customers. Accept dynamic ARP only from the new binding.
+conntrack -L -f ipv4 -p udp -s 192.0.2.4 --sport 44554 >"$dir/old-flow"
+grep -q 'sport=44554' "$dir/old-flow"
+conntrack -D -f ipv4 -s 192.0.2.4
+conntrack -L -f ipv4 -s 192.0.2.4 >"$dir/retired"
+[[ ! -s $dir/retired ]]
+nft -f - <<'RULES'
+table arp lab_reuse {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "labcust" arp saddr ip 192.0.2.4 ether saddr != 02:ab:00:00:00:02 counter drop
+        iifname "labcust" arp saddr ip 192.0.2.4 arp saddr ether != 02:ab:00:00:00:02 counter drop
+    }
+}
+table inet lab_return {
+    chain forward {
+        type filter hook forward priority -15; policy accept;
+        iifname "labwan" oifname "labcust" ip daddr 192.0.2.4 ct direction reply ct state established counter accept
+        iifname "labwan" oifname "labcust" ip daddr 192.0.2.4 counter drop
+    }
+}
+RULES
+ip neigh flush to 192.0.2.4 dev labcust
 peer 6 ip addr add 192.0.2.4/32 dev station
-ip neigh replace 192.0.2.4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
 install_generation "$dir/reuse" "$dir/reassigned"
 peer 6 python3 "$turnover" "$dir" 6 &
 new_owner=$!
@@ -304,13 +326,17 @@ wait "$receiver"
 wait "$survivor"
 wait "$expiring"
 wait "$new_owner"
+ip neigh show to 192.0.2.4 dev labcust | grep -Ei 'lladdr 02:ab:00:00:00:02 (REACHABLE|STALE|DELAY|PROBE)'
+echo "PASS dynamic ARP, retired NAT mapping and isolated UDP download"
 deny 6 198.51.100.2
 deny 7 198.51.100.2
 peer 6 ping -n -I 192.0.2.4 -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
 independent
 hold_customers
 peer 6 ip addr del 192.0.2.4/32 dev station
-ip neigh del 192.0.2.4 dev labcust
+ip neigh flush to 192.0.2.4 dev labcust
+nft delete table inet lab_return
+nft delete table arp lab_reuse
 echo "PASS active IP reuse, old MAC denial and shared new-owner cap"
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
