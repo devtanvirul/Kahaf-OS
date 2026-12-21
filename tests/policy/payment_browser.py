@@ -426,7 +426,7 @@ def verify(folder, secret, native):
             assert result.returncode == 2 and not result.stdout
             continue
         assert result.returncode == 0, result.stderr
-        size, output = result.stdout.split(b"\\n", 1)
+        size, output = result.stdout.split(b"\n", 1)
         html = output[int(size):].decode()
         assert "সেবা নেট" in html and "যোগাযোগ করুন" in html
         assert "0123456789" not in html and 'href="tel:+8801700000000"' in html
