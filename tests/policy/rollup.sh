@@ -13,7 +13,7 @@ for mode in release sanitized; do
         policy/{usage,rollup}.c tests/policy/rollup.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/test"
     "$tmp/test" "$tmp/$mode.db"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
-        backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler,report}.c tests/policy/collector.c \
+        backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler,report,pages}.c tests/policy/collector.c \
         "${SQLITE_LIB:--lsqlite3}" -o "$tmp/collector"
     TZ=UTC "$tmp/collector" "$tmp/$mode-registry.db" "$tmp/$mode-source.db"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
@@ -28,6 +28,10 @@ for mode in release sanitized; do
         policy/{usage,rollup,collector,scheduler,report}.c tests/policy/report.c \
         "${SQLITE_LIB:--lsqlite3}" -o "$tmp/report"
     TZ=America/New_York "$tmp/report" "$tmp/$mode-retire.db" "$tmp/$mode-reports.db" <"$tmp/calendar"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+        policy/{usage,rollup,collector,scheduler,report,pages}.c tests/policy/pages.c \
+        "${SQLITE_LIB:--lsqlite3}" -o "$tmp/pages"
+    "$tmp/pages" "$tmp/$mode-retire.db" "$tmp/$mode-pages.db"
     if [[ $# -ge 1 ]]; then
         awk '$1=="USAGE" {print $2,$3,$4}' "$1" | "$tmp/test" "$tmp/$mode-guest.db" guest
     fi
