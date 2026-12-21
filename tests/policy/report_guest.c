@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -65,10 +64,8 @@ static pid_t start(void)
 
 static void fixture(void)
 {
-    unsigned char random[16];
-    assert(getrandom(random,sizeof random,0)==sizeof random);
-    for (int i=0;i<32;i++)
-        login[i+2]="0123456789abcdef"[(random[i/2]>>(4*(i%2)))&15];
+    FILE *secret=fopen("/report-secret","rb");
+    assert(secret && fread(login+2,1,32,secret)==32 && !fclose(secret));
     int p[2],status;
     assert(!pipe(p));
     assert(write(p[1],login+2,32)==32);
@@ -129,10 +126,41 @@ static void panel(int status)
     free(response);
 }
 
+static void stage(const char *name)
+{
+    char line[32];
+    printf("REPORT_STAGE_%s\n",name);
+    fflush(stdout);
+    assert(fgets(line,sizeof line,stdin));
+    line[strcspn(line,"\r\n")]=0;
+    assert(!strcmp(line,name));
+}
+
+static void https_walk(pid_t worker)
+{
+    pid_t listener=fork();
+    assert(listener>=0);
+    if (!listener) {
+        execl("/report-https","report-https","eth0","eth1","10.23.1.1",(char *)NULL);
+        _exit(127);
+    }
+    int status;
+    stage("READY");
+    assert(!kill(worker,SIGKILL) && waitpid(worker,&status,0)==worker);
+    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGKILL);
+    stage("DOWN");
+    worker=start();
+    stage("RESTORED");
+    assert(!kill(listener,SIGTERM) && waitpid(listener,&status,0)==listener);
+    assert(WIFSIGNALED(status) && WTERMSIG(status)==SIGTERM);
+    assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
+    assert(WIFEXITED(status) && !WEXITSTATUS(status));
+}
+
 int main(void)
 {
     assert(getppid()==1 && !geteuid());
-    alarm(100);
+    alarm(155);
     umask(0077);
     assert(!mkdir(STATE,0700) && !mkdir(RUN,0700));
     assert(!chown(STATE,1500,1500) && !chown(RUN,1500,1500));
@@ -175,5 +203,6 @@ int main(void)
     assert(!kill(worker,SIGTERM) && waitpid(worker,&status,0)==worker);
     assert(WIFEXITED(status) && !WEXITSTATUS(status));
     assert(access(ENDPOINT,F_OK)==-1 && errno==ENOENT);
+    https_walk(start());
     puts("PASS guest private reports, directory, crash recovery, stale ticket, cursor and logout");
 }

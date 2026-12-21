@@ -209,7 +209,10 @@ int main(int argc,char **argv)
         if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
         alarm(0);
     }
-#ifdef PANEL_REPORT_LAB
+#if defined(PANEL_REPORT_LAB) && defined(REPORT_GUEST)
+    if (gate || strcmp(argv[1],"eth0") || strcmp(argv[2],"eth1") || strcmp(ip,"10.23.1.1")) return 1;
+    int listener=management_socket(argv[1],argv[2],ip,PORT);
+#elif defined(PANEL_REPORT_LAB)
     if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;
     int listener=management_socket("lo",NULL,ip,PORT);
 #else

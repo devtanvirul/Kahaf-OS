@@ -59,3 +59,6 @@ Only host/server.py reports enables POST /api/usage and appends reports.js and r
 
 ## 09v · isolated native panel
 PANEL_REPORT_LAB enables POST /api/usage in a dedicated loopback listener. The six comma-separated octet-stream fields are kind (devices or chart), owner, device, period, nonnegative periods back and a lowercase hex continuation (empty for page one). Cookie and CSRF supply the same ticket as directory reads. Only the adapter chooses the opcode. It validates the complete 191-byte success reply, including unused slots, flags and overflow, before emitting JSON with decimal IDs and counters. The lab adds usage.js and the shared report assets. The APK build omits the flag and assets.
+
+## 09w · guest management boundary
+Only the disposable build defining both PANEL_REPORT_LAB and REPORT_GUEST accepts eth0, eth1 and 10.23.1.1 as its fixed management interface, customer interface and listener address. The standard report lab remains loopback only. The installed listener does not enable the report route. Separate TAP links and source routing exercise both guest addresses from customer ingress while the management client verifies the temporary certificate and drives the worker lifecycle via the guest console.
