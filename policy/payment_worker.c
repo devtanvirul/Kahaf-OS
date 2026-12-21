@@ -113,7 +113,54 @@ static size_t customer(Writer *w,const unsigned char *in,size_t n,unsigned char 
     memcpy(&t,in+2,sizeof t);
     int rc=BAD_INPUT;
     size_t size=1;
-    if (in[1]==16 && n==74) {
+    if (in[1]==20 && n==74 && owner) {
+        Profile p;
+        Rates r;
+        rc=admin_authorized(&s->admin,&t,now) ? OK : FORBIDDEN;
+        if (!rc) rc=registry_profile(s->billing,owner,&p);
+        if (!rc) rc=rates_latest(s->billing,owner,&r);
+        if (!rc) {
+            uint64_t fields[]={owner,p.version,r.revision,r.down,r.up,r.priority};
+            for (size_t i=0;i<6;i++) encode(out+1+i*8,8,fields[i]);
+            size=49;
+        }
+    } else if (in[1]==21 && n==114 && owner && number(in+74)>=0 && number(in+82)>=0 &&
+               number(in+90)>=0 && number(in+90)<=9999 && number(in+98)>=0 &&
+               number(in+98)<=9999 && number(in+106)>=0 && number(in+106)<=2) {
+        Rates r={number(in+82),today,(int)number(in+90),(int)number(in+98),(int)number(in+106)};
+        rc=rates_prepare(&w->customer,&s->admin,&t,s->billing,now,owner,number(in+74),r);
+        if (!rc) {
+            encode(out+1,8,owner);
+            memcpy(out+9,w->customer.token,16);
+            size=25;
+        }
+    } else if (in[1]==18 && n==74 && owner) {
+        Profile p;
+        Entry e;
+        rc=admin_authorized(&s->admin,&t,now) ? OK : FORBIDDEN;
+        if (!rc) rc=registry_profile(s->billing,owner,&p);
+        if (!rc) rc=store_latest(s->billing,owner,&e);
+        if (!rc) {
+            Plan plan=e.account.plan;
+            uint64_t fields[]={owner,p.version,e.account.revision,plan.fee,plan.credit,
+                (uint64_t)plan.end,(uint64_t)plan.grace+1,plan.blocked,plan.forced};
+            for (size_t i=0;i<9;i++) encode(out+1+i*8,8,fields[i]);
+            size=73;
+        }
+    } else if (in[1]==19 && n==130 && owner && number(in+74)>=0 && number(in+82)>=0 &&
+               number(in+90)>=0 && number(in+98)>=0 && number(in+98)<=21991231 &&
+               number(in+106)>=0 && number(in+106)<=10000 &&
+               number(in+114)>=0 && number(in+114)<=1 && number(in+122)>=0 && number(in+122)<=1) {
+        Plan plan={.fee=number(in+90),.end=(int)number(in+98),.grace=(int)number(in+106)-1,
+                   .blocked=number(in+114),.forced=number(in+122)};
+        rc=plan_prepare(&w->customer,&s->admin,&t,s->billing,now,today,owner,
+                        number(in+74),number(in+82),plan);
+        if (!rc) {
+            encode(out+1,8,owner);
+            memcpy(out+9,w->customer.token,16);
+            size=25;
+        }
+    } else if (in[1]==16 && n==74) {
         Profile p={0};
         rc=admin_authorized(&s->admin,&t,now) ? OK : FORBIDDEN;
         if (!rc && owner) rc=registry_profile(s->billing,owner,&p);
@@ -180,7 +227,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
-    if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=17)
+    if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
         return customer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==12) {
         out[0]=4;
@@ -265,7 +312,7 @@ int main(int argc,char **argv)
     ReportService *s=&w.service;
     bool ok=load_verifier(&s->verifier) && !lstat(FILE_NAME,&w.file) && verified(&w) &&
         !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
-
+        !rates_init(s->billing) &&
         service_loop(argv[3],dispatch,&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);

@@ -201,9 +201,19 @@ def collection(sock, body, ticket):
 def customer_action(sock, action, body, ticket):
     owner = cursor(body["owner"])
     packet = bytes((1, action)) + ticket + struct.pack(">Q", owner)
-    if action == 16:
+    if action in (16,18,20):
         if set(body) != {"owner"}:
             raise ValueError
+    elif action == 21:
+        keys = ("version","revision","down","up","priority")
+        if set(body) != {"owner",*keys} or not owner:
+            raise ValueError
+        packet += struct.pack(">5Q", *(cursor(body[k]) for k in keys))
+    elif action == 19:
+        keys = ("version","revision","fee","end","graceCode","blocked","forced")
+        if set(body) != {"owner",*keys} or not owner:
+            raise ValueError
+        packet += struct.pack(">7Q", *(cursor(body[k]) for k in keys))
     elif action == 17:
         if set(body) != {"owner","version","device","previous","next"} or not owner:
             raise ValueError
@@ -233,7 +243,7 @@ def customer_action(sock, action, body, ticket):
                 or end>21991231 or grace>9999 or b"\0" in name+phone):
             raise ValueError
         packet += struct.pack(">Q4IB",cursor(body["version"]),cap,fee,end,grace+1,len(name))+name+phone
-    rc, data = exchange(sock, packet, {14:24,15:8,16:186,17:24}[action])
+    rc, data = exchange(sock, packet, {14:24,15:8,16:186,17:24,18:72,19:24,20:48,21:24}[action])
     if rc:
         return {1:404, 2:403, 4:400}.get(rc, 503), {}
     ident = int.from_bytes(data[:8], "big")
@@ -244,6 +254,17 @@ def customer_action(sock, action, body, ticket):
         version, cap, today, name, phone = struct.unpack(">QII129s33s", data[8:])
         result.update(version=str(version), cap=str(cap), today=str(today),
                       name=name.rstrip(b"\0").decode(), phone=phone.rstrip(b"\0").decode())
-    if action in (14,17):
+    if action == 18:
+        values = struct.unpack(">8Q",data[8:])
+        if max(values)>=2**63 or max(values[-2:])>1 or values[5]>2**31:
+            return 503, {}
+        keys = ("version","revision","fee","credit","end","graceCode","blocked","forced")
+        result.update(zip(keys,map(str,values)))
+    if action == 20:
+        values = struct.unpack(">5Q",data[8:])
+        if max(values)>=2**63 or max(values[2:4])>9999 or values[4]>2:
+            return 503, {}
+        result.update(zip(("version","revision","down","up","priority"),map(str,values)))
+    if action in (14,17,19,21):
         result["approval"] = data[8:].hex()
     return 200, result

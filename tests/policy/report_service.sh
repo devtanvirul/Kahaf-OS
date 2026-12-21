@@ -16,7 +16,7 @@ for mode in release sanitized; do
             policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service}.c)
     "${CC:-cc}" "${common[@]}" tests/policy/report_service.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/check"
     "${CC:-cc}" "${common[@]}" native/service.c policy/report_worker.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/worker"
-    "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c policy/{payment,payment_worker,collection,payment_note,customer_review}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/writer"
+    "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c policy/{payment,payment_worker,collection,payment_note,customer_review,rates}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/writer"
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode/state" "$tmp/$mode/run"
     if [[ ${1:-} == --browser ]]; then
         root="$tmp/$mode"

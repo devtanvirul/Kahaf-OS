@@ -181,3 +181,12 @@ Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.s
 
 ## Reviewed device bindings
 Run bash tests/check.sh, bash tests/admin.sh, bash tests/policy/report_service.sh and the HTTPS browser workflow. Verify duplicate and malformed MAC rejection, cap, stale previous address, failed update rollback, durable reattachment under a new ID, and writer restart rejection. Both Chrome paths must show the Bengali review flow and exact audit triples for a device above the JavaScript safe integer limit. Roll back by reverting the feature commit and stopping the disposable writer. No schema change.
+
+## Reviewed plan and access changes
+Use bash tests/storage.sh, bash tests/admin.sh and the full HTTPS browser job. Verify concurrent payment rejection, unchanged credit, policy history, free transitions and restart. In both browsers change a free customer to paid, invalidate approval by changing block, confirm, then unblock and force expiry. Inspect both revisions and the opening plan. Reverting the editor does not require a migration. Earlier v2 readers already understand policy revisions.
+
+## Independent customer rate settings
+Verify both payment lab browsers persist 25 Mbps down and custom 37 Mbps up with High priority. Return upload to Unlimited without changing the plan revision. The admin test exercises rollback, concurrent edits, limits, stale profile and restart. Earlier writers ignore the optional table. Leave existing rate history in place on rollback.
+
+## Isolated rate enforcement
+Run bash tests/policy.sh in disposable Linux CI. A second fresh network namespace starts with only loopback. The C fixture validates bound devices and distinct addresses, then generates HTB and flower rules for labcust and labwan only. IPv4 and IPv6 aliases represent two address streams in one customer namespace. Measure combined UDP payload for 2 Mbps up and 4 Mbps down, check another owner's unlimited download and remove both trees. Verify personal and management reachability before, during and after. Priority values are checked in generated rules. This does not prove priority under contention, MAC authenticity, NAT handling, offload behavior or physical throughput. Exit destroys the disposable namespaces.

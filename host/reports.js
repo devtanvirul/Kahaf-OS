@@ -259,7 +259,7 @@ function billingHistory(owner) {
     try {
       const entry = await post("billing", {owner, before});
       if (!area.isConnected || current !== version) return;
-      const types = ["Opening plan", "Payment", "Correction", "Reversal", "Access policy"];
+      const types = ["Opening plan", "Payment", "Correction", "Reversal", "Access policy / plan"];
       const rev = entry.revision;
       const heading = node("strong", types[entry.op] + " · #" + rev);
       heading.tabIndex = -1;
