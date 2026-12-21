@@ -44,6 +44,12 @@ def wait_for(query, proc):
     raise RuntimeError(f"timeout waiting for {query.__name__}")
 
 
+# Keep dhclient on its standard permitted paths inside private mounts.
+assert Path("/var/lib/dhcp").is_dir()
+for directory in ("/var/lib/dhcp", "/run"):
+    run("mount", "-t", "tmpfs", "-o", "size=2m,nosuid,nodev", "tmpfs", directory)
+leasefile = Path("/var/lib/dhcp/dhclient6.leases")
+
 with contextlib.ExitStack() as stack:
     peer = stack.enter_context(process("unshare", "--net", "--", "sleep", "100"))
     for _ in range(100):
@@ -81,13 +87,13 @@ with contextlib.ExitStack() as stack:
     print("SLAAC from router advertisement", auto)
     client = stack.enter_context(process(*ns, "dhclient", "-6", "-1", "-d", "-v",
                                          "-sf", "/bin/true", "-cf", "/dev/null",
-                                         "-lf", str(Path("client").resolve()),
-                                         "-pf", str(Path("client.pid").resolve()), "sta6"))
+                                         "-lf", str(leasefile),
+                                         "-pf", "/run/dhclient6.pid", "sta6"))
 
     def assigned():
-        if not Path("client").exists() or not Path("server").exists():
+        if not leasefile.exists() or not Path("server").exists():
             return None
-        addresses = re.findall(r"\biaaddr\s+([0-9a-fA-F:]+)", Path("client").read_text())
+        addresses = re.findall(r"\biaaddr\s+([0-9a-fA-F:]+)", leasefile.read_text())
         for row in Path("server").read_text().splitlines():
             fields = row.split()
             if len(fields) != 5 or not fields[0].isdigit():

@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 09e
+## Current checkpoint · Phase 09f
+PR #20 merged at 2172f54a14701b789c23a94521576ebea981bb54. Continue phase-9/binding-evidence until PR #21 is merged. See docs/TESTING.md for policy/source.c, tests/policy and checks.yml. Require nine green checks on the exact SHA including ipv6-evidence, both compiler jobs, guest NTP correction, wrong_identity, retired_identity and WATCH_RESYNC_PASS. No changes to deployed networks or packages.
+Next verify fresh boot behavior from a retained disk fixture and invalidation of persisted grants. Bring IPv6 evidence to the guest before considering deployment. Keep recovery task 04 and hardware offload gated. Require owner approval before merging.
+
+## Phase 09e history
 PR #19 merged at 43ee4e218e01a3edb0ce4268ccfcf8b2cc9e9acf. Work from phase-9/lease-watch while PR #20 is open. Require the latest eight jobs, including both compilers and WATCH_RESYNC_PASS from openwrt-policy. Run bash tests/check.sh and follow docs/TESTING.md for tests/policy and policy/. No target installation. See BUGS.md for the supervision test fix and trust assumptions.
 Next 09f should verify source identity and a consistent snapshot boundary, real time synchronization and IPv6 ownership evidence in an isolated guest. Keep customer policy away from personal and management interfaces. Wait for separate owner approval before merging.
 
@@ -52,7 +56,7 @@ After green CI, task 08a.3 is a target-native management adapter with an authent
 Branch / last verified commit before this change / modified paths / commands and results / untested cases / outstanding decisions / next exact task. Report the new SHA to the owner after push. Unpushed cloud edits may be inaccessible to another session.
 
 ## Browser-only transfer
-If the policy lab PR is open, use phase-9/lease-watch as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
+If the policy lab PR is open, use phase-9/binding-evidence as the starting point. Once merged, start from updated main. Read the PR discussion and latest Actions results. If a later work branch exists, use the last pushed branch and SHA supplied by the owner instead. Confirm your checkout contains this file. If access is read-only, say so before claiming any remote changes.
 
 Copy this into the next chat:
 

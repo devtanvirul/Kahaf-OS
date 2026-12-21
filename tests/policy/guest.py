@@ -216,7 +216,7 @@ def dhcp_checks(ready, ack):
 
 
 WATCH_STAGES = ("watch_acquire", "clock_wait", "watch_ready", "watch_lost",
-                "watch_recovered", "producer_down", "old_ignored", "watch_acquire_again",
+                "watch_recovered", "wrong_identity", "retired_identity", "producer_down", "old_ignored", "watch_acquire_again",
                 "producer_recovered", "clock_lost", "clock_recovered")
 
 
@@ -350,7 +350,8 @@ def run(vm):
     def ack(stage):
         vm.stdin.write((stage + "\n").encode())
         vm.stdin.flush()
-        print("PASS", "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP", stage)
+        label = "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP"
+        print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
     ready("baseline")
     families = (socket.AF_INET, socket.AF_INET6)
