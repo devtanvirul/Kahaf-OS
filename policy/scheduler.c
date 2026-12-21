@@ -16,6 +16,9 @@ int schedule_init(sqlite3 *db)
     if (!rc) rc=collector_schema(db);
     if (rc) return rc;
     return exec(db,
+        /* 0 awaiting delivery, 1 final reading committed, 2 final reading missing */
+        "CREATE TABLE IF NOT EXISTS usage_retired(device INTEGER PRIMARY KEY,"
+        "state INTEGER NOT NULL CHECK(state IN (0,1,2))) STRICT;"
         "CREATE TABLE IF NOT EXISTS usage_pending("
         "device INTEGER PRIMARY KEY,binding INTEGER NOT NULL,mac TEXT NOT NULL,"
         "epoch INTEGER NOT NULL,seq INTEGER NOT NULL,up INTEGER NOT NULL,"
@@ -79,8 +82,21 @@ int usage_drain(sqlite3 *db,sqlite3 *r)
     char mac[256][13];
     rc=load(db,&s,mac);
     if (!rc && s.count) {
-        rc=collector_write(db,r,s.stamp,s.rows,s.count);
-        if (!rc) rc=exec(db,"DELETE FROM usage_pending");
+        rc=collector_write(db,r,s.stamp,s.rows,s.count,QUEUED_BINDING);
+        if (!rc) rc=exec(db,
+            "UPDATE usage_retired SET state=1 WHERE state=0 "
+            "AND device IN (SELECT device FROM usage_pending);"
+            "DELETE FROM usage_pending");
+    }
+    if (!rc) {
+        sqlite3_stmt *q=NULL;
+        rc=sqlite3_prepare_v2(db,"SELECT 1 FROM usage_retired WHERE state=0 LIMIT 1",-1,&q,NULL);
+        if (!rc) {
+            rc=sqlite3_step(q);
+            if (rc==SQLITE_ROW) rc=SQLITE_CORRUPT;
+            else if (rc==SQLITE_DONE) rc=SQLITE_OK;
+        }
+        sqlite3_finalize(q);
     }
     return finish(db,r,rc);
 }
@@ -105,8 +121,11 @@ static int enqueue(sqlite3 *db,const Snapshot *s)
     sqlite3_finalize(q);
     if (rc) return rc;
     /* Never move the global day ahead of an omitted stream. */
-    rc=sqlite3_prepare_v2(db,"SELECT device FROM usage_cursor EXCEPT "
-        "SELECT device FROM usage_pending LIMIT 1",-1,&q,NULL);
+    rc=sqlite3_prepare_v2(db,
+        "SELECT device FROM usage_cursor EXCEPT SELECT device FROM usage_retired "
+        "EXCEPT SELECT device FROM usage_pending UNION ALL "
+        "SELECT device FROM usage_pending JOIN usage_retired USING(device) LIMIT 1",
+        -1,&q,NULL);
     if (rc) return rc;
     rc=sqlite3_step(q);
     sqlite3_finalize(q);
@@ -119,7 +138,8 @@ int usage_next(sqlite3 *db,sqlite3_int64 now,sqlite3_int64 *due)
     if (!db || !due || now<1577836800 || now>=4102444800LL) return SQLITE_RANGE;
     sqlite3_stmt *q=NULL;
     int rc=sqlite3_prepare_v2(db,"SELECT coalesce(max(stamp),0),"
-        "EXISTS(SELECT 1 FROM usage_pending) FROM usage_source",-1,&q,NULL);
+        "EXISTS(SELECT 1 FROM usage_pending) FROM usage_source "
+        "WHERE device NOT IN (SELECT device FROM usage_retired)",-1,&q,NULL);
     if (rc) return rc;
     rc=sqlite3_step(q);
     sqlite3_int64 last=rc==SQLITE_ROW ? sqlite3_column_int64(q,0) : 0;
@@ -136,7 +156,8 @@ int usage_next(sqlite3 *db,sqlite3_int64 now,sqlite3_int64 *due)
 }
 
 static int capture(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
-                   UsageSource source,void *context,bool *behind)
+                   UsageSource source,void *context,bool *behind,
+                   sqlite3_int64 device,sqlite3_int64 binding)
 {
     sqlite3_int64 due;
     int rc=usage_next(db,now,&due);
@@ -149,15 +170,32 @@ static int capture(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
     /* Validate using the same registry, cursor and overflow checks as delivery.
      * Persist only the pending batch until a separate atomic acknowledgement. */
     rc=exec(db,"SAVEPOINT preview");
-    if (!rc) rc=collector_write(db,r,wanted,s.rows,s.count);
+    if (!rc) rc=collector_write(db,r,wanted,s.rows,s.count,CURRENT_BINDING);
     if (!rc) rc=exec(db,"ROLLBACK TO preview; RELEASE preview");
     if (!rc) rc=enqueue(db,&s);
+    if (!rc && device && wanted==now) {
+        /* Queue the closing intent with the complete batch. A fresh epoch
+         * cannot stand in for a last reading from the previous counter. */
+        sqlite3_stmt *q=NULL;
+        rc=sqlite3_prepare_v2(db,
+            "INSERT INTO usage_retired SELECT p.device,0 FROM usage_pending p "
+            "JOIN usage_source s USING(device) JOIN usage_cursor c USING(device) "
+            "WHERE p.device=? AND p.binding=? AND p.binding=s.binding AND p.epoch=c.epoch",
+            -1,&q,NULL);
+        if (!rc) rc=sqlite3_bind_int64(q,1,device);
+        if (!rc) rc=sqlite3_bind_int64(q,2,binding);
+        if (!rc) {
+            rc=sqlite3_step(q);
+            if (rc==SQLITE_DONE) rc=sqlite3_changes(db)==1 ? SQLITE_OK : SQLITE_CONSTRAINT;
+        }
+        sqlite3_finalize(q);
+    }
     *behind=wanted<now;
     return rc;
 }
 
-int usage_tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
-               UsageSource source,void *context)
+static int tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
+                UsageSource source,void *context,sqlite3_int64 device,sqlite3_int64 binding)
 {
     if (!source || now<1577836800 || now>=4102444800LL) return SQLITE_RANGE;
     int rc=usage_drain(db,r);
@@ -165,11 +203,24 @@ int usage_tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
     rc=begin(db,r);
     if (rc) return rc;
     bool behind=false;
-    rc=capture(db,r,now,force,source,context,&behind);
+    rc=capture(db,r,now,force,source,context,&behind,device,binding);
     rc=finish(db,r,rc);
     if (!rc) rc=usage_drain(db,r);
     if (!rc && behind) return SQLITE_BUSY;
     return rc;
+}
+
+int usage_tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
+               UsageSource source,void *context)
+{
+    return tick(db,r,now,force,source,context,0,0);
+}
+
+int usage_finalize(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,sqlite3_int64 device,
+                   sqlite3_int64 binding,UsageSource source,void *context)
+{
+    if (device<=0 || binding<=0) return SQLITE_RANGE;
+    return tick(db,r,now,true,source,context,device,binding);
 }
 
 int usage_wait_tick(sqlite3 *db,sqlite3 *r,UsageSource source,void *context)
@@ -190,4 +241,107 @@ int usage_wait_tick(sqlite3 *db,sqlite3 *r,UsageSource source,void *context)
     }
     if (clock_gettime(CLOCK_REALTIME,&stamp)) return SQLITE_ERROR;
     return usage_tick(db,r,stamp.tv_sec,false,source,context);
+}
+
+int usage_retire_detached(sqlite3 *db,sqlite3 *r,sqlite3_int64 device)
+{
+    if (device<=0) return SQLITE_RANGE;
+    int rc=usage_drain(db,r);
+    if (rc) return rc;
+    rc=begin(db,r);
+    if (rc) return rc;
+    sqlite3_stmt *q=NULL,*check=NULL;
+    rc=sqlite3_prepare_v2(db,
+        "SELECT customer,binding FROM usage_cursor JOIN usage_source USING(device) "
+        "WHERE device=? AND NOT EXISTS(SELECT 1 FROM usage_pending)",-1,&q,NULL);
+    if (!rc) rc=sqlite3_bind_int64(q,1,device);
+    if (!rc) {
+        rc=sqlite3_step(q);
+        if (rc==SQLITE_DONE) rc=SQLITE_NOTFOUND;
+        else if (rc==SQLITE_ROW) rc=SQLITE_OK;
+    }
+    /* Only registry detach/retire clears the current MAC. Missing devices,
+     * copied MACs and a live replacement are insufficient evidence. */
+    if (!rc) rc=sqlite3_prepare_v2(r,
+        "SELECT 1 FROM device d JOIN audit a ON a.device_id=d.id AND a.owner=d.owner "
+        "WHERE d.id=?1 AND d.owner=?2 AND a.version=?3 AND a.new_mac IS NOT NULL "
+        "AND d.mac IS NULL AND (SELECT application_id FROM pragma_application_id)=1262572358 "
+        "AND (SELECT user_version FROM pragma_user_version)=2 "
+        "AND (SELECT journal_mode FROM pragma_journal_mode)='delete'",-1,&check,NULL);
+    if (!rc) rc=sqlite3_bind_int64(check,1,device);
+    if (!rc) rc=sqlite3_bind_int64(check,2,sqlite3_column_int64(q,0));
+    if (!rc) rc=sqlite3_bind_int64(check,3,sqlite3_column_int64(q,1));
+    if (!rc) {
+        rc=sqlite3_step(check);
+        if (rc==SQLITE_DONE) rc=SQLITE_CONSTRAINT;
+        else if (rc==SQLITE_ROW) rc=SQLITE_OK;
+    }
+    sqlite3_finalize(q);
+    sqlite3_finalize(check);
+    if (!rc) {
+        rc=sqlite3_prepare_v2(db,"INSERT INTO usage_retired VALUES(?,2) "
+            "ON CONFLICT(device) DO NOTHING",-1,&q,NULL);
+        if (!rc) rc=sqlite3_bind_int64(q,1,device);
+        if (!rc) rc=sqlite3_step(q);
+        if (rc==SQLITE_DONE) rc=SQLITE_OK;
+        sqlite3_finalize(q);
+    }
+    return finish(db,r,rc);
+}
+
+int usage_status(sqlite3 *db,sqlite3_int64 now,UsageStatus *out)
+{
+    if (!db || !out || now<1577836800 || now>=4102444800LL) return SQLITE_RANGE;
+    sqlite3_stmt *q=NULL;
+    int rc=sqlite3_prepare_v2(db,
+        "SELECT (SELECT count(*) FROM usage_pending),"
+        "(SELECT count(*) FROM usage_retired WHERE state=0),"
+        "(SELECT count(*) FROM usage_retired WHERE state=1),"
+        "(SELECT count(*) FROM usage_retired WHERE state=2),"
+        "coalesce(min(((stamp+21600)/86400+1)*86400-21600),0) "
+        "FROM (SELECT device,stamp FROM usage_source WHERE device NOT IN "
+        "(SELECT device FROM usage_pending) UNION ALL SELECT device,stamp FROM usage_pending) "
+        "WHERE device NOT IN (SELECT device FROM usage_retired)",-1,&q,NULL);
+    if (rc) return rc;
+    rc=sqlite3_step(q);
+    if (rc==SQLITE_ROW) {
+        UsageStatus status={sqlite3_column_int(q,0),sqlite3_column_int(q,1),
+                            sqlite3_column_int(q,2),sqlite3_column_int(q,3),0,0};
+        sqlite3_int64 boundary=sqlite3_column_int64(q,4);
+        rc=SQLITE_OK;
+        if (boundary && boundary<now) {
+            time_t local=boundary+21599;
+            struct tm t;
+            if (!gmtime_r(&local,&t)) rc=SQLITE_RANGE;
+            else {
+                status.boundary=boundary;
+                status.overdue_day=(t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
+            }
+        }
+        if (!rc) *out=status;
+    }
+    sqlite3_finalize(q);
+    return rc;
+}
+
+int usage_closure(sqlite3 *db,sqlite3_int64 device,UsageClosure *out)
+{
+    if (!db || !out || device<=0) return SQLITE_MISUSE;
+    sqlite3_stmt *q=NULL;
+    int rc=sqlite3_prepare_v2(db,
+        "SELECT state,customer,s.binding,s.stamp FROM usage_retired "
+        "JOIN usage_cursor USING(device) JOIN usage_source s USING(device) WHERE device=?",
+        -1,&q,NULL);
+    if (!rc) rc=sqlite3_bind_int64(q,1,device);
+    if (!rc) {
+        rc=sqlite3_step(q);
+        if (rc==SQLITE_DONE) rc=SQLITE_NOTFOUND;
+        else if (rc==SQLITE_ROW) {
+            *out=(UsageClosure){sqlite3_column_int(q,0),sqlite3_column_int64(q,1),
+                sqlite3_column_int64(q,2),sqlite3_column_int64(q,3)};
+            rc=SQLITE_OK;
+        }
+    }
+    sqlite3_finalize(q);
+    return rc;
 }
