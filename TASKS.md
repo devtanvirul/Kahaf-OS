@@ -78,7 +78,8 @@
   - Rates · verify durable independent up/down rates and priority on both lab transports.
   - Verify lease expiry, conflict, IPv6 evidence and measured priority reversal under contention.
   - Check pre-NAT classification and OpenWrt guest inventory. Test offload separately.
-  - Next · verify reconfiguration and stale-class removal under changing DHCP membership, rates and active traffic. No live deployment.
+  - [x] Rebuild the dual-stack lab rules at DHCP expiry, including an empty set.
+  - [x] Exercise stale-class removal and rate change during active uploads in a disposable namespace.
   - Portal · verify trusted station resolution, once-per-cycle grace acknowledgment, expired pages and Bengali mobile rendering.
   - Verify the isolated direct HTTP listener, negative paths, explicit acknowledgment and admin separation.
   - [x] Render saved settings and reject stale customer acknowledgment proofs in the lab.
@@ -88,6 +89,6 @@
   - [x] Exercise sequential delivery from a closed disposable admin ledger.
   - [x] Exercise trusted settings-only publication with independent stores, atomic monotonic updates and concurrent rendering.
   - [x] Exercise actual private authenticated writer and customer HTTP together with separate Unix identities, stale HTTP acknowledgment and restart persistence.
-  - Next · DHCP expiry and stale-class removal under active traffic, then evaluate remaining Phase 10 integration gates. Automatic installed publication remains gated. No interception.
+  - Next · timer-driven expiry, renewal and address reuse under traffic, then evaluate remaining Phase 10 integration gates. Automatic installed publication remains gated. No interception.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

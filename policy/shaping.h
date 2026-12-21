@@ -24,4 +24,6 @@ typedef struct {
 
 int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
                   const ShapingEvidence *evidence,FILE *out,FILE *classifier);
+int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,
+                    const ShapingEvidence *evidence,FILE *out,FILE *classifier);
 #endif
