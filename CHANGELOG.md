@@ -1,3 +1,7 @@
+## Phase 10 · Plan and access review
+Add editable fee, end date, grace, block and manual expiry on the two isolated payment transports. Show a warning about the correction boundary and require explicit Bengali confirmation. A new policy revision preserves credit and prior receipts. Separate customer rate revisions store independent up/down presets, custom speeds and priority without changing payment history.
+Add an isolated Linux HTB batch generator and dual-stack UDP rate checks. Leave all installed interfaces untouched.
+
 ## Phase 10 · Reviewed device bindings
 Add Bengali attach, MAC replacement and detach controls on both payment lab transports. Check the displayed binding, profile revision, unique address and cap. Keep the device row and audit trail on detach. No installed route, migration or network changes.
 

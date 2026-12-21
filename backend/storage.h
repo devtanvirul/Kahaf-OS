@@ -25,6 +25,9 @@ int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out);
 int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                  int day, bool blocked, bool forced);
 /* Trusted writer only. Never deserialize an Entry from the browser. */
+/* Reviewed policy changes append an immutable revision. Never accept credit from the caller. */
+int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+               int day,Plan requested);
 int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,
                   int64_t amount, enum Basis basis, Entry *out);
 typedef int (*ReceiptHook)(sqlite3 *,const Entry *,bool,const void *);

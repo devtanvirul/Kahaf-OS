@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 device bindings
+## Current checkpoint · Phase 10 plan and access review
+Inspect phase-10/plan-review and the exact remote head, checks, and current main. Require the Chrome markers "PASS reviewed plan, block, manual expiry and history" on host and native plus storage, sanitizer, guest and SDK checks. Investigate failures before merging. Check both PASS reviewed rates markers too. Check the customer-policy job for the shared rate and removal marker. Next verify independent MACs and actual queue contention, verified lease mapping, NAT, offload and OpenWrt support in isolation. Keep management, personal and recovery paths independent. Preserve the independent personal, recovery and management paths. Hardware and deployment need separate approval.
+
+## History · Phase 10 device bindings
 Check phase-10/device-review against GitHub. Require 11 regular and 2 SDK checks, both "PASS reviewed device attach, replace and detach" browser markers and "PASS pending device approval refused after writer restart". Local SOCK_SEQPACKET is denied. Merge only when verified. Next inspect v7.3 plan editing, storage revision and undo rules. Design and test atomic plan changes without losing credit, historical fees or payment identity. Keep installed routes read-only. No deployment or live tests.
 
 ## History · Phase 10y–10z

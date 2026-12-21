@@ -27,6 +27,20 @@ static int allocate(sqlite3 *db,bool device,sqlite3_int64 *id)
     return sqlite3_finalize(q) ? DB_ERROR : rc;
 }
 
+static int issue(CustomerReview *review,const Ticket *ticket,int64_t now,int today,const Profile *p)
+{
+    if (now>INT64_MAX-60) return RANGE_ERROR;
+    if (RAND_bytes(review->token,sizeof review->token)!=1) {
+        customer_clear(review);
+        return AUTH_ERROR;
+    }
+    review->ticket=*ticket;
+    review->deadline=now+60;
+    review->day=today;
+    review->profile=*p;
+    return OK;
+}
+
 int customer_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                      int64_t now,int today,const Profile *input,int fee,int end,int grace)
 {
@@ -60,17 +74,9 @@ int customer_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sq
         if (current.request==INT64_MAX || current.version==INT64_MAX) return RANGE_ERROR;
         p.request=current.request+1;
     }
-    if (RAND_bytes(review->token,sizeof review->token)!=1) {
-        customer_clear(review);
-        return AUTH_ERROR;
-    }
-    review->ticket=*ticket;
-    review->deadline=now+60;
-    review->profile=p;
     review->plan=plan;
-    review->day=today;
     review->change=input->id ? EDIT : ENROLL;
-    return OK;
+    return issue(review,ticket,now,today,&p);
 }
 
 int device_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
@@ -105,17 +111,53 @@ int device_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqli
         if (sqlite3_finalize(q) || (step!=SQLITE_ROW && step!=SQLITE_DONE)) return DB_ERROR;
         if (step==SQLITE_ROW) return EXISTS;
     }
-    if (RAND_bytes(review->token,sizeof review->token)!=1) {
-        customer_clear(review);
-        return AUTH_ERROR;
-    }
-    review->ticket=*ticket;
-    review->deadline=now+60;
-    review->day=today;
-    review->profile=p;
-    review->profile.request++;
+    p.request++;
     review->change=!device ? ATTACH : *next ? REPLACE_MAC : DETACH;
-    return OK;
+    return issue(review,ticket,now,today,&p);
+}
+
+int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                 int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version,
+                 uint64_t revision,Plan plan)
+{
+    if (!review || !db) return BAD_INPUT;
+    if (!admin_authorized(admin,ticket,now)) return FORBIDDEN;
+    customer_clear(review);
+    if (owner<=0 || plan.fee<0 || plan.fee>999999 || plan.end<20000101 ||
+        plan.end>21991231 || plan.grace< -1 || plan.grace>9999 ||
+        (!plan.fee && plan.grace!=5)) return BAD_INPUT;
+    Profile p;
+    Entry e;
+    int rc=registry_profile(db,owner,&p);
+    if (!rc) rc=store_latest(db,owner,&e);
+    if (rc) return rc;
+    if (p.version!=version || e.account.revision!=revision) return STALE;
+    if (today<e.account.last_day) return CLOCK_BACK;
+    if (e.account.last_request>=INT64_MAX) return RANGE_ERROR;
+    Plan old=e.account.plan;
+    plan.credit=old.credit;
+    plan.anchor=old.end==plan.end ? old.anchor : plan.end%100;
+    if (billing_state(&plan,today)==INVALID ||
+        (old.end==plan.end && old.grace==plan.grace && old.fee==plan.fee &&
+         old.blocked==plan.blocked && old.forced==plan.forced)) return BAD_INPUT;
+    review->plan=plan;
+    review->revision=revision;
+    review->plan_edit=true;
+    return issue(review,ticket,now,today,&p);
+}
+
+int rates_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                  int64_t now,sqlite3_int64 owner,sqlite3_int64 version,Rates rates)
+{
+    if (!review || !db) return BAD_INPUT;
+    if (!admin_authorized(admin,ticket,now)) return FORBIDDEN;
+    customer_clear(review);
+    int rc=rates_check(db,owner,version,&rates);
+    if (rc) return rc;
+    review->rates=rates;
+    review->rate_edit=true;
+    Profile p={.id=owner,.version=version};
+    return issue(review,ticket,now,rates.day,&p);
 }
 
 int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
@@ -130,7 +172,12 @@ int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sq
         .device=review->binding.id,.mac=review->binding.mac,
         .expected=p->version,.request=p->request,.day=today,.name=p->name,
         .phone=p->phone,.cap=p->cap,.plan=review->plan};
-    int rc=today==review->day ? registry_change(db,&change) : STALE;
+    int rc=STALE;
+    if (today==review->day) {
+        if (review->rate_edit) rc=rates_append(db,owner,p->version,&review->rates);
+        else if (review->plan_edit) rc=store_plan(db,owner,p->version,review->revision,today,review->plan);
+        else rc=registry_change(db,&change);
+    }
     customer_clear(review);
     return rc;
 }

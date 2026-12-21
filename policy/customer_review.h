@@ -1,6 +1,7 @@
 #ifndef KAHAF_CUSTOMER_REVIEW_H
 #define KAHAF_CUSTOMER_REVIEW_H
 #include "../backend/admin.h"
+#include "rates.h"
 
 typedef struct {
     Ticket ticket;
@@ -11,6 +12,9 @@ typedef struct {
     int day;
     enum Change change;
     Binding binding;
+    bool plan_edit,rate_edit;
+    Rates rates;
+    uint64_t revision;
 } CustomerReview;
 
 void customer_clear(CustomerReview *review);
@@ -19,6 +23,11 @@ int customer_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sq
 int device_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                    int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version,
                    sqlite3_int64 device,const char *previous,const char *next);
+int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                 int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version,
+                 uint64_t revision,Plan plan);
+int rates_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                  int64_t now,sqlite3_int64 owner,sqlite3_int64 version,Rates rates);
 int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                      int64_t now,int today,sqlite3_int64 owner,const unsigned char token[16]);
 #endif
