@@ -35,3 +35,9 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .receipt,.collection-stats{padding:12px 0;overflow-wrap:anywhere}
 .receipt{border-top:1px solid var(--line)}
 .receipt small{display:block;letter-spacing:0;margin:4px 0}
+.customer-editor{width:min(420px,94vw);max-height:90dvh;background:var(--paper);color:var(--ink);padding:18px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
+.customer-editor::backdrop{background:#080f1b88}
+.customer-editor label{display:block;margin:10px 0}
+.customer-editor input{display:block;margin-top:4px;min-height:44px;font-size:16px}
+.customer-editor button{min-height:44px;margin:4px 5px 0 0}
+.customer-editor button:first-of-type{background:var(--accent);color:var(--paper)}

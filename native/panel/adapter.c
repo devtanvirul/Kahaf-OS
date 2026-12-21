@@ -126,6 +126,59 @@ static void string(FILE *out,const uint8_t *s,size_t n)
     putc('"',out);
 }
 
+#ifdef PANEL_PAYMENT_LAB
+static size_t customer_request(char *body,uint8_t *packet)
+{
+    char *id=strsep(&body,",");
+    if (!field(id,packet+66,packet[1]==15)) return 0;
+    if (packet[1]==16) return body ? 0 : 74;
+    if (!body) return 0;
+    if (packet[1]==15) return unhex(body,packet+74,16) ? 90 : 0;
+    char *version=strsep(&body,",");
+    if (!field(version,packet+74,0)) return 0;
+    const unsigned max[]={999,999999,21991231,9999};
+    for (int i=0;i<4;i++) {
+        char *part=strsep(&body,",");
+        if (!part) return 0;
+        uint64_t v;
+        if (i==3 && !strcmp(part,"-1")) v=0;
+        else {
+            if (!number(part,&v) || v>max[i]) return 0;
+            if (i==3) v++;
+        }
+        for (int k=3;k>=0;k--,v>>=8) packet[82+i*4+k]=(uint8_t)v;
+    }
+    char *phone=strsep(&body,",");
+    if (!body || !*body || strlen(body)>128 || strlen(phone)>24) return 0;
+    packet[98]=(uint8_t)strlen(body);
+    memcpy(packet+99,body,packet[98]);
+    memcpy(packet+99+packet[98],phone,strlen(phone));
+    return 99+packet[98]+strlen(phone);
+}
+
+static int customer_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
+{
+    uint64_t owner=value(data),expected=value(packet+66);
+    if (owner>INT64_MAX || (owner!=expected && (packet[1]!=14 || expected)) ||
+        (!owner && packet[1]!=16)) return error_reply(out,503);
+    headers(out,200,NULL,0);
+    fprintf(out,"{\"owner\":\"%" PRIu64 "\"",owner);
+    if (packet[1]==14) {
+        fprintf(out,",\"approval\":\"");
+        for (int i=8;i<24;i++) fprintf(out,"%02x",data[i]);
+        fputc('"',out);
+    } else if (packet[1]==16) {
+        fprintf(out,",\"version\":\"%" PRIu64 "\",\"cap\":\"%u\",\"today\":\"%u\",\"name\":",
+                value(data+8),small(data+16,4),small(data+20,4));
+        string(out,data+24,129);
+        fprintf(out,",\"phone\":");
+        string(out,data+153,33);
+    }
+    fputc('}',out);
+    return 0;
+}
+#endif
+
 #ifndef PANEL_LIBRARY
 int main(void)
 {
@@ -159,6 +212,9 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     while (op<=4 && strcmp(route,routes[op])) op++;
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+    if (op==5 && !strcmp(route,"/api/customer-review")) op=14;
+    if (op==5 && !strcmp(route,"/api/customer-confirm")) op=15;
+    if (op==5 && !strcmp(route,"/api/profile")) op=16;
     if (op==5 && !strcmp(route,"/api/note")) op=12;
     if (op==5 && !strcmp(route,"/api/collection")) op=11;
     if (op==5 && !strcmp(route,"/api/review")) op=9;
@@ -181,6 +237,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
             !unhex(csrf,packet+34,32)) return error_reply(out,403);
 #ifdef PANEL_REPORT_LAB
 #ifdef PANEL_PAYMENT_LAB
+        if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
         if ((op==9 || op==10) && !(bytes=payment_request(body,packet))) return error_reply(out,400);
 #endif
@@ -201,11 +258,12 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);
 #ifdef PANEL_PAYMENT_LAB
+    if (op>=14 && !reply[0]) return customer_reply(out,packet,reply+1);
     if (op==12 && !reply[0]) {
         unsigned method=reply[17],length=reply[18];
         if (memcmp(reply+1,packet+66,16) || method>5 || length>192 ||
