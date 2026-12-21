@@ -66,6 +66,11 @@ def verify(folder, client, secret):
         rc, pending = client.exchange(prepare(5, 2, 500), 96)
         assert not rc
         lost = confirm(pending[80:])
+        owner = 9007199254740993
+        device = struct.pack(">QQQB", owner, 1, 0, 0) + b"02FC00000001"
+        assert client.exchange(b"\x01\x11" + ticket + device[:-1], 24) == (4, b"")
+        rc, binding = client.exchange(b"\x01\x11" + ticket + device, 24)
+        assert not rc and binding[:8] == struct.pack(">Q", owner)
     finally:
         process.kill()
         process.wait()
@@ -74,6 +79,9 @@ def verify(folder, client, secret):
         assert client.exchange(lost, 81) == (2, b"")
         ticket = login()
         assert client.exchange(confirm(pending[80:]), 81) == (2, b"")
+        assert client.exchange(b"\x01\x0f" + ticket + binding, 8) == (2, b"")
+        assert client.exchange(b"\x01\x04" + ticket + struct.pack(">QQ", owner, 0), 20) == (1, b"")
+        print("PASS pending device approval refused after writer restart")
         latest = b"\x01\x07" + ticket + struct.pack(">QQ", 1, 0)
         assert client.exchange(latest, 80) == (0, preview[:80])
         for rev, op, amount in ((5, 2, 500), (6, 3, 0)):

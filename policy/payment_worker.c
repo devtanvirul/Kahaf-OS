@@ -140,6 +140,17 @@ static size_t customer(Writer *w,const unsigned char *in,size_t n,unsigned char 
             memcpy(out+9,w->customer.token,16);
             size=25;
         }
+    } else if (in[1]==17 && (n==103 || n==115) && (in[90]==12 || (n==103 && !in[90] && !number(in+82))) && !memchr(in+91,0,n-91)) {
+        char old[13]={0},next[13]={0};
+        memcpy(old,in+91,in[90]);
+        memcpy(next,in+91+in[90],n-91-in[90]);
+        rc=device_prepare(&w->customer,&s->admin,&t,s->billing,now,today,owner,
+                          number(in+74),number(in+82),old,next);
+        if (!rc) {
+            encode(out+1,8,owner);
+            memcpy(out+9,w->customer.token,16);
+            size=25;
+        }
     } else if (in[1]==15 && n==90 && owner) {
         rc=customer_confirm(&w->customer,&s->admin,&t,s->billing,now,today,owner,in+74);
         if (!rc) {
@@ -169,7 +180,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
-    if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=16)
+    if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=17)
         return customer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==12) {
         out[0]=4;

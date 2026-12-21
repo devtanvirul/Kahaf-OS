@@ -29,6 +29,7 @@ typedef struct {
 int registry_profile(sqlite3 *db, sqlite3_int64 id, Profile *out);
 int registry_next_device(sqlite3 *db, sqlite3_int64 owner, sqlite3_int64 after,
                          Binding *out);
+bool registry_mac(const char *src, char out[13]);
 int registry_upgrade(sqlite3 *db);
 int registry_change(sqlite3 *db, const ChangeSet *input);
 int registry_access(sqlite3 *db, const char *mac, int day, enum Access *result);
