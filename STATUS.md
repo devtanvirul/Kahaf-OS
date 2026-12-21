@@ -1,3 +1,6 @@
+# Phase 10l–10o · Reviewed payments in a disposable writer
+PR #46 merged at 781214e23357c656702ca35c0811de7c11155c85 after all 13 jobs including both SDK jobs. Separate private writer with authenticated review, single-use confirmation, durable conflict checks and restart tests. Local baseline, storage, admin and core report tests passed using system SQLite with temporary declarations and leak detection off. Require hosted socket, sanitizers and SDK results at the PR head. No browser payments or installed writer.
+
 # Phase 10h–10k · Isolated billing reads and previews
 PR #45 merged at 36042ac1f2ce0e053cf03aebd76d8c776cf05bfe after 11/11 checks including both Chrome chart markers. Added read-only billing history, current credit, file identity checks and revision-aware amount/month previews. Local baseline, JS/Python syntax, native panel build and codec checks passed. Hosted Linux, browser, OpenWrt and SDK results belong to the PR head. No payment posting, installed routes or hardware verification.
 

@@ -59,10 +59,10 @@ int store_open(const char *path, bool initialize, sqlite3 **out)
     if (!path || !*path || !strcmp(path,":memory:") || !strncmp(path,"file:",5))
         return BAD_INPUT;
     sqlite3 *db=NULL;
-    int flags=SQLITE_OPEN_READWRITE | (initialize ? SQLITE_OPEN_CREATE : 0);
+    int flags=SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_READWRITE | (initialize ? SQLITE_OPEN_CREATE : 0);
     if (sqlite3_open_v2(path,&db,flags,NULL)!=SQLITE_OK ||
         sqlite3_busy_timeout(db,2000)!=SQLITE_OK ||
-        run(db,"PRAGMA foreign_keys=ON; PRAGMA synchronous=EXTRA; BEGIN IMMEDIATE"))
+        run(db,"PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=EXTRA; BEGIN IMMEDIATE"))
         goto fail;
     if (initialize) {
         if (!single(db,"PRAGMA application_id","0") ||
@@ -191,6 +191,106 @@ int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
     return finish(db,append(db,(Entry){a,POLICY,AUTO,expected,0,0}));
 }
 
+/* Caller owns the transaction. Preview and append use identical rules. */
+static int propose(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
+                   int day, enum Operation op, int64_t amount, enum Basis basis, Entry *out)
+{
+    if (!db || !out || !valid_id(id) || !valid_id(request) ||
+        (op!=PAY && op!=CORRECT && op!=UNDO) ||
+        (op==UNDO && (amount || basis!=AUTO))) return BAD_INPUT;
+    Entry prev;
+    int rc=store_latest(db,id,&prev);
+    if (rc) return rc;
+    Account a=prev.account;
+    if (request<=a.last_request) return REPLAY;
+    if (expected!=a.revision) return STALE;
+    Receipt receipt={0};
+    uint64_t base=expected;
+    if (op==PAY) {
+        rc=billing_pay(&a,request,day,amount,basis,&receipt);
+    } else {
+        if (prev.op!=PAY && prev.op!=CORRECT) return STALE;
+        base=prev.base_revision;
+        Entry original;
+        if (read_entry(db,id,base,&original) || original.account.revision!=base)
+            return DB_ERROR;
+        Receipt old={original.account,a,prev.amount,prev.months};
+        if (op==UNDO) rc=billing_undo(&a,request,day,&old);
+        else rc=billing_correct(&a,request,day,&old,amount,basis,&receipt);
+    }
+    if (!rc) *out=(Entry){a,op,basis,base,amount,receipt.months};
+    return rc;
+}
+
+int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,
+                  int64_t amount, enum Basis basis, Entry *out)
+{
+    if (!db || !current || !out || current->last_request>=INT64_MAX) return BAD_INPUT;
+    if (run(db,"BEGIN")) return DB_ERROR;
+    Entry next;
+    int rc=propose(db,current->id,current->revision,current->last_request+1,
+                   day,op,amount,basis,&next);
+    rc=finish(db,rc);
+    if (!rc) *out=next;
+    return rc;
+}
+
+static bool same_entry(const Entry *x,const Entry *y)
+{
+    const Account *a=&x->account,*b=&y->account;
+    const Plan *p=&a->plan,*q=&b->plan;
+    return a->id==b->id && a->revision==b->revision && a->last_request==b->last_request &&
+        a->last_day==b->last_day && x->op==y->op && x->basis==y->basis &&
+        x->base_revision==y->base_revision && x->amount==y->amount && x->months==y->months &&
+        p->fee==q->fee && p->credit==q->credit && p->end==q->end && p->anchor==q->anchor &&
+        p->grace==q->grace && p->forced==q->forced && p->blocked==q->blocked;
+}
+
+/* Bind the reviewed customer profile and ledger to the same write lock.
+ * A retirement or reassignment cannot race this check and the append. */
+static int active_profile(sqlite3 *db,uint64_t id,uint64_t version)
+{
+    sqlite3_stmt *q=NULL;
+    const char *sql="SELECT version FROM customer WHERE id=?1 AND retired=0";
+    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)!=SQLITE_OK) return DB_ERROR;
+    int rc=DB_ERROR;
+    if (!sqlite3_bind_int64(q,1,(sqlite3_int64)id)) {
+        int step=sqlite3_step(q);
+        if (step==SQLITE_DONE) rc=MISSING;
+        if (step==SQLITE_ROW) rc=(uint64_t)sqlite3_column_int64(q,0)==version ? OK : STALE;
+    }
+    return sqlite3_finalize(q)==SQLITE_OK ? rc : DB_ERROR;
+}
+
+int store_confirm(sqlite3 *db, const Entry *review, uint64_t profile_version,
+                  int day, Entry *out, bool *duplicate)
+{
+    if (!db || !review || !out || !duplicate) return BAD_INPUT;
+    const Account *a=&review->account;
+    if (!valid_id(a->id) || !valid_id(a->revision) || !valid_id(a->last_request))
+        return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    Entry next;
+    int rc=active_profile(db,a->id,profile_version);
+    if (rc) return finish(db,rc);
+    rc=read_entry(db,a->id,(int64_t)a->revision,&next);
+    if (rc) return finish(db,rc);
+    bool exists=next.account.revision==a->revision;
+    if (!exists) {
+        if (a->last_day!=day) return finish(db,STALE);
+        rc=propose(db,a->id,a->revision-1,a->last_request,day,review->op,
+                   review->amount,review->basis,&next);
+        if (rc) return finish(db,rc);
+    }
+    if (!same_entry(&next,review)) return finish(db,STALE);
+    rc=finish(db,exists ? OK : append(db,next));
+    if (!rc) {
+        *out=next;
+        *duplicate=exists;
+    }
+    return rc;
+}
+
 int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                 int day, enum Operation op, int64_t amount, enum Basis basis,
                 Entry *out)
@@ -199,27 +299,8 @@ int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
         (op!=PAY && op!=CORRECT && op!=UNDO) ||
         (op==UNDO && (amount || basis!=AUTO))) return BAD_INPUT;
     if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
-    Entry prev;
-    int rc=store_latest(db,id,&prev);
-    if (rc) return finish(db,rc);
-    Account a=prev.account;
-    if (request<=a.last_request) return finish(db,REPLAY);
-    if (expected!=a.revision) return finish(db,STALE);
-    Receipt receipt={0};
-    uint64_t base=expected;
-    if (op==PAY) {
-        rc=billing_pay(&a,request,day,amount,basis,&receipt);
-    } else {
-        if (prev.op!=PAY && prev.op!=CORRECT) return finish(db,STALE);
-        base=prev.base_revision;
-        Entry original;
-        if (read_entry(db,id,base,&original) || original.account.revision!=base)
-            return finish(db,DB_ERROR);
-        Receipt old={original.account,a,prev.amount,prev.months};
-        if (op==UNDO) rc=billing_undo(&a,request,day,&old);
-        else rc=billing_correct(&a,request,day,&old,amount,basis,&receipt);
-    }
-    Entry next={a,op,basis,base,amount,receipt.months};
+    Entry next;
+    int rc=propose(db,id,expected,request,day,op,amount,basis,&next);
     if (!rc) rc=append(db,next);
     rc=finish(db,rc);
     if (!rc) *out=next;

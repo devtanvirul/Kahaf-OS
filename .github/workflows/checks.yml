@@ -100,6 +100,7 @@ jobs:
         run: |
           test "$(uname -m)" = aarch64
           bash tests/native.sh
+          bash tests/admin.sh
           bash tests/policy/report_service.sh
         env:
           CC: gcc
