@@ -38,6 +38,12 @@ static int direction(FILE *out,bool upload,const ShapingLease *leases,size_t cou
         } else if (fprintf(out,"class add dev %s parent 1: classid 1:%zx htb rate %dmbit "
                     "ceil %dmbit prio %d quantum 1514\n",link,i+1,rate,rate,priority[r->priority])<0)
             return DB_ERROR;
+        /* A packet-count default can leave seconds of obsolete traffic
+         * ahead of a fresh request. Budget 64 ms at the ceiling and
+         * bound per-class memory on faster links. */
+        unsigned bytes=rate>8 ? 64000u : (unsigned)rate*8000u;
+        if (fprintf(out,"qdisc add dev %s parent 1:%zx bfifo limit %u\n",
+                    link,i+1,bytes)<0) return DB_ERROR;
     }
     for (size_t i=0;i<count;i++) {
         const Rates *r=&groups[index[i]].rates;

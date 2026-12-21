@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Refuse every namespace except an empty new one. Do not use physical links.
-set -euo pipefail
+set -Eeuo pipefail
 [[ $(readlink /proc/self/ns/net) != "$(readlink /proc/1/ns/net)" ]]
 [[ $(ip -o link show | wc -l) == 1 ]]
 ip link show lo >/dev/null
@@ -115,6 +115,7 @@ nft -c -f "$dir/classifier"
 nft -f "$dir/classifier"
 independent
 flow translated
+tc -s qdisc show dev labwan
 # A station cannot borrow another device's address. Exercise only the
 # unassigned address on this disposable bridge and prove recovery.
 peer 5 ping -n -I 192.0.2.2 -c 2 -W 2 -i .1 198.51.100.2
