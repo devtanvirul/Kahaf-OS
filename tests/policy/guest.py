@@ -1,5 +1,6 @@
 """Private TAP segments and an optional shared bridge. No host routing, disks or external interfaces."""
 import ctypes
+import json
 import fcntl
 import os
 import socket
@@ -11,7 +12,8 @@ import subprocess
 from contextlib import ExitStack, closing, contextmanager
 
 cold = sys.argv[1:] == ["cold"]
-shared = cold or sys.argv[1:] == ["shared"]
+turnover = sys.argv[1:] == ["turnover"]
+shared = turnover or cold or sys.argv[1:] == ["shared"]
 NET = 0x40000000
 libc = ctypes.CDLL(None, use_errno=True)
 router = os.open("/proc/self/ns/net", os.O_RDONLY)
@@ -61,7 +63,7 @@ def customer_bridge():
     tap(3)
     ip("link", "set", "tap0", "master", "ap0")
     ip("link", "set", "tap0", "up")
-    for n in (3, 4, 6):
+    for n in ((2, 3, 4, 6) if turnover else (3, 4, 6)):
         port = f"client{n}"
         ip("link", "add", port, "type", "veth", "peer", "name", "station")
         ip("link", "set", port, "master", "ap0")
@@ -80,6 +82,9 @@ def customer_bridge():
         os.setns(peers[n], NET)
         ip("link", "set", "station", "address", f"02:00:00:00:00:0{n}")
         ip("link", "set", "station", "up")
+        if turnover:
+            with open("/proc/sys/net/ipv6/conf/station/use_tempaddr", "w") as setting:
+                setting.write("2" if n == 3 else "0")
         lease("add", n)
         os.setns(router, NET)
 
@@ -294,9 +299,11 @@ def endpoint(n, family, kind=socket.SOCK_STREAM):
 
 
 @contextmanager
-def pair(n, family):
+def pair(n, family, source=None):
     with endpoint(9, family) as server, endpoint(n, family) as client:
         server.bind(("10.90.9.2" if family == socket.AF_INET else "fd90:9::2", 0))
+        if source:
+            client.bind((source, 0))
         server.listen()
         client.connect(server.getsockname())
         with closing(server.accept()[0]) as remote:
@@ -318,9 +325,11 @@ def check(stream, allowed):
             assert allowed and received == b"x", "unexpected data or EOF"
 
 
-def new_denied(n, family):
+def new_denied(n, family, source=None):
     with endpoint(9, family) as server, endpoint(n, family) as client:
         server.bind(("10.90.9.2" if family == socket.AF_INET else "fd90:9::2", 0))
+        if source:
+            client.bind((source, 0))
         server.listen()
         client.settimeout(0.6)
         try:
@@ -348,6 +357,100 @@ def upstream_ra():
         os.setns(router, NET)
 
 
+def station_inventory():
+    # One private veth per station provides identity independently of the IID.
+    with socket.socket(socket.AF_INET6, socket.SOCK_RAW, socket.IPPROTO_ICMPV6) as sock:
+        index = socket.if_nametoindex("ap0")
+        sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_MULTICAST_HOPS, 255)
+        header = struct.pack("!BBHBBHII", 134, 0, 0, 64, 0, 0, 0, 0)
+        prefix = socket.inet_pton(socket.AF_INET6, "fd90:3::")
+        option = struct.pack("!BBBBIII16s", 3, 4, 64, 0xc0, 7200, 3600, 0, prefix)
+        for _ in range(3):
+            sock.sendto(header + option, ("ff02::1", 0, 0, index))
+            time.sleep(.4)
+    records = {}
+    for n in (2, 3, 4, 6):
+        os.setns(peers[n], NET)
+        try:
+            for _ in range(40):
+                data = json.loads(subprocess.check_output(
+                    ["ip", "-j", "-6", "addr", "show", "dev", "station"]))[0]
+                device = json.loads(subprocess.check_output(["ip", "-j", "link", "show", "station"]))[0]
+                assert device["address"] == f"02:00:00:00:00:0{n}"
+                found = {}
+                for row in data["addr_info"]:
+                    src = row["local"]
+                    if (src.startswith("fd90:3:") and not row.get("tentative")
+                            and not row.get("dadfailed") and 120 < row["valid_life_time"] <= 7200):
+                        found[bool(row.get("temporary"))] = (n, src, int(time.time()) + row["valid_life_time"])
+                if False in found and (n != 3 or True in found):
+                    break
+                time.sleep(.25)
+            else:
+                raise AssertionError(data)
+            records[n] = found[False]
+            if n == 3:
+                records["new"] = found[True]
+            for _, src, _ in found.values():
+                subprocess.run(["ping", "-6", "-I", src, "-n", "-c", "1", "-W", "2",
+                                "fd90:3::1"], check=True, timeout=4)
+        finally:
+            os.setns(router, NET)
+    assert len({r[1] for r in records.values()}) == 5
+    print("PASS four station SLAAC inventory", records)
+    return records
+
+
+def turnover_checks(vm, ready, ack):
+    af = socket.AF_INET6
+    ready("inventory_fresh")
+    records = station_inventory()
+    old, new = records[3][1], records["new"][1]
+    with ExitStack() as stack:
+        personal = [stack.enter_context(pair(7, family)) for family in (socket.AF_INET, af)]
+        for stage in ("fresh", "conflict", "rotated", "short", "elapsed"):
+            if stage != "elapsed":
+                if stage != "fresh":
+                    ready("inventory_" + stage)
+                rows = [records[i] for i in (2, 4, 6)]
+                if stage in ("fresh", "conflict"):
+                    rows.append(records[3])
+                if stage == "conflict":
+                    # A second claim from an expired subscriber must still veto the old grant.
+                    rows.append((4, old, records[3][2]))
+                if stage in ("conflict", "rotated"):
+                    rows.append(records["new"])
+                if stage == "short":
+                    rows.append((3, new, int(time.time()) + 8))
+                for n, address, expiry in rows:
+                    vm.stdin.write(f"{n} {address} {expiry}\n".encode())
+                vm.stdin.write(b"end\n")
+                vm.stdin.flush()
+            ready("v6_" + stage)
+            if stage == "fresh":
+                free = stack.enter_context(pair(6, af, records[6][1]))
+                first = stack.enter_context(pair(3, af, old))
+                check(first, True)
+                new_denied(3, af, new)
+            if stage == "conflict":
+                check(first, False)
+                replacement = stack.enter_context(pair(3, af, new))
+            if stage != "fresh":
+                check(replacement, stage != "elapsed")
+                new_denied(3, af, old)
+                if stage == "elapsed":
+                    new_denied(3, af, new)
+                else:
+                    with pair(3, af, new) as live:
+                        check(live, True)
+            for n in (2, 4):
+                new_denied(n, af, records[n][1])
+            for flow in [free, *personal]:
+                check(flow, True)
+            ack("v6_" + stage)
+    ready("done")
+
+
 def run(vm):
     def ready(stage):
         offsets = {}
@@ -372,6 +475,9 @@ def run(vm):
         label = "DHCPv4" if stage in DHCP_STAGES + WATCH_STAGES else "dual-stack TCP"
         print("PASS", "NTP" if stage == "ntp_verified" else label, stage)
 
+    if turnover:
+        turnover_checks(vm, ready, ack)
+        return
     if cold:
         for stage in ("boot_replay", "boot_retired", "boot_empty", "boot_bound"):
             ready(stage)
@@ -447,6 +553,8 @@ if shared:
     if cold:
         cmd[cmd.index("ramdisk")] = "coldram"
         cmd[-1] += " kahaf_cold=1"
+    if turnover:
+        cmd[-1] += " kahaf_turnover=1"
     customer_bridge()
     if cold:
         for n in (3, 4, 6):
