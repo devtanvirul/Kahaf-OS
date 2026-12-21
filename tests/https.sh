@@ -24,3 +24,4 @@ bash openwrt/stage.sh "$tmp/cgi/package"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -Os \
   -DRUNTIME="\"$tmp/cgi/run\"" "$tmp/cgi/package/src/panel/adapter.c" -o "$tmp/cgi/panel.cgi"
 PYTHONPATH=host python3 tests/panel.py "$tmp/cgi" native
+bash tests/policy/report_service.sh --browser

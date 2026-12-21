@@ -1,3 +1,6 @@
+## Phase 09t
+Add opt-in loopback usage pages, shared authenticated directory reads, strict duplicate input handling and Chrome coverage.
+
 ## Phase 09s
 Add a private lab worker for authenticated traffic reports. Bind rotating page handles to one live session and query, cap replies and preserve exact integer fields in the host adapter.
 
