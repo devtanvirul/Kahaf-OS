@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-UDP A silent UDP socket alone cannot prove filtering. Require active probes, exact kernel drops and fresh exchanges on the same endpoints. The fixture checks delivery and does not claim conntrack state deletion or shared-link ownership.
 - MODE-TCP Applying restrictions only to customer ingress leaves a possible established download path. Recheck return traffic as well. The isolated lab uses one station per veth. Shared interfaces require independently verified station ownership. The protected listeners exercise network isolation, not administrative authentication.
 - MODE-LAB A broad forward-chain bypass could expose private destinations. Limit the test branch to customer ingress and the dedicated uplink. ICMP probes and retained decisions do not establish TCP revocation, shaping, portal, reboot or production mode safety.
 - SCOPED-RESTART A crash after exchanging disposable directories changes which history each name contains. Verify content and billing before rollback. The harness distinguishes no-replace staging from the explicit standby exchange. No automatic production recovery is enabled.

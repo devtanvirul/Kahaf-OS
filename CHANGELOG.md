@@ -1,3 +1,6 @@
+## Phase 11 · UDP mode coverage
+Check expiry, renewal, notice access, unsolicited uplink traffic and late replies on both IP families. Require exact nft drop counts, same-socket reopening and a second return to Kahaf policy.
+
 ## Phase 11 · Mode transitions with established TCP
 Reapply expiry and renewal during OpenWrt mode, reject a broken restore transaction and then restore Kahaf decisions in the isolated dual-stack lab. Test both directions, protected router listeners, personal access and notice-only forwarding.
 

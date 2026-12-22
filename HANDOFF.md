@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 established mode TCP
+## Current checkpoint · Phase 11 mode UDP
+Verify phase-11/mode-udp, main and open PRs. Require the customer-policy dual-stack UDP and TCP markers. Next verify mode transitions with multiple customers sharing one interface using the existing shaping and ownership labs. Never derive identity from a shared interface. Check established return traffic, per-device limits, expiry, notice isolation and independent access before proceeding to portal integration and authenticated mode persistence. Keep all activity off physical networks.
+
+## History · Phase 11 established mode TCP
 Check phase-11/mode-tcp, latest main and open PRs. Require the customer-policy established dual-stack marker and unchanged database checks. Next verify mode transitions for established UDP and return traffic, including prevention of stale replies and fresh policy after a rejected switch. Reuse the guarded namespace. Then address shared customer links, shaping, portal and authenticated persistence separately. No live network or router access.
 
 ## History · Phase 11 policy mode lab

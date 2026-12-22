@@ -1,3 +1,6 @@
+# Phase 11 · UDP return path across mode changes
+PR #87 passed 11/11 in 51019708439 and merged at 015bd819feebdd6eba1c05132a86e5678b6d23f8. Both TCP senders received resets for revoked flows. Protected listener and billing checks passed. Require the isolated kernel job for UDP results. No live policy changes.
+
 # Phase 11 · Established flows across policy changes
 PR #86 main d3fcf943c30cfeb0c7655f466e99664e7ee0346f passed 11/11 in 51016595293. The next forwarding fixture holds both TCP endpoints through real registry decision replay, mode changes and a rejected transaction. Local record generation passed. Network namespaces are unavailable locally. Require the customer-policy marker on this head. No production mode selector or hardware claim.
 
