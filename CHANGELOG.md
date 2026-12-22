@@ -1,3 +1,6 @@
+## Phase 11 · Private mode worker
+Add a private Unix socket API with login, read, guarded change and logout. Reconcile before serving. Refuse stale credentials and replaced or exposed state. Test interruption, rollback, restart and lost privacy during install.
+
 ## Phase 11 · Mode state across guest restarts
 Add two machine cuts on the private ext4 disk. Recover the original mode before commit and the new mode after commit. Require the original verifier, a new session, stale refusal and a guarded switch back.
 
