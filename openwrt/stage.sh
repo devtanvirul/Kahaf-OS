@@ -35,6 +35,6 @@ cp control/{main,tool,lookup,guard,wifi,dhcp,uplink,schedule,setting}.c control/
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,decide}.c enforce/{gate,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,preview,nearby,wifi,dhcp,uplink,system,restart,keep}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,preview,nearby,wifi,dhcp,uplink,system,restart,keep,console}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"

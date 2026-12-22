@@ -34,7 +34,7 @@ size_t switches_request(Admin *admin,const unsigned char *in,size_t n,unsigned c
             plan ? 66U+SCHEDULE_REQUEST : keep ? 66U+KEEP_REQUEST : uplink ? 66U+UPLINK_REQUEST : set ? 69U : 67U) ||
         (wifi ? body[0]<WIFI_READ || body[0]>WIFI_UNDO : dhcp ? body[0]<DHCP_READ || body[0]>DHCP_UNDO :
          plan ? body[0]<SCHEDULE_READ || body[0]>SCHEDULE_NOW :
-         keep ? body[0]!=KEEP_READ && body[0]!=KEEP_SET :
+         keep ? body[0]!=KEEP_READ && body[0]!=KEEP_SET && body[0]!=MODE_READ && body[0]!=MODE_SET :
          uplink ? body[0]<UPLINK_READ || body[0]>UPLINK_UNDO :
         set ? body[0]>=CONTROL_OPTIONS || body[1]>1 || body[2]>1 : body[0]!=1)) return 1;
     Ticket t;

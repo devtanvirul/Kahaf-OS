@@ -746,6 +746,31 @@ def addresses(base, keep, log, ticket, option):
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
+def modes(option, log):
+    """Plain OpenWrt pauses two services together and changes no other option."""
+    saved, ticket = build / "values/kahaf.main.mode", login()
+
+    def call(action, new=0, seen=0):
+        return ask(b"\x01\x3a" + ticket + bytes([action, new, seen]))
+    log.unlink()
+    assert call(20) == b"\0\0\0" and call(22) == call(19) == b"\4"
+    assert call(21, 2)[1] == call(21, 1, 2)[1] == 1 and call(21, 0, 1)[1] == 2 and not saved.exists()
+    portal = build / "init/kahaf-portal"
+    before = portal.read_text()
+    portal.write_text("#!/bin/sh\nexit 1\n")
+    assert call(21, 1) == b"\0\5\1" and "policy reload" in log.read_text()  # saved, but one service failed
+    portal.write_text(before)
+    log.unlink()
+    assert call(21, 0, 1) == b"\0\0\0" and saved.read_text() == "kahaf\n"
+    assert "policy reload" in log.read_text() and "portal reload" in log.read_text()
+    option("mode", "other")
+    assert call(20)[2] == 0
+    option("mode", "kahaf")
+    browse("console")
+    assert saved.read_text() == "kahaf\n"
+    print("PASS plain mode: both services, stale, refused and failed changes")
+
+
 def histories(option, log):
     """How long usage stays: only sensible limits, and the collector restarts."""
     saved, ticket = build / "values/kahaf.main.traffic_keep", login()
@@ -992,6 +1017,7 @@ esac
     assert ask(change + b"\0\0\1")[1] == 5
     print("PASS root helper: one caller, three options, stale, waiting, unready and failed changes")
     (init / "kahaf-traffic").write_text(f"#!/bin/sh\necho traffic $* >>{log}\n")
+    modes(option, log)
     browse("system")
     wireless(option, log, helper)
     helper = processes[-1]
