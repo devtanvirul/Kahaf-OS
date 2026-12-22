@@ -152,6 +152,8 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #ifdef PANEL_PAYMENT_LAB
     if (!strcmp(r.line,"POST /api/ledger-copy HTTP/1.1")) route="/api/ledger-copy";
     if (!strcmp(r.line,"POST /api/ledger-review HTTP/1.1")) route="/api/ledger-review";
+    if (!strcmp(r.line,"POST /api/ledger-extra HTTP/1.1")) route="/api/ledger-extra";
+    if (!strcmp(r.line,"POST /api/ledger-cancel HTTP/1.1")) route="/api/ledger-cancel";
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
     if (!strcmp(r.line,"POST /api/portal-read HTTP/1.1")) route="/api/portal-read";
     if (!strcmp(r.line,"POST /api/portal-review HTTP/1.1")) route="/api/portal-review";

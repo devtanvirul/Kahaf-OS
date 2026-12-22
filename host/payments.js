@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["ledger-copy", "ledger-review", "ledger-stage", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["ledger-copy", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -704,11 +704,11 @@ ledgerButton.onclick = () => {
     busy=value;
     for (const item of [copy,review,stage,cancel]) item.disabled=value;
   }
-  function show(frame) {
-    const values=frame.slice(32).match(/.{16}/g).map(value =>
+  function show(frame,extra) {
+    const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
       BigInt("0x"+value).toLocaleString("bn-BD"));
-    summary.append(node("p","কার্যকর রসিদের মোট টাকা এখন ৳"+values[21]+"। কপিতে ৳"+values[22]+"।"));
-    const names=["গ্রাহক","ডিভাইস","হিসাবের এন্ট্রি","কার্যকর রসিদ","পেমেন্টের তথ্য","গতিসীমা","পরিবর্তনের ইতিহাস"];
+    summary.append(node("p","কার্যকর রসিদের মোট টাকা এখন ৳"+values[27]+"। কপিতে ৳"+values[28]+"।"));
+    const names=["গ্রাহক","ডিভাইস","হিসাবের এন্ট্রি","কার্যকর রসিদ","পেমেন্টের তথ্য","গতিসীমা","পরিবর্তনের ইতিহাস","পোর্টাল সেটিংস","নোটিশ দেখার রেকর্ড"];
     names.forEach((name,i) => {
       const line=node("p","");
       line.append(node("strong",name),node("br",""),node("span",
@@ -731,7 +731,10 @@ ledgerButton.onclick = () => {
       if (current!==editing) return;
       if (action==="review") {
         if (typeof frame!=="string" || !/^[0-9a-f]{400}$/.test(frame)) throw new Error();
-        show(frame);
+        const {frame:extra}=await post("ledger-extra",{frame:frame.slice(0,32)});
+        if (current!==editing) return;
+        if (typeof extra!=="string" || !/^[0-9a-f]{96}$/.test(extra)) throw new Error();
+        show(frame,extra);
         info.textContent="ব্যাকআপ ব্যবহার করলে এই হিসাবগুলো বদলাবে। পরবর্তী ধাপে শুধু আলাদা কপি তৈরি হবে।";
       } else {
         if (frame!=="01") throw new Error();
@@ -748,10 +751,22 @@ ledgerButton.onclick = () => {
   copy.onclick=()=>run("copy");
   review.onclick=()=>run("review");
   stage.onclick=()=>run("stage");
-  cancel.onclick=closeEditor;
-  modal.oncancel=e=>{ e.preventDefault(); if (!busy) closeEditor(); };
+  cancel.onclick=async ()=>{
+    if (busy) return;
+    if (token) {
+      lock(true);
+      try {
+        const reply=await post("ledger-cancel",{frame:token});
+        if (reply.frame!=="01") throw new Error();
+      } catch {
+        if (current===editing) message.textContent="রিভিউ বাতিল নিশ্চিত হয়নি। সেশন বন্ধ করুন।";
+      }
+    }
+    if (current===editing) closeEditor();
+  };
+  modal.oncancel=e=>{ e.preventDefault(); if (!busy) cancel.click(); };
   modal.append(node("h2","বিলের ব্যাকআপ"),
-    node("p","ল্যাবে একটি ব্যাকআপ ও একটি আলাদা কপি রাখা যায়। চালু হিসাব বা আগের কপি বদলাবে না।"),
+    node("p","ল্যাবে একটি ব্যাকআপ ও একটি আলাদা কপি রাখা যায়। চালু হিসাব বা আগের কপি বদলাবে না। আলাদা ট্রাফিক ডেটাবেস এই কপিতে নেই।"),
     copy,review,info,summary,stage,cancel);
   document.body.append(modal);
   modal.showModal();

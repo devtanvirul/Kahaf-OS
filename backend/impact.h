@@ -4,7 +4,7 @@
 
 typedef struct { uint64_t added,removed,changed; } ImpactRows;
 typedef struct {
-    ImpactRows customers,devices,ledger,receipts,notes,rates,audit;
+    ImpactRows customers,devices,ledger,receipts,notes,rates,audit,settings,ack;
     uint64_t current_taka,candidate_taka;
 } LedgerImpact;
 
