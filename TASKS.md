@@ -110,8 +110,10 @@
   - [ ] Package fair queueing and priority. This needs kernel modules in the image.
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
+  - [x] Planned and requested restart (0.11.0).
   - [ ] Check Wi-Fi changes on a real radio. The guest has none.
-  - [ ] Add DHCP, WAN and port profiles on the same guarded path, and scheduled reboot. No implementation exists outside v7.3.
+  - [x] Edit the customer DHCP range and lease time on the same guarded path (0.11.0).
+  - [ ] Add WAN and port profiles on the same guarded path. No implementation exists outside v7.3.
 
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.

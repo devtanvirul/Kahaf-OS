@@ -28,7 +28,10 @@ const switchResults = ["", "The change was refused.", "The setting had already c
   bar.append(node("span", "Optional services on this router"), systemRefresh);
   system.append(node("small", "ROUTER SERVICES"), heading, bar, systemStatus, systemList);
   byId("directory").before(system);
-  addView("System", system, () => loadSystem());
+  addView("System", system, () => {
+    loadSystem();
+    askRestart(11);
+  });
 }
 
 function readSwitches({frame}) {
@@ -120,6 +123,7 @@ async function reviewSwitch(i, active) {
 }
 
 function closeSystem() {
+  closeRestart();
   systemBusy = systemRefresh.ariaDisabled = false;
   systemStatus.textContent = "";
   systemList.replaceChildren();

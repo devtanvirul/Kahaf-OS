@@ -202,12 +202,16 @@ def overview_polling(browser):
     """Fake browser time only. The worker keeps its own clock and session."""
     context = browser.new_context(ignore_https_errors=True, viewport={"width": 360, "height": 780})
     context.clock.install()  # One clock for both tabs.
-    replies = {}
+    replies, flying = {}, {}
 
     def tab():
         page = context.new_page()
         calls = replies[page] = []
         page.on("response", lambda r: r.url.endswith("/api/status") and calls.append(r.status))
+        waiting = flying[page] = set()
+        page.on("request", lambda r: r.url.endswith("/api/status") and waiting.add(r))
+        page.on("requestfinished", lambda r: waiting.discard(r))
+        page.on("requestfailed", lambda r: waiting.discard(r))
         page.goto(url)
         login(page)
         expect(page.locator("#overview")).to_contain_text("Last updated")
@@ -217,6 +221,11 @@ def overview_polling(browser):
 
     def after(page, seconds, statuses):
         calls = replies[page]
+        # The clock runs ahead of the network. Let earlier polls end first.
+        until = time.monotonic() + 5
+        while flying[page] and time.monotonic() < until:
+            page.wait_for_timeout(50)
+        assert not flying[page]
         calls.clear()
         context.clock.run_for(seconds * 1000)
         until = time.monotonic() + 5
