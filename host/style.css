@@ -5,7 +5,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 header,strong{display:flex;align-items:center;gap:10px}
-header{justify-content:space-between;padding:14px max(5vw,16px);background:var(--paper);border-bottom:1px solid var(--line)}
+header{flex-wrap:wrap;justify-content:space-between;padding:14px max(5vw,16px);background:var(--paper);border-bottom:1px solid var(--line)}
 header select{margin-left:auto;min-height:44px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:6px}
 header>*{white-space:nowrap}
 header button{padding:10px 12px}
