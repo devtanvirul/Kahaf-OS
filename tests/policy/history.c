@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "../../policy/history.h"
+#include "../../policy/pair.h"
 #include "../../policy/scheduler.h"
 #include "../../policy/usage_store.h"
 #include "../../backend/registry.h"
@@ -37,6 +37,16 @@ static sqlite3 *reader(const char *path)
 }
 
 static const sqlite3_int64 stamp=1798739900;
+static int move_registry(void *context)
+{
+    int *moved=context;
+    if (!*moved) {
+        assert(!rename("backup/ledger.db","backup/displaced"));
+        *moved=1;
+    }
+    return 0;
+}
+
 static int veto(void *arg) { (void)arg; return 1; }
 
 int main(int argc,char **argv)
@@ -109,5 +119,39 @@ int main(int argc,char **argv)
     assert(scalar(cold,"SELECT down FROM usage_daily WHERE device=11")==58);
     assert(scalar(archive,"SELECT down FROM usage_daily WHERE device=11")==55);
     assert(!sqlite3_close(archive) && !sqlite3_close(cold) && !sqlite3_close(src) && !sqlite3_close(reg));
+    assert(!rename("registry","billing.db") && !rename("usage","usage.db"));
+    assert(!store_open("billing.db",false,&db));
+    sqlite3 *traffic=NULL;
+    assert(!sqlite3_open("usage.db",&traffic));
+    sql(traffic,"UPDATE usage_daily SET down=56 WHERE device=0");
+    assert(pair_snapshot("backup",stamp,&h)!=OK && access("backup",F_OK));
+    sql(traffic,"UPDATE usage_daily SET down=55 WHERE device=0");
+    sql(db,"BEGIN IMMEDIATE; UPDATE customer SET name='pending'");
+    assert(!pair_snapshot("backup",stamp,&h));
+    sql(db,"ROLLBACK");
+    assert(h.up==9007199254740993ULL && h.down==55);
+    assert(pair_snapshot("backup",stamp,&h)!=OK);
+    assert(pair_snapshot("../escape",stamp,&h)==BAD_INPUT);
+    assert(pair_candidate(db,"work_private","new",stamp,&h)==BAD_INPUT);
+    assert(!symlink("alias","backup/usage.db-wal"));
+    assert(pair_candidate(db,"backup","new",stamp,&h)==BAD_INPUT && access("new",F_OK));
+    assert(!unlink("backup/usage.db-wal"));
+    int moved=0;
+    sqlite3_progress_handler(db,1,move_registry,&moved);
+    assert(pair_candidate(db,"backup","stale",stamp,&h)!=OK && access("stale",F_OK));
+    sqlite3_progress_handler(db,0,NULL,NULL);
+    assert(moved && !rename("backup/displaced","backup/ledger.db"));
+    sql(db,"UPDATE customer SET name='later'");
+    sql(traffic,"UPDATE usage_daily SET down=77");
+    assert(!pair_candidate(db,"backup","new",stamp+3600,&h));
+    sqlite3 *billing=reader("new/ledger.db"),*daily=reader("new/usage.db");
+    assert(scalar(billing,"SELECT count(*) FROM customer WHERE name='History'")==1);
+    assert(scalar(db,"SELECT count(*) FROM customer WHERE name='later'")==1);
+    assert(scalar(daily,"SELECT down FROM usage_daily WHERE device=11")==55);
+    assert(scalar(traffic,"SELECT down FROM usage_daily WHERE device=11")==77);
+    assert(!scalar(daily,"SELECT count(*) FROM usage_cursor"));
+    assert(!sqlite3_close(billing) && !sqlite3_close(daily));
+    assert(!sqlite3_close(db) && !sqlite3_close(traffic));
+    puts("PASS paired private publication, rejected partial history and isolated recovery");
     puts("PASS independent daily history, owner and total reconciliation, interrupted copy and cold zero baseline");
 }
