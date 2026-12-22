@@ -52,6 +52,7 @@ switch_billing() {
     uci set "kahaf.main.billing=$1" && uci commit kahaf || fail billing_config
     /etc/init.d/kahaf reload && /etc/init.d/kahaf-https reload || fail billing_reload
     await_ready "$old_worker"
+    portal_off
     [ "$(readlink "/proc/$running/exe")" = "/usr/libexec/kahaf/$2" ] || fail billing_worker
     count=0
     until [ "$(readlink "/proc/$(tls_pid)/exe")" = "/usr/libexec/kahaf/$3" ]; do
@@ -84,6 +85,14 @@ pkg() {
     apk --no-progress --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
         --repository file:///feed/packages.adb "$@"
 }
+# Starting the service with its gate closed must do nothing. The previous
+# release in the upgrade test does not have this program yet.
+portal_off() {
+    [ -x /etc/init.d/kahaf-portal ] || return 0
+    /etc/init.d/kahaf-portal start || fail portal_start
+    [ -z "$(ubus -t 2 call service list '{"name":"kahaf-portal"}' | jsonfilter -e '@["kahaf-portal"].instances.*.pid')" ] &&
+        ! pidof portal >/dev/null && ! grep -qi ':1F90 .* 0A ' /proc/net/tcp /proc/net/tcp6 || fail portal_gate
+}
 check_disabled() {
     # Disposable guest has only ubus/procd. Installing or upgrading Kahaf
     # must not add overlay networking or a remotely reachable listener.
@@ -95,9 +104,11 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.portal)" != 1 ] && [ ! -e /var/run/kahaf-clock ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+    portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
 version=0.7.0-r1
@@ -233,7 +244,8 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
-    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
+    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
+    [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f
