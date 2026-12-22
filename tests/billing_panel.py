@@ -372,6 +372,18 @@ nonsense
                     "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone"), "00:11:22:33:44:53": (2, "10.23.2.53", 0, ""),
                     "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31)}, rows
     assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
+    seen = b"\x01\x3e" + ticket
+    assert ask(b"\x01\x3e" + bytes(70)) == b"\2" and ask(seen) == b"\4" and ask(seen + b"\xff" * 6) == b"\0\1" + bytes(133)
+    r, mac = ask(seen + bytes(6)), bytes.fromhex("02ab00000021")
+    assert len(r) == 135 and r[:3] == b"\0\1\1" and r[3:9] == mac and int.from_bytes(r[9:17], "big") == 1, r
+    assert int.from_bytes(r[17:21], "big") < 30 and r[21:25] == bytes(4) and not any(r[25:]), r
+    # It leaves. The memory of this process stays, and the age grows.
+    ip("neigh", "del", "10.23.2.50", "dev", "customer")
+    time.sleep(2)
+    age = int.from_bytes(ask(seen + bytes(6))[17:21], "big")
+    assert 2 <= age < 60, age
+    browse("away")
+    add("10.23.2.50", "02:ab:00:00:00:21", "reachable")
     print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
     browse("nearby")
 

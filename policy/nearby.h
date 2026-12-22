@@ -12,9 +12,13 @@ enum NearbyState { NEARBY_NOW=1, NEARBY_RECENT, NEARBY_LEASE };
 typedef struct {
     unsigned char mac[6],state,address[4]; /* no IPv4 address: zeros */
     char name[NEARBY_NAME];
+    int64_t age; /* seconds since the kernel last confirmed it, or -1 */
 } NearbyRow;
 /* Sorted by MAC. False if the kernel table cannot be read. */
 bool nearby_list(const char *interface,int64_t wall,NearbyRow rows[NEARBY_MAX],size_t *count);
+
+/* The kernel table alone, in no order. */
+bool nearby_seen(const char *interface,NearbyRow rows[NEARBY_MAX],size_t *count);
 
 /* The request holds six bytes: continue after this MAC. Reply: status, 1 if
  * the interface can be read, number of rows, then rows of MAC, state, IPv4

@@ -25,7 +25,7 @@ static NearbyRow *row_of(NearbyRow *rows,size_t *count,const unsigned char *mac)
     for (size_t i=0;i<*count;i++) if (!memcmp(rows[i].mac,mac,6)) return &rows[i];
     if (*count==NEARBY_MAX) return NULL;
     NearbyRow *r=&rows[(*count)++];
-    *r=(NearbyRow){.state=NEARBY_LEASE};
+    *r=(NearbyRow){.state=NEARBY_LEASE,.age=-1};
     memcpy(r->mac,mac,6);
     return r;
 }
@@ -37,6 +37,8 @@ static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,
         (unsigned)body->ndm_ifindex!=index || (body->ndm_flags&NTF_PROXY) ||
         !(body->ndm_state&(NUD_REACHABLE|NUD_STALE|NUD_DELAY|NUD_PROBE))) return;
     const unsigned char *at=(const unsigned char *)body+NLMSG_ALIGN(sizeof *body),*mac=NULL,*address=NULL;
+    int64_t age=-1;
+    long ticks=sysconf(_SC_CLK_TCK);
     size_t left=head->nlmsg_len-NLMSG_LENGTH(sizeof *body);
     while (left>=sizeof(struct rtattr)) {
         struct rtattr a;
@@ -45,6 +47,11 @@ static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,
         size_t bytes=a.rta_len-RTA_LENGTH(0);
         if (a.rta_type==NDA_LLADDR && bytes==6) mac=at+RTA_LENGTH(0);
         if (a.rta_type==NDA_DST && bytes==4 && body->ndm_family==AF_INET) address=at+RTA_LENGTH(0);
+        struct nda_cacheinfo info;
+        if (a.rta_type==NDA_CACHEINFO && bytes>=sizeof info && ticks>0) {
+            memcpy(&info,at+RTA_LENGTH(0),sizeof info);
+            age=info.ndm_confirmed/ticks;
+        }
         if (RTA_ALIGN(a.rta_len)>=left) break;
         left-=RTA_ALIGN(a.rta_len);
         at+=RTA_ALIGN(a.rta_len);
@@ -54,6 +61,7 @@ static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,
     unsigned char state=body->ndm_state&NUD_REACHABLE ? NEARBY_NOW : NEARBY_RECENT;
     if (state<=r->state && address) memcpy(r->address,address,4);
     if (state<r->state) r->state=state;
+    if (age>=0 && (r->age<0 || age<r->age)) r->age=age;
 }
 
 static bool neighbors(unsigned index,NearbyRow *rows,size_t *count)
@@ -121,13 +129,18 @@ static void leases(int64_t wall,NearbyRow *rows,size_t *count)
     fclose(f);
 }
 
+bool nearby_seen(const char *interface,NearbyRow rows[NEARBY_MAX],size_t *count)
+{
+    *count=0;
+    unsigned index=*interface ? if_nametoindex(interface) : 0;
+    return index && neighbors(index,rows,count);
+}
+
 static int order(const void *a,const void *b) { return memcmp(a,b,6); }
 
 bool nearby_list(const char *interface,int64_t wall,NearbyRow rows[NEARBY_MAX],size_t *count)
 {
-    *count=0;
-    unsigned index=*interface ? if_nametoindex(interface) : 0;
-    if (!index || !neighbors(index,rows,count)) return false;
+    if (!nearby_seen(interface,rows,count)) return false;
     leases(wall,rows,count);
     qsort(rows,*count,sizeof *rows,order);
     return true;
