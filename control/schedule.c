@@ -5,6 +5,7 @@
 #include "schedule.h"
 #include "control.h"
 #include "guard.h"
+#include "setting.h"
 #include "tool.h"
 #include "../policy/clock_rule.h"
 #include <stdbool.h>
@@ -108,31 +109,19 @@ int schedule_wait(void)
 
 static enum ControlResult change(const unsigned char *in)
 {
-    char value[64],script[128],changes[64];
+    char value[64];
     const Plan want={in[1],in[2],in[3],in[4]};
     if (want.mode>SCHEDULE_WEEKLY || want.day>6 || want.hour>23 || want.minute>59) return CONTROL_REFUSED;
     load();
     if (memcmp(&plan,in+5,sizeof plan)) return CONTROL_STALE;
-    char *const pending[]={UCI,"-q","changes","kahaf",NULL};
-    /* A commit would also save changes that somebody else has prepared. */
-    if (!run(pending,NULL,changes,sizeof changes) || changes[0]) return CONTROL_WAITING;
     if (want.mode==SCHEDULE_OFF) strcpy(value,"off");
     else {
         char day[2]={(char)('0'+want.day),0};
         snprintf(value,sizeof value,"%s %02u:%02u",want.mode==SCHEDULE_DAILY ? "daily" : day,want.hour,want.minute);
     }
-    snprintf(script,sizeof script,OPTION "=%s",value);
-    char *const set[]={UCI,"-q","set",script,NULL},*const commit[]={UCI,"-q","commit","kahaf",NULL};
-    char *const undo[]={UCI,"-q","revert","kahaf",NULL};
-    char saved[64];
-    if (!run(set,NULL,NULL,0) || !run(commit,NULL,NULL,0)) {
-        run(undo,NULL,NULL,0);
-        load();
-        return CONTROL_FAILED;
-    }
-    get(OPTION,saved);
+    enum ControlResult result=setting_save("reboot",value);
     load();
-    return strcmp(saved,value) ? CONTROL_FAILED : CONTROL_OK;
+    return result;
 }
 
 void schedule_request(const unsigned char *in,unsigned char *out)

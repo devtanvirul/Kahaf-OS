@@ -8,9 +8,10 @@
  * revisions, later corrections, undo and restore keep working. Amount, months,
  * operation and payment details are removed. A reversal instead appends a row
  * that changes the balance. No table or index changes.
- * Closing a customer uses RETIRE. Its receipts and number stay. */
+ * Closing customers uses RETIRE. Their receipts and numbers stay. */
 enum { RECORDS_PICK=50, RECORDS_LIMIT=500 };
 typedef struct { int64_t owner,revision; } ReceiptKey;
+typedef struct { sqlite3_int64 owner,version; } AccountKey;
 typedef struct {
     int count,reversed,kept,added,customers,first,last;
     int64_t taka,month;
@@ -34,11 +35,11 @@ typedef struct {
     unsigned char token[16];
     int64_t deadline;
     enum RecordKind kind;
-    int day;
+    int day,accounts;
     ReceiptKey keys[RECORDS_LIMIT];
     ReceiptImpact receipts;
-    sqlite3_int64 owner,version;
-    CloseImpact closing;
+    AccountKey owners[RECORDS_PICK];
+    CloseImpact parts[RECORDS_PICK],closing; /* closing is the sum, with the latest end */
     CopyState copy;
 } RecordReview;
 
@@ -52,8 +53,9 @@ int records_pick(RecordReview *review,Admin *admin,const Ticket *ticket,sqlite3 
  * RECORDS_LIMIT only the count is set and nothing can be confirmed. */
 int records_until(RecordReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                   const char *path,int64_t now,int today,sqlite3_int64 owner,int until);
+/* Up to RECORDS_PICK different customers, all or none. */
 int records_close(RecordReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
-                  const char *path,int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version);
+                  const char *path,int64_t now,int today,const AccountKey *owners,int count);
 /* Checks everything again, then saves a verified backup unless slot 1 already
  * matches, then deletes in one transaction. Always consumes the review.
  * EXISTS: storage failed and nothing was deleted. DB_ERROR: state unknown. */

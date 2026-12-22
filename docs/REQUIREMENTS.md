@@ -20,10 +20,10 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
 | 1 Setup and overview | Password enrollment, sign-in, overview with router, links and account counts, themes (0.9.0) | | Health graphs, WAN, port and Wi-Fi setup | Guarded network setup |
-| 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0, default off) | | Bulk customer deletion, portal preview per customer | Portal preview |
+| 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0), portal preview and deletion of selected customers (0.12.0), default off | | | Physical test |
 | 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0) | IPv6 observation | Last seen, AP filter, wired or Wi-Fi | Presence history |
 | 4 Billing | Payment, correction, reversal, credit, grace, history, clock check, access enforcement (0.9.0, default off) | | | Physical test |
-| 5 Traffic | Counters, daily store, reports, charts (0.8.0, default off) | Scoped cleanup | Hourly data, router totals, retention limits | Retention limits |
+| 5 Traffic | Counters, daily store, reports, charts (0.8.0), history limit (0.12.0), default off | Scoped cleanup | Hourly data, router totals | Router totals |
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off) | HTB and FQ-CoDel, priority | Fair sharing of the line | Queueing on the target image |
 | 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off) | | Detection, IPv6 listener | Detection |
 | 7 Network | Customer Wi-Fi name, security, password and state with automatic return (0.10.0, default off), customer DHCP range and lease (0.11.0, default off) | Mode transitions | Channel and power, guest profile, WAN and port profiles | WAN profile |

@@ -184,6 +184,7 @@ config_get_bool() {
 config_get() {
     case "$1" in
         management) management=$own ;;
+        keep) keep=${months:-0} ;;
         customer) customer=$other ;;
         *) return 1 ;;
     esac
@@ -211,7 +212,9 @@ done
 own=mgmt
 other=client
 start_service >"$tmp/calls"
-grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run" "$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 0" "$tmp/calls"
+months=24
+start_service | grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 24"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
 grep -Fx 'limits core=0 0' "$tmp/calls"
 if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi

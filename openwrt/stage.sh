@@ -18,7 +18,7 @@ cat native/panel/transport.js host/{app,overview}.js > "$target/src/panel/app.js
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby switches; do
+    backups archive clock guard portal leases records nearby switches preview; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -31,10 +31,10 @@ mkdir "$target/src/traffic"
 cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,split,follow}.h "$target/src/traffic/"
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
-cp control/{main,tool,lookup,guard,wifi,dhcp,schedule}.c control/{control,tool,lookup,guard,wifi,dhcp,schedule}.h "$target/src/control/"
+cp control/{main,tool,lookup,guard,wifi,dhcp,schedule,setting}.c control/{control,tool,lookup,guard,wifi,dhcp,schedule,setting}.h "$target/src/control/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,decide}.c enforce/{gate,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,nearby,wifi,dhcp,system,restart}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,preview,nearby,wifi,dhcp,system,restart,keep}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"

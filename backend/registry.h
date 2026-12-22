@@ -34,5 +34,7 @@ int registry_next_device(sqlite3 *db, sqlite3_int64 owner, sqlite3_int64 after,
 bool registry_mac(const char *src, char out[13]);
 int registry_upgrade(sqlite3 *db);
 int registry_change(sqlite3 *db, const ChangeSet *input);
+/* RETIRE only. All of them or none, in one transaction. */
+int registry_retire(sqlite3 *db, const ChangeSet *list, int count);
 int registry_access(sqlite3 *db, const char *mac, int day, enum Access *result);
 #endif

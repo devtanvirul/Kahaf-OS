@@ -10,7 +10,7 @@ static int transfer_request(FILE *out,const char *route,const char *cookie,
         {"/api/backup-import",42,297,17,38}, {"/api/backup-write",21,20+SEALED,2,39},
         {"/api/backup-cancel",16,16,2,40}, {"/api/clock",0,0,10,41},
         {"/api/record-pick",16,800,70,49}, {"/api/record-until",12,12,70,50},
-        {"/api/record-customer",16,16,54,51}, {"/api/record-delete",16,16,6,52}};
+        {"/api/record-customer",16,800,54,51}, {"/api/record-delete",16,16,6,52}};
     const size_t total=sizeof ops/sizeof *ops;
     size_t i=0;
     while (i<total && strcmp(route,ops[i].route)) i++;
