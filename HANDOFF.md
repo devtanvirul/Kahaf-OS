@@ -1,7 +1,9 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Reacquisition after producer loss
+## Current checkpoint · Live expiry
+Check main, phase-11/live-lease-expiry and open PRs. Require timed expiry with an unchanged source PID and start time, retained revision, management continuity and fresh recovery. Next connect isolated packet controls and the authenticated English panel. See policy/MODES.md and docs/TESTING.md. Preserve hardware gates.
+## History · Reacquisition after producer loss
 Check phase-11/guest-reacquisition, main and PRs. Verify both DHCP ACKs, supervised binding, source loss, renewed mode and management continuity in guest-durability. English administration and Bengali portal per host/LANGUAGE.md. Next exercise timed expiry while the source remains alive and independent real packet withdrawal in a disposable guest. Use fresh full evidence before scoped opening. Preserve queue caps, portal isolation, personal and management paths. The existing procd guest keeps IP forwarding off. No production mutations or physical target work. See policy/MODES.md and TASKS.md.
 
 ## History · DHCP source loss

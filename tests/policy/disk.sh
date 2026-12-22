@@ -75,7 +75,7 @@ install -m 755 "$lab/report-procd" reports/etc/init.d/reportlab
 install -m 755 "$lab/report-init" reports/report-init
 gzip -dc rootfs.cpio.gz >reportram
 (cd reports; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>reportram
-sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" --mode-bindings timeout 180s \
+sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" --mode-bindings timeout 335s \
     /usr/bin/python3 -I -u "$lab/report_https.py" \
     qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
     -display none -serial stdio -monitor none -no-reboot \
@@ -93,6 +93,8 @@ grep -q '^PASS supervised stop ' report.log
 grep -q '^PASS observed dnsmasq lease' report.log
 grep -q '^PASS separate DHCP generation' report.log
 grep -q '^PASS renewed mode service' report.log
+grep -q '^PASS live dnsmasq deadline' report.log
+grep -q '^PASS same producer reacquisition' report.log
 grep -q '^PASS source loss invalidates' report.log
 grep -q '^PASS absent producer prevents switch' report.log
 grep -q '^PASS supervised binding challenges,' report.log

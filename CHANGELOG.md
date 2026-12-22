@@ -1,3 +1,6 @@
+## Phase 11 · Timed guest expiry
+The isolated lease test waits for an actual two-minute lease to expire with dnsmasq alive. Check a hold, rejected changes and a third acquisition without restarting the lease source.
+
 ## Phase 11 · New lease generation
 Require a new acquisition from an empty lease file, distinct dnsmasq and worker PIDs, a later expiry, a sixth IPv6 challenge and authenticated reconciliation without changing the committed selection.
 

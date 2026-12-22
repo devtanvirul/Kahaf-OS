@@ -35,7 +35,7 @@ mkdir -m 700 /tmp/mode-dhcp
 chmod 600 /tmp/mode-dhcp/leases.1
 start_dhcp() {
 dnsmasq --conf-file=/dev/null --port=0 --bind-interfaces --interface=eth1 \
-    --no-ping --dhcp-authoritative --dhcp-range=10.23.2.2,10.23.2.20,10m \
+    --no-ping --dhcp-authoritative --dhcp-range=10.23.2.2,10.23.2.20,2m \
     --dhcp-host=02:ab:00:00:00:01,10.23.2.2 --dhcp-leasefile=/tmp/mode-dhcp/leases.$1 \
     --pid-file=/tmp/mode-dhcp/pid --log-facility=/tmp/mode-dhcp/log
 dns=$(cat /tmp/mode-dhcp/pid)
@@ -212,6 +212,48 @@ done
 guarded
 [ "$before_mode" = "$(sha256sum /tmp/mode-state/policy-mode.db)" ]
 echo "PASS renewed mode service reconciled revision 2 under independent forwarding denial"
+stage LEASE_ACTIVE
+deadline=$(awk 'NR==1 {print $1}' /tmp/mode-dhcp/leases.2)
+/mode-feed "$dns" "$ticks" expiry
+[ -f /tmp/mode-state/held ]
+guarded
+[ "$(instance mode)" = "$second" ]
+/mode-probe offline
+[ "$before_mode" = "$(sha256sum /tmp/mode-state/policy-mode.db)" ]
+[ "$(awk '{print $22}' /proc/$dns/stat)" = "$ticks" ]
+stage EXPIRED
+i=0
+until awk -v old="$deadline" 'NR==1 && $1>old {fresh=1} END {exit !fresh}' /tmp/mode-dhcp/leases.2; do
+    i=$((i+1))
+    [ "$i" -lt 20 ]
+    sleep 1
+done
+[ "$(awk '{print $22}' /proc/$dns/stat)" = "$ticks" ]
+[ -f /tmp/mode-state/held ]
+previous_mode=$second
+/mode-feed "$dns" "$ticks" renew &
+renew_feed=$!
+i=0
+while [ ! -S /tmp/mode-feed.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 10 ]
+    sleep 1
+done
+kill -9 "$previous_mode"
+wait "$renew_feed"
+second=$(instance mode)
+[ "$second" -gt 1 ] && [ "$second" != "$previous_mode" ] || exit 1
+i=0
+while [ -f /tmp/mode-state/held ] || [ ! -S /tmp/mode-run/control.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 10 ]
+    sleep 1
+done
+/mode-probe renewed
+/mode-probe deny
+guarded
+[ "$before_mode" = "$(sha256sum /tmp/mode-state/policy-mode.db)" ]
+echo "PASS same producer reacquisition after timed expiry with retained revision"
 stage READY
 kill -9 "$old"
 i=0

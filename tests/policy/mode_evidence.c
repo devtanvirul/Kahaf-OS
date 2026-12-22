@@ -6,6 +6,9 @@
 #include "../../policy/ownership6.h"
 #include <assert.h>
 #include <net/if.h>
+#include <grp.h>
+#include <sys/wait.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/random.h>
@@ -68,12 +71,49 @@ static void observe(Snapshot *s,unsigned pid,unsigned long long ticks,unsigned g
     b->confirmed=true;
 }
 
+/* Observe a real deadline without changing the guest clock or lease file.
+ * The test driver owns its hold, never the independent forwarding guard. */
+static void expire(unsigned pid,unsigned long long ticks)
+{
+    alarm(145);
+    LeaseSource src;
+    FILE *file=source_open(&src,2);
+    LeaseTable table={0};
+    unsigned long start=seconds();
+    assert(file && lease_update(&table,file,0x0a170201,1,start)==LEASE_OK && source_finish(&src));
+    const Lease *l=lease_lookup(&table,station,start);
+    assert(l && l->address==0x0a170202 && l->expires>start+30 && l->expires<=start+120);
+    uint64_t deadline=l->expires;
+    while (seconds()<deadline) {
+        assert(source_process(pid,ticks));
+        usleep(100000);
+    }
+    assert(!lease_lookup(&table,station,seconds()) && source_process(pid,ticks));
+    pid_t child=fork();
+    assert(child>=0);
+    if (!child) {
+        assert(!setgroups(0,NULL) && !setgid(1501) && !setuid(1501));
+        int fd=open("/tmp/mode-state/held",O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW,0600);
+        assert(fd>=0 && !close(fd));
+        _exit(0);
+    }
+    int status;
+    assert(waitpid(child,&status,0)==child && WIFEXITED(status) && !WEXITSTATUS(status));
+    /* The retained row cannot regain authority after a fresh IPv6 response. */
+    Challenge c;
+    assert(getrandom(&c,sizeof c,0)==sizeof c);
+    confirm_link(address,&c);
+    assert(source_process(pid,ticks) && !lease_lookup(&table,station,seconds()));
+    puts("PASS live dnsmasq deadline rejects retained lease despite fresh IPv6 reply");
+}
+
 int main(int argc,char **argv)
 {
-    assert((argc==3 || (argc==4 && !strcmp(argv[3],"renew"))) && getuid()==0 && !chdir("/tmp/mode-dhcp"));
+    assert((argc==3 || (argc==4 && (!strcmp(argv[3],"renew") || !strcmp(argv[3],"expiry")))) && getuid()==0 && !chdir("/tmp/mode-dhcp"));
     unsigned pid=strtoul(argv[1],NULL,10);
     unsigned long long ticks=strtoull(argv[2],NULL,10);
     const bool renewal=argc==4;
+    if (renewal && !strcmp(argv[3],"expiry")) { expire(pid,ticks); return 0; }
     alarm(85);
     int listener=socket(AF_UNIX,SOCK_SEQPACKET,0);
     assert(listener>=0 && !bind(listener,(const void *)&addr,sizeof addr));
