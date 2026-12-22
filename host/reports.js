@@ -70,8 +70,10 @@ function trafficChart(rows, period, partial, dates) {
 // Appended only by isolated report builds. Share the directory's
 // post(), session lifetime and cleanup. Keep only one report open.
 const directoryCard = card;
+const usageAvailable = typeof packagedBilling === "undefined";
 card = function reportCard(customer) {
   const article = directoryCard(customer, (entry, address) => {
+    if (!usageAvailable) return address;
     const link = node("button", "");
     link.className = "device-link";
     link.append(address, node("span", "View usage →"));
@@ -239,7 +241,9 @@ card = function reportCard(customer) {
       if (initial !== "0" && output.isConnected) back.focus();
     });
   }
-  article.append(open, panel, billingHistory(customer.id));
+  // The packaged writer has no traffic store yet. Offer no empty report.
+  if (usageAvailable) article.append(open, panel);
+  article.append(billingHistory(customer.id));
   return article;
 };
 

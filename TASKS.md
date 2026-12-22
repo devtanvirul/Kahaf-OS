@@ -97,6 +97,12 @@
   - [x] Verify dynamic handoff and TCP tuple reuse (#67, main run 50957982101).
   - [x] Verify independent IPv6 expiry, conflict latching, recovery and continued IPv4 (#68).
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
+  - [x] Package the reviewed writer behind a default-off gate and test it from the installed APK (0.7.0).
+  - [ ] Add rotating backups to the packaged writer.
+  - [ ] Package persistent traffic collection and reports.
+  - [ ] Package the customer portal listener.
+  - [ ] Build the overview, network profile, system and record cleanup screens on real data. No implementation exists outside v7.3.
+
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
   - [x] Verify authenticated recovery impact in the English admin UI and stale reviews on the isolated payment listeners.

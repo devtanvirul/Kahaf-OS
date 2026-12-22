@@ -85,7 +85,7 @@ static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
         v[8]<10000101 || v[8]>99991231 ||
         (v[1] && (!v[2] || v[9]>=v[1] || v[3]<10000101 || v[3]>99991231)) ||
         (!v[1] && (v[2] || v[9] || v[3]))) return error_reply(out,503);
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
     if (packet[1]==9 && (v[1]!=value(packet+74)+1 || v[2]!=packet[90] ||
         v[4]!=value(packet+82))) return error_reply(out,503);
     if (packet[1]==10 && (data[80]>1 || !v[1] || v[2]>3)) return error_reply(out,503);
@@ -93,7 +93,7 @@ static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
     headers(out,200,NULL,0);
     for (int i=0;i<10;i++)
         fprintf(out,"%c\"%s\":\"%" PRIu64 "\"",i?',':'{',keys[i],v[i]);
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
     if (packet[1]==9) {
         fprintf(out,",\"approval\":\"");
         for (int i=80;i<96;i++) fprintf(out,"%02x",data[i]);
@@ -136,7 +136,7 @@ static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
     return 0;
 }
 
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
 static const char *methods[]={"","Cash","bKash","Nagad","Bank","Other"};
 static size_t payment_request(char *body,uint8_t *packet)
 {
@@ -166,7 +166,7 @@ static size_t payment_request(char *body,uint8_t *packet)
 }
 #endif
 
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
 static size_t collection_request(char *body,uint8_t *packet)
 {
     char *owner=strsep(&body,","),*filter=strsep(&body,",");

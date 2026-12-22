@@ -14,6 +14,9 @@ import time
 
 from playwright.sync_api import sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+import billing_flow
+
 ip = "10.23.1.1"
 host = ip + ":8443"
 origin = "https://" + host
@@ -154,9 +157,16 @@ def browser_test():
             page.locator("#exit").click()
             expect(page.locator("#login")).to_be_visible()
             assert not page.context.cookies()
-            browser.close()
             print("PASS installed APK, pinned TLS, private login, empty registry and logout")
             ack("INSTALLED")
+            if mode == "fresh":
+                for stage, step in (("BILLING", billing_flow.write), ("RETAINED", billing_flow.reverse),
+                                    ("READONLY", billing_flow.readonly)):
+                    wait_for(stage)
+                    step(page, origin, chosen)
+                    isolation()
+                    ack(stage)
+            browser.close()
             return
         button = page.get_by_role("button", name="Devices · 1 / 2")
 

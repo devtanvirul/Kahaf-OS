@@ -81,7 +81,7 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"Content-Type")) r->type=v;
         else if (!strcasecmp(s,"Cookie")) r->cookie=v;
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
-#ifdef PANEL_REPORT_LAB
+#ifdef PANEL_REPORTS
         else if (!strcasecmp(s,"Sec-Fetch-Site")) r->site=v;
 #endif
         else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Upgrade") ||
@@ -113,7 +113,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!parse(buf,&r)) { reject(tls); return; }
     int trusted=r.host && !strcmp(r.host,origin+8) &&
                 (!r.origin || !strcmp(r.origin,origin));
-#ifdef PANEL_REPORT_LAB
+#ifdef PANEL_REPORTS
     /* Handle site denial like Origin so a separate POST body record is drained. */
     if (r.site && strcmp(r.site,"same-origin") && strcmp(r.site,"none")) trusted=0;
 #endif
@@ -152,13 +152,15 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #else
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
-#ifdef PANEL_REPORT_LAB
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_REPORTS
+#ifdef PANEL_PAYMENTS
+#ifndef PANEL_BILLING
     if (!strcmp(r.line,"POST /api/ledger-copy HTTP/1.1")) route="/api/ledger-copy";
     if (!strcmp(r.line,"POST /api/ledger-review HTTP/1.1")) route="/api/ledger-review";
     if (!strcmp(r.line,"POST /api/ledger-extra HTTP/1.1")) route="/api/ledger-extra";
     if (!strcmp(r.line,"POST /api/ledger-cancel HTTP/1.1")) route="/api/ledger-cancel";
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
+#endif
     if (!strcmp(r.line,"POST /api/portal-read HTTP/1.1")) route="/api/portal-read";
     if (!strcmp(r.line,"POST /api/portal-review HTTP/1.1")) route="/api/portal-review";
     if (!strcmp(r.line,"POST /api/portal-confirm HTTP/1.1")) route="/api/portal-confirm";
@@ -177,7 +179,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #endif
     if (!strcmp(r.line,"POST /api/quote HTTP/1.1")) route="/api/quote";
     if (!strcmp(r.line,"POST /api/billing HTTP/1.1")) route="/api/billing";
-#ifndef PANEL_PAYMENT_LAB
+#ifndef PANEL_PAYMENTS
 #ifdef PAIR_REVIEW_LAB
     if (!strcmp(r.line,"POST /api/pair-review HTTP/1.1")) route="/api/pair-review";
     if (!strcmp(r.line,"POST /api/pair-check HTTP/1.1")) route="/api/pair-check";
@@ -222,6 +224,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 int main(int argc,char **argv)
 {
     if ((argc!=4 && argc!=5) || !geteuid() || !getegid()) return 1;
+#ifdef PANEL_BILLING
+    /* Enrollment stays in the read-only listener. */
+    if (argc!=4) return 1;
+#endif
     char ip[INET6_ADDRSTRLEN],origin[80];
     unsigned char raw[16];
     int family=strchr(argv[3],':')?AF_INET6:AF_INET;
