@@ -9,6 +9,8 @@ const wifiRefresh = overviewButton("Refresh", () => loadNetwork());
 const wifiLeft = node("p", ""), wifiKeep = overviewButton("Keep new settings", () => answerNetwork(true));
 const wifiUndo = overviewButton("Go back now", () => answerNetwork(false));
 let wifiBusy = false, wifiTimer, wifiWaits = false;
+const wifiQuestion = "Check that a customer device can connect. Without an answer the router goes back to the earlier settings.";
+const wifiCheck = node("p", wifiQuestion);
 const wifiSecurity = {0: "Open, no password", 1: "WPA2 / WPA3", 2: "WPA3", 255: "Other"};
 const wifiResults = ["", "The settings were refused.", "The settings had already changed. Check them and try again.",
   "Another change to these settings is waiting on the router. Finish it first.", "This security needs a password.",
@@ -25,10 +27,9 @@ const wifiResults = ["", "The settings were refused.", "The settings had already
   wifiPending.className = "wifi-pending";
   wifiPending.hidden = true;
   wifiPending.append(node("h2", "Keep the new settings?"),
-    node("p", "Check that a customer device can connect. Without an answer the router goes back to the earlier settings."),
-    wifiLeft, wifiKeep, " ", wifiUndo);
+    wifiCheck, wifiLeft, wifiKeep, " ", wifiUndo);
   bar.append(node("span", "Customer network"), wifiRefresh);
-  wifi.append(node("small", "WI-FI AND ADDRESSES"), heading, bar, wifiPending, node("h2", "Wi-Fi"), wifiStatus, wifiList,
+  wifi.append(node("small", "WI-FI, ADDRESSES AND INTERNET"), heading, bar, wifiPending, node("h2", "Wi-Fi"), wifiStatus, wifiList,
     node("p", "Personal and management networks are not listed and cannot be changed here."));
   byId("directory").before(wifi);
   addView("Network", wifi, () => loadNetwork());
@@ -59,14 +60,15 @@ async function askWifi(frame) {
   return row;
 }
 
-// Both parts of the page share the question. The router allows one at a time.
+// All parts of the page share the question. The router allows one at a time.
 async function loadNetwork() {
   await loadWifi();
   await loadDhcp();
+  await loadUplink();
 }
 
 function answerNetwork(keep) {
-  return wifiWaits ? answerWifi(keep ? 5 : 6) : answerDhcp(keep ? 9 : 10);
+  return wifiWaits ? answerWifi(keep ? 5 : 6) : uplinkWaits ? answerUplink(keep ? 18 : 19) : answerDhcp(keep ? 9 : 10);
 }
 
 function wifiCountdown(left) {
@@ -213,6 +215,7 @@ function editWifi(row) {
 function closeWifi() {
   clearInterval(wifiTimer);
   closeDhcp();
+  closeUplink();
   wifiWaits = wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;
   wifiPending.hidden = true;
   wifiStatus.textContent = "";

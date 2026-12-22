@@ -31,7 +31,13 @@ def load(name):
         one[1] = one[1] or f"cfg{i:02x}{zlib.crc32(repr(one[2]).encode()) & 0xffff:04x}"
     staged = ROOT / "staged" / name
     for section, option, value in json.loads(staged.read_text()) if staged.exists() else []:
-        next(s for s in sections if s[1] == section)[2][option] = value
+        options = next(s for s in sections if s[1] == section)[2]
+        if value is None:
+            del options[option]
+        elif isinstance(value, list):
+            options.setdefault(option, []).extend(value)
+        else:
+            options[option] = value
     return sections
 
 
@@ -62,8 +68,9 @@ def main():
             if action == "commit":
                 commit(target)
                 continue
-            key, value = target.split("=", 1)
-            stage(key.split(".")[0], [*key.split(".")[1:], re.fullmatch("'([^']*)'", value)[1]])
+            key, _, value = target.partition("=")
+            value = None if action == "delete" else re.fullmatch("'([^']*)'", value)[1]
+            stage(key.split(".")[0], [*key.split(".")[1:], [value] if action == "add_list" else value])
     elif command == "changes":
         if (ROOT / "staged" / rest[0]).exists():
             print(rest[0] + ".x.y='z'")

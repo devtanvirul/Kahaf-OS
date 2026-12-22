@@ -381,6 +381,18 @@ config interface 'clients'
 \toption netmask '255.255.254.0'
 
 """
+WAN = """config interface 'wan'
+\toption device 'wan0'
+\toption proto 'dhcp'
+\toption macaddr '02:00:00:00:00:01'
+\tlist dns '9.9.9.9'
+\toption peerdns '0'
+
+config interface 'wan6'
+\toption device 'wan0'
+\toption proto 'dhcpv6'
+
+"""
 DHCP = """config dnsmasq 'main'
 \toption authoritative '1'
 
@@ -516,14 +528,104 @@ def wireless(option, log, helper):
         time.sleep(.05)
     assert live.read_text() == other
     print("PASS customer Wi-Fi: own networks only, no key shown, confirmed, late, stopped, crashed and foreign changes")
-    addresses(base, keep, log, ticket)
+    addresses(base, keep, log, ticket, option)
     live.write_text(WIRELESS)
     browse("wifi")
     browse("dhcp")
     assert live.read_text().count("Shop Wi-Fi") == 1 and "old customer key" in live.read_text() and not keep.exists()
 
 
-def addresses(base, keep, log, ticket):
+def uplinks(base, keep, log, ticket, option):
+    """Internet connection: one named interface, valid values and the same way back."""
+    live, state = base / "config/network", build / "ubus.json"
+    live.write_text(NETWORK + WAN)
+    live.chmod(0o600)
+    (build / "ubus").write_text(f"#!/bin/sh\n[ \"$1 $2 $3 $4\" = '-S call network.interface.wan status' ] && cat {state}\n")
+    (build / "ubus").chmod(0o755)
+
+    def ip4(text):
+        return bytes(map(int, text.split("."))) if text else bytes(4)
+
+    def call(action, revision=bytes(8), kind=1, address="", prefix=0, gateway="", dns=("", ""), user=b"", secret=b"", ticket=ticket):
+        r = ask(b"\x01\x3b" + ticket + bytes([action]) + revision + bytes([kind]) + ip4(address) + bytes([prefix]) +
+                ip4(gateway) + ip4(dns[0]) + ip4(dns[1]) + bytes([len(user)]) + user.ljust(48, b"\0") +
+                bytes([len(secret)]) + secret.ljust(48, b"\0"))
+        assert len(r) in (1, 83), r
+        return r
+
+    def rev():
+        return call(16)[4:12]
+    assert call(16) == b"\0\6" + bytes(81)  # Not named, so it is off.
+    for name in ("clients", "personal", "missing", "wan;x"):
+        option("uplink", name)
+        assert call(16)[1] == 6 and call(17)[1] == 2, name
+    option("uplink", "wan")
+    first = call(16)
+    assert first == b"\0\0\1\0" + first[4:12] + bytes(9) + ip4("9.9.9.9") + bytes(4 + 1 + 4 + 1 + 48), first
+    state.write_text('{"up":true,"pending":false,"ipv4-address":[{"address":"100.64.7.9","mask":24}]}')
+    assert call(16)[29:34] == b"\x18" + ip4("100.64.7.9")
+    state.write_text('{"up":false,"pending":true,"ipv4-address":[]}')
+    assert call(16)[29:34] == b"\x08" + bytes(4)
+    assert call(16, ticket=bytes(64)) == b"\2" and call(15) == b"\4" and call(20) == b"\4"
+    assert call(18)[1] == call(19)[1] == 7
+
+    fixed = {"kind": 3, "address": "203.0.113.10", "prefix": 24, "gateway": "203.0.113.1", "dns": ("1.1.1.1", "8.8.8.8")}
+    before = live.read_text()
+    for bad in ({"kind": 0}, {"kind": 4}, {"address": "10.0.0.2"}, {"user": b"x"}, {"dns": ("", "1.1.1.1")}, {"dns": ("127.0.0.1", "")},
+                {"dns": ("224.0.0.1", "")}, {"kind": 2}, {"kind": 2, "user": b"it's"}, {"kind": 2, "user": b"a\nset"},
+                {"kind": 2, "user": b"x", "secret": b"'"}, {**fixed, "dns": ("", "")}, {**fixed, "prefix": 31}, {**fixed, "prefix": 7},
+                {**fixed, "gateway": "203.0.112.1"}, {**fixed, "gateway": "203.0.113.10"}, {**fixed, "gateway": "203.0.113.255"},
+                {**fixed, "address": "203.0.113.0"}, {**fixed, "address": "127.0.0.2", "gateway": "127.0.0.1"},
+                # Inside, around and equal to the customer network.
+                {**fixed, "address": "10.66.5.9", "gateway": "10.66.5.1", "prefix": 28},
+                {**fixed, "address": "10.1.1.1", "gateway": "10.1.1.2", "prefix": 8},
+                {**fixed, "address": "10.66.4.9", "gateway": "10.66.4.1", "prefix": 23}):
+        assert call(17, rev(), **bad)[1] == 1, bad
+    assert call(17, rev(), kind=2, user=b"home@isp")[1] == 4 and call(17)[1] == 2 and live.read_text() == before
+    # The service fails, so the old file is back at once.
+    network = build / "init/network"
+    assert call(17, rev(), **fixed)[1] == 5 and live.read_text() == before and not keep.exists()
+    network.write_text(f"#!/bin/sh\necho network $* >>{log}\n")
+    network.chmod(0o755)
+    log.unlink()
+    r = call(17, rev(), **fixed)
+    assert r[1:3] == b"\0\3" and 0 < r[3] <= 6 and r[12:29] == ip4("203.0.113.10") + b"\x18" + ip4("203.0.113.1") + \
+        ip4("1.1.1.1") + ip4("8.8.8.8"), r
+    assert log.read_text().count("network reload") == 1, log.read_text()
+    assert call(17, r[4:12])[1] == 3 and call(18)[1] == 0 and not keep.exists()
+    text = live.read_text()
+    assert text.startswith(NETWORK) and "macaddr '02:00:00:00:00:01'" in text and "peerdns" not in text and \
+        text.count("netmask '255.255.255.0'") == 1 and "'9.9.9.9'" not in text and "option proto 'dhcpv6'" in text, text
+    # PPPoE keeps its saved password, and never sends it back.
+    word = b'a "$(id)" b; #%'
+    r = call(17, rev(), kind=2, user=b"home@isp", secret=word)
+    assert r[1:3] == b"\0\2" and r[29] & 1 and r[34:43] == b"\x08home@isp" and word not in r and call(18)[1] == 0
+    text = live.read_text()
+    assert f"password '{word.decode()}'" in text and "gateway" not in text and "203.0.113" not in text and "dns" not in text
+    assert word.decode() not in log.read_text()
+    r = call(17, rev(), kind=2, user=b"other", dns=("1.1.1.1", ""))
+    assert r[1] == 0 and "peerdns '0'" in live.read_text() and word.decode() in live.read_text()
+    end = time.monotonic() + 9
+    while keep.exists():
+        assert time.monotonic() < end
+        time.sleep(.05)
+    assert live.read_text() == text
+    # Forms that this page does not write.
+    live.write_text(text.replace("home@isp", "x" * 49).replace("proto 'pppoe'", "proto 'pppoe'\n\toption dns '1.1.1.1 2001:db8::1'"))
+    r = call(16)
+    assert r[29] & 7 == 7 and r[34] == 0 and r[21:29] == ip4("1.1.1.1") + bytes(4)
+    live.write_text(text.replace("proto 'pppoe'", "proto 'qmi'"))
+    assert call(16)[2] == 0 and call(17, rev())[1] == 1
+    live.write_text(NETWORK + WAN)
+    state.write_text('{"up":true,"ipv4-address":[{"address":"100.64.7.9","mask":24}]}')
+    browse("uplink")
+    assert live.read_text() == NETWORK + WAN and not keep.exists()
+    option("uplink", "")
+    live.write_text(NETWORK)
+    print("PASS internet connection: named interface only, valid addresses, kept password, confirmed, late and failed")
+
+
+def addresses(base, keep, log, ticket, option):
     """Customer DHCP: the same guard, and only values that fit the subnet."""
     live = base / "config/dhcp"
     live.write_text(DHCP)
@@ -582,6 +684,7 @@ def addresses(base, keep, log, ticket):
         assert r[2] == there and (not there or r[20:] == router), address
     network.write_text(NETWORK)
     live.write_text(DHCP)
+    uplinks(base, keep, log, ticket, option)
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 

@@ -1,3 +1,6 @@
+# Phase 10 · Internet connection from the browser
+Package 0.13.0 adds the internet connection to the Network page, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci and ubus. In the guest the real uci is used and the network reload is recorded. No provider was ever contacted and no live WAN was changed. No hardware evidence.
+
 # Phase 10 · Portal preview per customer
 Package 0.12.0 adds a read-only preview of the customer's portal page and an optional limit for usage history, see CHANGELOG. Local results: baseline, init, storage, traffic, HTTPS and the billing panel suite passed. Several selected customers can be deleted in one step. No hardware evidence.
 

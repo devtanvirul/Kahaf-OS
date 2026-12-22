@@ -849,6 +849,73 @@ def dhcp(page, origin, password):
     print("PASS network page: address range, limits and return")
 
 
+def uplink(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending, status = page.locator("#uplink article"), page.locator(".wifi-pending"), page.locator("#uplinkStatus")
+    expect(card).to_contain_text("Automatic (DHCP)")
+    expect(card).to_contain_text("Has an address: 100.64.7.9")
+    expect(card).to_contain_text("DNS: 9.9.9.9")
+    edit = card.get_by_role("button", name="Edit internet connection")
+    edit.click()
+    box = page.locator("#uplinkEditor")
+    expect(box.get_by_label("User name")).to_be_hidden()
+    box.get_by_label("Connection type").select_option(label="PPPoE")
+    expect(box.get_by_label("Gateway")).to_be_hidden()
+    box.get_by_label("User name").fill("home@isp")
+    apply = box.get_by_role("button", name="Apply")
+    apply.click()
+    expect(box).to_contain_text("Enter the PPPoE password from the provider.")
+    box.get_by_label("Password").fill("secret from isp")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    apply.click()
+    expect(pending).to_be_visible()
+    expect(pending).to_contain_text("a website opens")
+    expect(card).to_contain_text("User name: home@isp")
+    expect(edit).to_be_disabled()
+    assert "secret from isp" not in page.content()
+    pending.get_by_role("button", name="Go back now").click()
+    expect(status).to_have_text("The earlier settings are back.")
+    expect(pending).to_be_hidden()
+    edit.click()
+    box.get_by_label("Connection type").select_option(label="Fixed address")
+    box.get_by_label("Address", exact=True).fill("10.66.5.9")
+    box.get_by_label("Gateway").fill("10.66.6.1")
+    apply.click()
+    expect(box).to_contain_text("must be two different addresses in the same network")
+    box.get_by_label("Gateway").fill("10.66.5.1")
+    apply.click()
+    expect(status).to_contain_text("may overlap another network")
+    expect(card).to_contain_text("Automatic (DHCP)")
+    sign_out(page)
+    expect(page.locator("#uplink")).to_be_hidden()
+    print("PASS network page: internet connection, checks and return")
+
+
+def guest_uplink(page, origin, password):
+    """In the guest: the real uci. The network reload is recorded."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#uplink article"), page.locator(".wifi-pending")
+    expect(card).to_contain_text("DNS: 9.9.9.9")
+    box = page.locator("#uplinkEditor")
+    for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": ""}),
+                         ("Fixed address", {"Address": "203.0.113.10", "Gateway": "203.0.113.1",
+                                            "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8"})):
+        card.get_by_role("button", name="Edit internet connection").click()
+        box.get_by_label("Connection type").select_option(label=kind)
+        for name, value in fields.items():
+            box.get_by_label(name, exact=True).fill(value)
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text(kind)
+        if kind == "PPPoE":
+            pending.get_by_role("button", name="Keep new settings").click()
+            expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS internet connection changed from the browser")
+
+
 def guest_dhcp(page, origin, password):
     """In the guest: the real uci. The dnsmasq reload is recorded."""
     sign_in(page, origin, password, 1)

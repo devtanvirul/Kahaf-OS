@@ -28,6 +28,7 @@ on:
       - 'host/system.js'
       - 'host/wifi.js'
       - 'host/dhcp.js'
+      - 'host/uplink.js'
       - 'host/restart.js'
       - 'host/preview.js'
       - 'host/keep.js'
