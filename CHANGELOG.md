@@ -1,3 +1,6 @@
+## Phase 11 · Storage preflight
+Reject unsafe paths, overflow, limited file capacity and existing outputs before staging. Keep no-replace publication for late collisions. Exercise exact block boundaries, real child process write limits and a full 4 MiB disposable tmpfs.
+
 ## Phase 11 · Recovery interruption
 Test a real child file-size limit, exit after the ledger copy and exit immediately before publication of the pair. Preserve abandoned copies without exposing them as valid archives and verify fresh independent retry.
 

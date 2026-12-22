@@ -178,3 +178,6 @@ The opt-in report worker compares only the fixed private paired-copy directory. 
 
 ## Offline paired rehearsal
 Only the disposable rollup test enables PAIR_OFFLINE_LAB. The stage operation uses the reviewed source and a fixed rehearsal destination, consumes the review and holds all four SQLite read transactions through the no-replace publication. The coordinator checks permissions, identity and saved sidecars before publication. No report worker, payment route or firmware component can invoke the rehearsal. Only generated standby and rehearsal directories are exchanged by the test. The original registry, traffic database and backup are excluded from the exchange.
+
+## Private storage preflight
+Before creating work files the coordinator checks path privacy and write access, a vacant destination and filesystem capacity. Round each source size, the larger source as a journal allowance and 64 KiB for directory and schema activity separately to filesystem fragments. Require at least four available inodes where inode totals are supplied. Reject overflow, read-only mounts and a known process file-size limit smaller than the largest source. This conservative estimate may reject a copy that would compact successfully. Never rely on the estimate for publication, durability or concurrent changes. No storage information is added to the public network surface.

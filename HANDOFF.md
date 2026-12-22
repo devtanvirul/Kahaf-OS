@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 interrupted paired staging
+## Current checkpoint · Phase 11 storage preflight
+Check phase-11/storage-preflight, main and PR checks. PR #78 passed the interruption and fresh retry checks. Require the storage preflight marker twice in each billing job and retain paired browser checks. Require the real ENOSPC marker in customer-policy from its private 4 MiB tmpfs. Next verify a guest restart after interrupted paired recovery and preserve published copies across reboot in an isolated image. Never fill the runner root or a real device. Hardware recovery, flash durability and production activation are unverified. Keep all network and firmware gates in place.
+
+## History · Phase 11 interrupted paired staging
 Inspect phase-11/recovery-interruption, latest main and CI. Require the child write limit and paired rollback markers in GCC and Clang. The linker wrapper exists only in the private test executable. No physical storage or power loss claim. Next unblocked work is a read-only preflight for storage capacity and private recovery paths before staging, including insufficient headroom, overflow and concurrent changes. Keep the current billing and report listeners separate. No activation, deployment or router access. Hardware checks remain gated.
 
 ## History · Phase 11 offline paired rehearsal
