@@ -191,8 +191,13 @@ sleep 2
 echo KAHAF_BROWSER_READY
 expect_ack INSTALLED
 if [ "$mode" = fresh ]; then
-    empty="$(fingerprint)"
     switch_billing 1 billing httpsd-billing
+    empty="$(fingerprint)"
+    # No time service runs in this guest, so the package must refuse writes.
+    echo KAHAF_BROWSER_CLOCK
+    expect_ack CLOCK
+    [ "$empty" = "$(fingerprint)" ] || fail clock_write
+    /probe clock-sync || fail clock_sync
     echo KAHAF_BROWSER_BILLING
     expect_ack BILLING
     [ "$empty" != "$(fingerprint)" ] || fail billing_write

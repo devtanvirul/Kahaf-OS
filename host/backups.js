@@ -1,4 +1,8 @@
-// Packaged billing only. Copies stay on the router next to the live records.
+// Packaged billing only. Copies stay on the router next to the live records
+// until the owner downloads one as a passphrase-protected file.
+const backupHeader = 40, backupPart = 4096, backupTag = 16, backupLimit = 16*1024*1024;
+const frameNumber = n => n.toString(16).padStart(8,"0");
+const frameBytes = hex => Uint8Array.from(hex.match(/../g) || [], h => parseInt(h,16));
 const backupButton = node("button","Backups");
 portalButton.after(backupButton);
 backupButton.onclick = () => {
@@ -12,30 +16,42 @@ backupButton.onclick = () => {
   const list = node("div",""), summary = node("section",""), info = node("p","");
   const create = node("button","Create backup"), close = node("button","Close");
   info.setAttribute("role","status");
-  let busy = false;
+  let busy = false, stop = null, imported = "";
+  // Forms open below the list, so bring each result into view.
+  function say(text) {
+    info.textContent = text;
+    if (text) info.scrollIntoView({block:"nearest"});
+  }
   function lock(value) {
     busy = value;
-    for (const button of modal.querySelectorAll("button")) button.disabled = value;
+    for (const item of modal.querySelectorAll("button,input")) item.disabled = value;
+    if (stop) stop.disabled = false;
   }
-  async function frame(action,data,size) {
-    const reply = await post("ledger-" + action,{frame:data});
-    if (current !== editing || typeof reply.frame !== "string" || reply.frame.length !== size*2 ||
+  // Size 0 accepts any whole number of bytes. The caller checks the length.
+  async function frame(action,data,size,group = "ledger-") {
+    const reply = await post(group + action,{frame:data});
+    if (current !== editing || typeof reply.frame !== "string" || (size ? reply.frame.length !== size*2 : reply.frame.length%2) ||
         !/^[0-9a-f]+$/.test(reply.frame)) throw new Error("Invalid backup reply");
     return reply.frame;
   }
   async function load() {
-    const data = await frame("list","01",64);
+    const data = await frame("list","01",80);
     list.replaceChildren();
-    for (let slot=1; slot<=4; slot++) {
+    imported = "";
+    for (let slot=1; slot<=5; slot++) {
       const saved = parseInt(data.slice((slot-1)*32,(slot-1)*32+16),16);
       const bytes = parseInt(data.slice((slot-1)*32+16,slot*32),16);
       if (!saved) continue;
       const when = new Date(saved*1000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
       const row = node("div",""), open = node("button","Review");
-      const label = slot===4 ? "Before last restore" : "Backup " + slot;
+      const label = slot===5 ? "Imported file" : slot===4 ? "Before last restore" : "Backup " + slot;
+      const download = node("button","Download");
+      if (slot===5) imported = when;
       open.setAttribute("aria-label","Review " + label.toLowerCase());
       open.onclick = () => task(() => review(slot,label));
-      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),open);
+      download.setAttribute("aria-label","Download " + label.toLowerCase());
+      download.onclick = () => exportForm(slot,label);
+      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),open,download);
       list.append(row);
     }
     if (!list.childElementCount) list.append(node("p","No backups yet."));
@@ -62,6 +78,151 @@ backupButton.onclick = () => {
       node("p","The current records are kept as \"Before last restore\"."),restore,cancel);
     summary.scrollIntoView({block:"start"});
   }
+  function field(label,type) {
+    const wrapper = node("label",label), input = document.createElement("input");
+    input.type = type;
+    if (type === "password") {
+      input.autocomplete = "off";
+      input.maxLength = 128;
+    }
+    wrapper.append(input);
+    summary.append(wrapper);
+    return input;
+  }
+  // Same text gives the same key on every device.
+  function secret(input) {
+    const text = input.value.normalize("NFC");
+    const bytes = new TextEncoder().encode(text);
+    return [...text].length>=12 && bytes.length<=256 ? hexBytes(bytes) : "";
+  }
+  function form(title,note,action) {
+    if (busy) return null;
+    info.textContent = "";
+    summary.replaceChildren(node("h3",title),node("p",note));
+    const start = node("button",action), cancel = node("button","Cancel");
+    cancel.onclick = () => summary.replaceChildren();
+    return {start,cancel};
+  }
+  /* Run a part-by-part transfer with a stop button. The router ends an
+   * abandoned transfer by itself after one minute. */
+  async function transfer(verb,failure,begin,step) {
+    let handle = "", stopped = false;
+    const bar = document.createElement("progress");
+    bar.setAttribute("aria-label",verb);
+    stop = node("button","Stop");
+    stop.onclick = () => { stopped = true; };
+    summary.append(bar,stop);
+    summary.scrollIntoView({block:"nearest"});
+    info.textContent = verb + "…";
+    try {
+      const {token,count} = await begin();
+      handle = token;
+      bar.max = count;
+      for (let part=0; part<count && !stopped; part++) {
+        await step(handle,part,count);
+        bar.value = part + 1;
+      }
+      if (stopped) await frame("cancel",handle,1,"backup-");
+      return !stopped;
+    } catch (error) {
+      if (!csrf || current !== editing) throw error;
+      if (handle)
+        await frame("cancel",handle,1,"backup-").catch(() => {});
+      throw Object.assign(new Error(failure(error,handle)),{shown:true});
+    } finally {
+      stop = null;
+      summary.replaceChildren();
+    }
+  }
+  function exportForm(slot,label) {
+    const ui = form("Download " + label.toLowerCase(),
+      "The file is encrypted with a passphrase of your choice. Keep both in a safe place away from the router. Kahaf OS does not store the passphrase and cannot recover it.",
+      "Download encrypted file");
+    if (!ui) return;
+    const first = field("File passphrase · at least 12 characters","password"), again = field("Repeat passphrase","password");
+    ui.start.onclick = () => {
+      const pass = secret(first);
+      if (!pass || first.value !== again.value) {
+        (pass ? again : first).focus();
+        say(pass ? "The passphrases do not match." : "Use at least 12 characters.");
+        return;
+      }
+      first.value = again.value = "";
+      task(async () => {
+        const parts = [];
+        let size = 0, date = "";
+        const done = await transfer("Preparing file",() =>
+          "Download failed. The copy on the router is unchanged. It may be damaged if this repeats.",async () => {
+          const reply = await frame("export","0" + slot + pass,56,"backup-");
+          const header = reply.slice(32);
+          size = parseInt(header.slice(16,32),16);
+          if (!header.startsWith("4b41484146424b01") || !size || size>backupLimit) throw new Error();
+          date = new Date(parseInt(header.slice(32,48),16)*1000).toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"});
+          parts.push(frameBytes(header));
+          return {token:reply.slice(0,32),count:Math.ceil(size/backupPart)};
+        },async (handle,part) => {
+          const sealed = await frame("read",handle + frameNumber(part),Math.min(backupPart,size-part*backupPart)+backupTag,"backup-");
+          parts.push(frameBytes(sealed));
+        });
+        if (!done) return "Download stopped.";
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob(parts,{type:"application/octet-stream"}));
+        link.download = "kahaf-billing-" + date + ".kahaf";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),60000);
+        return "File ready: " + link.download + ". Check that your browser saved it.";
+      });
+    };
+    summary.append(ui.start,ui.cancel);
+    first.focus();
+  }
+  function importForm() {
+    const ui = form("Import a backup file",
+      "The file is checked and stored as a separate copy. Your live records do not change. You can review and restore the copy afterwards.",
+      "Check and import");
+    if (!ui) return;
+    const chosen = field("Backup file","file"), pass = field("File passphrase","password");
+    chosen.accept = ".kahaf";
+    const replace = imported ? field("Replace the imported copy from " + imported,"checkbox") : null;
+    ui.start.onclick = () => {
+      const file = chosen.files[0], key = secret(pass);
+      const problem = !file ? "Choose a backup file." : file.size<backupHeader ||
+        file.size>backupHeader+backupLimit/backupPart*(backupPart+backupTag) ? "This is not a Kahaf OS billing backup file." :
+        !key ? "Enter the passphrase used for this file." :
+        replace && !replace.checked ? "Confirm that the earlier imported copy can be replaced." : "";
+      if (problem) {
+        say(problem);
+        return;
+      }
+      const allow = replace ? "01" : "00";
+      pass.value = "";
+      task(async () => {
+        const read = async (from,to) => new Uint8Array(await file.slice(from,to).arrayBuffer());
+        let size = 0, result = "00";
+        const done = await transfer("Importing file",(error,handle) => (error.status === 507 ? "Free storage may be too low." :
+          handle ? "Wrong passphrase, or the file is damaged or incomplete." :
+          "This file cannot be imported.") + " Live records and existing copies are unchanged.",async () => {
+          const header = await read(0,backupHeader), view = new DataView(header.buffer);
+          size = Number(view.getBigUint64(8));
+          const count = Math.ceil(size/backupPart);
+          if (!hexBytes(header).startsWith("4b41484146424b01") || !size || size>backupLimit ||
+              file.size !== backupHeader+size+count*backupTag) throw new Error();
+          return {token:await frame("import",hexBytes(header) + allow + key,16,"backup-"),count};
+        },async (handle,part,count) => {
+          const from = backupHeader + part*(backupPart+backupTag);
+          result = await frame("write",handle + frameNumber(part) +
+            hexBytes(await read(from,Math.min(from+backupPart+backupTag,file.size))),1,"backup-");
+          if (part<count-1 && result !== "00") throw new Error();
+        });
+        if (!done) return "Import stopped. Nothing was changed.";
+        await load();
+        return result === "01" ? "File imported. Review it before restoring." :
+          "The passphrase is right, but this version cannot use the file, or free storage is too low. Nothing was changed.";
+      });
+    };
+    summary.append(ui.start,ui.cancel);
+    chosen.focus();
+  }
   async function task(action,failure = "Could not complete this step. Reopen backups and check the list.") {
     if (busy || !csrf || current !== editing) return;
     lock(true);
@@ -69,9 +230,10 @@ backupButton.onclick = () => {
     summary.replaceChildren();
     try {
       const text = await action();
-      if (current === editing) info.textContent = text || "";
-    } catch {
-      if (current === editing) info.textContent = failure;
+      if (current === editing) say(text || "");
+    } catch (error) {
+      if (current === editing) say(error.shown ? error.message : failure);
+      else if (!csrf && !message.textContent) message.textContent = error.message;
     } finally { if (current === editing) lock(false); }
   }
   create.onclick = () => task(async () => {
@@ -79,11 +241,13 @@ backupButton.onclick = () => {
     await load();
     return "Backup saved.";
   },"Backup failed. Free storage may be too low. Earlier backups are kept.");
+  const choose = node("button","Import file");
+  choose.onclick = importForm;
   close.onclick = () => { if (!busy) closeEditor(); };
   modal.oncancel = event => { event.preventDefault(); close.click(); };
   modal.append(node("h2","Billing backups"),
-    node("p","Keeps the 3 newest copies on this router. A lost or damaged router loses them too. Traffic data is not included."),
-    create,info,list,summary,close);
+    node("p","Keeps the 3 newest copies on this router. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
+    create,choose,info,list,summary,close);
   document.body.append(modal);
   modal.showModal();
   task(load);

@@ -41,7 +41,7 @@ static void request(int fd, Request handle, void *ctx)
     OPENSSL_cleanse(out,sizeof out);
 }
 
-static bool listener(int fd, const char *runtime, Request handle, void *ctx)
+static bool listener(int fd, const char *runtime, Request handle, void (*idle)(void *), void *ctx)
 {
     struct sockaddr_un addr={.sun_family=AF_UNIX};
     int n=snprintf(addr.sun_path,sizeof addr.sun_path,"%s/control.sock",runtime);
@@ -57,6 +57,7 @@ static bool listener(int fd, const char *runtime, Request handle, void *ctx)
     while (ok && !stopping) {
         struct pollfd p={.fd=fd,.events=POLLIN};
         int rc=poll(&p,1,500);
+        if (!rc && idle) idle(ctx);
         if (!rc || (rc<0 && errno==EINTR)) continue;
         if (rc<0 || !(p.revents&POLLIN)) {
             ok=false;
@@ -76,6 +77,11 @@ static bool listener(int fd, const char *runtime, Request handle, void *ctx)
 
 bool service_loop(const char *runtime, Request handle, void *ctx)
 {
+    return service_loop_idle(runtime,handle,NULL,ctx);
+}
+
+bool service_loop_idle(const char *runtime, Request handle, void (*idle)(void *), void *ctx)
+{
     if (runtime[0]!='/' || !geteuid() || !getegid()) return false;
     struct sigaction sa={.sa_handler=terminate};
     sigemptyset(&sa.sa_mask);
@@ -88,7 +94,7 @@ bool service_loop(const char *runtime, Request handle, void *ctx)
         !flock(dir,LOCK_EX|LOCK_NB)) {
         int fd=socket(AF_UNIX,SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
         if (fd>=0) {
-            ok=listener(fd,runtime,handle,ctx);
+            ok=listener(fd,runtime,handle,idle,ctx);
             close(fd);
         }
     }

@@ -79,7 +79,7 @@ int main(int argc,char **argv)
     assert(!mkdir("base",0700) && !chdir("base"));
     sqlite3 *db=NULL;
     assert(store_open(LIVE,true,&db)==OK && registry_upgrade(db)==OK);
-    BackupInfo info[BACKUP_UNDO];
+    BackupInfo info[BACKUP_COUNT];
     backups_list(info);
     assert(!info[0].saved && !info[3].saved);
     assert(!sqlite3_close(db));

@@ -29,4 +29,15 @@ It accepts customer, device, plan, rate, payment and portal text changes. Each c
 
 This service writes records only. It does not change firewall rules, queues, DHCP or the customer portal.
 
-Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so keep a separate private copy of the stopped store before first use. To roll back, set `main.billing` to 0 and reload both services.
+Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
+
+### Off-router copy
+A signed-in admin can download any stored copy as one file, protected by a passphrase of 12 or more characters. The file holds billing.db only, never the admin verifier, TLS keys or settings. policy/archive.h documents the format: scrypt (N=32768, r=8, p=3, 32 MB while deriving) and AES-256-GCM over numbered 4 KB parts. The router never stores or logs the passphrase and cannot recover it. The limit is 16 MB of records.
+
+An import is decrypted part by part into a private staging directory. SQLite opens it only after every part is authenticated. It then passes the same checks as a local backup and becomes the separate copy `imported`. Replacing an earlier import needs a tick box, and the earlier copy stays until the new one passes. Live records change only through the normal impact review and restore. One transfer runs at a time. It ends on failure, sign-out, a new sign-in or 60 idle seconds, and a restart removes its staging files.
+
+### Clock rule
+The writer refuses new records until a time service has set the router clock since boot. Reads, backups, downloads and restore keep working. The panel shows a notice.
+- The signal is the kernel status from adjtimex. BusyBox ntpd sets STA_PLL on its first correction within 0.125 s. It leaves maxerror untouched, so the kernel raises STA_UNSYNC again within a second. STA_UNSYNC alone would therefore block a healthy router. STA_PLL stays until reboot.
+- Decision: a later internet outage does not stop the owner. The clock keeps running with a small drift, while refused payments would be a real loss. After a reboot without internet, writes wait for the time service. A time set by hand or from LuCI is not enough.
+- A date earlier than the newest ledger, audit or rate date is refused for every account. If records carry a wrong future date, restore a backup from before that mistake.

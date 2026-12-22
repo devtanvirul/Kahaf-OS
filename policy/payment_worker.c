@@ -22,7 +22,8 @@
 /* Packaged opt-in writer. It replaces the read-only worker under the same
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
-#include "backups.h"
+#include "archive.h"
+#include "clock.h"
 #define FILE_NAME "billing.db"
 #define ACTION "service"
 #else
@@ -45,6 +46,10 @@ typedef struct {
     unsigned char handle[16];
 #ifdef BILLING_WRITER
     int slot;
+    Archive archive;
+    unsigned char transfer[16];
+    int64_t moved;
+    bool clock_seen;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -373,8 +378,133 @@ static bool open_ledger(Writer *w)
 }
 
 #ifdef BILLING_WRITER
+#ifndef TRANSFER_IDLE
+#define TRANSFER_IDLE 60
+#endif
+enum { STATUS_CLOCK=6, STATUS_STORAGE=7 };
+
+static void close_transfer(Writer *w)
+{
+    archive_close(&w->archive);
+    OPENSSL_cleanse(w->transfer,sizeof w->transfer);
+    w->moved=0;
+}
+
+static void expire_transfer(Writer *w,int64_t now)
+{
+    if (w->archive.open && (now<w->moved || now-w->moved>=TRANSFER_IDLE ||
+        now>=w->service.admin.expires)) close_transfer(w);
+}
+
+/* Remove an abandoned upload even if no other request ever arrives. */
+static void idle(void *context)
+{
+    Writer *w=context;
+    struct timespec now;
+    if (w->archive.open && !clock_gettime(CLOCK_MONOTONIC,&now)) expire_transfer(w,now.tv_sec);
+}
+
+/* Once this process has seen a disciplined clock, a later outage does not
+ * stop the owner. A date before the newest record always does. */
+static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state)
+{
+    w->clock_seen|=clock_disciplined();
+    *latest=clock_latest(w->service.billing);
+    *state=clock_state(w->clock_seen,today,*latest);
+    return *latest>=0;
+}
+
+/* Every operation that prepares or commits a record. A quote (8) saves
+ * nothing, but its dates would be wrong too. */
+static bool dated(unsigned char op)
+{
+    return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
+        op==21 || op==23 || op==24;
+}
+
+/* 36 export one slot, 37 read a sealed part, 38 start an import, 39 write a
+ * sealed part, 40 cancel, 41 clock. An import can only fill its own slot. It
+ * reaches the live records through the same review and restore as a backup. */
+static size_t transfer(Writer *w,const unsigned char *in,size_t n,unsigned char *out,
+                       int64_t now,int today)
+{
+    out[0]=4;
+    if (n<66) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    const unsigned char *data=in+66;
+    n-=66;
+    if (in[1]==41) {
+        int latest;
+        enum ClockState state;
+        if (n) return 1;
+        if (!clock_now(w,today,&latest,&state)) { out[0]=5; return 1; }
+        out[0]=0;
+        out[1]=(unsigned char)state;
+        encode(out+2,4,(uint64_t)today);
+        encode(out+6,4,(uint64_t)latest);
+        return 10;
+    }
+    if (in[1]==36 || in[1]==38) {
+        int rc;
+        /* The interface runs one step at a time. A new start replaces an
+         * earlier transfer that a lost connection left open. */
+        close_transfer(w);
+        if (in[1]==36) {
+            if (n<2) return 1;
+            rc=archive_export(&w->archive,data[0],data+1,n-1);
+        } else {
+            if (n<ARCHIVE_HEADER+2 || data[ARCHIVE_HEADER]>1) return 1;
+            rc=archive_import(&w->archive,data,data[ARCHIVE_HEADER]==1,
+                data+ARCHIVE_HEADER+1,n-ARCHIVE_HEADER-1);
+        }
+        if (!rc && RAND_bytes(w->transfer,16)!=1) rc=DB_ERROR;
+        if (rc) {
+            close_transfer(w);
+            out[0]=rc==MISSING ? 1 : rc==DB_ERROR ? STATUS_STORAGE : 4;
+            return 1;
+        }
+        w->moved=now;
+        out[0]=0;
+        memcpy(out+1,w->transfer,16);
+        if (in[1]==38) return 17;
+        memcpy(out+17,w->archive.header,ARCHIVE_HEADER);
+        return 17+ARCHIVE_HEADER;
+    }
+    if (n<16 || !w->archive.open || CRYPTO_memcmp(data,w->transfer,16)) return 1;
+    if (in[1]==40) {
+        if (n!=16) return 1;
+        close_transfer(w);
+        out[0]=0;
+        out[1]=1;
+        return 2;
+    }
+    if (in[1]==37 ? n!=20 : n<=20) return 1;
+    w->moved=now;
+    size_t size=1;
+    if (in[1]==37) {
+        size=archive_read(&w->archive,decode32(data+16),out+1)+1;
+        if (size>1) out[0]=0;
+    } else {
+        enum ArchiveResult result;
+        int rc=archive_write(&w->archive,decode32(data+16),data+20,n-20,w->service.billing,&result);
+        /* A review of the replaced copy must not survive its removal. */
+        if (result==ARCHIVE_SAVED) close_recovery(w);
+        out[0]=!rc ? 0 : rc==DB_ERROR ? STATUS_STORAGE : 4;
+        if (!rc) {
+            out[1]=(unsigned char)result;
+            size=2;
+        }
+    }
+    if (!w->archive.open) close_transfer(w);
+    return size;
+}
+
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
- * impact rows, 29 cancel, 30 list. No path or upload is ever accepted. */
+ * impact rows, 29 cancel, 30 list. No path is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
@@ -388,14 +518,14 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
     if (size) return size;
     if (in[1]==30) {
         if (in[66]!=1) return 1;
-        BackupInfo list[BACKUP_UNDO];
+        BackupInfo list[BACKUP_COUNT];
         backups_list(list);
-        for (size_t i=0;i<BACKUP_UNDO;i++) {
+        for (size_t i=0;i<BACKUP_COUNT;i++) {
             encode(out+1+i*16,8,(uint64_t)list[i].saved);
             encode(out+9+i*16,8,(uint64_t)list[i].bytes);
         }
         out[0]=0;
-        return 65;
+        return 1+16*BACKUP_COUNT;
     }
     if (in[1]==26) {
         char path[64];
@@ -414,12 +544,14 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
     if (in[1]==25) {
         if (in[66]!=1) return 1;
         close_recovery(w);
-        if (backup_create(w->service.billing,FILE_NAME)) { out[0]=5; return 1; }
+        close_transfer(w);
+        if (backup_create(w->service.billing,FILE_NAME)) { out[0]=STATUS_STORAGE; return 1; }
     } else {
         if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
         int slot=w->slot,rc=ledger_review_check(w->recovery);
         close_recovery(w);
         if (rc) return 1;
+        close_transfer(w);
         rc=backup_restore(&w->service.billing,FILE_NAME,slot);
         if (w->service.billing || !open_ledger(w)) {
             w->disabled=true;
@@ -496,6 +628,9 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         clock_gettime(CLOCK_REALTIME,&wall) || !report_day(wall.tv_sec)) {
         w->disabled=true;
         close_recovery(w);
+#ifdef BILLING_WRITER
+        close_transfer(w);
+#endif
         payment_clear(&w->review);
         customer_clear(&w->customer);
         OPENSSL_cleanse(&w->walk,sizeof w->walk);
@@ -505,7 +640,23 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (w->recovery && (now.tv_sec<w->opened || now.tv_sec-w->opened>=120 ||
         now.tv_sec>=s->admin.expires)) close_recovery(w);
 #ifdef BILLING_WRITER
+    expire_transfer(w,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==30) return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]>=36 && in[1]<=41)
+        return transfer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=66 && in[0]==1 && dated(in[1])) {
+        /* An unauthorized caller gets the normal denial further below. */
+        Ticket t;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_authorized(&s->admin,&t,now.tv_sec);
+        OPENSSL_cleanse(&t,sizeof t);
+        int latest;
+        enum ClockState state;
+        if (allowed) {
+            if (!clock_now(w,report_day(wall.tv_sec),&latest,&state)) return 1;
+            if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
+        }
+    }
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
@@ -536,6 +687,9 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
         if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) {
             close_recovery(w);
+#ifdef BILLING_WRITER
+            close_transfer(w);
+#endif
             OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);
             customer_clear(&w->customer);
@@ -610,10 +764,13 @@ int main(int argc,char **argv)
     /* Leftovers never block billing. Each backup request checks again. */
     (void)backups_settle();
 #endif
-    bool ok=load_verifier(&s->verifier) && open_ledger(&w) &&
-        service_loop(argv[3],dispatch,&w);
+    bool ok=load_verifier(&s->verifier) && open_ledger(&w);
 #ifdef BILLING_WRITER
+    ok=ok && service_loop_idle(argv[3],dispatch,idle,&w);
     if (w.disabled) ok=false;
+    close_transfer(&w);
+#else
+    ok=ok && service_loop(argv[3],dispatch,&w);
 #endif
     close_recovery(&w);
     if (s->billing) sqlite3_close(s->billing);

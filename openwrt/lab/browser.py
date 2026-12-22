@@ -160,8 +160,8 @@ def browser_test():
             print("PASS installed APK, pinned TLS, private login, empty registry and logout")
             ack("INSTALLED")
             if mode == "fresh":
-                for stage, step in (("BILLING", billing_flow.write), ("RETAINED", billing_flow.reverse),
-                                    ("READONLY", billing_flow.readonly)):
+                for stage, step in (("CLOCK", billing_flow.clock), ("BILLING", billing_flow.write),
+                                    ("RETAINED", billing_flow.keep), ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)
                     isolation()
