@@ -111,7 +111,8 @@
   - [x] Verify ENOSPC and retry in a private 4 MiB tmpfs (#79).
   - [x] Verify paired recovery across a disposable guest restart (#80).
   - [x] Verify scoped traffic impact, exact totals and no mutations (#81).
-  - Verify authenticated read-only traffic impact in both Bengali panels.
-  - [ ] Rehearse scoped cleanup in an isolated copy with exact retained aggregates and rollback.
+  - [x] Verify authenticated read-only traffic impact in both Bengali panels (#82).
+  - Verify offline retained aggregates, rollback, process interruption and retry.
+  - [ ] Bind offline candidate creation to a fresh, one-use scoped review.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
