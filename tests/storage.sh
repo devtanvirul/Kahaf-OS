@@ -33,7 +33,7 @@ for mode in release sanitized; do
   mkdir -m 700 "$tmp/$mode-backups"
   "$tmp/backups" "$tmp/$mode-backups"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
-    backend/{billing,storage,registry,snapshot}.c policy/{backups,archive,clock}.c tests/archive.c \
+    backend/{billing,storage,registry,snapshot}.c policy/{backups,guard,archive,clock}.c tests/archive.c \
     -Wl,--wrap=renameat2,--wrap=unlink,--wrap=rmdir,--wrap=mkdir,--wrap=fsync,--wrap=write,--wrap=statvfs,--wrap=mkdtemp \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/archive"
   mkdir -m 700 "$tmp/$mode-archive"

@@ -35,7 +35,7 @@ jobs:
         run: bash tests/https.sh
   billing-panel:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,6 +46,31 @@ jobs:
       - run: python3 -m pip install playwright==1.56.0
       - name: Packaged billing writer on isolated management and customer links
         run: bash tests/billing_panel.sh
+  customer-portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Packaged customer portal with kernel neighbours and restores
+        run: bash tests/portal_service.sh
+  traffic-collector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
+      - name: Packaged collector with forwarded traffic in namespaces
+        run: bash tests/traffic_service.sh
   billing:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

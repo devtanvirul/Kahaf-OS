@@ -12,6 +12,8 @@ Record a private case reference, the review date and the source type for each en
 | Recovery and backup | Known-good recovery image and matching model-specific recovery method; owner privately confirms a usable backup and an independent management path. Record confirmation only. | Not verified |
 | Bench and approval | Isolated spare target or approved downtime; exact planned action and explicit owner approval, including scope and stop conditions. This worksheet itself grants no approval. | Not verified |
 
+Owner screenshot, 2026-12-22, web status page: model Cudy WR3000S v1, target mediatek/filogic, OpenWrt 25.12.6 r33311-981c978eff, kernel 6.12.112, 233.95 MiB memory of which 106.62 MiB available. This is one software-reported source. It does not verify the printed label, bootloader variant, flash size or partition map, so every row stays **Not verified**.
+
 ## Decision
 
 - **HOLD** if evidence is missing, conflicting, or no longer matches the intended target; also hold if recovery, independent management or exact approval is not confirmed. Record which row is missing, without publishing private evidence.

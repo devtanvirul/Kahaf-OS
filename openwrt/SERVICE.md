@@ -21,7 +21,7 @@ Run bash tests/native.sh on an unprivileged Linux machine supporting Unix socket
 
 Before hardware work verify the dedicated account, trusted persistent storage, actual procd status, restart limits, power loss, CPU/RAM and port isolation. Verify a private backup, uninstall and restore on isolated hardware. Stop the service before credential recovery, package removal or rollback. Preserve billing.db and admin.verifier privately. Reverting to 0.1.0 removes service support and retains the existing v2 data format. No device rollback is needed for a CI-only checkout.
 
-## Billing writer · 0.7.0
+## Billing writer
 
 Set `main.billing` to 1 to replace the read-only worker and listener with `billing` and `httpsd-billing`. `main.enabled` and `main.https` are still required. The option defaults to 0 and an upgrade never sets it. Both workers take the same state lock and socket, so only one can run. The writer refuses a missing or foreign store and never creates one. On first start it adds the rate, note and portal tables to billing.db.
 
