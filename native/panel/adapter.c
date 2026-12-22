@@ -14,7 +14,11 @@
 #define RUNTIME "/var/run/kahaf-admin"
 #endif
 #define CONTROL RUNTIME "/control.sock"
+#ifdef PANEL_MODE_LAB
+#define COOKIE "__Host-kahaf-mode="
+#else
 #define COOKIE "__Host-kahaf="
+#endif
 #define SEAL "; Path=/; Secure; HttpOnly; SameSite=Strict\r\n"
 
 #ifndef PANEL_LIBRARY
@@ -112,6 +116,9 @@ static uint64_t value(const uint8_t *p)
     return n;
 }
 
+#ifdef PANEL_MODE_LAB
+#include "mode.h"
+#else
 #ifdef PANEL_REPORT_LAB
 #include "usage.h"
 #endif
@@ -384,3 +391,4 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     }
     return 0;
 }
+#endif
