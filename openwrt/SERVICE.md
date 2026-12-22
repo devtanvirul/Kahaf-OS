@@ -144,7 +144,7 @@ Rollback: set `main.control` to 0 and reload `kahaf-control`. Options that were 
 ### Customer Wi-Fi
 `main.network=1` opens the Network page. It lists a `wifi-iface` only if it is an access point and its single `network` is an interface whose `device` is `main.customer`. Networks of the management or personal interface, shared networks and client links are neither listed nor changed. Radio options (channel, power, country) stay untouched, because other networks share the radio.
 
-Before a change the helper copies `/etc/config/wireless` to `/etc/kahaf-control/before` (root, 0700 and 0600). It then sets the new values with `uci batch`, reads them back and runs `wifi reload`. The page asks for confirmation. The old file returns and Wi-Fi reloads when
+Before a change the helper copies `/etc/config/wireless` to `/etc/kahaf-control/wireless` (root, 0700 and 0600). It then sets the new values with `uci batch`, reads them back and runs `wifi reload`. The page asks for confirmation. The old file returns and Wi-Fi reloads when
 
 - nobody confirms within 120 seconds, or the owner presses "Go back now"
 - a step fails
@@ -153,3 +153,10 @@ Before a change the helper copies `/etc/config/wireless` to `/etc/kahaf-control/
 If the file was changed by somebody else in the meantime, the helper leaves it alone and drops its copy. The copy holds the old Wi-Fi password until then. The panel never receives a password. A new one travels over HTTPS and reaches `uci` through a pipe, not through the process list.
 
 Names and passwords cannot hold an apostrophe or control characters. A reload can interrupt every network on the same radio for some seconds. `wifi reload` reports only that the request was accepted. Whether devices can connect is what the owner confirms.
+
+### Customer DHCP
+The same page changes `start`, `limit`, `leasetime` and `ignore` of a `dhcp` section whose `interface` has `main.customer` as its `device`. It uses the same copy, check, confirmation and return, with `/etc/config/dhcp` and `dnsmasq reload`. Only one change, Wi-Fi or DHCP, can wait for an answer at a time.
+
+The subnet comes from the interface's `ipaddr` (with prefix or with `netmask`), prefix 16 to 29. A pool with another form is not listed. The range must fit the subnet without its first and last address. Lease times are 5 minutes to 7 days. Another form, such as `infinite`, can be kept. The router address cannot be changed here.
+
+dnsmasq serves every network, so a reload interrupts address assignment and local DNS everywhere for a moment. Connected devices keep their address until renewal.

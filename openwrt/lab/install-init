@@ -138,6 +138,7 @@ check_control() {
     chmod 755 /sbin/wifi
     if [ -e /etc/config/network ]; then cp -p /etc/config/network /tmp/network.saved; else : >/etc/config/network; fi
     uci set network.shop=interface && uci set network.shop.proto=none && uci set network.shop.device=eth1 &&
+        uci set network.shop.ipaddr=10.23.2.1/24 &&
         uci commit network || fail wifi_network
     cat >/etc/config/wireless <<'EOF'
 config wifi-device 'radio9'
@@ -165,6 +166,28 @@ EOF
     uci set kahaf.main.network=1 && uci commit kahaf || fail wifi_gate
     echo KAHAF_BROWSER_WIFI
     expect_ack WIFI
+    [ ! -e /etc/config/dhcp ] || mv /etc/config/dhcp /tmp/dhcp.saved
+    [ ! -e /etc/init.d/dnsmasq ] || mv /etc/init.d/dnsmasq /tmp/dnsmasq.saved
+    printf '#!/bin/sh\necho "$*" >>/tmp/dhcp.calls\n' >/etc/init.d/dnsmasq
+    chmod 755 /etc/init.d/dnsmasq
+    cat >/etc/config/dhcp <<'EOF'
+config dnsmasq
+	option authoritative '1'
+	list server '9.9.9.9'
+
+config dhcp 'lan'
+	option interface 'lan'
+	option start '100'
+	option limit '150'
+	option leasetime '12h'
+
+config dhcp
+	option interface 'shop'
+	option start '20'
+	option limit '100'
+	option leasetime '2h'
+EOF
+    chmod 600 /etc/config/dhcp
     [ -s /etc/kahaf-control/wireless ] && [ "$(uci -q get wireless.@wifi-iface[1].ssid)" = Unconfirmed ] || fail wifi_pending
     # Closing the gate ends the wait at once and brings the confirmed settings back.
     uci set kahaf.main.network=0 && uci commit kahaf || fail wifi_close
@@ -175,6 +198,32 @@ EOF
         [ "$count" -lt 30 ] || fail wifi_return
         sleep 1
     done
+    /etc/init.d/kahaf-control start || fail control_again
+    uci set kahaf.main.network=1 && uci commit kahaf || fail dhcp_gate
+    count=0
+    while [ ! -S /var/run/kahaf-control/control.sock ]; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail control_socket_again
+        sleep 1
+    done
+    echo KAHAF_BROWSER_DHCP
+    expect_ack DHCP
+    [ -s /etc/kahaf-control/dhcp ] && [ "$(uci -q get dhcp.@dhcp[1].start)" = 60 ] || fail dhcp_pending
+    # A crash. The new process finds the copy and brings the old file back.
+    kill -9 "$(pidof control)" || fail dhcp_kill
+    count=0
+    while [ -e /etc/kahaf-control ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || fail dhcp_return
+        sleep 1
+    done
+    [ "$(uci -q get dhcp.@dhcp[1].start)" = 40 ] && [ "$(uci -q get dhcp.@dhcp[1].leasetime)" = 30m ] &&
+        [ "$(uci -q get dhcp.@dhcp[0].start)" = 100 ] && [ "$(uci -q get dhcp.@dnsmasq[0].server)" = 9.9.9.9 ] &&
+        [ "$(cat /tmp/dhcp.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail dhcp_values
+    uci set kahaf.main.network=0 && uci commit kahaf || fail dhcp_close
+    rm -f /etc/config/dhcp /etc/init.d/dnsmasq
+    [ ! -e /tmp/dhcp.saved ] || mv /tmp/dhcp.saved /etc/config/dhcp
+    [ ! -e /tmp/dnsmasq.saved ] || mv /tmp/dnsmasq.saved /etc/init.d/dnsmasq
     [ "$(uci -q get wireless.@wifi-iface[1].ssid)" = 'গ্রাহক 1' ] &&
         [ "$(uci -q get wireless.@wifi-iface[1].encryption)" = sae-mixed ] &&
         [ "$(uci -q get wireless.@wifi-iface[1].key)" = 'new "$(id)" key;' ] &&

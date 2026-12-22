@@ -90,6 +90,7 @@ static int pools(Pool out[ZONES])
     return n;
 }
 
+/* The name of an anonymous section follows its options, so compare by position. */
 static bool applied(const void *wanted)
 {
     const Wanted *want=wanted;
@@ -97,7 +98,7 @@ static bool applied(const void *wanted)
     Pool list[ZONES];
     if (pools(list)!=want->count) return false;
     const Pool *b=&list[want->index];
-    return !strcmp(a->section,b->section) && a->start==b->start && a->limit==b->limit && a->minutes==b->minutes &&
+    return a->start==b->start && a->limit==b->limit && a->minutes==b->minutes &&
         a->enabled==b->enabled;
 }
 

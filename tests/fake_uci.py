@@ -4,6 +4,7 @@ openwrt/lab uses the real program."""
 import json
 import re
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(sys.argv[1])
@@ -18,13 +19,16 @@ def load(name):
     for line in (ROOT / "config" / name).read_text().splitlines():
         word = line.split(None, 2)
         if word and word[0] == "config":
-            sections.append([word[1], line.split("'")[1] if "'" in line else f"cfg{len(sections):02x}", {}])
+            sections.append([word[1], line.split("'")[1] if "'" in line else "", {}])
         elif word and word[0] in ("option", "list"):
             value = re.sub(r"'\\''", "'", word[2])[1:-1]
             if word[0] == "option":
                 sections[-1][2][word[1]] = value
             else:
                 sections[-1][2].setdefault(word[1], []).append(value)
+    # As in libuci, the name of an anonymous section depends on its options.
+    for i, one in enumerate(sections):
+        one[1] = one[1] or f"cfg{i:02x}{zlib.crc32(repr(one[2]).encode()) & 0xffff:04x}"
     staged = ROOT / "staged" / name
     for section, option, value in json.loads(staged.read_text()) if staged.exists() else []:
         next(s for s in sections if s[1] == section)[2][option] = value
@@ -39,7 +43,7 @@ def stage(name, change):
 def commit(name):
     out = ""
     for kind, section, options in load(name):
-        out += f"config {kind} '{section}'\n"
+        out += f"config {kind}" + ("" if section.startswith("cfg") else f" '{section}'") + "\n"
         for key, value in options.items():
             for one in value if isinstance(value, list) else [value]:
                 out += f"\t{'list' if isinstance(value, list) else 'option'} {key} {quote(one)}\n"

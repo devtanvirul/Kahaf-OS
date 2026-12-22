@@ -729,6 +729,28 @@ def dhcp(page, origin, password):
     print("PASS network page: address range, limits and return")
 
 
+def guest_dhcp(page, origin, password):
+    """In the guest: the real uci. The dnsmasq reload is recorded."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Router 10.23.2.1/24")
+    for start, keep in (("40", True), ("60", False)):
+        card.get_by_role("button").click()
+        box = page.locator("#dhcpEditor")
+        box.get_by_label("Start at number").fill(start)
+        box.get_by_label("Lease time").select_option(label="30 min")
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text("10.23.2." + start)
+        if keep:
+            pending.get_by_role("button", name="Keep new settings").click()
+            expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS customer addresses changed from the browser")
+
+
 def guest_wifi(page, origin, password):
     """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)

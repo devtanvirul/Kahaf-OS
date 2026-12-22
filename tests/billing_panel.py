@@ -332,7 +332,7 @@ config wifi-iface 'home'
 \toption encryption 'sae'
 \toption key 'private owner key'
 
-config wifi-iface 'shop'
+config wifi-iface
 \toption device 'radio0'
 \toption network 'clients'
 \toption mode 'ap'
@@ -380,7 +380,7 @@ config dhcp 'personal'
 \toption limit '150'
 \toption leasetime '12h'
 
-config dhcp 'clients'
+config dhcp
 \toption interface 'clients'
 \toption start '20'
 \toption limit '300'
