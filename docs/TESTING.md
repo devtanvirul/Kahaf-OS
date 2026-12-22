@@ -264,3 +264,6 @@ Run bash tests/check.sh and bash tests/policy/rollup.sh under GCC and Clang. Req
 
 ## Paired backup
 Use the traffic recovery tests from the previous checkpoint. Reject an inconsistent total after ledger staging and verify no final name. Capture with an uncommitted registry edit, then change both sources after publication. Reject a sidecar and move the saved registry from a progress callback during validation. Require no stale candidate. Verify the final separate candidate has the original name and exact traffic while both current stores retain the later changes. Revert to #73 and remove the disposable fixtures for rollback.
+
+## Paired impact
+Run the traffic suite and require the paired impact marker. Exercise account and device differences, a removed day, exact bytes above 2^53, damaged totals, a saved cursor, writes to both current files and saved usage, moved paths, clock regression and Dhaka midnight. Keep the cancellation and billing candidate checks. Revert this batch to #74 to roll back.

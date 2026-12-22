@@ -4,6 +4,8 @@
 #include "usage_store.h"
 #include "../backend/snapshot.h"
 #include <errno.h>
+#include <stdlib.h>
+#include <time.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +30,28 @@ static bool reader(const char *path,sqlite3 **db)
     return private_item(path,false) &&
         !sqlite3_open_v2(path,db,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) &&
         !sqlite3_exec(*db,"PRAGMA trusted_schema=OFF;PRAGMA query_only=ON",NULL,NULL,NULL);
+}
+
+static bool standalone(const char *path)
+{
+    const char *suffix[]={"-journal","-wal","-shm"};
+    for (int i=0;i<3;i++) {
+        char file[96];
+        struct stat st;
+        snprintf(file,sizeof file,"%s%s",path,suffix[i]);
+        if (!lstat(file,&st) || errno!=ENOENT) return false;
+    }
+    return true;
+}
+
+static bool history_only(sqlite3 *db)
+{
+    sqlite3_stmt *q=NULL;
+    if (sqlite3_prepare_v2(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM usage_cursor) AND "
+        "NOT EXISTS(SELECT 1 FROM usage_pending) AND NOT EXISTS(SELECT 1 FROM usage_source) "
+        "AND NOT EXISTS(SELECT 1 FROM usage_retired)",-1,&q,NULL)) return false;
+    bool ok=sqlite3_step(q)==SQLITE_ROW;
+    return !sqlite3_finalize(q) && ok;
 }
 
 static bool synced(const char *path)
@@ -57,13 +81,7 @@ static int build(sqlite3 *reference,const char *saved,const char *name,
     if (saved) {
         snprintf(billing,sizeof billing,"%s/ledger.db",saved);
         snprintf(usage,sizeof usage,"%s/usage.db",saved);
-        const char *suffix[]={"-journal","-wal","-shm"};
-        for (int i=0;i<3;i++) {
-            char file[96];
-            struct stat st;
-            snprintf(file,sizeof file,"%s%s",usage,suffix[i]);
-            if (!lstat(file,&st) || errno!=ENOENT) return BAD_INPUT;
-        }
+        if (!standalone(usage) || !standalone(billing)) return BAD_INPUT;
     }
     unsigned char nonce[12];
     sqlite3_randomness(sizeof nonce,nonce);
@@ -83,6 +101,7 @@ static int build(sqlite3 *reference,const char *saved,const char *name,
         sqlite3_prepare_v2(guard,"SELECT 1 FROM pragma_user_version WHERE user_version=2 AND "
             "(SELECT journal_mode FROM pragma_journal_mode)='delete'",-1,&hold,NULL) ||
         sqlite3_step(hold)!=SQLITE_ROW) goto done;
+    if (saved && !history_only(records)) goto done;
     if (!saved && !reader(billing,&source)) goto done;
     if (saved ? ledger_recover(reference,saved,stage) : ledger_snapshot(source,stage)) goto done;
     created=true;
@@ -128,4 +147,130 @@ int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
 {
     if (!name) return BAD_INPUT;
     return build(reference,name,candidate,now,out);
+}
+
+struct PairReview {
+    sqlite3 *file[4];
+    sqlite3_int64 version[4],stamp,last;
+    LedgerReview *billing;
+    bool valid;
+};
+
+void pair_close(PairReview *r)
+{
+    if (!r) return;
+    ledger_review_close(r->billing);
+    for (int i=0;i<4;i++) if (r->file[i]) sqlite3_close(r->file[i]);
+    free(r);
+}
+
+static int dhaka(sqlite3_int64 now)
+{
+    if (now<1577836800 || now>=4102444800LL) return 0;
+    time_t local=now+21600;
+    struct tm t;
+    if (!gmtime_r(&local,&t)) return 0;
+    return (t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
+}
+
+/* Acquire both ledgers before both traffic stores. No locks across
+ * owner think time. data_version is compared only on the same handle. */
+static int pin(PairReview *r,bool verify)
+{
+    for (int i=0;i<4;i++) {
+        sqlite3 *db=r->file[i];
+        sqlite3_stmt *q=NULL;
+        const char *query=i<2 ? "BEGIN; SELECT id FROM customer LIMIT 1" :
+            "BEGIN; SELECT day FROM usage_daily LIMIT 1";
+        if (sqlite3_exec(db,query,NULL,NULL,NULL) || !fixed(db) ||
+            sqlite3_prepare_v2(db,"PRAGMA data_version",-1,&q,NULL)) return STALE;
+        sqlite3_int64 v=sqlite3_step(q)==SQLITE_ROW ? sqlite3_column_int64(q,0) : 0;
+        if (sqlite3_finalize(q) || !v || (verify && v!=r->version[i])) return STALE;
+        r->version[i]=v;
+    }
+    return OK;
+}
+
+static int unpin(PairReview *r,int rc)
+{
+    for (int i=3;i>=0;i--) {
+        sqlite3 *db=r->file[i];
+        if (db && !sqlite3_get_autocommit(db) && sqlite3_exec(db,"ROLLBACK",NULL,NULL,NULL))
+            rc=DB_ERROR;
+    }
+    r->valid=!rc;
+    return rc;
+}
+
+static int differences(sqlite3 *left,sqlite3 *right,PairImpact *v)
+{
+    sqlite3_stmt *a=NULL,*b=NULL;
+    const char *sql="SELECT day,customer,device,up,down FROM usage_daily ORDER BY day,customer,device";
+    int rc=DB_ERROR;
+    if (sqlite3_prepare_v2(left,sql,-1,&a,NULL) || sqlite3_prepare_v2(right,sql,-1,&b,NULL)) goto done;
+    int x=sqlite3_step(a),y=sqlite3_step(b);
+    while (x!=SQLITE_DONE || y!=SQLITE_DONE) {
+        if ((x!=SQLITE_ROW && x!=SQLITE_DONE) || (y!=SQLITE_ROW && y!=SQLITE_DONE)) goto done;
+        int order=x==SQLITE_DONE ? 1 : y==SQLITE_DONE ? -1 : 0;
+        for (int k=0;k<3 && !order;k++) {
+            sqlite3_int64 l=sqlite3_column_int64(a,k),r=sqlite3_column_int64(b,k);
+            order=(l>r)-(l<r);
+        }
+        ImpactRows *rows=sqlite3_column_int64(order>0 ? b : a,2) ? &v->devices : &v->accounts;
+        if (order<0) rows->removed++;
+        else if (order>0) rows->added++;
+        else if (sqlite3_column_int64(a,3)!=sqlite3_column_int64(b,3) ||
+                 sqlite3_column_int64(a,4)!=sqlite3_column_int64(b,4)) rows->changed++;
+        if (order<=0) x=sqlite3_step(a);
+        if (order>=0) y=sqlite3_step(b);
+    }
+    rc=OK;
+done:
+    if (sqlite3_finalize(a)) rc=DB_ERROR;
+    if (sqlite3_finalize(b)) rc=DB_ERROR;
+    return rc;
+}
+
+int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpact *out)
+{
+    if (!review) return BAD_INPUT;
+    *review=NULL;
+    PairImpact v={.as_of_day=dhaka(now)};
+    if (!out || !v.as_of_day || !valid_name(name) || !private_item(".",true) ||
+        !private_item(name,true)) return BAD_INPUT;
+    char ledger[80],daily[80];
+    snprintf(ledger,sizeof ledger,"%s/ledger.db",name);
+    snprintf(daily,sizeof daily,"%s/usage.db",name);
+    if (!standalone(ledger) || !standalone(daily)) return BAD_INPUT;
+    const char *path[]={"billing.db",ledger,"usage.db",daily};
+    PairReview *r=calloc(1,sizeof *r);
+    if (!r) return DB_ERROR;
+    int rc=OK;
+    for (int i=0;i<4;i++) {
+        if (!reader(path[i],r->file+i)) { rc=BAD_INPUT; break; }
+    }
+    if (!rc) rc=pin(r,false);
+    if (!rc && !history_only(r->file[3])) rc=BAD_INPUT;
+    if (!rc) rc=ledger_review_open(path[0],path[1],&r->billing);
+    if (!rc) rc=ledger_review_read(r->billing,&v.billing);
+    if (!rc && (history_inspect(r->file[2],r->file[0],now,&v.current) ||
+                history_inspect(r->file[3],r->file[1],now,&v.saved))) rc=BAD_INPUT;
+    if (!rc) rc=differences(r->file[2],r->file[3],&v);
+    rc=unpin(r,rc);
+    if (rc) { pair_close(r); return rc; }
+    r->stamp=r->last=now;
+    *out=v;
+    *review=r;
+    return OK;
+}
+
+int pair_recheck(PairReview *r,sqlite3_int64 now)
+{
+    if (!r || !r->valid) return BAD_INPUT;
+    if (now<r->last || now-r->stamp>=120 || dhaka(now)!=dhaka(r->stamp))
+        return unpin(r,STALE);
+    r->last=now;
+    int rc=pin(r,true);
+    if (!rc) rc=ledger_review_check(r->billing);
+    return unpin(r,rc);
 }

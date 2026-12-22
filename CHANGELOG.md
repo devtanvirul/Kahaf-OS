@@ -1,3 +1,6 @@
+## Phase 11 · Paired impact
+Stream account-day and device-day changes with exact bytes. Reject live scheduler state in saved copies. Track four files through review and invalidate after changes, backward time, Dhaka midnight or 120 seconds.
+
 ## Phase 11 · Paired private snapshot
 Hold a rollback-journal registry read transaction across the history capture. Validate owners against the actual ledger copy and publish both files by one no-replace directory rename. Exercise independent candidate recovery and a registry path change during validation.
 

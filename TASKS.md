@@ -102,7 +102,8 @@
   - [x] Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
   - [x] Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
   - [x] Verify independent daily usage copy and zero-baseline cold start on both compilers.
-  - Verify paired snapshot consistency and failure between private stores in the lab.
-  - [ ] Compare paired history impact, partial-day coverage and stale candidates before browser integration.
+  - [x] Verify paired snapshot consistency and failure between private stores in the lab.
+  - Verify paired history, partial-day boundaries and stale candidates on the current PR.
+  - [ ] Add a separate authenticated adapter for read-only paired review.
   - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

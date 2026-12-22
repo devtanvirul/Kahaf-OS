@@ -44,7 +44,7 @@ static int transfer(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,int today,HistorySumm
                               "ORDER BY day,customer,device",-1,&read,NULL);
     if (!rc) rc=sqlite3_prepare_v2(reg,"SELECT 1 FROM device JOIN customer ON customer.id=device.owner "
                                    "WHERE device.id=? AND device.owner=?",-1,&owner,NULL);
-    if (!rc) rc=sqlite3_prepare_v2(dst,"INSERT INTO usage_daily VALUES(?,?,?,?,?)",-1,&save,NULL);
+    if (!rc && dst) rc=sqlite3_prepare_v2(dst,"INSERT INTO usage_daily VALUES(?,?,?,?,?)",-1,&save,NULL);
     sqlite3_int64 account=0,left=0,right=0;
     bool device_seen=false;
     while (!rc) {
@@ -81,7 +81,7 @@ static int transfer(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,int today,HistorySumm
             left-=up;
             right-=down;
         }
-        rc=write_day(save,read);
+        rc=save ? write_day(save,read) : SQLITE_OK;
     }
     sqlite3_finalize(read);
     sqlite3_finalize(owner);
@@ -89,27 +89,20 @@ static int transfer(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,int today,HistorySumm
     return rc;
 }
 
-int history_copy(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,HistorySummary *out)
+static int inspect(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,HistorySummary *out)
 {
-    if (!src || !reg || !dst || !out || src==reg || src==dst || reg==dst ||
-        !sqlite3_get_autocommit(src) || !sqlite3_get_autocommit(reg) || !sqlite3_get_autocommit(dst) ||
-        sqlite3_db_readonly(src,"main")!=1 || sqlite3_db_readonly(reg,"main")!=1 ||
-        sqlite3_db_readonly(dst,"main")!=0 || now<1577836800 || now>=4102444800LL)
-        return SQLITE_MISUSE;
+    int rc=SQLITE_OK;
     time_t local=now+21600;
     struct tm t;
     if (!gmtime_r(&local,&t)) return SQLITE_RANGE;
     int today=(t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
-    int rc=exec(reg,"BEGIN");
-    if (!rc) rc=exec(src,"BEGIN");
-    if (!rc) rc=exec(dst,"PRAGMA synchronous=FULL;BEGIN IMMEDIATE");
     if (!rc && (!present(reg,"SELECT 1 FROM pragma_application_id,pragma_user_version,pragma_journal_mode "
                          "WHERE application_id=1262572358 AND user_version=2 AND journal_mode='delete'") ||
-        !usage_current(src) || !usage_current(dst) ||
+        !usage_current(src) || (dst && !usage_current(dst)) ||
         !present(src,"SELECT 1 FROM pragma_integrity_check WHERE integrity_check='ok'") ||
-        !present(dst,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM usage_daily) AND NOT EXISTS("
+        (dst && !present(dst,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM usage_daily) AND NOT EXISTS("
                      "SELECT 1 FROM usage_cursor) AND NOT EXISTS(SELECT 1 FROM usage_source) AND "
-                     "NOT EXISTS(SELECT 1 FROM usage_pending) AND NOT EXISTS(SELECT 1 FROM usage_retired)")))
+                     "NOT EXISTS(SELECT 1 FROM usage_pending) AND NOT EXISTS(SELECT 1 FROM usage_retired)"))))
         rc=SQLITE_CONSTRAINT;
     if (!rc) {
         sqlite3_stmt *clock=NULL;
@@ -124,6 +117,30 @@ int history_copy(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,Histor
         rc=SQLITE_CONSTRAINT;
     HistorySummary summary={0};
     if (!rc) rc=transfer(src,reg,dst,today,&summary);
+    if (!rc) *out=summary;
+    return rc;
+}
+
+int history_inspect(sqlite3 *src,sqlite3 *reg,sqlite3_int64 now,HistorySummary *out)
+{
+    if (!src || !reg || !out || sqlite3_get_autocommit(src) || sqlite3_get_autocommit(reg) ||
+        sqlite3_db_readonly(src,"main")!=1 || sqlite3_db_readonly(reg,"main")!=1 ||
+        now<1577836800 || now>=4102444800LL) return SQLITE_MISUSE;
+    return inspect(src,reg,NULL,now,out);
+}
+
+int history_copy(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,HistorySummary *out)
+{
+    if (!src || !reg || !dst || !out || src==reg || src==dst || reg==dst ||
+        !sqlite3_get_autocommit(src) || !sqlite3_get_autocommit(reg) || !sqlite3_get_autocommit(dst) ||
+        sqlite3_db_readonly(src,"main")!=1 || sqlite3_db_readonly(reg,"main")!=1 ||
+        sqlite3_db_readonly(dst,"main")!=0 || now<1577836800 || now>=4102444800LL)
+        return SQLITE_MISUSE;
+    int rc=exec(reg,"BEGIN");
+    if (!rc) rc=exec(src,"BEGIN");
+    if (!rc) rc=exec(dst,"PRAGMA synchronous=FULL;BEGIN IMMEDIATE");
+    HistorySummary summary={0};
+    if (!rc) rc=inspect(src,reg,dst,now,&summary);
     if (!rc) rc=exec(dst,"COMMIT");
     if (!sqlite3_get_autocommit(dst)) exec(dst,"ROLLBACK");
     if (!sqlite3_get_autocommit(src)) exec(src,"ROLLBACK");
