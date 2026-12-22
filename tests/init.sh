@@ -131,6 +131,7 @@ config_get() {
         'customer_address main customer_address') customer_address=$place ;;
         'port main portal_port 8080') port=8080 ;;
         'leases main portal_leases /tmp/dhcp.leases') leases=/tmp/dhcp.leases ;;
+        'mode main mode kahaf') mode=${saved_mode:-kahaf} ;;
         *) return 1 ;;
     esac
 }
@@ -159,6 +160,9 @@ mv "$tmp/state/billing.db" "$tmp/state/moved"
 if start_service; then exit 1; fi
 mv "$tmp/state/moved" "$tmp/state/billing.db"
 start_service >"$tmp/calls"
+saved_mode=openwrt
+test -z "$(start_service)" # paused, with every gate open
+saved_mode=
 grep -Fx "command /usr/libexec/kahaf/portal client mgmt 10.23.2.1 8080 /tmp/dhcp.leases $tmp/state" "$tmp/calls"
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
@@ -185,6 +189,7 @@ config_get() {
     case "$1" in
         management) management=$own ;;
         keep) keep=${months:-0} ;;
+        mode) mode=${saved_mode:-kahaf} ;;
         customer) customer=$other ;;
         *) return 1 ;;
     esac
@@ -257,7 +262,11 @@ for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
     test -z "$(start_service)"
     test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
 done
-flag=1 writer=1 gate=1
+flag=1 writer=1 gate=1 saved_mode=openwrt
+rm "$tmp/nft-calls"
+test -z "$(start_service)"
+test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+saved_mode=
 rm "$tmp/nft-calls"
 for pair in 'mgmt mgmt' 'mgmt lo' ' client' 'mgmt '; do
     own=${pair% *}

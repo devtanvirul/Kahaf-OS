@@ -7,7 +7,7 @@
 /* The panel side of the root helper. 48 reads the three options. 53 changes
  * one: option, new value, value seen. Replies have CONTROL_REPLY bytes. 54
  * and 55 pass on one Wi-Fi or DHCP request to the helper and its reply. 56 does
- * the same for the restart plan and 58 for the usage history, 59 for the internet connection. */
+ * the same for the restart plan and 58 for the usage history and the mode, 59 for the internet connection. */
 enum { SWITCH_READ=48, SWITCH_SET=53, SWITCH_WIFI=54, SWITCH_DHCP=55, SWITCH_PLAN=56, SWITCH_KEEP=58, SWITCH_UPLINK=59 };
 size_t switches_request(Admin *admin,const unsigned char *in,size_t n,unsigned char *out,int64_t now);
 #endif

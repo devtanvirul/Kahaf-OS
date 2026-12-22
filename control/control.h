@@ -38,6 +38,9 @@ enum { SCHEDULE_OFF, SCHEDULE_DAILY, SCHEDULE_WEEKLY };
  * (0 for all, or 3 to 120), and the value that the owner saw. A reply: zero,
  * result, saved months. */
 enum { KEEP_READ=14, KEEP_SET=15, KEEP_REQUEST=3, KEEP_REPLY=3 };
+/* Kahaf mode (0) or plain OpenWrt (1), in the same form. Plain mode pauses
+ * the policy and portal services and keeps their switches. */
+enum { MODE_READ=20, MODE_SET=21 };
 /* The internet connection, with WifiResult. A request has UPLINK_REQUEST
  * bytes: action, revision (8), type, address (4), prefix length, gateway (4),
  * two DNS servers (4 each, zero for none), then user name and password, each

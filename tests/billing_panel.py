@@ -3,6 +3,7 @@
 Runs as root in an empty network namespace. Services and Chrome run as the
 unprivileged caller. All records are synthetic and removed afterwards.
 """
+from datetime import date, timedelta
 import os
 from pathlib import Path
 import secrets
@@ -255,6 +256,63 @@ def deletions():
     empty = ask(until + newer + n(0) + n(20200101, 4))
     assert len(empty) == 70 and empty[:21] == bytes(21) and ask(confirm + newer + bytes(16)) == b"\x04"
     assert db.read_bytes() == live and sorted(p.name for p in state.iterdir()) == copies
+
+
+def usage_cleanup(records):
+    """Only the chosen days and customer go, in one step and only once."""
+    def n(value, size=8):
+        return value.to_bytes(size, "big")
+
+    def rows(sql):
+        with sqlite3.connect(records) as conn:
+            found = conn.execute(sql).fetchall()
+        conn.close()
+        return found
+    with sqlite3.connect(records) as conn:
+        for day in (20250110, 20250111, 20250305):
+            for customer, device in ((1, 1), (2, 11), (3, 12)):
+                conn.executemany("INSERT INTO usage_daily VALUES(?,?,?,?,?)",
+                                 [(day, customer, 0, 7 * customer, 9), (day, customer, device, 7 * customer, 9)])
+        # Device 1 moved from customer 1 to customer 3 on one day.
+        conn.execute("INSERT INTO usage_daily VALUES(20250111,3,1,0,0)")
+        conn.executemany("INSERT INTO usage_gap VALUES(?,?)", [(1, 20250110), (1, 20250111), (11, 20250110), (1, 20250305)])
+    conn.close()
+    everything, kept = rows("SELECT * FROM usage_daily"), rows("SELECT * FROM usage_cursor")
+    review, confirm = b"\x01\x3c", b"\x01\x3d"
+    ticket = login()
+    today = int.from_bytes(ask(b"\x01\x29" + ticket)[2:6], "big")
+    late = date.fromisoformat(str(today)) - timedelta(days=1)
+    for frame in (review + ticket + n(1), review + ticket + n(2**63) + n(20250110, 4), review + ticket + n(1) + n(int(late.strftime("%Y%m%d")), 4),
+                  review + ticket + n(0) + n(19991231, 4), confirm + ticket + bytes(16), confirm + ticket + bytes(15)):
+        assert ask(frame) == b"\4", frame[1]
+    assert ask(review + bytes(64) + n(1) + n(20250110, 4)) == b"\2" and ask(confirm + bytes(80)) == b"\2"
+    empty = ask(review + ticket + n(9) + n(20250110, 4))
+    assert empty == bytes(53) and ask(confirm + ticket + bytes(16)) == b"\4"
+    first = review + ticket + n(1) + n(20250111, 4)
+    r = ask(first)
+    assert r[17:] == n(2, 4) + n(1, 4) + n(20250110, 4) + n(20250111, 4) + n(4, 4) + n(14) + n(18), r
+    # The rows change behind the review, or another session answers it.
+    with sqlite3.connect(records) as conn:
+        conn.execute("UPDATE usage_daily SET up=up+1 WHERE day=20250110 AND customer=1")
+    conn.close()
+    assert ask(confirm + ticket + r[1:17]) == b"\4"
+    with sqlite3.connect(records) as conn:
+        conn.execute("UPDATE usage_daily SET up=up-1 WHERE day=20250110 AND customer=1")
+    conn.close()
+    lock = sqlite3.connect(records, isolation_level=None)
+    r = ask(first)
+    lock.execute("BEGIN IMMEDIATE")
+    assert ask(confirm + ticket + r[1:17]) == b"\7" and rows("SELECT * FROM usage_daily") == everything
+    lock.close()
+    r = ask(first)
+    assert ask(confirm + ticket + r[1:17]) == b"\0\3" + n(2, 4) and ask(confirm + ticket + r[1:17]) == b"\4"
+    left = [row for row in everything if not (row[1] == 1 and row[0] <= 20250111)]
+    assert rows("SELECT * FROM usage_daily") == left and rows("SELECT * FROM usage_cursor") == kept
+    assert rows("SELECT * FROM usage_gap WHERE day<20260000 ORDER BY day,device") == [(11, 20250110), (1, 20250111), (1, 20250305)], rows("SELECT * FROM usage_gap")
+    browse("usage_cleanup")
+    assert rows("SELECT * FROM usage_daily") == [row for row in left if row[0] > 20250111]
+    assert rows("SELECT * FROM usage_gap WHERE day<20260000") == [(1, 20250305)] and rows("PRAGMA integrity_check") == [("ok",)]
+    print("PASS data usage cleanup: scope, stale, busy and repeated confirmation")
 
 
 def link_totals():
@@ -688,6 +746,31 @@ def addresses(base, keep, log, ticket, option):
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
+def modes(option, log):
+    """Plain OpenWrt pauses two services together and changes no other option."""
+    saved, ticket = build / "values/kahaf.main.mode", login()
+
+    def call(action, new=0, seen=0):
+        return ask(b"\x01\x3a" + ticket + bytes([action, new, seen]))
+    log.unlink()
+    assert call(20) == b"\0\0\0" and call(22) == call(19) == b"\4"
+    assert call(21, 2)[1] == call(21, 1, 2)[1] == 1 and call(21, 0, 1)[1] == 2 and not saved.exists()
+    portal = build / "init/kahaf-portal"
+    before = portal.read_text()
+    portal.write_text("#!/bin/sh\nexit 1\n")
+    assert call(21, 1) == b"\0\5\1" and "policy reload" in log.read_text()  # saved, but one service failed
+    portal.write_text(before)
+    log.unlink()
+    assert call(21, 0, 1) == b"\0\0\0" and saved.read_text() == "kahaf\n"
+    assert "policy reload" in log.read_text() and "portal reload" in log.read_text()
+    option("mode", "other")
+    assert call(20)[2] == 0
+    option("mode", "kahaf")
+    browse("console")
+    assert saved.read_text() == "kahaf\n"
+    print("PASS plain mode: both services, stale, refused and failed changes")
+
+
 def histories(option, log):
     """How long usage stays: only sensible limits, and the collector restarts."""
     saved, ticket = build / "values/kahaf.main.traffic_keep", login()
@@ -934,6 +1017,7 @@ esac
     assert ask(change + b"\0\0\1")[1] == 5
     print("PASS root helper: one caller, three options, stale, waiting, unready and failed changes")
     (init / "kahaf-traffic").write_text(f"#!/bin/sh\necho traffic $* >>{log}\n")
+    modes(option, log)
     browse("system")
     wireless(option, log, helper)
     helper = processes[-1]
@@ -1037,6 +1121,8 @@ try:
     browse("usage_busy")
     lock.close()
     assert records.read_bytes() == content
+    run(build / "fill", runtime, "1", check=True)
+    usage_cleanup(records)
     records.rename(home / "old.db")
     run(build / "fill", runtime, "1", check=True)
     run(build / "fill", state, "5", "7", check=True)

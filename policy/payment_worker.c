@@ -27,6 +27,7 @@
 #include "clock.h"
 #include "nearby.h"
 #include "records.h"
+#include "cleanup.h"
 #include "switches.h"
 #include "preview.h"
 #include "../native/status.h"
@@ -61,6 +62,7 @@ typedef struct {
     bool clock_seen;
     StatusLinks links;
     RecordReview records;
+    CleanupReview cleanup;
     const char *runtime;
     struct stat usage;
 #endif
@@ -439,7 +441,7 @@ static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state)
 static bool dated(unsigned char op)
 {
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
-        op==21 || op==23 || op==24 || (op>=49 && op<=52);
+        op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61;
 }
 
 /* 36 export one slot, 37 read a sealed part, 38 start an import, 39 write a
@@ -672,6 +674,52 @@ static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *
     return size;
 }
 
+/* 60 review deleting daily usage up to a date, 61 confirm it. Only this
+ * writes usage.db here, in one transaction next to the collector's own. */
+static size_t cleanup(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=(in[1]==60 ? 78U : 82U)) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    ReportService *s=&w->service;
+    CleanupReview *r=&w->cleanup;
+    size_t size=1;
+    int rc=admin_authorized(&s->admin,&t,now) ? OK : FORBIDDEN;
+    bool ready=!rc && open_usage(w);
+    if (!rc && in[1]==60) {
+        rc=cleanup_review(r,&s->admin,&t,ready ? s->ledger : NULL,now,today,number(in+66),(int)(decode32(in+74)&INT32_MAX));
+        if (!rc) {
+            const CleanupImpact *v=&r->impact;
+            const int fields[]={v->days,v->customers,v->first,v->last,(int)v->rows};
+            memcpy(out+1,r->token,16);
+            for (size_t i=0;i<5;i++) encode(out+17+4*i,4,(uint64_t)fields[i]);
+            encode(out+37,8,(uint64_t)v->up);
+            encode(out+45,8,(uint64_t)v->down);
+            size=53;
+        }
+    } else if (!rc) {
+        sqlite3 *db=NULL;
+        int days;
+        if (ready && (sqlite3_open_v2(USAGE_NAME,&db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOFOLLOW,NULL) ||
+            sqlite3_busy_timeout(db,3000) || sqlite3_exec(db,"PRAGMA trusted_schema=OFF",NULL,NULL,NULL) ||
+            !usage_current(db) || !same_file(USAGE_NAME,&w->usage))) { sqlite3_close(db); db=NULL; }
+        rc=cleanup_confirm(r,&s->admin,&t,db,now,in+66,&days);
+        sqlite3_close(db);
+        /* A report that is being read has lost rows. */
+        OPENSSL_cleanse(&s->walk,sizeof s->walk);
+        if (!rc) {
+            out[1]=3;
+            encode(out+2,4,(uint64_t)days);
+            size=6;
+        }
+    }
+    OPENSSL_cleanse(&t,sizeof t);
+    out[0]=!rc ? 0 : rc==FORBIDDEN ? 2 : rc==MISSING ? 1 : rc==EXISTS ? STATUS_STORAGE :
+           rc==DB_ERROR || rc==AUTH_ERROR ? 5 : 4;
+    return size;
+}
+
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
  * impact rows, 29 cancel, 30 list. No path is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -832,6 +880,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     }
     if (n>=2 && in[0]==1 && in[1]>=49 && in[1]<=52)
         return records(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=2 && in[0]==1 && (in[1]==60 || in[1]==61))
+        return cleanup(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
     if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN) || in[1]==SWITCH_KEEP || in[1]==SWITCH_UPLINK))
