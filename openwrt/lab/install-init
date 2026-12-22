@@ -224,6 +224,40 @@ EOF
         [ "$(uci -q get dhcp.@dhcp[0].start)" = 100 ] && [ "$(uci -q get dhcp.@dnsmasq[0].server)" = 9.9.9.9 ] &&
         [ "$(cat /tmp/dhcp.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail dhcp_values
     uci set kahaf.main.network=0 && uci commit kahaf || fail dhcp_close
+    # The real uci and netifd's file, but its reload is only recorded: no
+    # provider answers in this guest.
+    [ ! -e /etc/init.d/network ] || mv /etc/init.d/network /tmp/network.init
+    printf '#!/bin/sh\necho "$*" >>/tmp/network.calls\n' >/etc/init.d/network
+    chmod 755 /etc/init.d/network
+    uci set network.wan=interface && uci set network.wan.device=wan0 && uci set network.wan.proto=dhcp &&
+        uci set network.wan.macaddr=02:00:00:00:00:01 && uci add_list network.wan.dns=9.9.9.9 &&
+        uci set network.wan.peerdns=0 && uci commit network || fail uplink_network
+    count=0
+    while [ ! -S /var/run/kahaf-control/control.sock ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || fail uplink_socket
+        sleep 1
+    done
+    uci set kahaf.main.uplink=wan && uci commit kahaf || fail uplink_gate
+    echo KAHAF_BROWSER_UPLINK
+    expect_ack UPLINK
+    [ -s /etc/kahaf-control/network ] && [ "$(uci -q get network.wan.proto)" = static ] &&
+        [ "$(uci -q get network.wan.dns)" = "1.1.1.1 8.8.8.8" ] || fail uplink_pending
+    kill -9 "$(pidof control)" || fail uplink_kill
+    count=0
+    while [ -e /etc/kahaf-control ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || fail uplink_return
+        sleep 1
+    done
+    [ "$(uci -q get network.wan.proto)" = pppoe ] && [ "$(uci -q get network.wan.username)" = home@isp ] &&
+        [ "$(uci -q get network.wan.password)" = 'new "$(id)" key;' ] && ! uci -q get network.wan.dns &&
+        ! uci -q get network.wan.peerdns && [ "$(uci -q get network.wan.macaddr)" = 02:00:00:00:00:01 ] &&
+        [ "$(uci -q get network.shop.ipaddr)" = 10.23.2.1/24 ] &&
+        [ "$(cat /tmp/network.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail uplink_values
+    uci set kahaf.main.uplink= && uci commit kahaf || fail uplink_close
+    rm -f /etc/init.d/network
+    [ ! -e /tmp/network.init ] || mv /tmp/network.init /etc/init.d/network
     rm -f /etc/config/dhcp /etc/init.d/dnsmasq
     [ ! -e /tmp/dhcp.saved ] || mv /tmp/dhcp.saved /etc/config/dhcp
     [ ! -e /tmp/dnsmasq.saved ] || mv /tmp/dnsmasq.saved /etc/init.d/dnsmasq
@@ -363,7 +397,7 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.12.0-r1
+version=0.13.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -408,14 +442,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.12.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.13.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.12.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.13.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

@@ -161,6 +161,15 @@ The subnet comes from the interface's `ipaddr` (with prefix or with `netmask`), 
 
 dnsmasq serves every network, so a reload interrupts address assignment and local DNS everywhere for a moment. Connected devices keep their address until renewal.
 
+### Internet connection
+`main.uplink` names one logical interface, for example `wan`. Empty is off. The Network page can then switch it between DHCP, PPPoE and a fixed IPv4 address, with optional DNS servers. An interface whose `device` is also `main.customer` or `main.management` is refused, so this page cannot cut off management.
+
+It uses the same copy, check, confirmation and return, with `/etc/config/network` and `/etc/init.d/network reload`. netifd restarts only interfaces that changed. The copy can hold the PPPoE password until the answer, in a directory that only root can read. The panel never receives the password, only whether one is saved. A saved password stays in the file after a change to another type.
+
+A fixed address must share a network with its gateway and must not overlap another interface with a fixed address. Overlap with an address that DHCP or PPPoE brings later cannot be checked. "Has an address" comes from `ubus` and does not prove that the internet works. Device, VLAN, MAC address, MTU and IPv6 are not changed. User name and password: up to 48 plain characters without an apostrophe.
+
+Rollback: choose "Go back now", or do not answer. To close the page, empty `main.uplink`.
+
 ### Restart
 `main.reboot` holds the plan in Dhaka time (UTC+6): `off`, `daily 04:30` or `5 04:30` with Sunday as 0. The System page writes it. The helper runs `/sbin/reboot` when
 

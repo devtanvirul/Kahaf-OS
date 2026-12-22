@@ -1,7 +1,9 @@
 #define _GNU_SOURCE
 #include "lookup.h"
 #include "tool.h"
+#include <arpa/inet.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 bool word(const char *s)
@@ -47,6 +49,28 @@ bool show(const char *config,const char *type,int i,char *text,size_t size,char 
     memcpy(section,text+skip,n);
     section[n]=0;
     return word(section);
+}
+
+bool subnet(const char *text,const char *zone,uint32_t *out,unsigned *prefix)
+{
+    char address[64],mask[64];
+    struct in_addr a,m;
+    if (!option(text,"network",zone,"ipaddr",address,sizeof address)) return false;
+    char *slash=strchr(address,'/');
+    if (slash) {
+        *slash++=0;
+        size_t n=strlen(slash);
+        if (!n || n>2 || strspn(slash,"0123456789")!=n) return false;
+        *prefix=(unsigned)atoi(slash);
+    } else {
+        if (!option(text,"network",zone,"netmask",mask,sizeof mask) || inet_pton(AF_INET,mask,&m)!=1) return false;
+        uint32_t bits=ntohl(m.s_addr);
+        for (*prefix=0;*prefix<32 && bits&0x80000000U;bits<<=1) ++*prefix;
+        if (bits) return false;
+    }
+    if (*prefix>32 || inet_pton(AF_INET,address,&a)!=1) return false;
+    *out=ntohl(a.s_addr);
+    return true;
 }
 
 /* The logical interfaces on the customer device. */
