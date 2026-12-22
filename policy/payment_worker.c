@@ -832,7 +832,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return records(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
-    if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN)))
+    if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN) || in[1]==SWITCH_KEEP))
         return switches_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PREVIEW)
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));

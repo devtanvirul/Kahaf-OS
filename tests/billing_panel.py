@@ -584,6 +584,30 @@ def addresses(base, keep, log, ticket):
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
+def histories(option, log):
+    """How long usage stays: only sensible limits, and the collector restarts."""
+    saved, ticket = build / "values/kahaf.main.traffic_keep", login()
+
+    def call(action, new=0, seen=0):
+        return ask(b"\x01\x3a" + ticket + bytes([action, new, seen]))
+    log.unlink()
+    assert call(14) == b"\0\0\0" and call(13) == call(16) == b"\4"
+    for bad in (1, 2, 121, 255):
+        assert call(15, bad)[1] == 1, bad
+    assert call(15, 12, 6)[1] == 2 and not saved.exists() and "traffic reload" not in log.read_text()
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert call(15, 12)[1] == 3
+    (build / "pending").unlink()
+    assert call(15, 12) == b"\0\0\x0c" and saved.read_text() == "12\n" and "traffic reload" in log.read_text()
+    for text, months in (("3", 3), ("120", 120), ("2", 0), ("121", 0), ("-5", 0), ("6x", 0), ("0012", 0)):
+        option("traffic_keep", text)
+        assert call(14)[2] == months, text
+    option("traffic_keep", "0")
+    browse("history")
+    assert saved.read_text() == "24\n"
+    print("PASS usage history limit: sensible values only, stale and waiting edits")
+
+
 def restarts(option, log, helper):
     """The plan runs once, on time, only with a set clock and a rested router."""
     clock, saved, ticket = build / "clock", build / "values/kahaf.main.reboot", login()
@@ -810,6 +834,7 @@ esac
     wireless(option, log, helper)
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
+    histories(option, log)
     helper = restarts(option, log, helper)
     stop(helper, 0)
     assert not socket_path.parent.exists()

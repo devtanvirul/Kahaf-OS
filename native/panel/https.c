@@ -190,6 +190,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/dhcp HTTP/1.1")) route="/api/dhcp";
     if (!strcmp(r.line,"POST /api/restart HTTP/1.1")) route="/api/restart";
     if (!strcmp(r.line,"POST /api/preview HTTP/1.1")) route="/api/preview";
+    if (!strcmp(r.line,"POST /api/usage-keep HTTP/1.1")) route="/api/usage-keep";
 #else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
 #endif

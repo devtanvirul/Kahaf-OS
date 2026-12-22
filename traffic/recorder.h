@@ -35,6 +35,8 @@ typedef struct {
     int64_t offset;                   /* wall minus boot of a trusted clock */
     bool trusted;
     int64_t retry,checked,edited,rebuilt; /* boot-time seconds */
+    int months;                       /* full months of history to keep, 0: all */
+    int64_t tidied;                   /* boot-time second of the next look */
     char said[160];
     TrafficState state;
 } Recorder;

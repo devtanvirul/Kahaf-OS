@@ -30,6 +30,7 @@ on:
       - 'host/dhcp.js'
       - 'host/restart.js'
       - 'host/preview.js'
+      - 'host/keep.js'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

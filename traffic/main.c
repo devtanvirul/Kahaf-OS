@@ -96,7 +96,7 @@ static int pause_ms(int64_t due)
     return left<0 ? 0 : left>IDLE_MS ? IDLE_MS : (int)left;
 }
 
-static int record(int fd,const char *state,const char *runtime)
+static int record(int fd,const char *state,const char *runtime,int months)
 {
     static Link link;
     static Recorder r;
@@ -107,6 +107,7 @@ static int record(int fd,const char *state,const char *runtime)
         return 1;
     }
     r.probe=(Probe){&link,set,take,split_clock};
+    r.months=months;
     TrafficState shown={0};
     while (!link.stop && !link.failed) {
         int64_t due=recorder_step(&r);
@@ -165,11 +166,17 @@ static int serve(int fd,pid_t child,const char *interface)
 int main(int argc,char **argv)
 {
     struct stat st;
-    if (argc!=4 || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
+    if ((argc!=4 && argc!=5) || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
         !strcmp(argv[1],"lo") || geteuid() || !split_private(argv[2],(uid_t)-1,&st) ||
         !st.st_uid || !st.st_gid || st.st_uid==NOBODY || chdir(argv[2])) {
         fprintf(stderr,"kahaf-traffic: needs root, an interface and private state\n");
         return 1;
+    }
+    /* A limit that cannot be read must never delete anything. */
+    int months=argc==5 && strspn(argv[4],"0123456789")==strlen(argv[4]) && strlen(argv[4])<4 ? atoi(argv[4]) : 0;
+    if (months<3 || months>120) {
+        if (argc==5 && strcmp(argv[4],"0")) fprintf(stderr,"kahaf-traffic: traffic_keep is not 3 to 120, keeping all history\n");
+        months=0;
     }
     umask(0077);
     /* Before touching the table: never disturb a running instance. Both
@@ -190,7 +197,7 @@ int main(int argc,char **argv)
         close(pair[0]);
         if (!split_drop(st.st_uid,st.st_gid,false) || prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0) ||
             getppid()!=parent) _exit(1);
-        _exit(record(pair[1],argv[2],argv[3]));
+        _exit(record(pair[1],argv[2],argv[3],months));
     }
     close(pair[1]);
     if (!split_drop(NOBODY,NOBODY,true)) {

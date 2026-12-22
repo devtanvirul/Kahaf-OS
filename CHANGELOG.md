@@ -1,5 +1,6 @@
 ## Phase 10 · Portal preview per customer 0.12.0-r1
 - "Portal preview" on a customer card shows the page that this customer gets today, made by the same functions as the portal itself. Active, blocked and unregistered customers get a short explanation instead. It reads only and never marks a notice as seen.
+- The owner can limit how long data usage history stays, from 3 months to 10 years. The default keeps everything. The System page explains the deletion first. The collector then removes whole old months, away from midnight.
 
 ## Phase 10 · Customer addresses and planned restarts from the browser 0.11.0-r1
 - The System page restarts the router daily or weekly at a Dhaka time, or on request after a review. Off by default. The plan waits for a set clock, runs once, skips a router that started less than an hour ago and lets a pending network change finish first.
