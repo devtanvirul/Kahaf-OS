@@ -112,7 +112,9 @@ def test():
         with link:
             while len(seen)<5:
                 token, peer = link.recvfrom(64)
-                assert peer[0]=="2001:db8:1::1" and len(token)==16 and token not in seen
+                assert peer[0]=="2001:db8:1::1", peer
+                assert len(token)==16, len(token)
+                assert token not in seen, len(seen)
                 seen.add(token)
                 link.sendto(token,peer)
     responder=threading.Thread(target=answer,daemon=True)

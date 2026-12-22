@@ -89,6 +89,9 @@ void confirm_link(const unsigned char address[16],const void *challenge)
     unsigned index=if_nametoindex("eth1");
     assert(fd>=0 && index && !setsockopt(fd,SOL_SOCKET,SO_BINDTODEVICE,"eth1",5));
     timeout(fd);
+    struct sockaddr_in6 src={.sin6_family=AF_INET6};
+    assert(inet_pton(AF_INET6,"2001:db8:1::1",&src.sin6_addr)==1);
+    assert(!bind(fd,(void *)&src,sizeof src));
     struct sockaddr_in6 dst={.sin6_family=AF_INET6,.sin6_port=htons(49172)};
     memcpy(&dst.sin6_addr,address,16);
     assert(!connect(fd,(void *)&dst,sizeof dst));
