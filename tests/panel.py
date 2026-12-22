@@ -60,7 +60,7 @@ def keyboard_sign_in(page):
         page.keyboard.press("Tab")
     expect(search).to_be_focused()
     page.keyboard.press("Tab")
-    select = page.get_by_label("Account state", exact=True)
+    select = page.locator("#accountState")
     expect(select).to_be_focused()
     assert select.evaluate("""el => {
         const style = getComputedStyle(el);
