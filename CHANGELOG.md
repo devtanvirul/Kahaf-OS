@@ -1,3 +1,6 @@
+## Phase 11 · Native ledger snapshots
+Use SQLite online backup to stage private copies. Validate schema, integrity, foreign keys and revision continuity before publishing a new directory. Exercise concurrent writing, isolated recovery, Bengali note and rate preservation, incompatible files, damage and write limits.
+
 ## Phase 10 · IPv6 restart protection
 Persist only the trusted producer epoch, revision and time in private lab storage. Revalidate unaffected stations after restart. Reject stale writers and test interruption before and after commit.
 

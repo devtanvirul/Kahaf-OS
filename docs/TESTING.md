@@ -249,3 +249,6 @@ Run bash tests/check.sh and the full customer-policy job. Require a real extende
 
 ## IPv6 restart
 Run bash tests/check.sh and the complete customer-policy job. Interrupt separate SQLite processes after dirty-page flush before commit and after durable epoch reservation. Require no reused epoch, stale revision or old producer acceptance. Exercise clock regression, busy state, missing row, exhaustion and malformed updates. After reopening verify no IPv6 filters without evidence and byte-identical limited rules after fresh independent observations. Confirm the established TCP checks and both throughput gates still run. Remove disposable state and revert to #68 for rollback.
+
+## Private ledger snapshots
+Run bash tests/storage.sh with GCC and Clang and bash tests/check.sh. Exercise release and ASan/UBSan builds. Require committed data during a second connection's uncommitted update, preserved payment revision, credit, Bengali reference and rates, v1/v2 separation, duplicate output refusal, directory and file link rejection, orphan, trigger, version, identity and truncation failures. Limit the child file size to 512 bytes. Verify no named partial copy, then reopen both original and good backup. These are private host files only. Rollback removes disposable copies and reverts this batch to #69.
