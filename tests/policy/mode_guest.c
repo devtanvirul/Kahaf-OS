@@ -83,6 +83,11 @@ int main(int argc,char **argv)
     }
     assert(!chdir(STATE));
     alarm(55);
+    if (!strcmp(argv[1],"renewed")) {
+        login_and_read(2,0);
+        assert(access("held",F_OK)<0 && errno==ENOENT);
+        return 0;
+    }
     if (!strcmp(argv[1],"offline")) {
         unsigned char result[80];
         login_and_read(2,0);

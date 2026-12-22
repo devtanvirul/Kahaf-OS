@@ -33,12 +33,15 @@ ip -6 addr add 2001:db8:1::1/64 dev eth1
 mkdir -m 700 /tmp/mode-dhcp
 : >/tmp/mode-dhcp/leases.1
 chmod 600 /tmp/mode-dhcp/leases.1
+start_dhcp() {
 dnsmasq --conf-file=/dev/null --port=0 --bind-interfaces --interface=eth1 \
     --no-ping --dhcp-authoritative --dhcp-range=10.23.2.2,10.23.2.20,10m \
-    --dhcp-host=02:ab:00:00:00:01,10.23.2.2 --dhcp-leasefile=/tmp/mode-dhcp/leases.1 \
+    --dhcp-host=02:ab:00:00:00:01,10.23.2.2 --dhcp-leasefile=/tmp/mode-dhcp/leases.$1 \
     --pid-file=/tmp/mode-dhcp/pid --log-facility=/tmp/mode-dhcp/log
 dns=$(cat /tmp/mode-dhcp/pid)
 ticks=$(awk '{print $22}' "/proc/$dns/stat")
+}
+start_dhcp 1
 /report-probe
 
 # The direct IPC tests have exited. From here only procd owns the processes.
@@ -166,6 +169,49 @@ second=$(instance mode)
 guarded
 /mode-probe deny
 echo "PASS isolated mode procd uid, hold and restart old=$first new=$second"
+# A replacement producer starts with a new empty file, never the
+# retained lease. Keep the existing closed ingress guard during rebind.
+previous_dns=$dns
+previous_mode=$second
+lease_hash=$(sha256sum /tmp/mode-dhcp/leases.1)
+: >/tmp/mode-dhcp/leases.2
+chmod 600 /tmp/mode-dhcp/leases.2
+start_dhcp 2
+[ "$dns" != "$previous_dns" ] && [ ! -s /tmp/mode-dhcp/leases.2 ] || exit 1
+stage RENEW
+i=0
+while [ ! -s /tmp/mode-dhcp/leases.2 ]; do
+    i=$((i+1))
+    [ "$i" -lt 20 ]
+    sleep 1
+done
+[ "$lease_hash" = "$(sha256sum /tmp/mode-dhcp/leases.1)" ]
+[ "$(awk 'NR==1 {print $1}' /tmp/mode-dhcp/leases.2)" -gt "$(awk 'NR==1 {print $1}' /tmp/mode-dhcp/leases.1)" ]
+[ -f /tmp/mode-state/held ]
+guarded
+/mode-feed "$dns" "$ticks" renew &
+renew_feed=$!
+i=0
+while [ ! -S /tmp/mode-feed.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 10 ]
+    sleep 1
+done
+kill -9 "$previous_mode"
+wait "$renew_feed"
+second=$(instance mode)
+[ "$second" -gt 1 ] && [ "$second" != "$previous_mode" ] || exit 1
+i=0
+while [ -f /tmp/mode-state/held ] || [ ! -S /tmp/mode-run/control.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 10 ]
+    sleep 1
+done
+/mode-probe renewed
+/mode-probe deny
+guarded
+[ "$before_mode" = "$(sha256sum /tmp/mode-state/policy-mode.db)" ]
+echo "PASS renewed mode service reconciled revision 2 under independent forwarding denial"
 stage READY
 kill -9 "$old"
 i=0

@@ -43,11 +43,11 @@ static struct ucred identity(int fd)
 #ifdef MODE_FEED_PRODUCER
 void confirm_link(const unsigned char address[16],const void *challenge);
 
-static void observe(Snapshot *s,unsigned pid,unsigned long long ticks)
+static void observe(Snapshot *s,unsigned pid,unsigned long long ticks,unsigned generation)
 {
     assert(source_process(pid,ticks));
     LeaseSource src;
-    FILE *file=source_open(&src,1);
+    FILE *file=source_open(&src,generation);
     assert(file);
     size_t size=fread(s->lease,1,sizeof s->lease,file);
     assert(size && size<sizeof s->lease && source_finish(&src));
@@ -70,9 +70,10 @@ static void observe(Snapshot *s,unsigned pid,unsigned long long ticks)
 
 int main(int argc,char **argv)
 {
-    assert(argc==3 && getuid()==0 && !chdir("/tmp/mode-dhcp"));
+    assert((argc==3 || (argc==4 && !strcmp(argv[3],"renew"))) && getuid()==0 && !chdir("/tmp/mode-dhcp"));
     unsigned pid=strtoul(argv[1],NULL,10);
     unsigned long long ticks=strtoull(argv[2],NULL,10);
+    const bool renewal=argc==4;
     alarm(85);
     int listener=socket(AF_UNIX,SOCK_SEQPACKET,0);
     assert(listener>=0 && !bind(listener,(const void *)&addr,sizeof addr));
@@ -80,7 +81,7 @@ int main(int argc,char **argv)
     Challenge prior={0};
     pid_t previous=0;
     /* Boot, OpenWrt, failed change rollback, respawn, Kahaf. */
-    for (int phase=0;phase<5;phase++) {
+    for (int phase=0;phase<(renewal ? 1 : 5);phase++) {
         int fd=accept(listener,NULL,NULL);
         assert(fd>=0);
         struct ucred peer=identity(fd);
@@ -92,7 +93,7 @@ int main(int argc,char **argv)
         assert(recv(fd,&current,sizeof current,MSG_TRUNC)==sizeof current);
         assert(memcmp(&prior,&current,sizeof prior));
         Snapshot live={.challenge=current};
-        observe(&live,pid,ticks);
+        observe(&live,pid,ticks,renewal ? 2 : 1);
         for (int test=0;test<4;test++) {
             Snapshot s=live;
             if (test==0) s.challenge=prior;
@@ -108,6 +109,11 @@ int main(int argc,char **argv)
         }
         prior=current;
         close(fd);
+    }
+    if (renewal) {
+        assert(source_process(pid,ticks) && !unlink(addr.sun_path));
+        puts("PASS separate DHCP generation and fresh SLAAC response after source loss");
+        return 0;
     }
     /* Leave the last lease on disk. A valid timestamp cannot substitute
      * for a living source with the same process start time. */
