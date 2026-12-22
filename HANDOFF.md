@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 separate traffic history
+## Current checkpoint · Phase 11 paired snapshot
+Check phase-11/paired-backup and latest main and Actions. Require paired publication, stale path rejection and independent cold-start markers under both compilers. Continue with a separate read-only paired impact report, showing traffic totals, changed device-days and the partial-day boundary. Do not treat payment-only review as review of a paired archive. Do not install or deploy.
+
+## History · Phase 11 separate traffic history
 Inspect phase-11/traffic-history, recent PRs and all latest checks. Require the independent daily history marker in both compiler jobs, including sanitizer runs. #72 passed both PR workflows. Continue with isolated paired ledger and usage consistency checks under one coordinator, failure between copies, and rejection of stale registry changes. Keep the partial-day boundary explicit. No installed services, live activation, network changes, images or hardware claims.
 
 ## History · Phase 11 recovery scope

@@ -1,4 +1,7 @@
-# Phase 11 · Separate traffic history
+# Phase 11 · Paired snapshot
+PR #72 passed all 11 main checks (50968143904). PR #73 passed all 11 PR checks (50968282005) and merged at 4a46c6fbb1f7879965dc5c3c8b90bbfb8e53f9fc. The paired lab coordinator guards the billing store while capturing daily traffic and publishes the two files together. Confirm both compiler jobs for the active SHA. This is a private library, separate from the payment-only browser slot.
+
+## Separate traffic history
 PR #71 passed 13 PR checks and 11 on main (50963312096). PR #72 passed 13 checks across runs 50967339439 and 50967339575 and merged at a1d0e67a5733cf9dcf281e59ac7805b139760656. The separate usage checkpoint copies committed daily rows only to an empty private store. Verify the billing compiler jobs. No combined backup or live counter installation.
 
 ## Recovery scope and rollback rehearsal
