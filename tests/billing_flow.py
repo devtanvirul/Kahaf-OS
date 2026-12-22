@@ -409,6 +409,89 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     print("PASS packaged reports: exact bytes, incomplete and missing days")
 
 
+CONTRAST = """() => {
+    const parse = text => (text.match(/[\\d.]+/g) || []).map(Number);
+    const light = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const bad = [];
+    const walk = document.createTreeWalker(document.querySelector('dialog') || document.body, NodeFilter.SHOW_TEXT);
+    for (let text; (text = walk.nextNode());) {
+        const el = text.parentElement;
+        if (!text.data.trim() || !el.checkVisibility() || el.closest('button:disabled,option,.logo')) continue;
+        let back = el;
+        while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
+        const style = getComputedStyle(el);
+        const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
+        const b = light(parse(getComputedStyle(back || document.body).backgroundColor));
+        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + text.data.trim().slice(0, 30));
+    }
+    return bad;
+}"""
+
+
+def theme(page, origin, password):
+    """System, light and dark on every screen. The choice stays in the browser."""
+    back = "getComputedStyle(document.body).backgroundColor"
+    light, dark = "rgb(246, 247, 249)", "rgb(16, 21, 28)"
+    page.emulate_media(color_scheme="light")
+    page.goto(origin)
+    choice = page.get_by_label("Theme")
+    expect(choice).to_have_value("system")
+    assert page.evaluate(back) == light
+    page.emulate_media(color_scheme="dark")
+    assert page.evaluate(back) == dark
+    choice.select_option("light")
+    assert page.evaluate(back) == light
+    # The saved theme is in place before the main script has even arrived.
+    page.route("**/app.js", lambda route: route.abort())
+    page.reload()
+    assert page.evaluate(back) == light
+    page.unroute("**/app.js")
+    page.evaluate("localStorage.setItem('kahaf.theme', 'other')")
+    page.reload()
+    expect(choice).to_have_value("system")
+    billing = page.get_by_text("Manage customers, payments").count()
+    for name in ("light", "dark"):
+        page.emulate_media(color_scheme="dark" if name == "light" else "light")
+        choice.select_option(name)
+        assert page.evaluate("Object.entries({...localStorage}).join()") == "kahaf.theme," + name
+
+        def check(place):
+            assert page.evaluate(back) == (light if name == "light" else dark), place
+            assert not (bad := page.evaluate(CONTRAST)), (name, place, bad)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), place
+
+        check("sign in")
+        sign_in(page, origin, password, 1)
+        check("customers")
+        page.get_by_role("button", name="Overview", exact=True).click()
+        check("overview")
+        page.get_by_role("button", name="Customers", exact=True).click()
+        if billing:
+            page.get_by_role("button", name="Payment history").click()
+            expect(page.locator(".receipt")).to_have_count(1)
+            page.get_by_role("button", name="Data usage", exact=True).click()
+            report = page.locator(".usage [aria-live]")
+            report.get_by_role("button", name="View timeline for device #1").click()
+            expect(report.locator("svg")).to_be_visible()
+            check("reports")
+            page.get_by_role("button", name="Billing history", exact=True).click()
+            expect(page.locator(".billing")).to_contain_text("Reversal")
+            check("billing")
+            box = open_backups(page)
+            box.get_by_role("button", name="Review backup 1").click()
+            expect(box).to_contain_text("Restoring replaces the live records")
+            check("backups")
+            box.get_by_role("button", name="Close").click()
+            page.get_by_role("button", name="Delete customer").click()
+            expect(box).to_contain_text("Backup 1")
+            check("deletion")
+            box.get_by_role("button", name="Close").click()
+        sign_out(page)
+    print("PASS light, dark and system themes on every screen")
+
+
 def usage_replaced(page, origin, password):
     usage(page, origin, password, 5, 7)
 

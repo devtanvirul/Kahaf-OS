@@ -351,6 +351,7 @@ try:
     run(build / "fill", state, "1234567890", "9876543210", check=True)
     content = records.read_bytes()
     browse("usage")
+    browse("theme")
     run(build / "fill", runtime, "1", check=True)
     lock = sqlite3.connect(records, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")
@@ -378,6 +379,7 @@ try:
     reader, panel = start("admin"), listen("httpsd")
     processes += [reader, panel]
     browse("readonly")
+    browse("theme")
     browse("overview")
     link_totals()
     assert db.read_bytes() == before
