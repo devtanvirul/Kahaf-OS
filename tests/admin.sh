@@ -9,6 +9,10 @@ for mode in release sanitized; do
     flags=(-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
   fi
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,admin}.c policy/mode_control.c tests/policy/mode_control.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/mode-control"
+  "$tmp/mode-control" "$tmp/$mode-control"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
     backend/{billing,storage,registry,admin}.c tests/admin.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admincheck"
   "$tmp/admincheck" "$tmp/$mode-admincheck.db"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \

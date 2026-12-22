@@ -7,6 +7,7 @@ ip link show lo >/dev/null
 dir=$1
 declare -a peers=()
 cleanup() {
+    if [[ -n ${driver_pid:-} ]]; then kill "$driver_pid" 2>/dev/null || true; fi
     if [[ -n ${portal_pid:-} ]]; then kill "$portal_pid" 2>/dev/null || true; fi
     if [[ -n ${writer_pid:-} ]]; then
         kill "$writer_pid" 2>/dev/null || true
@@ -191,7 +192,7 @@ independent
 portal_closed() {
     kill -0 "$portal_pid"
     for n in 5 6 7 2 3 4; do peer "$n" python3 tests/policy/portal_client.py refused; done
-    nft list chain inet portal_pause gate | grep -Eq 'counter packets [3-9][0-9]* '
+    nft list chain inet portal_pause gate | grep -Eq 'counter packets ([3-9]|[1-9][0-9]+) '
 }
 portal_active() {
     peer 5 python3 tests/policy/portal_client.py restarted
@@ -283,7 +284,26 @@ mode_paths() {
     peer 5 ip addr del 192.0.2.55/32 dev station
 }
 sha256sum "$dir/shape.db" "$dir/batch" "$dir/classifier" >"$dir/mode-before"
+# The unprivileged controller owns the SQLite transaction. The parent
+# accepts only the next expected step and never executes received text.
+mode_password=$(openssl rand -hex 24)
+printf '%s' "$mode_password" | as_customer "$dir/portal_admin_init" "$dir/mode-state"
+coproc DRIVER { exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs "$dir/mode-driver" "$dir/mode-state"; }
+driver_pid=$DRIVER_PID
+printf '%s\n' "$mode_password" >&"${DRIVER[1]}"
+unset mode_password
+expect_step() {
+    local step
+    read -r -t 10 step <&"${DRIVER[0]}"
+    [[ $step == "$1" ]]
+}
+complete_step() {
+    printf '%s\n' "${1:-1}" >&"${DRIVER[1]}"
+}
+expect_step hold
 hold_customers
+complete_step
+expect_step open
 nft -f - <<'RULES'
 table inet portal_pause {
     chain gate {
@@ -292,15 +312,22 @@ table inet portal_pause {
     }
 }
 RULES
-suspend_rates() {
+remove_rates() {
     local dev
     reset_queues
     for dev in labwan labcust; do
         [[ $(tc qdisc show dev "$dev") != *htb* ]]
     done
+}
+suspend_rates() {
+    remove_rates
     nft delete table inet labhold
 }
-suspend_rates
+remove_rates
+complete_step
+expect_step release
+nft delete table inet labhold
+complete_step
 portal_closed
 mode_paths
 flow open_up
@@ -308,7 +335,10 @@ flow open_down
 
 # Stop halfway through restoring the two queue trees. A second root
 # installation must fail. Neither direction may leak through the guard.
+expect_step hold
 hold_customers
+complete_step
+expect_step kahaf
 awk '/^qdisc add dev labwan root/{wan=1} wan' "$dir/batch" >"$dir/partial-wan"
 tc -batch "$dir/partial-wan"
 if tc -batch "$dir/partial-wan" 2>"$dir/duplicate-root"; then exit 1; fi
@@ -319,15 +349,35 @@ deny 5 198.51.100.2
 deny 2 2001:db8:1::3
 portal_closed
 independent
+# Report the failed install. Roll back under the same guard before retry.
+complete_step 0
+expect_step open
+remove_rates
+complete_step
+expect_step release
+nft delete table inet labhold
+complete_step
+portal_closed
+mode_paths
+expect_step hold
+hold_customers
+complete_step
+expect_step kahaf
 reset_queues
 tc -batch "$dir/batch"
 for dev in labwan labcust; do
     tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'
 done
+complete_step
+expect_step release
 nft -f - <<'RULES'
 delete table inet portal_pause
 delete table inet labhold
 RULES
+complete_step
+wait "$driver_pid"
+driver_pid=
+echo "PASS authenticated SQLite mode rollback and retry with real namespace queues"
 portal_active
 stop_portal
 nft delete table inet labportal
