@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 recovery review
+## Current checkpoint · Phase 11 recovery scope
+Inspect phase-11/recovery-scope, PR #71, latest main and all CI runs. Require both transports, cancellation, stale restart, receipt totals and offline rollback markers. No activation endpoint. Never apply the exchange fixture to real data. The next unblocked checkpoint is a separate read-only usage-store export and validation exercise with verified scheduler schema and cold-start rules. Do not restore live grants or reuse counters after restart. Browser activation, hardware, firmware and recovery gates remain open.
+
+## History · Phase 11 recovery review
 Inspect phase-11/recovery-review, main and all checks. Require both authenticated Bengali backup markers and both compiler jobs. The isolated payment writer can create one local copy and a separate candidate. No file input, activation or replacement. Next extend review coverage to optional portal and accounting tables with explicit exclusions, verify cancellation and restart recovery, and rehearse rollback only on disposable stores. Keep recovery isolated from grants, credentials and live customer data.
 
 ## History · Phase 11 private ledger recovery

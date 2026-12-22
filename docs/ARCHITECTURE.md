@@ -161,3 +161,5 @@ A trusted launcher owns a separate private SQLite file with a single monotonic e
 
 ## Private recovery review
 Payment lab operations 25, 26 and 27 create a fixed local ledger-copy, compute impact and stage ledger-candidate respectively. The worker checks the admin ticket and CSRF, invalidates earlier reviews on login or logout and uses a random 16-byte handle for up to 120 seconds. A review contains counts and totals, with no names, paths or database content returned to the client. The browser renders 64-bit values as integers. No activation endpoint exists. Only the isolated payment build includes the controls. Storage and comparison assumptions are documented in backend/STORAGE.md.
+
+Payment lab operations 28 and 29 read optional portal change counts and explicitly cancel the current recovery review. Both require the authenticated session and current random handle. Reading the extra counts checks both database connections again. The browser excludes the independently stored traffic history. The exchange rehearsal is confined to tests/rollback.c and is never linked into a server.
