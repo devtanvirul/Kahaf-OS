@@ -113,7 +113,8 @@
   - [x] Verify scoped traffic impact, exact totals and no mutations (#81).
   - [x] Verify authenticated read-only traffic impact in both Bengali panels (#82).
   - [x] Verify offline retained aggregates, rollback, process interruption and retry (#83).
-  - Verify one-use scoped staging and preserved billing after guest restart.
-  - [ ] Interrupt scoped publication and verify isolated retry and rollback.
+  - [x] Verify one-use scoped staging and preserved billing after guest restart (#84).
+  - Verify interrupted scoped publication, isolated retry and rollback after exchange.
+  - [ ] Verify isolated Kahaf/OpenWrt policy mode transitions and rollback without losing records or independent access.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
