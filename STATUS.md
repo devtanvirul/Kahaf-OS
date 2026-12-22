@@ -1,3 +1,6 @@
+# Phase 11 · Paired storage across guest restart
+PR #78 main run 51005170671 passed 11/11. PR #79 passed 11/11 in run 51005489954 and merged at ab7e2a07b3a864f75d5fddc8d2b782fc1ae116b3. The customer-policy job verified real ENOSPC and retry in the private 4 MiB tmpfs. The paired restart fixture passed locally as a Linux process test. Require the guest-durability marker on the current head to claim an emulated restart. No physical board or flash verification.
+
 # Phase 11 · Private storage preflight
 PR #77 main run 51004305316 passed 11/11. PR #78 passed 11 checks in run 51004516136 and merged at caa679caab051263b044fa40ec4984e5f6ab58bb. The capacity gate now checks private source files, destination collisions, available blocks, inode capacity when reported and the process file-size limit. Verify both compiler jobs and both read-only reports. A separate private tmpfs exercise requires hosted customer-policy because unshare is unavailable locally. No physical router, filesystem saturation or firmware evidence.
 

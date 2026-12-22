@@ -1,4 +1,5 @@
 # Open verification items
+- GUEST-PAIR A synchronized work directory may persist across abrupt guest loss before the final rename. The guest must reject it and recover through a fresh review. Emulated ext4 cannot establish flash behavior, wear or physical board recovery.
 - PAIR-CAPACITY Available space may change after preflight. The admission estimate is not a reservation. Keep the no-replace rename, post-write checks and independent retry. File-size limits and exact arithmetic do not prove physical storage behavior.
 - PAIR-INTERRUPT A stopped process can leave a private work_ directory after the first database or immediately before publication. Preserve it for investigation. Never select it for recovery. A file-size limit is not equivalent to full storage or hardware power loss.
 - PAIR-STAGE A separate recheck and later copy could leave a gap for a source change. The offline fixture now retains the read locks through publication. Reproduce with a write after review or altered file privacy. See docs/TESTING.md. A process exit test cannot establish flash durability.
