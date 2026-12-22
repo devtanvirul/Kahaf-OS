@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-SESSION A surviving panel PID does not prove access. Reuse the original management ticket and an outstanding usage cursor inside the guarded outage. Only the failed service should lose its sessions.
 - MODE-FEED A fresh challenge correlates a reply with an attempt. Only an authoritative producer can prove current ownership. Guest test records may not be used to authorize traffic or infer production readiness.
 - MODE-PAIR Fresh ARP and NDP responses only corroborate the fixed lab bindings. Never trust a neighbor entry alone or substitute it for live lease, expiry and conflict checks.
 - MODE-PROCD The disposable guest keeps customer forwarding disabled throughout. A restarted worker and a retained revision alone must never authorize forwarding. Require fresh bindings and verified queue and portal state first.
