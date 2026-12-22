@@ -1,3 +1,6 @@
+# Phase 10 · Customer addresses from the browser
+PR #115 passed 17/17 at eec68526f5d2d41ce1676ef3b8ca57ede418cc32 (ipv6-evidence after one rerun: package download had hit the job limit) and merged at 59ea1f360bf857cbc0f1776e9ac573a720427226. Package 0.11.0 adds customer DHCP to the Network page, a planned restart to the System page and moves the way back into control/guard.c, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci. In the guest the real uci is used and the dnsmasq reload is recorded. No device ever got an address from a changed range, and no real restart was made: the tests record the command. No hardware evidence.
+
 # Phase 10 · Service control from the browser
 PR #114 passed 17/17 at b7271a8d3a2ea69e4b61fde45a3cc87703a56019, including KAHAF_POLICY_PASS on the installed package, and merged at a3da0cb5194f5604afd6318d25e42484004c55c2. Package 0.10.0 adds the System and Network pages and their root helper, see CHANGELOG. Local results: init and the billing panel suite passed, with a stand-in for uci and the init scripts. Customer Wi-Fi was never tried on a radio, and the guest records the wifi command instead of running it. The real uci and procd path runs only in clean-install. Require KAHAF_CONTROL_PASS there. No hardware evidence.
 

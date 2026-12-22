@@ -163,7 +163,8 @@ def browser_test():
                 for stage, step in (("CLOCK", billing_flow.clock), ("BILLING", billing_flow.write),
                                     ("RETAINED", billing_flow.keep),
                                     ("SERVICES", billing_flow.services),
-                                    ("WIFI", billing_flow.guest_wifi), ("READONLY", billing_flow.readonly)):
+                                    ("WIFI", billing_flow.guest_wifi), ("DHCP", billing_flow.guest_dhcp),
+                                    ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)
                     isolation()

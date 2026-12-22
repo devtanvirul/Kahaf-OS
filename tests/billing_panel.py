@@ -316,6 +316,14 @@ nonsense
     browse("nearby")
 
 
+# Moves the boot clock of the program that it becomes, in a time namespace.
+OFFSET = """
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.unshare(0x80): raise OSError(ctypes.get_errno(), "time namespace")
+open("/proc/self/timens_offsets", "w").write("boottime " + sys.argv[1] + " 0")
+os.execv(sys.argv[2], sys.argv[2:])
+"""
 WIRELESS = """config wifi-device 'radio0'
 \toption type 'mac80211'
 \toption band '2g'
@@ -367,6 +375,25 @@ NETWORK = """config interface 'personal'
 
 config interface 'clients'
 \toption device 'customer'
+\toption ipaddr '10.66.4.1'
+\toption netmask '255.255.254.0'
+
+"""
+DHCP = """config dnsmasq 'main'
+\toption authoritative '1'
+
+config dhcp 'personal'
+\toption interface 'personal'
+\toption start '100'
+\toption limit '150'
+\toption leasetime '12h'
+
+config dhcp
+\toption interface 'clients'
+\toption start '20'
+\toption limit '300'
+\toption leasetime '2h'
+\tlist dhcp_option '6,9.9.9.9'
 
 """
 
@@ -426,8 +453,8 @@ def wireless(option, log, helper):
     name = "দোকান ১".encode()
     r = call(4, 0, rev, name=name, key=key)
     assert r[1] == 0 and 0 < r[4] <= 6 and r[14] == 1 and key not in r
-    assert keep.stat().st_mode & 0o777 == 0o700 and (keep / "before").stat().st_mode & 0o777 == 0o600
-    assert (keep / "before").read_text() == WIRELESS
+    assert keep.stat().st_mode & 0o777 == 0o700 and (keep / "wireless").stat().st_mode & 0o777 == 0o600
+    assert (keep / "wireless").read_text() == WIRELESS
     assert key.decode() not in log.read_text() and "wifi reload" in log.read_text()
     assert call(4, 0, r[5:13], name=b"x")[1] == 3  # One change at a time.
     assert call(5)[1] == 0 and not keep.exists()
@@ -487,9 +514,160 @@ def wireless(option, log, helper):
         time.sleep(.05)
     assert live.read_text() == other
     print("PASS customer Wi-Fi: own networks only, no key shown, confirmed, late, stopped, crashed and foreign changes")
+    addresses(base, keep, log, ticket)
     live.write_text(WIRELESS)
     browse("wifi")
+    browse("dhcp")
     assert live.read_text().count("Shop Wi-Fi") == 1 and "old customer key" in live.read_text() and not keep.exists()
+
+
+def addresses(base, keep, log, ticket):
+    """Customer DHCP: the same guard, and only values that fit the subnet."""
+    live = base / "config/dhcp"
+    live.write_text(DHCP)
+    live.chmod(0o600)
+
+    def call(action, revision=bytes(8), start=20, limit=300, minutes=120, on=1, index=0):
+        r = ask(b"\x01\x37" + ticket + bytes([action, index]) + revision + bytes([on]) +
+                b"".join(n.to_bytes(2, "big") for n in (start, limit, minutes)))
+        assert len(r) == 25 or len(r) == 1, r
+        return r
+    router = bytes([10, 66, 4, 1, 23])
+    first = call(7)
+    rev = first[5:13]
+    assert first == b"\0\0\1\0\0" + rev + b"\1\0\x14\x01\x2c\0\x78" + router
+    assert call(6) == b"\4" and call(11) == b"\4" and call(9)[1] == call(10)[1] == 7
+    for bad in ({"start": 0}, {"limit": 0}, {"start": 211}, {"start": 65535, "limit": 65535}, {"minutes": 4},
+                {"minutes": 10081}, {"minutes": 0}, {"on": 2}):
+        assert call(8, rev, **bad)[1] == 1, bad
+    assert call(8, rev, index=1)[1] == 2 and call(8)[1] == 2 and live.read_text() == DHCP
+    (build / "init/dnsmasq").rename(build / "init/away")
+    assert call(8, rev, start=30)[1] == 5 and live.read_text() == DHCP and not keep.exists()
+    (build / "init/away").rename(build / "init/dnsmasq")
+    log.unlink()
+    r = call(8, rev, start=210, minutes=30, on=0)
+    assert r[1] == 0 and 0 < r[4] <= 6 and r[13:20] == b"\0\0\xd2\x01\x2c\0\x1e", r
+    assert "dnsmasq reload" in log.read_text() and "wifi" not in log.read_text() and (keep / "dhcp").exists()
+    assert call(8, r[5:13])[1] == 3
+    # The question belongs to this file. The Wi-Fi part neither shows nor answers it.
+    blank = bytes(107)
+    for action, result in ((3, 0), (5, 7), (6, 7)):
+        w = ask(b"\x01\x36" + ticket + bytes([action, 0]) + blank)
+        assert w[1] == result and w[4] == 0
+    assert call(9)[1] == 0 and not keep.exists()
+    changed = live.read_text()
+    assert changed == DHCP.replace("'20'", "'210'").replace("'2h'", "'30m'").replace(
+        "\tlist dhcp_option '6,9.9.9.9'\n", "\tlist dhcp_option '6,9.9.9.9'\n\toption ignore '1'\n"), changed
+    assert call(8, call(7)[5:13], start=5)[1] == 0
+    end = time.monotonic() + 9
+    while keep.exists():
+        assert time.monotonic() < end
+        time.sleep(.05)
+    assert live.read_text() == changed
+    # Forms that this page does not write are kept or left out.
+    network = base / "config/network"
+    for text, seen in ((changed.replace("'30m'", "'infinite'"), b"\0\0"), (changed.replace("'30m'", "'1d'"), b"\x05\xa0"),
+                       (changed.replace("'210'", "'abc'"), None)):
+        live.write_text(text)
+        r = call(7)
+        assert r[2] == (seen is not None) and (seen is None or r[18:20] == seen), text
+    live.write_text(changed.replace("'30m'", "'infinite'"))
+    assert call(8, call(7)[5:13], start=6, minutes=0)[1] == 0 and "infinite" in live.read_text()
+    assert call(10)[1] == 0 and "'210'" in live.read_text()
+    for address, there in (("10.66.4.1/23", 1), ("10.66.4.1/8", 0), ("10.66.4.1/31", 0), ("bad", 0), ("10.66.4.1/2x", 0)):
+        network.write_text(NETWORK.replace("10.66.4.1", address).replace("\toption netmask '255.255.254.0'\n", ""))
+        r = call(7)
+        assert r[2] == there and (not there or r[20:] == router), address
+    network.write_text(NETWORK)
+    live.write_text(DHCP)
+    print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
+
+
+def restarts(option, log, helper):
+    """The plan runs once, on time, only with a set clock and a rested router."""
+    clock, saved, ticket = build / "clock", build / "values/kahaf.main.reboot", login()
+    (build / "reboot").write_text(f"#!/bin/sh\necho reboot >>{log}\n")
+    (build / "reboot").chmod(0o755)
+    off, daily, friday = bytes(4), bytes([1, 0, 4, 30]), bytes([2, 5, 4, 30])
+
+    def call(action, new=off, seen=off):
+        return ask(b"\x01\x38" + ticket + bytes([action]) + new + seen)
+
+    def count():
+        return log.read_text().splitlines().count("reboot") if log.exists() else 0
+
+    def again(seconds):
+        """A fresh helper that believes the router has been up this much longer."""
+        nonlocal helper
+        stop(helper, 0)
+        helper = subprocess.Popen([sys.executable, "-c", OFFSET, str(seconds), build / "control-helper", state], env=env)
+        processes.append(helper)
+        end = time.monotonic() + 10
+        while call(11)[1] != 0:
+            assert helper.poll() is None and time.monotonic() < end
+            time.sleep(.05)
+    clock.unlink(missing_ok=True)
+    assert call(11) == bytes(7) and call(10) == call(14) == b"\4"
+    for bad in (bytes([3, 0, 0, 0]), bytes([1, 7, 0, 0]), bytes([1, 0, 24, 0]), bytes([1, 0, 0, 60])):
+        assert call(12, bad)[1] == 1, bad
+    assert call(12, daily, friday)[1] == 2 and not saved.exists()
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert call(12, daily)[1] == 3
+    (build / "pending").unlink()
+    (build / "broken").touch()
+    assert call(12, daily)[1] == 5
+    (build / "broken").unlink()
+    assert call(12, daily) == b"\0\0" + daily + b"\0" and saved.read_text() == "daily 04:30\n"
+    assert call(12, friday, daily) == b"\0\0" + friday + b"\0" and saved.read_text() == "5 04:30\n"
+
+    due = 1798151400  # Friday 2026-12-25 04:30 in Dhaka.
+    assert time.gmtime(due + 6 * 3600)[:7] == (2026, 12, 25, 4, 30, 0, 4)
+    rested, fresh = 86400, 60 - int(time.clock_gettime(time.CLOCK_BOOTTIME))
+    assert count() == 0
+    for now, up, runs in ((due - 2, rested, 0), (due + 301, rested, 0), (due + 86400, rested, 0),
+                          (due, fresh, 0), (due + 299, rested, 1), (due, rested, 1)):
+        clock.write_text(str(now))
+        before = count()
+        again(up)
+        time.sleep(.3)
+        assert call(11)[6] == 1 and count() - before == runs, (now - due, up, runs)
+    assert call(11)[1] == 0 and count() == 2  # Not a second time in the same window.
+    option("reboot", "daily 04:30")
+    for now, runs in ((due + 86400, 1), (due + 3600, 0)):
+        clock.write_text(str(now))
+        before = count()
+        again(rested)
+        time.sleep(.3)
+        assert count() - before == runs
+    # It wakes up by itself.
+    clock.write_text(str(due - 1))
+    before = count()
+    again(rested)
+    clock.write_text(str(due))
+    end = time.monotonic() + 5
+    while count() == before:
+        assert time.monotonic() < end
+        time.sleep(.05)
+    clock.write_text(str(due + 7200))
+    for text in ("daily 4:30", "daily 24:00", "7 04:30", "daily 04:30x", "5", ""):
+        option("reboot", text)
+        assert call(11)[2] == 0, text
+    before = count()
+    again(fresh)  # The owner may restart at any time.
+    assert call(13)[1] == 0
+    end = time.monotonic() + 5
+    while count() == before:
+        assert time.monotonic() < end
+        time.sleep(.05)
+    time.sleep(.3)
+    assert count() == before + 1
+    print("PASS planned restart: on time, once, not without a clock, not soon after a start, and on request")
+    option("reboot", "off")
+    before = count()
+    again(rested)
+    browse("restart")
+    assert saved.read_text() == "5 05:15\n" and count() == before + 1
+    return helper
 
 
 def services():
@@ -501,15 +679,15 @@ def services():
     (build / "uci").write_text(f"""#!/bin/sh
 echo "$*" >>{log}
 [ "$1" = -q ] && shift
-case "$*" in *wireless*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
+case "$*" in *wireless*|*dhcp*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
 case "$1" in
 get) cat {values}/"$2" 2>/dev/null ;;
 changes) cat {build}/pending 2>/dev/null; true ;;
 set) [ ! -e {build}/broken ] && echo "${{2#*=}}" >{values}/"${{2%%=*}}" ;;
 esac
 """)
-    for name in ("traffic", "portal", "policy"):
-        (init / f"kahaf-{name}").write_text(f"#!/bin/sh\necho {name} $* >>{log}\n")
+    for name in ("kahaf-traffic", "kahaf-portal", "kahaf-policy", "dnsmasq"):
+        (init / name).write_text(f"#!/bin/sh\necho {name.removeprefix('kahaf-')} $* >>{log}\n")
     for path in (build / "uci", *init.iterdir()):
         path.chmod(0o755)
 
@@ -579,6 +757,7 @@ esac
     wireless(option, log, helper)
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
+    helper = restarts(option, log, helper)
     stop(helper, 0)
     assert not socket_path.parent.exists()
     browse("system_absent")

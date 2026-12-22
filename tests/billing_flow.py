@@ -612,7 +612,7 @@ def switch(page, section, label):
     box = page.locator("#switchReview")
     box.get_by_role("button", name=label.split(" ", 2)[0] + " " + label.split(" ", 2)[1] + " now").click()
     expect(box).to_have_count(0)
-    expect(section.get_by_role("status")).to_contain_text("Saved.")
+    expect(section.get_by_role("status").first).to_contain_text("Saved.")
 
 
 def services(page, origin, password):
@@ -622,6 +622,7 @@ def services(page, origin, password):
     expect(section.get_by_role("button", name="Turn on customer notice page")).to_be_disabled()
     switch(page, section, "Turn on data usage collection")
     expect(section.get_by_role("button", name="Turn off data usage collection")).to_be_enabled()
+    plan_restart(page)
     sign_out(page)
     print("PASS a service turned on from the browser")
 
@@ -659,8 +660,8 @@ def wifi(page, origin, password):
     sign_in(page, origin, password, 1)
     tab = page.get_by_role("button", name="Network", exact=True)
     tab.click()
-    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]")
-    cards, pending = section.locator("article"), section.locator(".wifi-pending")
+    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]").first
+    cards, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(cards).to_have_count(2)
     expect(cards.nth(0)).to_contain_text("Rahim's shop")
     expect(cards.nth(0)).to_contain_text("2.4 GHz")
@@ -700,12 +701,97 @@ def wifi(page, origin, password):
     print("PASS network page: confirm, automatic return, missing password and unsafe name")
 
 
+def plan_restart(page):
+    block, status = page.locator("#restart"), page.locator("#restartStatus")
+    expect(block).to_be_visible()
+    expect(block.get_by_label("Dhaka time")).to_be_hidden()
+    block.get_by_label("Schedule").select_option(label="Weekly")
+    block.get_by_label("Day", exact=True).select_option(label="Friday")
+    block.get_by_label("Dhaka time").fill("05:15")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    block.get_by_role("button", name="Save plan").click()
+    expect(status).to_have_text("The plan is saved.")
+    return block, status
+
+
+def restart(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block, status = plan_restart(page)
+    sign_out(page)
+    expect(block).to_be_hidden()
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    expect(block.get_by_label("Day", exact=True)).to_have_value("5")
+    expect(block.get_by_label("Dhaka time")).to_have_value("05:15")
+    block.get_by_role("button", name="Restart now").click()
+    box = page.locator("#restartReview")
+    box.get_by_role("button", name="Cancel").click()
+    expect(box).to_have_count(0)
+    block.get_by_role("button", name="Restart now").click()
+    box.get_by_role("button", name="Restart", exact=True).click()
+    expect(status).to_have_text("The router is restarting.")
+    sign_out(page)
+    print("PASS restart plan and reviewed restart")
+
+
+def dhcp(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Router 10.66.4.1/23")
+    expect(card).to_contain_text("10.66.4.20 to 10.66.5.63 · 300 addresses")
+    card.get_by_role("button").click()
+    box = page.locator("#dhcpEditor")
+    box.get_by_label("Start at number").fill("400")
+    expect(box).to_contain_text("at most 510")
+    box.get_by_role("button", name="Apply").click()
+    expect(box).to_be_visible()
+    box.get_by_label("Start at number").fill("10")
+    expect(box).to_contain_text("Devices get 10.66.4.10 to 10.66.5.53.")
+    box.get_by_label("Lease time").select_option(label="1 d")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_be_visible()
+    expect(card).to_contain_text("lease 1 d")
+    pending.get_by_role("button", name="Go back now").click()
+    expect(page.locator("#dhcpStatus")).to_have_text("The earlier settings are back.")
+    expect(pending).to_be_hidden()
+    expect(card).to_contain_text("lease 2 h")
+    sign_out(page)
+    expect(card).to_have_count(0)
+    print("PASS network page: address range, limits and return")
+
+
+def guest_dhcp(page, origin, password):
+    """In the guest: the real uci. The dnsmasq reload is recorded."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Router 10.23.2.1/24")
+    for start, keep in (("40", True), ("60", False)):
+        card.get_by_role("button").click()
+        box = page.locator("#dhcpEditor")
+        box.get_by_label("Start at number").fill(start)
+        box.get_by_label("Lease time").select_option(label="30 min")
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text("10.23.2." + start)
+        if keep:
+            pending.get_by_role("button", name="Keep new settings").click()
+            expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS customer addresses changed from the browser")
+
+
 def guest_wifi(page, origin, password):
     """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)
     page.get_by_role("button", name="Network", exact=True).click()
     section = page.locator("#wifi")
-    card, pending = section.locator("article"), section.locator(".wifi-pending")
+    card, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(card).to_have_count(1)
     for name, security, key in (("গ্রাহক 1", "1", 'new "$(id)" key;'), ("Unconfirmed", "0", "")):
         card.get_by_role("button").click()
@@ -727,7 +813,7 @@ def guest_wifi(page, origin, password):
 def system_absent(page, origin, password):
     sign_in(page, origin, password, 1)
     section = open_system(page)
-    expect(section.get_by_role("status")).to_contain_text("Service control is not available.")
+    expect(section.get_by_role("status").first).to_contain_text("Service control is not available.")
     expect(section.locator("article")).to_have_count(0)
     sign_out(page)
 
