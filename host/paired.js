@@ -4,7 +4,7 @@ if (typeof panelBody==="function") {
   const reportsBody=panelBody;
   panelBody=(route,data)=>/^(pair|traffic)-/.test(route) ? data.frame : reportsBody(route,data);
 }
-const pairButton=node("button","ব্যাকআপ তুলনা");
+const pairButton=node("button","Compare backups");
 byId("directory").prepend(pairButton);
 let pairDialog=null;
 function closePairReport() {
@@ -20,15 +20,15 @@ pairButton.onclick=async ()=>{
   const dialog=document.createElement("dialog");
   pairDialog=dialog;
   dialog.className="customer-editor pair-report";
-  dialog.setAttribute("aria-label","ব্যাকআপ তুলনা");
+  dialog.setAttribute("aria-label","Compare backups");
   const details=node("section","");
-  const status=node("p","তুলনা চলছে…");
+  const status=node("p","Comparing…");
   status.setAttribute("role","status");
-  const check=node("button","আবার যাচাই করুন");
-  const cancel=node("button","বন্ধ করুন");
+  const check=node("button","Recheck");
+  const cancel=node("button","Close");
   check.hidden=true;
   let token="";
-  dialog.append(node("h2","ব্যাকআপ তুলনা"),details,status,check,cancel);
+  dialog.append(node("h2","Compare backups"),details,status,check,cancel);
   document.body.append(dialog);
   dialog.showModal();
   function active() { return pairDialog===dialog && csrf; }
@@ -42,11 +42,11 @@ pairButton.onclick=async ()=>{
       }
       if (!active()) return;
       if (action==="cancel") closePairReport();
-      else status.textContent="তুলনার পর কোনো পরিবর্তন পাওয়া যায়নি।";
+      else status.textContent="No changes since comparison.";
     } catch {
       if (!active()) return;
       details.replaceChildren();
-      status.textContent="যাচাই হয়নি। বন্ধ করে আবার তুলনা করুন।";
+      status.textContent="Could not verify. Close and compare again.";
     } finally {
       token="";
       check.hidden=true;
@@ -68,7 +68,7 @@ pairButton.onclick=async ()=>{
     const dates=frame.slice(32,72).match(/.{8}/g).map(x=>parseInt(x,16));
     const values=frame.slice(72).match(/.{16}/g).map(x=>BigInt("0x"+x));
     function day(n) {
-      if (!n) return "রেকর্ড নেই";
+      if (!n) return "No records";
       const s=String(n);
       const d=new Date(Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6)));
       if (s.length!==8 || d.toISOString().slice(0,10).replaceAll("-","")!==s)
@@ -76,41 +76,41 @@ pairButton.onclick=async ()=>{
       return s.slice(6)+"/"+s.slice(4,6)+"/"+s.slice(0,4);
     }
     if (!dates[0]) throw new Error();
-    details.append(node("p","ঢাকার তারিখ "+day(dates[0])+"। প্রথম ও শেষ রেকর্ডের মাঝে তথ্য বাদ থাকতে পারে। শেষ দিনের হিসাবও অসম্পূর্ণ হতে পারে।"));
+    details.append(node("p","Dhaka dates "+day(dates[0])+". Records may have gaps and the final day may be incomplete."));
     for (let i=0;i<2;i++) {
       const first=dates[1+i*2],last=dates[2+i*2];
       if (first>last || last>dates[0] || (!first)!==(!last) || (!first)!==(!values[18+i]))
         throw new Error();
       const box=node("section","");
-      box.append(node("strong",i ? "ব্যাকআপ" : "চালু হিসাব"),
-        node("p",first ? day(first)+" – "+day(last) : "ট্রাফিক রেকর্ড নেই"),
-        node("p","আপলোড "+values[i*2]+" বাইট"),
-        node("p","ডাউনলোড "+values[i*2+1]+" বাইট"),
-        node("p","কার্যকর রসিদ ৳"+values[10+i]));
+      box.append(node("strong",i ? "Backup" : "Live records"),
+        node("p",first ? day(first)+" – "+day(last) : "No traffic records"),
+        node("p","Upload "+values[i*2]+" bytes"),
+        node("p","Download "+values[i*2+1]+" bytes"),
+        node("p","Active receipts ৳"+values[10+i]));
       details.append(box);
     }
-    for (const [title,i] of [["গ্রাহক",12],["ডিভাইস",15],["গ্রাহকের দৈনিক রেকর্ড",4],["ডিভাইসের দৈনিক রেকর্ড",7]]) {
-      details.append(node("strong",title),node("p","যোগ "+values[i]+" · বাদ "+values[i+1]+" · বদল "+values[i+2]));
+    for (const [title,i] of [["Customers",12],["Devices",15],["Customer days",4],["Device days",7]]) {
+      details.append(node("strong",title),node("p","Added "+values[i]+" · Removed "+values[i+1]+" · Changed "+values[i+2]));
     }
-    status.textContent="শুধু তুলনা করা হয়েছে। কোনো ডেটা বদলায়নি।";
+    status.textContent="Comparison only. No data changed.";
     check.hidden=false;
   } catch {
     if (!active()) return;
     details.replaceChildren();
-    status.textContent="ব্যাকআপ ও চালু হিসাব যাচাই করা যায়নি।";
+    status.textContent="Could not verify backup and live records.";
   }
 };
 
 // The 256-character native request allows seven 16-byte identities plus scope.
 const trafficSelected=new Map();
 const trafficPicked=node("button","");
-const trafficAll=node("button","সব ডিভাইসের ট্রাফিক পর্যালোচনা");
-const trafficReset=node("button","নির্বাচন বাতিল");
+const trafficAll=node("button","Review traffic for all devices");
+const trafficReset=node("button","Clear selection");
 let trafficDialog=null;
 byId("directory").prepend(trafficPicked,trafficReset,trafficAll);
 
 function syncTraffic() {
-  trafficPicked.textContent="নির্বাচিত ট্রাফিক পর্যালোচনা ("+trafficSelected.size+"/7)";
+  trafficPicked.textContent="Review selected traffic ("+trafficSelected.size+"/7)";
   trafficPicked.disabled=trafficReset.disabled=!trafficSelected.size;
   for (const input of document.querySelectorAll("input[data-traffic]")) {
     input.checked=trafficSelected.get(input.dataset.traffic)===input.dataset.owner;
@@ -122,12 +122,12 @@ function clearTraffic() {
   syncTraffic();
 }
 function trafficChoice(id,owner) {
-  const label=node("label","ট্রাফিক পর্যালোচনায় যোগ করুন");
+  const label=node("label","Include in traffic review");
   const input=document.createElement("input");
   input.type="checkbox";
   input.dataset.traffic=id;
   input.dataset.owner=owner;
-  input.setAttribute("aria-label","ডিভাইস #"+id+" নির্বাচন");
+  input.setAttribute("aria-label","Select device #"+id);
   input.checked=trafficSelected.get(id)===owner;
   input.disabled=!input.checked && trafficSelected.size>=7;
   input.onchange=()=>{
@@ -150,17 +150,17 @@ async function previewTraffic(all) {
   const dialog=document.createElement("dialog");
   trafficDialog=dialog;
   dialog.className="customer-editor pair-report traffic-report";
-  dialog.setAttribute("aria-label","ট্রাফিক পরিষ্কারের প্রভাব");
+  dialog.setAttribute("aria-label","Traffic cleanup impact");
   const details=node("section","");
-  const status=node("p","হিসাব চলছে…");
+  const status=node("p","Calculating…");
   status.setAttribute("role","status");
-  const check=node("button","আবার যাচাই করুন");
-  const cancel=node("button","বন্ধ করুন");
+  const check=node("button","Recheck");
+  const cancel=node("button","Close");
   check.hidden=true;
-  dialog.append(node("h2","ট্রাফিক পরিষ্কারের প্রভাব"),
-    node("p",all?"সব গ্রাহকের সব ডিভাইস · সব তারিখ":"নির্বাচিত ডিভাইস · সব তারিখ"),
-    ...rows.map(([id,owner])=>node("p","ডিভাইস #"+id+" · গ্রাহক #"+owner)),
-    node("p","শুধু দৈনিক হিসাব। আজকের তথ্য অসম্পূর্ণ হতে পারে। কোনো তথ্য মুছবে না।"),
+  dialog.append(node("h2","Traffic cleanup impact"),
+    node("p",all?"All customers and devices · All dates":"Selected devices · All dates"),
+    ...rows.map(([id,owner])=>node("p","Device #"+id+" · Customer #"+owner)),
+    node("p","Daily totals only. Today may be incomplete. No data will be deleted."),
     details,status,check,cancel);
   document.body.append(dialog);
   dialog.showModal();
@@ -169,7 +169,7 @@ async function previewTraffic(all) {
     token="";
     check.hidden=true;
     details.replaceChildren();
-    status.textContent="আবার নতুন করে পর্যালোচনা করুন।";
+    status.textContent="Start a new review.";
   }
   function close() {
     clearTimeout(expiry);
@@ -189,7 +189,7 @@ async function previewTraffic(all) {
       if (reply.frame!=="01") throw new Error();
       if (trafficDialog===dialog && !check.hidden) {
         check.hidden=true;
-        status.textContent="হিসাব আবার যাচাই হয়েছে। কোনো তথ্য মোছা হয়নি।";
+        status.textContent="Totals rechecked. No data deleted.";
       }
     } catch { invalidate(); }
   };
@@ -212,15 +212,15 @@ async function previewTraffic(all) {
       if (d.toISOString().slice(0,10).replaceAll("-","")!==s) throw new Error();
       return s.slice(6)+"/"+s.slice(4,6)+"/"+s.slice(0,4);
     }
-    details.append(node("p","ঢাকার তারিখ "+date(today)),
-      node("p",first ? "প্রথম ও শেষ রেকর্ড "+date(first)+" – "+date(last) : "ট্রাফিক রেকর্ড নেই"),
-      node("p","ডিভাইসের দৈনিক রেকর্ড "+devices),
-      node("p","গ্রাহকের দৈনিক হিসাবে বাদ "+removed+" · সংশোধন "+adjusted),
-      node("p","বাদ যাবে এমন আপলোড "+up+" বাইট"),
-      node("p","বাদ যাবে এমন ডাউনলোড "+down+" বাইট"),
-      node("p","সব গ্রাহক মিলিয়ে অবশিষ্ট আপলোড "+leftUp+" বাইট"),
-      node("p","অবশিষ্ট ডাউনলোড "+leftDown+" বাইট"));
-    status.textContent="শুধু পর্যালোচনা হয়েছে।";
+    details.append(node("p","Dhaka dates "+date(today)),
+      node("p",first ? "First and last records "+date(first)+" – "+date(last) : "No traffic records"),
+      node("p","Device days "+devices),
+      node("p","Customer days removed "+removed+" · Updated "+adjusted),
+      node("p","Upload to remove "+up+" bytes"),
+      node("p","Download to remove "+down+" bytes"),
+      node("p","Remaining upload across all customers "+leftUp+" bytes"),
+      node("p","Remaining download "+leftDown+" bytes"));
+    status.textContent="Review only.";
     check.hidden=false;
     expiry=setTimeout(invalidate,120000);
   } catch { invalidate(); }
