@@ -1,3 +1,6 @@
+# Phase 11 · Isolated procd mode service
+PR #93 merged at 6ca016b911074da65a4347abdca05832b29a1d39. Main 51033518907 passed 11/11. Local baseline, shell syntax and guest probe compilation passed. Require guest-durability evidence. No production service or physical device tests.
+
 # Phase 11 · Private authenticated mode socket
 PR #91 main passed 11/11 in 51031335803. PR #92 passed 11/11 in 51031458572. Confirmed both mode cuts and seven-cut guest recovery. Merge 6713dec0c45a512ba21381ad43686df467131512, main run 51032362292. Private worker compiled locally and baseline passed. Local SOCK_SEQPACKET unavailable. Require both hosted socket markers per compiler and native ARM64. No installed service or hardware test.
 
