@@ -1,3 +1,6 @@
+## Phase 11 · Shared shaping mode lab
+Measure both directions during rate suspension and restoration on a shared customer bridge. Keep source checks, translated IPv4, destination isolation and independent paths. Reject an incomplete queue installation while the customer guard is active.
+
 ## Phase 11 · UDP mode coverage
 Check expiry, renewal, notice access, unsolicited uplink traffic and late replies on both IP families. Require exact nft drop counts, same-socket reopening and a second return to Kahaf policy.
 
