@@ -101,7 +101,7 @@ Run `bash tests/traffic_service.sh` for the unit and namespace tests. The instal
 
 ## Access enforcement
 
-Set `main.policy` to 1 to let only registered customers in good standing use the internet. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-policy`. Speed limits are not enforced.
+Set `main.policy` to 1 to let only registered customers in good standing use the internet. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-policy`. The same gate enforces speed limits.
 
 **Before turning it on.** Every device on the customer interface that is not registered loses internet at once. That includes access points and routers there, and every device if nothing is registered. Register them first, and turn off software and hardware flow offloading.
 
@@ -110,6 +110,8 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 **Processes.** As with the collector, one process keeps only CAP_NET_ADMIN, runs as nobody and owns the table. The other runs as the state owner without capabilities and reads billing.db. It sends device numbers and MAC addresses only.
 
 **Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and VLAN-tagged frames always pass. There is no mark, NAT or redirect, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
+
+**Speed limits.** A customer with a saved download or upload limit gets one nftables token bucket per direction, shared by all of the customer's devices. Zero means unlimited. The bucket holds one second at full rate plus 128 KiB, and packets above it are dropped, so TCP settles near the limit. It needs no extra package or kernel module. It is not a queue: it does not share a full internet line fairly, reduce delay or apply the saved priority. HTB with FQ-CoDel exists in the lab only. Traffic with the router itself is not limited. Any change to the rules refills all buckets once. Dropped packets are not counted as usage.
 
 **Failures.**
 - A crash leaves the rules in place. procd restarts the service after 5 seconds without a limit on attempts, and the new process replaces the rules in one step.

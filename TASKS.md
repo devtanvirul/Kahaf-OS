@@ -105,7 +105,8 @@
   - [x] Package the customer portal listener.
   - [x] Build the overview screen on real data.
   - [x] Package access enforcement, record deletion and themes (0.9.0).
-  - [ ] Package speed limit enforcement.
+  - [x] Package speed limits per customer as nftables token buckets (0.9.0).
+  - [ ] Package fair queueing and priority. This needs kernel modules in the image.
   - [ ] Build the network profile and system screens on real data. No implementation exists outside v7.3.
 
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
