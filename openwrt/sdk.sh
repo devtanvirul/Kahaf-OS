@@ -121,12 +121,18 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
-for program in billing httpsd-billing; do
+for program in billing httpsd-billing portal; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
   if grep -aqE 'payments-lab|isolated-writer|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
 done
+# The customer program carries no admin route, cookie, credential or crypto code.
+if grep -aqE '/api/|kahaf_session|Set-Cookie|admin\.verifier|control\.sock|server\.key|portal-lab|192\.0\.2\.' "$payload/usr/libexec/kahaf/portal"; then exit 1; fi
+if readelf -d "$payload/usr/libexec/kahaf/portal" | grep -E 'NEEDED.*(libssl|libcrypto)'; then exit 1; fi
+test -x "$payload/etc/init.d/kahaf-portal"
+cmp "$payload/etc/init.d/kahaf-portal" "$repo/openwrt/kahaf-admin/files/kahaf-portal.init"
+cmp "$payload/etc/hotplug.d/ntp/90-kahaf" "$repo/openwrt/kahaf-admin/files/kahaf-clock.hotplug"
 for asset in app.js style.css; do
   cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"
 done

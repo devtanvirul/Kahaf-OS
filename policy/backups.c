@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "backups.h"
+#include "guard.h"
 #include "../backend/snapshot.h"
 #include <dirent.h>
 #include <errno.h>
@@ -131,8 +132,10 @@ int backup_create(sqlite3 *live,const char *path)
 int backup_restore(sqlite3 **live,const char *path,int slot)
 {
     char source[64],journal[80];
-    int rc=BAD_INPUT;
-    if (backup_path(slot,source)) {
+    /* Hold off a portal acknowledgment until the new file is in place. */
+    int guard=store_guard(3000);
+    int rc=guard<0 ? DB_ERROR : BAD_INPUT;
+    if (guard>=0 && backup_path(slot,source)) {
         rc=DB_ERROR;
         if (backups_settle() && room(path,2)) {
             rc=ledger_recover(*live,names[slot],NEXT);
@@ -141,10 +144,14 @@ int backup_restore(sqlite3 **live,const char *path,int slot)
     }
     snprintf(journal,sizeof journal,"%s-journal",path);
     /* sqlite3_close refuses a busy handle. Never replace a file in use. */
-    if (sqlite3_close(*live)) return DB_ERROR;
+    if (sqlite3_close(*live)) {
+        if (guard>=0) close(guard);
+        return DB_ERROR;
+    }
     *live=NULL;
     if (!rc && (!absent(journal) || rename(NEXT "/ledger.db",path) ||
                 !sync_dir(".") || !sync_dir(NEXT))) rc=DB_ERROR;
     if (!backups_settle()) rc=DB_ERROR;
+    if (guard>=0) close(guard);
     return rc;
 }

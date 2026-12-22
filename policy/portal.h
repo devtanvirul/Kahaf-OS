@@ -34,4 +34,6 @@ int portal_init(sqlite3 *db);
 int portal_read(sqlite3 *db,const Station *station,int today,Notice *out);
 int portal_ack(sqlite3 *db,const Station *station,int today,const Notice *displayed);
 int portal_render(FILE *out,const Notice *notice,const PortalPrefs *prefs);
+/* Adds the acknowledgment form. The token is 32 lowercase hex digits. */
+int portal_render_ack(FILE *out,const Notice *notice,const PortalPrefs *prefs,const char *token);
 #endif

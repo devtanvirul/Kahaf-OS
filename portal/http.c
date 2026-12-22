@@ -1,0 +1,58 @@
+#define _GNU_SOURCE
+#include "http.h"
+#include <string.h>
+#include <strings.h>
+
+int http_head(char *data,size_t used,const char *host,Ask *out)
+{
+    *out=(Ask){0};
+    char *split=memmem(data,used,"\r\n\r\n",4);
+    size_t head=split ? (size_t)(split-data)+4 : used;
+    if (head>HEAD_MAX || (!split && used>=HEAD_MAX)) return 431;
+    for (size_t i=0;i<head;i++) {
+        if (data[i]=='\r' && (i+1==used || data[i+1]=='\n')) { i++; continue; }
+        if (data[i]<' ' || (unsigned char)data[i]>126) return 400;
+    }
+    if (!split) return 0;
+    out->head=head;
+    data[head-2]=0;
+    char *end=strstr(data,"\r\n"),*names[48];
+    const char *authority=NULL,*origin=NULL,*type=NULL,*length=NULL,*site=NULL;
+    if (!end) return 400;
+    *end=0;
+    size_t count=0;
+    for (char *s=end+2;*s;s=end+2) {
+        end=strstr(s,"\r\n");
+        char *colon=strchr(s,':');
+        if (!end || !colon || colon==s || colon>end || count==48) return 400;
+        *end=*colon=0;
+        if (strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")!=strlen(s))
+            return 400;
+        for (size_t i=0;i<count;i++) if (!strcasecmp(names[i],s)) return 400;
+        names[count++]=s;
+        const char *v=colon+1+strspn(colon+1," ");
+        if (!strcasecmp(s,"Host")) authority=v;
+        else if (!strcasecmp(s,"Origin")) origin=v;
+        else if (!strcasecmp(s,"Content-Type")) type=v;
+        else if (!strcasecmp(s,"Content-Length")) length=v;
+        else if (!strcasecmp(s,"Sec-Fetch-Site")) site=v;
+        else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Content-Encoding") ||
+                 !strcasecmp(s,"Expect") || !strcasecmp(s,"Upgrade") ||
+                 !strcasecmp(s,"Authorization") || !strcasecmp(s,"Forwarded") ||
+                 !strncasecmp(s,"X-Forwarded-",12) || !strcasecmp(s,"X-Real-IP")) return 400;
+    }
+    if (!authority || strcmp(authority,host)) return 400;
+    if (!strcmp(data,"GET / HTTP/1.1")) return length || head!=used ? 400 : 200;
+    if (!strcmp(data,"POST /ack HTTP/1.1")) {
+        if (!length || strcmp(length,"38") || used>head+ACK_BYTES) return 400;
+        /* The browser must state that our own page sent the form. */
+        if (!origin || strncmp(origin,"http://",7) || strcmp(origin+7,host) ||
+            (site && strcmp(site,"same-origin")) ||
+            !type || strcmp(type,"application/x-www-form-urlencoded")) return 403;
+        out->ack=true;
+        return 200;
+    }
+    size_t n=strcspn(data," ");
+    bool known=!strncmp(data+n," / ",3) || !strncmp(data+n," /ack ",6);
+    return known ? 405 : 404;
+}
