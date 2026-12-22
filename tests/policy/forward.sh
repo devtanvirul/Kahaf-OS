@@ -88,14 +88,26 @@ nft -f - <<'RULES'
 table inet kahaf_lab {
     set internet { type ether_addr; }
     set notice { type ether_addr; }
+    set return_internet { type ifname; }
+    set return_notice { type ifname; }
     chain operating_mode { }
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname "cust*" meta l4proto tcp reject with tcp reset
+    }
     chain forward {
         type filter hook forward priority filter; policy accept;
         iifname "cust*" oifname "uplink" jump operating_mode
         iifname "cust*" oifname "uplink" ether saddr @internet counter accept
         iifname "cust*" oifname "uplink" ether saddr @notice ip daddr 192.0.9.3 counter accept
         iifname "cust*" oifname "uplink" ether saddr @notice ip6 daddr fd09:9::3 counter accept
+        iifname "cust*" meta l4proto tcp counter reject with tcp reset
         iifname "cust*" counter drop
+        iifname "uplink" oifname "cust*" meta l4proto tcp ct direction reply jump operating_mode
+        iifname "uplink" oifname @return_internet meta l4proto tcp ct direction reply accept
+        iifname "uplink" oifname @return_notice ip saddr 192.0.9.3 meta l4proto tcp ct direction reply accept
+        iifname "uplink" oifname @return_notice ip6 saddr fd09:9::3 meta l4proto tcp ct direction reply accept
+        iifname "uplink" oifname "cust*" meta l4proto tcp counter reject with tcp reset
     }
 }
 RULES
@@ -103,8 +115,10 @@ RULES
 stage=empty
 probe 6 9 2 1
 independent
-for stage in initial cutoff renewed; do
+publish_decisions() {
+    local stage=$1 batch count name mac mode group
     batch=$'flush set inet kahaf_lab internet\nflush set inet kahaf_lab notice\n'
+    batch+=$'flush set inet kahaf_lab return_internet\nflush set inet kahaf_lab return_notice\n'
     count=0
     while read -r name mac mode; do
         [[ $name == "$stage" ]] || continue
@@ -117,9 +131,15 @@ for stage in initial cutoff renewed; do
             *) exit 1 ;;
         esac
         batch+="add element inet kahaf_lab $group { $mac }"$'\n'
+        # Each lab veth represents one device. Do not infer identity this
+        # way on shared customer links.
+        batch+="add element inet kahaf_lab return_$group { \"cust$count\" }"$'\n'
     done <"$records"
     [[ $count == 6 ]]
     nft -f - <<<"$batch"
+}
+for stage in initial cutoff renewed; do
+    publish_decisions "$stage"
     independent
     if [[ $stage == initial ]]; then
         for n in 1 2; do probe "$n" 9 2 1; probe "$n" 9 3 1; done
@@ -171,3 +191,26 @@ probe 1 8 2 1
 probe 2 7 2 1
 independent
 echo "PASS dual-stack mode switch, failed transactions, restored customer policy and isolated paths"
+
+# Replay the fixture's real grace, expiry and payment sequence. Neither a
+# registry refresh nor a rejected switch may bypass the active mode.
+stage=tcp
+publish_decisions initial
+coproc STREAMS { python3 -I tests/policy/mode_tcp.py "${peers[@]}"; }
+worker=$STREAMS_PID
+exec {events}<&"${STREAMS[0]}" {actions}>&"${STREAMS[1]}"
+for step in open cutoff renewed rejected restore; do
+    read -r -t 15 event <&"$events"
+    [[ $event == "$step" ]]
+    case $step in
+        open) nft -f - <<<"$open_mode" ;;
+        cutoff|renewed) publish_decisions "$step" ;;
+        rejected) reject_transition "$kahaf_mode" ;;
+        restore) nft -f - <<<"$kahaf_mode" ;;
+    esac
+    printf '%s\n' "$step" >&"$actions"
+done
+read -r -t 15 event <&"$events"
+[[ $event == complete ]]
+wait "$worker"
+echo "PASS established dual-stack mode TCP, bidirectional resets, renewed and expired decisions, protected management and recovery"
