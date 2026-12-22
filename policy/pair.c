@@ -68,10 +68,12 @@ static bool fixed(sqlite3 *db)
     return !sqlite3_file_control(db,"main",SQLITE_FCNTL_HAS_MOVED,&moved) && !moved;
 }
 
+static bool intact(PairReview *r);
+
 /* Lock the registry before copying it. DELETE journal readers prevent a
  * writer from committing a replacement until the usage snapshot finishes.
  * The copied registry supplies the actual ownership lookups. */
-static int build(sqlite3 *reference,const char *saved,const char *name,
+static int build(PairReview *review,sqlite3 *reference,const char *saved,const char *name,
                  sqlite3_int64 now,HistorySummary *out)
 {
     if (!valid_name(name) || !out || !private_item(".",true) ||
@@ -115,6 +117,7 @@ static int build(sqlite3 *reference,const char *saved,const char *name,
     if (sqlite3_close(copy)) goto done;
     copy=NULL;
     if (!fixed(guard) || !fixed(records) || !synced(daily) || !synced(stage) ||
+        (review && !intact(review)) ||
         renameat2(AT_FDCWD,stage,AT_FDCWD,name,RENAME_NOREPLACE)) goto done;
     created=false;
     if (synced(".")) {
@@ -139,14 +142,14 @@ done:
 
 int pair_snapshot(const char *name,sqlite3_int64 now,HistorySummary *out)
 {
-    return build(NULL,NULL,name,now,out);
+    return build(NULL,NULL,NULL,name,now,out);
 }
 
 int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
                    sqlite3_int64 now,HistorySummary *out)
 {
     if (!name) return BAD_INPUT;
-    return build(reference,name,candidate,now,out);
+    return build(NULL,reference,name,candidate,now,out);
 }
 
 struct PairReview {
@@ -176,12 +179,19 @@ static int dhaka(sqlite3_int64 now)
 
 /* Acquire both ledgers before both traffic stores. No locks across
  * owner think time. data_version is compared only on the same handle. */
-static int pin(PairReview *r,bool verify)
+static bool intact(PairReview *r)
 {
     if (!private_item(".",true) || !private_item(r->directory,true) ||
-        !standalone(r->path[1]) || !standalone(r->path[3])) return STALE;
+        !standalone(r->path[1]) || !standalone(r->path[3])) return false;
+    for (int i=0;i<4;i++)
+        if (!private_item(r->path[i],false) || !fixed(r->file[i])) return false;
+    return true;
+}
+
+static int pin(PairReview *r,bool verify)
+{
+    if (!intact(r)) return STALE;
     for (int i=0;i<4;i++) {
-        if (!private_item(r->path[i],false)) return STALE;
         sqlite3 *db=r->file[i];
         sqlite3_stmt *q=NULL;
         const char *query=i<2 ? "BEGIN; SELECT id FROM customer LIMIT 1" :
@@ -270,13 +280,39 @@ int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpac
     return OK;
 }
 
-int pair_recheck(PairReview *r,sqlite3_int64 now)
+static int validate_review(PairReview *r,sqlite3_int64 now)
 {
     if (!r || !r->valid) return BAD_INPUT;
     if (now<r->last || now-r->stamp>=120 || dhaka(now)!=dhaka(r->stamp))
-        return unpin(r,STALE);
+        return STALE;
     r->last=now;
     int rc=pin(r,true);
     if (!rc) rc=ledger_review_check(r->billing);
+    return rc;
+}
+
+int pair_recheck(PairReview *r,sqlite3_int64 now)
+{
+    if (!r || !r->valid) return BAD_INPUT;
+    int rc=validate_review(r,now);
     return unpin(r,rc);
 }
+
+#ifdef PAIR_OFFLINE_LAB
+/* No activation. Never take a new source or destination name from a client.
+ * Retain all four review locks through the no-replace directory rename. */
+int pair_rehearse(PairReview *r,sqlite3_int64 now,HistorySummary *out)
+{
+    if (!r || !r->valid || !out) return BAD_INPUT;
+    HistorySummary h={0};
+    sqlite3 *reference=NULL;
+    int rc=validate_review(r,now);
+    if (!rc && !reader(r->path[0],&reference)) rc=DB_ERROR;
+    if (!rc) rc=build(r,reference,r->directory,"rehearsal",now,&h);
+    if (reference && sqlite3_close(reference)) rc=DB_ERROR;
+    rc=unpin(r,rc);
+    r->valid=false;
+    if (!rc) *out=h;
+    return rc;
+}
+#endif

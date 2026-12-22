@@ -1,4 +1,5 @@
 # Open verification items
+- PAIR-STAGE A separate recheck and later copy could leave a gap for a source change. The offline fixture now retains the read locks through publication. Reproduce with a write after review or altered file privacy. See docs/TESTING.md. A process exit test cannot establish flash durability.
 - PAIR-PRIVACY File identity alone missed chmod after opening a comparison. Recheck owner, mode, links, directory and saved sidecars before using a handle. Regression in tests/policy/paired_socket.py. Rollback in docs/TESTING.md.
 - CI-APT Main run 50968861517 timed out during Ubuntu libssl package downloads before customer-policy tests began. The same job passed on retry without changes. Keep dependency checks and the full suite enabled.
 - TRAFFIC-COPY The paired library assumes trusted private files with matching registry lineage and one coordinator. It cannot authenticate arbitrary pairs or detect replacement of the entire directory. No browser or installed activation path for a paired archive. The latest day may be partial. A fresh trusted producer and cold counter baseline are required. No replay proof for a replaced whole store.

@@ -18,5 +18,8 @@ typedef struct {
 typedef struct PairReview PairReview;
 int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpact *out);
 int pair_recheck(PairReview *review,sqlite3_int64 now);
+#ifdef PAIR_OFFLINE_LAB
+int pair_rehearse(PairReview *review,sqlite3_int64 now,HistorySummary *out);
+#endif
 void pair_close(PairReview *review);
 #endif

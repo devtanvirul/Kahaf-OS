@@ -1,3 +1,6 @@
+## Phase 11 · Paired recovery rehearsal
+Hold all four reviewed files through no-replace staging. Recheck paths before publication. Exercise stale reviews, altered privacy, day rollover, handle reuse, destination collisions and two-store rollback after process exit on private generated data.
+
 ## Phase 11 · Paired report
 Compare a fixed trusted copy with both primary stores through authenticated report-only listeners. Display Bengali date coverage and exact byte totals. Invalidate reviews after permissions or saved files change. Exercise cancellation, logout and restart.
 
