@@ -35,6 +35,33 @@ else
     .version_number=="25.12.6" and .version_code=="r33311-981c978eff" and
     (.profiles["cudy_wr3000s-v1"].supported_devices|index("cudy,wr3000s-v1")!=null)' profiles.json
   jq '{target,arch_packages,version_code,version_number,board:.profiles["cudy_wr3000s-v1"].supported_devices}' profiles.json
+  # The test profile is a fixed negative/positive control, never an inference
+  # about the owner's installed layout. No file is published or executed.
+  profile=cudy_wr3000s-v1
+  image=$(jq -er --arg p "$profile" '[.profiles[$p].images[] | select(.type=="sysupgrade")] |
+    select(length==1) | .[0].name' profiles.json)
+  [[ "$image" =~ ^openwrt-25\.12\.6-mediatek-filogic-cudy_wr3000s-v1-[a-zA-Z0-9._-]+$ ]]
+  digest=$(jq -er --arg p "$profile" '.profiles[$p].images[] | select(.type=="sysupgrade") | .sha256' profiles.json)
+  fetch "$image" "$digest"
+  check="$repo/firmware/check-update.sh"
+  bash "$check" "$profile" profiles.json "$image"
+  reject_image() {
+    if bash "$check" "$@"; then echo "Unexpected image acceptance"; exit 1; fi
+  }
+  reject_image cudy_wr3000s-v1-ubootmod profiles.json "$image"
+  reject_image unknown profiles.json "$image"
+  cp profiles.json altered.json
+  echo >>altered.json
+  reject_image "$profile" altered.json "$image"
+  mkdir mismatch
+  ln -s "../$image" "mismatch/$image"
+  reject_image "$profile" profiles.json "mismatch/$image"
+  mv "mismatch/$image" mismatch/link
+  cp "$image" "mismatch/$image"
+  truncate -s -1 "mismatch/$image"
+  reject_image "$profile" profiles.json "mismatch/$image"
+  reject_image "$profile" profiles.json version.buildinfo
+  echo "PASS offline reference, wrong layout, unknown profile, changed metadata, symlink and truncation"
   fetch "$sdk" 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
 fi
 if [[ -n ${SDK_ARCHIVE:-} ]]; then cp "$sdk" "$SDK_ARCHIVE"; fi

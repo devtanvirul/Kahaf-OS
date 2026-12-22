@@ -43,6 +43,9 @@ for mode in fresh upgrade; do
         exit 1
     }
     tail -75 console
+    expected=1
+    if [[ "$mode" == upgrade ]]; then expected=2; fi
+    [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == "$expected" ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console
     grep -q '^KAHAF_IDENTITY_PASS' console
     if [[ "$mode" == upgrade ]]; then grep -q '^KAHAF_UPGRADE_PASS' console; fi

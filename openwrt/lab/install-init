@@ -64,11 +64,20 @@ pkg() {
         --repository file:///feed/packages.adb "$@"
 }
 check_disabled() {
+    # Disposable guest has only ubus/procd. Installing or upgrading Kahaf
+    # must not add overlay networking or a remotely reachable listener.
+    [ -r /proc/net/udp ] && [ -r /proc/net/udp6 ] || fail udp_visibility
+    [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] || fail tcp_visibility
+    awk '$4=="0A" {exit 1}' /proc/net/tcp /proc/net/tcp6 || fail unsolicited_listener
+    awk 'toupper($2) ~ /:270F$/ {exit 1}' /proc/net/udp /proc/net/udp6 || fail zerotier_port
+    [ ! -e /etc/config/zerotier ] && [ ! -e /etc/init.d/zerotier ] || fail zerotier
+    [ ! -e /etc/kahaf/tls ] || fail implicit_tls
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+    echo KAHAF_REMOTE_OFF_PASS
 }
 version=0.6.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
