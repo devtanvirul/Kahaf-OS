@@ -338,3 +338,6 @@ Reproduce early reconnect by interrupting the guest during install with the repo
 
 ## Observed guest mode bindings
 Run bash tests/check.sh and bash tests/policy/disk.sh. Require PASS observed dnsmasq lease and SLAAC challenges. Only the opt-in isolated TAP setup runs udhcpc. Check the guest process identity and stable private lease, host address, five distinct IPv6 exchanges and enrolled peer MAC. Keep existing negative probes and report outage tests. No default IPv6 route is advertised. Roll back the guest harness and optional TAP path to #97.
+
+## Guest lease producer outage
+Run bash tests/check.sh and bash tests/policy/disk.sh. Verify both observed binding markers first. Confirm the dnsmasq PID and start time before terminating it inside the guest. Require PASS source loss invalidates and PASS absent producer prevents switch. Retain the unexpired lease file. Require no mode store changes, the held marker, denial of subsequent reads and login, independent HTTPS continuity and supervised stop. Revert the outage scripts and probes to #98 for rollback.

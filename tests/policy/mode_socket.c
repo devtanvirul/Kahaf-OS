@@ -21,6 +21,13 @@ static bool install(void *ctx,enum PolicyMode mode)
 {
     (void)ctx;
     assert(!access("held",F_OK));
+#ifdef MODE_GUEST_EVIDENCE
+    /* Negative preflight only. A socket path is never proof of authority.
+     * Full challenge validation remains mandatory at release. */
+    struct stat feed;
+    if (lstat("/tmp/mode-feed.sock",&feed) || !S_ISSOCK(feed.st_mode) || feed.st_uid!=0)
+        return false;
+#endif
     if (!access("interrupt",F_OK)) _exit(39);
     if (!unlink("fail-once")) return false;
     assert(errno==ENOENT);
