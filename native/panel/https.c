@@ -93,7 +93,11 @@ static int parse(char *s,struct request *r)
 
 static void serve(SSL *tls,const char *origin,Enrollment *gate)
 {
+#ifdef PANEL_BILLING
+    char buf[8192+TRANSFER_LIMIT+1];
+#else
     char buf[8192+BODY_LIMIT+1];
+#endif
     size_t n=0, head=0;
     while (!head && n<8192) {
         int got=SSL_read(tls,buf+n,8192-n);
@@ -131,10 +135,14 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         reject(tls);
         return;
     }
-    if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>3 ||
+    size_t limit=BODY_LIMIT;
+#ifdef PANEL_BILLING
+    if (!strncmp(r.line,"POST /api/backup-",17)) limit=TRANSFER_LIMIT;
+#endif
+    if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>(limit>999 ? 4 : 3) ||
         strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
     size_t len=atoi(r.length);
-    if (len>BODY_LIMIT || n>head+len) { reject(tls); return; }
+    if (len>limit || n>head+len) { reject(tls); return; }
     /* Consume a bounded, unambiguous body before replying. Closing while
      * a separate TLS record is unread can reset the connection on denial. */
     while (n<head+len) {
@@ -161,6 +169,12 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #ifdef PANEL_BILLING
     if (!strcmp(r.line,"POST /api/ledger-restore HTTP/1.1")) route="/api/ledger-restore";
     if (!strcmp(r.line,"POST /api/ledger-list HTTP/1.1")) route="/api/ledger-list";
+    if (!strcmp(r.line,"POST /api/backup-export HTTP/1.1")) route="/api/backup-export";
+    if (!strcmp(r.line,"POST /api/backup-read HTTP/1.1")) route="/api/backup-read";
+    if (!strcmp(r.line,"POST /api/backup-import HTTP/1.1")) route="/api/backup-import";
+    if (!strcmp(r.line,"POST /api/backup-write HTTP/1.1")) route="/api/backup-write";
+    if (!strcmp(r.line,"POST /api/backup-cancel HTTP/1.1")) route="/api/backup-cancel";
+    if (!strcmp(r.line,"POST /api/clock HTTP/1.1")) route="/api/clock";
 #else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
 #endif
@@ -220,7 +234,16 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     FILE *stream=open_memstream(&response,&size);
     if (!stream) return;
     panel_request(stream,route,r.cookie,r.csrf,buf+head,len);
-    if (!fclose(stream) && size && size<4096) SSL_write(tls,response,(int)size);
+#ifdef PANEL_BILLING
+    const size_t most=TRANSFER_LIMIT+1024;
+#else
+    const size_t most=4096;
+#endif
+    if (!fclose(stream) && size && size<most) SSL_write(tls,response,(int)size);
+#ifdef PANEL_BILLING
+    /* A body may carry a backup passphrase. */
+    OPENSSL_cleanse(buf,sizeof buf);
+#endif
     free(response);
 }
 

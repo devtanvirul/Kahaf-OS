@@ -3,17 +3,28 @@
 #include "../backend/storage.h"
 
 /* Fixed private directories next to the live store. Slots 1 to 3 hold the
- * newest backups in order. Slot 4 holds the records replaced by a restore. */
-enum { BACKUP_SLOTS=3, BACKUP_UNDO=4 };
+ * newest backups in order. Slot 4 holds the records replaced by a restore.
+ * Slot 5 holds the last imported file. Rotation never touches slots 4 or 5. */
+enum { BACKUP_SLOTS=3, BACKUP_UNDO=4, BACKUP_IMPORT=5, BACKUP_COUNT=5 };
 typedef struct { int64_t saved,bytes; } BackupInfo;
 
 /* Working directory is the state directory, under state_lock, one writer. */
 /* Finish or drop interrupted work. Call before the first use. */
 bool backups_settle(void);
 bool backup_path(int slot,char out[64]);
-void backups_list(BackupInfo out[BACKUP_UNDO]);
+void backups_list(BackupInfo out[BACKUP_COUNT]);
+/* Structure and content of one stored copy, whatever its table layout. */
+int backup_check(int slot);
 int backup_create(sqlite3 *live,const char *path);
 /* Takes ownership of *live and always closes it. The caller must reopen the
  * store after any result. OK means the slot is now the live store. */
 int backup_restore(sqlite3 **live,const char *path,int slot);
+
+/* Import staging. An existing slot 5 is refused unless replace is set, and is
+ * then kept until the new copy passed every check. */
+int backup_stage(uint64_t bytes,bool replace,int *fd);
+/* Checks the staged file like any backup and publishes it as slot 5.
+ * BAD_INPUT means it is not a usable copy for this version. */
+int backup_accept(sqlite3 *reference,int64_t saved);
+void backup_unstage(void);
 #endif

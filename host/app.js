@@ -44,6 +44,7 @@ async function post(route, data) {
   }
   if (res.status === 403 && csrf) clearSession();
   if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Try again in one minute." :
+    res.status === 409 ? "Nothing was saved. The router clock is not reliable yet." :
     res.status === 403 ? "Please sign in again." : "Could not load data."), {status:res.status});
   return result;
 }
