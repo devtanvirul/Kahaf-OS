@@ -7,6 +7,7 @@ ip link show lo >/dev/null
 dir=$1
 declare -a peers=()
 cleanup() {
+    if [[ -n ${client_pid:-} ]]; then kill "$client_pid" 2>/dev/null || true; fi
     if [[ -n ${driver_pid:-} ]]; then kill "$driver_pid" 2>/dev/null || true; fi
     if [[ -n ${portal_pid:-} ]]; then kill "$portal_pid" 2>/dev/null || true; fi
     if [[ -n ${writer_pid:-} ]]; then
@@ -421,7 +422,6 @@ confirm_pairs() {
 }
 peer 7 ip -6 addr del 2001:db8:1::4/64 dev station
 start_driver recover
-unset mode_password
 expect_step hold
 nft list table inet labhold >/dev/null
 complete_step
@@ -456,6 +456,72 @@ wait "$driver_pid"
 driver_pid=
 echo "PASS interrupted controller, missing IPv6 held, refreshed pairs and guarded queue recovery"
 portal_active
+# A real private worker reopens revision 2. Only acknowledge the expected
+# transitions. Never accept a command or path from the unprivileged worker.
+coproc DRIVER { exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs "$dir/mode-driver" "$dir/mode-state" serve "$dir/mode-run"; }
+driver_pid=$DRIVER_PID
+expect_step hold
+hold_customers
+pause_portal
+complete_step
+restore_customer_paths() {
+    local dev
+    expect_step kahaf
+    confirm_pairs
+    reset_queues
+    tc -batch "$dir/batch"
+    for dev in labwan labcust; do
+        tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'
+    done
+    complete_step
+    expect_step release
+    nft -f - <<'RULES'
+delete table inet portal_pause
+delete table inet labhold
+RULES
+    complete_step
+}
+restore_customer_paths
+for _ in {1..100}; do
+    [[ -S $dir/mode-run/control.sock ]] && break
+    sleep .05
+done
+[[ -S $dir/mode-run/control.sock ]]
+printf '%s' "$mode_password" | setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs python3 -I tests/policy/mode_packets.py "$dir/controls" &
+client_pid=$!
+unset mode_password
+expect_step hold
+hold_customers
+pause_portal
+complete_step
+expect_step open
+remove_rates
+complete_step
+expect_step release
+nft delete table inet labhold
+complete_step
+for _ in {1..100}; do
+    [[ -f $dir/controls/opened ]] && break
+    sleep .05
+done
+[[ -f $dir/controls/opened ]]
+portal_closed
+mode_paths
+peer 5 ping -n -c 2 -W 1 -i .1 198.51.100.2 >/dev/null
+peer 6 ping -n -c 2 -W 1 -i .1 2001:db8:2::2 >/dev/null
+touch "$dir/controls/verified"
+expect_step hold
+hold_customers
+complete_step
+restore_customer_paths
+wait "$client_pid"
+client_pid=
+kill -TERM "$driver_pid"
+wait "$driver_pid"
+driver_pid=
+[[ ! -S $dir/mode-run/control.sock ]]
+portal_active
+echo "PASS authenticated HTTPS mode transitions with real guarded queues, dual-stack paths and portal"
 stop_portal
 nft delete table inet labportal
 echo "PASS portal blocked during suspension and partial restore, same listener and isolated accounts restored"
