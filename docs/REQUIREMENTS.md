@@ -27,7 +27,7 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off) | HTB and FQ-CoDel, priority | Fair sharing of the line | Queueing on the target image |
 | 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off) | | Detection, IPv6 listener | Detection |
 | 7 Network | | Mode transitions | Wi-Fi, WAN, DHCP and port profiles | Design a guarded UCI apply with rollback |
-| 8 System | Password recovery, sessions | Kahaf and OpenWrt mode switch | Scheduled reboot, optional ZeroTier | Package mode control |
+| 8 System | Password recovery, sessions, service control (0.10.0, default off) | Kahaf and OpenWrt mode switch | Scheduled reboot, optional ZeroTier | Package mode control |
 | 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo, receipt deletion (default off) | Paired traffic backup, scoped traffic cleanup | | Scoped traffic cleanup |
 | 10 Router tests | | Namespace and guest tests | Physical tests | Task 04 |
 | 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |

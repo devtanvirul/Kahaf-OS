@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.9.0
+PKG_VERSION:=0.10.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -32,7 +32,7 @@ PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal pol
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/control $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -70,6 +70,9 @@ define Build/Compile
 		$(addprefix $(PKG_BUILD_DIR)/backend/,billing.c storage.c registry.c) \
 		$(addprefix $(PKG_BUILD_DIR)/policy/,clock.c rates.c traffic_state.c) \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-Werror=implicit-function-declaration \
+		$(PKG_BUILD_DIR)/control/main.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
 endef
 
 define Package/kahaf-admin/install
@@ -84,6 +87,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-portal.init $(1)/etc/init.d/kahaf-portal
 	$(INSTALL_BIN) ./files/kahaf-traffic.init $(1)/etc/init.d/kahaf-traffic
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
+	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/usr/libexec/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/panel.cgi $(1)/usr/libexec/kahaf/panel.cgi
@@ -94,6 +98,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-portal $(1)/usr/libexec/kahaf/portal
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-traffic $(1)/usr/libexec/kahaf/traffic
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-policy $(1)/usr/libexec/kahaf/policy
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-control $(1)/usr/libexec/kahaf/control
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))

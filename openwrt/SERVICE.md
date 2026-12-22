@@ -131,3 +131,12 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 **Limits.** A copied MAC address passes as the device it imitates. Customers behind their own router share its MAC. Traffic switched between customers without the router is not affected. A blocked or unregistered device on the customer interface cannot be reached from other networks through the router. DNS or web requests that the firewall redirects to the router are blocked, because they are not addressed to it. The limit is 2048 allowed devices. Above that the last rules stay.
 
 Run `bash tests/policy_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither covers physical hardware.
+
+## Service control
+`main.control=1` adds a root helper, `/usr/libexec/kahaf/control`. It needs `main.enabled` and `main.billing`. The System page in the billing panel uses it to change `main.traffic`, `main.portal` and `main.policy`. Nothing else can be changed through it. In particular it cannot change `enabled`, `https`, `billing`, `control` itself, addresses or interfaces.
+
+The helper listens on `/var/run/kahaf-control/control.sock` (root owner, service group, mode 0660) and checks the peer's user id with SO_PEERCRED. It runs fixed commands without a shell: `uci set`, `uci commit kahaf` and `reload` of the matching init script. The panel service itself stays unprivileged and passes on a request only for a signed-in session.
+
+A request names the old and the new value. The helper refuses a stale old value, incomplete configuration, or uncommitted changes to `kahaf` made elsewhere, because a commit would save those too. "Saved, but the service did not start" is reported as a failure and the saved setting is shown. The page shows settings, not proof that a service works: the Overview reports that.
+
+Rollback: set `main.control` to 0 and reload `kahaf-control`. Options that were already changed stay as they are.

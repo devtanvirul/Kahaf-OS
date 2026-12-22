@@ -43,7 +43,7 @@ for mode in fresh upgrade; do
         exit 1
     }
     tail -75 console
-    if [[ "$mode" == fresh ]]; then grep -q '^KAHAF_DATA_DISCARD_PASS' console && grep -q '^KAHAF_BILLING_PASS' console && grep -q '^KAHAF_TRAFFIC_PASS' console && grep -q '^KAHAF_POLICY_PASS' console; fi
+    if [[ "$mode" == fresh ]]; then grep -q '^KAHAF_DATA_DISCARD_PASS' console && grep -q '^KAHAF_BILLING_PASS' console && grep -q '^KAHAF_TRAFFIC_PASS' console && grep -q '^KAHAF_POLICY_PASS' console && grep -q '^KAHAF_CONTROL_PASS' console; fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console
     grep -q '^KAHAF_IDENTITY_PASS' console

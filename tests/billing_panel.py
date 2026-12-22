@@ -315,6 +315,95 @@ nonsense
     browse("nearby")
 
 
+def services():
+    """The root helper: who may ask, what it may change, and when it refuses."""
+    # A stand-in for uci with one file per option. The guest uses the real one.
+    values, init, log = build / "values", build / "init", build / "calls"
+    values.mkdir()
+    init.mkdir()
+    (build / "uci").write_text(f"""#!/bin/sh
+echo "$*" >>{log}
+[ "$1" = -q ] && shift
+case "$1" in
+get) cat {values}/"$2" 2>/dev/null ;;
+changes) cat {build}/pending 2>/dev/null; true ;;
+set) [ ! -e {build}/broken ] && echo "${{2#*=}}" >{values}/"${{2%%=*}}" ;;
+esac
+""")
+    for name in ("traffic", "portal", "policy"):
+        (init / f"kahaf-{name}").write_text(f"#!/bin/sh\necho {name} $* >>{log}\n")
+    for path in (build / "uci", *init.iterdir()):
+        path.chmod(0o755)
+
+    def option(name, value):
+        (values / f"kahaf.main.{name}").write_text(value + "\n")
+    option("management", "management")
+    option("customer", "customer")
+    ticket = login()
+    read, change = b"\x01\x30" + ticket + b"\x01", b"\x01\x35" + ticket
+    assert ask(read) == b"\0\6\0\0\0"  # No helper: say so.
+    for args, who in ((["relative"], {}), ([state], user), ([build], {})):
+        assert subprocess.run([build / "control-helper", *args], capture_output=True, timeout=10,
+                              **who).returncode == 1
+    helper = subprocess.Popen([build / "control-helper", state], env=env)
+    processes.append(helper)
+    socket_path = build / "control/control.sock"
+    until = time.monotonic() + 10
+    while ask(read)[1] != 0:
+        assert helper.poll() is None and time.monotonic() < until
+        time.sleep(.05)
+    assert socket_path.stat().st_mode & 0o777 == 0o660 and socket_path.stat().st_uid == 0
+    assert subprocess.run([build / "control-helper", state], timeout=10).returncode == 1
+    assert ask(read) == b"\0\0\0\5\0"  # The notice page still needs an address.
+    # Only the service account may ask. Root itself gets no answer.
+    for frame in (b"\x01", b"\x02\x02\x01\x00"):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        s.settimeout(5)
+        s.connect(str(socket_path))
+        try:
+            s.send(frame)
+            assert s.recv(16) == b""
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        s.close()
+    direct = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(10)\n"
+              "s.connect(sys.argv[1])\ns.send(bytes.fromhex(sys.argv[2]))\nprint(s.recv(16).hex())")
+    for frame in ("03", "02", "02030100", "02020200", "0202010001", "0101"):
+        out = run(sys.executable, "-c", direct, socket_path, frame, capture_output=True, check=True).stdout
+        assert out.strip() == b"0001000000", frame
+    for body in (b"\3\1\0", b"\2\2\0", b"\2\1\2", b"\2\1"):
+        assert ask(change + body) == b"\4", body
+    assert ask(b"\x01\x35" + bytes(64) + b"\2\1\0") == b"\2" and ask(b"\x01\x30" + bytes(64) + b"\1") == b"\2"
+    log.unlink()
+    assert ask(change + b"\1\1\0") == b"\0\4\0\5\0"   # not ready
+    assert ask(change + b"\2\0\1") == b"\0\2\0\5\0"   # another value was seen
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert ask(change + b"\2\1\0") == b"\0\3\0\5\1"   # would commit somebody else's change
+    (build / "pending").unlink()
+    (build / "broken").touch()
+    assert ask(change + b"\2\1\0") == b"\0\5\0\5\0"
+    (build / "broken").unlink()
+    assert "revert kahaf" in log.read_text() and "reload" not in log.read_text() and "commit" not in log.read_text()
+    log.unlink()
+    assert ask(change + b"\2\1\0") == b"\0\0\4\5\0"
+    calls = [line for line in log.read_text().splitlines() if " get " not in line and "changes" not in line]
+    assert calls == ["-q set kahaf.main.policy=1", "-q commit kahaf", "policy reload"], calls
+    assert ask(change + b"\2\0\1") == b"\0\0\0\5\0"
+    option("customer", "management")
+    assert ask(read) == b"\0\0\0\0\0"
+    option("customer", "customer")
+    (init / "kahaf-traffic").write_text("#!/bin/sh\nexit 1\n")
+    assert ask(change + b"\0\1\0") == b"\0\5\1\5\0"   # saved, but the service did not start
+    assert ask(change + b"\0\0\1")[1] == 5
+    print("PASS root helper: one caller, three options, stale, waiting, unready and failed changes")
+    (init / "kahaf-traffic").write_text(f"#!/bin/sh\necho traffic $* >>{log}\n")
+    browse("system")
+    assert (values / "kahaf.main.policy").read_text() == "1\n"
+    stop(helper, 0)
+    assert not socket_path.exists()
+    browse("system_absent")
+
+
 processes = []
 try:
     # Show this namespace's links instead of the caller's.
@@ -382,6 +471,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]
