@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 /* Test-only synchronous driver. The parent verifies each step in its
  * disposable namespace. Never interpret peer data as a command. */
-#include "../../policy/mode_control.h"
+#include "../../policy/mode_service.h"
 #include "../../native/credentials.h"
 #include <openssl/crypto.h>
 #include <string.h>
@@ -35,6 +35,10 @@ static int64_t now(void)
 
 int main(int argc,char **argv)
 {
+    if (argc==4 && !strcmp(argv[2],"serve")) {
+        ModeDriver driver={NULL,hold,install,release};
+        return mode_serve(argv[1],argv[3],&driver) ? 0 : 1;
+    }
     bool recovery=argc==3 && !strcmp(argv[2],"recover");
     assert((argc==2 || recovery) && geteuid()!=0 && state_lock(argv[1])>=0);
     Admin admin={0};
