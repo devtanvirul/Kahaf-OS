@@ -95,7 +95,7 @@
   - [x] Verify IPv4 UDP download handover, stale mapping removal and dynamic neighbor selection.
   - [x] Verify established TCP downloads and IPv6 return-path isolation during reassignment in customer-policy. Check both endpoints and both owners.
   - [x] Verify dynamic handoff and TCP tuple reuse (#67, main run 50957982101).
-  - Independent IPv6 lifetime · verify expiry, conflict latching, recovery and continued IPv4 against the latest CI run.
-  - [ ] Fence IPv6 producer restart, stale snapshot replay and incomplete publication in the lab.
+  - [x] Verify independent IPv6 expiry, conflict latching, recovery and continued IPv4 (#68).
+  - IPv6 producer restart · verify epoch and interruption tests on the latest PR. Full kernel publication still requires a serialized installer.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

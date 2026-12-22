@@ -5,7 +5,7 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <sys/wait.h>
-#include "../../policy/shaping.h"
+#include "../../policy/epoch6.h"
 #include <assert.h>
 #include <string.h>
 
@@ -112,11 +112,16 @@ static void lifetime6(sqlite3 *db,ShapingLease *leases)
             .expires=start+90,.confirmed=true};
     ShapingFeed6 feed={0};
     ShapingEvidence e={&table,NULL,0,3,start,0,0};
+    sqlite3 *state=NULL;
+    sqlite3_int64 epoch=0;
+    int flags=SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOFOLLOW;
+    assert(!sqlite3_open_v2("epoch.db",&state,flags|SQLITE_OPEN_CREATE,NULL));
+    assert(!epoch6_init(state) && !epoch6_start(state,start,&epoch));
     rows[2].expires=start+2;
-    assert(!shaping_receive6(&feed,&e,1,start,rows,3));
+    assert(!epoch6_apply(state,epoch,&feed,&e,1,start,rows,3));
     assert(!shaping_timer_arm(fd,&e));
     rows[2].expires=start+4;
-    assert(!shaping_receive6(&feed,&e,2,start,rows,3));
+    assert(!epoch6_apply(state,epoch,&feed,&e,2,start,rows,3));
     assert(!shaping_timer_arm(fd,&e));
     assert(shaping_receive6(&feed,&e,1,start,rows,3)==STALE);
     assert(shaping_receive6(&feed,&e,3,start+1,rows,3)==BAD_INPUT);
@@ -132,7 +137,7 @@ static void lifetime6(sqlite3 *db,ShapingLease *leases)
     rows[3]=rows[2];
     rows[3].station[5]=8;
     rows[3].expires=e.now+2;
-    assert(!shaping_receive6(&feed,&e,3,e.now,rows,4));
+    assert(!epoch6_apply(state,epoch,&feed,&e,3,e.now,rows,4));
     assert(!shaping_timer_arm(fd,&e));
     q=fopen("conflict6","wx");
     r=fopen("blocked6","wx");
@@ -140,9 +145,26 @@ static void lifetime6(sqlite3 *db,ShapingLease *leases)
     assert(e.now>=rows[3].expires && !e.v6[2].confirmed);
     assert(!fclose(q) && !fclose(r));
     assert(shaping_receive6(&feed,&e,3,e.now,rows,3)==STALE);
-    assert(shaping_receive6(&feed,&e,4,e.now,NULL,1)==BAD_INPUT && !e.count);
-    assert(shaping_receive6(&feed,&e,4,e.now,rows,3)==STALE);
-    assert(!shaping_receive6(&feed,&e,5,e.now,NULL,0) && !e.count);
+    assert(epoch6_apply(state,epoch,&feed,&e,4,e.now,NULL,1)==BAD_INPUT && !e.count);
+    assert(epoch6_apply(state,epoch,&feed,&e,4,e.now,rows,3)==STALE);
+    assert(!epoch6_apply(state,epoch,&feed,&e,5,e.now,NULL,0) && !e.count);
+    assert(!sqlite3_close(state));
+    state=NULL;
+    feed=(ShapingFeed6){0};
+    e.v6=NULL;
+    assert(!sqlite3_open_v2("epoch.db",&state,flags,NULL));
+    sqlite3_int64 prior=epoch;
+    assert(!epoch6_start(state,e.now,&epoch) && epoch>prior);
+    assert(epoch6_apply(state,prior,&feed,&e,6,e.now,rows,3)==STALE && !e.count);
+    q=fopen("restart6","wx");
+    r=fopen("restart-rules6","wx");
+    assert(q && r && !shaping_refresh6(db,leases,3,&e,q,r));
+    assert(!fclose(q) && !fclose(r));
+    assert(!epoch6_apply(state,epoch,&feed,&e,1,e.now,rows,2));
+    q=fopen("other6","wx");
+    r=fopen("other-rules6","wx");
+    assert(q && r && !shaping_refresh6(db,leases,3,&e,q,r));
+    assert(!fclose(q) && !fclose(r));
     puts("PASS real extended IPv6 deadline, delayed evidence rejection and latched conflict");
     FILE *ready=fopen("withdrawn6","wx");
     assert(ready && !fclose(ready));
@@ -151,7 +173,9 @@ static void lifetime6(sqlite3 *db,ShapingLease *leases)
     assert(now>0 && (uint64_t)now>=e.now);
     e.now=now;
     rows[2].origin=SLAAC_CONFIRMED;
-    assert(!shaping_receive6(&feed,&e,6,e.now,rows,3));
+    assert(!epoch6_apply(state,epoch,&feed,&e,2,e.now,rows,3));
+    assert(!sqlite3_close(state));
+    puts("PASS restarted IPv6 feed rejected the old writer and resumed from new evidence");
     q=fopen("recovered6","wx");
     r=fopen("approved6","wx");
     assert(q && r && !shaping_refresh6(db,leases,3,&e,q,r));
