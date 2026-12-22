@@ -701,7 +701,7 @@ def wifi(page, origin, password):
 
 
 def guest_wifi(page, origin, password):
-    """In the guest: the real uci and wifi commands, without a radio."""
+    """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)
     page.get_by_role("button", name="Network", exact=True).click()
     section = page.locator("#wifi")
