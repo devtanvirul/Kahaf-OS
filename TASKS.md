@@ -101,7 +101,8 @@
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
   - [x] Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
   - [x] Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
-  - Verify independent daily usage copy and zero-baseline cold start on both compilers.
-  - [ ] Coordinate registry and traffic snapshot consistency, recovery and failure between stores.
+  - [x] Verify independent daily usage copy and zero-baseline cold start on both compilers.
+  - Verify paired snapshot consistency and failure between private stores in the lab.
+  - [ ] Compare paired history impact, partial-day coverage and stale candidates before browser integration.
   - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
