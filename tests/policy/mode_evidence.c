@@ -109,7 +109,21 @@ int main(int argc,char **argv)
         prior=current;
         close(fd);
     }
+    /* Leave the last lease on disk. A valid timestamp cannot substitute
+     * for a living source with the same process start time. */
+    assert(source_process(pid,ticks));
+    FILE *ready=fopen("observed","wx");
+    assert(ready && !fclose(ready));
+    while (source_process(pid,ticks)) usleep(100000);
     assert(!unlink(addr.sun_path));
+    LeaseSource src;
+    FILE *file=source_open(&src,1);
+    LeaseTable retained={0};
+    assert(file && lease_update(&retained,file,0x0a170201,1,seconds())==LEASE_OK);
+    assert(source_finish(&src));
+    const Lease *stale=lease_lookup(&retained,station,seconds());
+    assert(stale && stale->address==0x0a170202 && !source_process(pid,ticks));
+    puts("PASS source loss invalidates the feed despite an unexpired DHCP lease");
     puts("PASS observed dnsmasq lease and SLAAC challenges across mode restart");
     puts("PASS supervised binding challenges, replay, expired lease and IPv6 conflict held");
 }

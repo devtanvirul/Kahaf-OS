@@ -83,6 +83,16 @@ int main(int argc,char **argv)
     }
     assert(!chdir(STATE));
     alarm(55);
+    if (!strcmp(argv[1],"offline")) {
+        unsigned char result[80];
+        login_and_read(2,0);
+        assert(exchange(3,2,1,result)==1 && result[0]==4);
+        assert(!access("held",F_OK));
+        assert(exchange(2,0,0,result)==1 && result[0]==4);
+        assert(exchange(1,0,0,result)==1 && result[0]==4);
+        puts("PASS absent producer prevents switch and latches mode worker unavailable");
+        return 0;
+    }
     int old=atoi(argv[1]);
     assert(old>1);
     unsigned char reply[80];

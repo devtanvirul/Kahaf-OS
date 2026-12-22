@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Observed dual-stack evidence
+## Current checkpoint · DHCP source loss
+Compare phase-11/lease-producer-outage, open PRs and main. Check docs/TESTING.md markers. One enrolled TAP acquires a real guest lease. The probe requires observed SLAAC and five replies, matching MAC and a stable dnsmasq lease file. Source loss must disable changes even with an unexpired lease. The guest retains an independent closed forwarding guard. Next verify renewal and expiry across a new producer generation, then integrate packet-level withdrawal, queue and portal restoration before panel mode controls. Keep admin UI English and customer portal Bengali per owner decision. Preserve the emulator and hardware gates.
+
+## History · Observed dual-stack evidence
 Check phase-11/observed-mode-bindings, main and open PRs. Verify guest-durability and the observed dnsmasq marker. Owner language decision on 2026-12-22 supersedes earlier handoffs. English admin panel, Bengali customer portal. Preserve the frozen emulator and customer data. The two-link guest tests one enrolled station with forwarding off. Next exercise producer loss, renewal and revocation under the independent hold. Integrate real scoped traffic, queue and portal controls before enabling mode changes in the panel. No hardware changes.
 
 ## History · Independent management session

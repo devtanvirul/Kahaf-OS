@@ -1,3 +1,6 @@
+## Phase 11 · Lease producer outage
+Terminate only the isolated guest dnsmasq process, verify the unexpired lease remains on disk and require mode changes to fail closed with the committed store intact.
+
 ## Phase 11 · Guest binding observations
 Use dnsmasq lease identity, client-side address checks and per-release IPv6 reachability and MAC checks. Owner confirmed English admin controls and a Bengali customer portal.
 
