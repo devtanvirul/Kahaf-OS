@@ -61,7 +61,7 @@ def write(page, origin, password):
         expect(page.get_by_role("button", name=absent, exact=True)).to_have_count(0)
     status = """async route => (await fetch('/api/' + route, {method:'POST', body:'01',
         headers:{'Content-Type':'application/octet-stream'}})).status"""
-    for route in ("ledger-copy", "ledger-stage", "usage", "pair-review", "change", "setup"):
+    for route in ("ledger-stage", "usage", "pair-review", "change", "setup"):
         assert page.evaluate(status, route) == 400, route
     page.get_by_role("button", name="Add customer").click()
     dialog = page.locator("dialog")
@@ -92,8 +92,42 @@ def write(page, origin, password):
     expect(page.locator("#message")).to_contain_text("Payment saved")
     expect(card.locator(".billing")).to_contain_text("৳1000 · Months added 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box = open_backups(page)
+    expect(box).to_contain_text("No backups yet.")
+    box.get_by_role("button", name="Create backup").click()
+    expect(box).to_contain_text("Backup saved.")
+    expect(box.get_by_role("button", name="Review backup 1")).to_be_visible()
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Close").click()
     sign_out(page)
     print("PASS packaged writer: customer, device, rates and payment")
+
+
+def open_backups(page):
+    page.get_by_role("button", name="Backups", exact=True).click()
+    box = page.locator("dialog")
+    expect(box.get_by_role("button", name="Create backup")).to_be_enabled()
+    return box
+
+
+def restore(page, origin, password, label, ledger, status):
+    """Cancel once, restore, then require a new sign-in and the copied records."""
+    box = open_backups(page)
+    for action in ("Cancel restore", "Restore this copy"):
+        box.get_by_role("button", name="Review " + label).click()
+        expect(box).to_contain_text("Restoring replaces the live records")
+        box.get_by_role("button", name=action).click()
+        if action == "Cancel restore":
+            expect(box.get_by_role("button", name="Restore this copy")).to_have_count(0)
+            expect(box.get_by_role("button", name="Create backup")).to_be_enabled()
+    expect(page.locator("#message")).to_have_text("Records restored. Sign in again.")
+    expect(page.locator("#login")).to_be_visible()
+    sign_in(page, origin, password, 1)
+    card = page.locator("article")
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    expect(card.locator(".billing")).to_contain_text(ledger)
+    page.get_by_role("button", name="Payment history").click()
+    expect(page.locator(".receipt small")).to_contain_text(status)
 
 
 def reverse(page, origin, password):
@@ -115,7 +149,10 @@ def reverse(page, origin, password):
     expect(receipts).to_contain_text("Reversed")
     expect(receipts).to_contain_text("bKash · TEST-1")
     expect(receipts).to_contain_text("Collected this month ৳0")
+    restore(page, origin, password, "backup 1", "Payment · #1", "Recorded")
+    restore(page, origin, password, "before last restore", "Reversal · #2", "Reversed")
     sign_out(page)
+    print("PASS backup restore, sign-out and return to the replaced records")
     print("PASS packaged writer: retained records, reversal and receipt history")
 
 

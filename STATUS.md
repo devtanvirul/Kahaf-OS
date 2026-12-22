@@ -1,3 +1,6 @@
+# Phase 11 · Rotating billing backups
+PR #111 passed 14/14 at 9eb7d9d2bfecc6b7c5036e82fa5c536751a19124, including KAHAF_BILLING_PASS from the installed APK, and merged at 4bc8fff72e57a070de9392929d2154abeecbd403. Check main run 51140512430. This batch adds backups and restore to the packaged writer. Local storage, panel and existing browser suites passed. Require billing (gcc, clang), billing-panel, filogic and clean-install on the PR head. Process interruption was tested. Power loss and flash wear were not.
+
 # Phase 10 · Packaged billing writer
 Main 0b35b4bafc06ce2dd8533a46c534a1a6b722a076 passed 11/11 in 51131056554. Audit result: up to #110 the APK contained only a read-only customer panel. Every write path was confined to lab builds. This batch packages the reviewed writer as an opt-in service on the existing store. See the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix). Local results: baseline, native, admin, HTTPS, report service (release, sanitizer and Chrome) and the new tests/billing_panel.sh passed. The local machine has no IPv6 or QEMU. Require billing-panel, clean-install (KAHAF_BILLING_PASS) and filogic on the PR head. No hardware evidence.
 
