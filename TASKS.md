@@ -99,8 +99,9 @@
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
-  - Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
-  - Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
-  - [ ] Validate independent usage-store snapshots and cold-start behavior before any combined backup.
+  - [x] Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
+  - [x] Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
+  - Verify independent daily usage copy and zero-baseline cold start on both compilers.
+  - [ ] Coordinate registry and traffic snapshot consistency, recovery and failure between stores.
   - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

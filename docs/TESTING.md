@@ -258,3 +258,6 @@ Run bash tests/storage.sh, bash tests/policy/report_service.sh and its --browser
 
 ## Recovery scope
 Run the storage and payment service suites from the previous checkpoint. Require settings and acknowledgment deltas, cancellation on both transports, stale token rejection after restart and recovery under a fresh review. The rollback executable creates a private temporary directory, prepares two different ledger revisions, exits before and after an atomic directory exchange and verifies both histories after reverting. It has no path arguments or installed entry point. No power-loss inference. Revert this batch and discard fixtures for rollback.
+
+## Traffic recovery
+Run bash tests/check.sh and bash tests/policy/rollup.sh under GCC and Clang. Require rejection of a wrong owner, invalid calendar day, aggregate mismatch, future clock, pending, incomplete and overdue readings, unexpected schema, busy source transaction visibility and nonempty target. Veto commit, verify zero persisted rows and retry. Copy through an intermediate archive, then require an independent zero baseline and idempotent first delta above the JavaScript safe integer boundary. Roll back by discarding the disposable stores and reverting to #72.

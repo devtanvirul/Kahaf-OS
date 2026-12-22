@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 recovery scope
+## Current checkpoint · Phase 11 separate traffic history
+Inspect phase-11/traffic-history, recent PRs and all latest checks. Require the independent daily history marker in both compiler jobs, including sanitizer runs. #72 passed both PR workflows. Continue with isolated paired ledger and usage consistency checks under one coordinator, failure between copies, and rejection of stale registry changes. Keep the partial-day boundary explicit. No installed services, live activation, network changes, images or hardware claims.
+
+## History · Phase 11 recovery scope
 Inspect phase-11/recovery-scope, PR #71, latest main and all CI runs. Require both transports, cancellation, stale restart, receipt totals and offline rollback markers. No activation endpoint. Never apply the exchange fixture to real data. The next unblocked checkpoint is a separate read-only usage-store export and validation exercise with verified scheduler schema and cold-start rules. Do not restore live grants or reuse counters after restart. Browser activation, hardware, firmware and recovery gates remain open.
 
 ## History · Phase 11 recovery review
