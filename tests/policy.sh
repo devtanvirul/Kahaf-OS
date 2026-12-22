@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
-  backend/{billing,storage,registry}.c tests/policy/snapshot.c \
+  -DMODE_LAB backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler,usage_store}.c tests/policy/snapshot.c \
   "${SQLITE_LIB:--lsqlite3}" -o "$tmp/fixture"
-"$tmp/fixture" "$tmp/lab.db" >"$tmp/records"
+"$tmp/fixture" "$tmp/lab.db" "$tmp/usage.db" >"$tmp/records"
 echo "PASS registry decisions, final grace day, expiry, payment and reopen"
 if [[ ${1:-} == --records-only ]]; then cat "$tmp/records"; exit 0; fi
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
@@ -14,7 +14,12 @@ if [[ ${1:-} == --records-only ]]; then cat "$tmp/records"; exit 0; fi
   tests/policy/full.c -Wl,--wrap=renameat2 "${SQLITE_LIB:--lsqlite3}" -o "$tmp/full"
 mkdir -m 700 "$tmp/bounded"
 sudo unshare --mount --propagation private -- bash tests/policy/full.sh "$tmp"
+sha256sum "$tmp/lab.db" "$tmp/usage.db" >"$tmp/before"
 sudo unshare --net -- bash tests/policy/forward.sh "$tmp/records"
+sha256sum --check "$tmp/before"
+"$tmp/fixture" "$tmp/lab.db" --reopen >"$tmp/reopened"
+grep '^renewed ' "$tmp/records" | cmp - "$tmp/reopened"
+echo "PASS mode transitions retained billing, usage and reopened registry decisions"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
   backend/{billing,storage,registry}.c policy/{rates,epoch6,shaping,shape_timer,source,leases,ownership6}.c tests/policy/shaping.c \
   "${SQLITE_LIB:--lsqlite3}" -o "$tmp/shape"

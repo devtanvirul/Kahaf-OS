@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 scoped restart
+## Current checkpoint · Phase 11 policy mode lab
+Compare main, phase-11/mode-lab and open PRs with CI. Check customer-policy for dual-stack switch, rollback and file preservation. The isolated nft forwarding test follows emulator/v7.3/js/16-console.js. Next test established TCP flows across mode changes, renewed and expired customer decisions while in OpenWrt mode, and management and recovery continuity. Inspect the existing shaping, portal and OpenWrt reload fixtures first. Persistent authenticated mode controls, real deployment, recovery and hardware checks remain open. Never touch physical networks or enable remote access.
+
+## History · Phase 11 scoped restart
 Check phase-11/scoped-restart, main, open PRs and latest CI. Confirm guest-durability includes scoped rollback and five cuts. The browser only previews cleanup. Offline rehearsal never promotes a live store. Next investigate the existing v7.3 Kahaf/OpenWrt mode controls and implement an isolated mode transition and rollback test preserving billing, traffic and management/recovery access. Review existing policy, boot and isolation tests first. No real router or network changes. Keep production cleanup, target recovery, firmware and physical storage gates open.
 
 ## History · Phase 11 scoped candidate
