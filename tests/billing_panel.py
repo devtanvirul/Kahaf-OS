@@ -37,7 +37,8 @@ os.chown(lab, uid, gid)
 home = build / "home"
 home.mkdir()
 os.chown(home, uid, gid)
-env = {**os.environ, "HOME": str(home), "TZ": "BDT-6", "ASAN_OPTIONS": "detect_leaks=1"}
+env = {**os.environ, "HOME": str(home), "TZ": "BDT-6", "ASAN_OPTIONS": "detect_leaks=1",
+       "KAHAF_FILL": str(build / "fill"), "KAHAF_RUNTIME": str(lab / "run")}
 user = dict(user=uid, group=gid, extra_groups=[], env=env)
 password = secrets.token_hex(16)
 address = "10.23.1.1"
@@ -285,7 +286,7 @@ try:
     # Reports and collection status need a session, with or without records.
     scope = (1).to_bytes(8, "big") + bytes(11)
     for frame in (b"\x01\x05" + bytes(64) + scope, b"\x01\x06" + bytes(64) + scope,
-                  b"\x01\x2d" + bytes(64) + b"\x01"):
+                  b"\x01\x2d" + bytes(64) + b"\x01", b"\x01\x2e" + bytes(64) + b"\x01"):
         assert ask(frame) == b"\x02", frame[1]
         assert ask(frame + b"\x01") == b"\x04", frame[1]
     panel = listen("httpsd-billing")
@@ -302,6 +303,7 @@ try:
     processes.append(writer)
     browse("keep")
     browse("overview")
+    browse("access")
     link_totals()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [

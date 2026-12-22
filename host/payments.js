@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -323,7 +323,8 @@ showReceipts.onclick = () => {
 const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
 if (packaged) {
-  const scope = node("p", "Records only. This version does not change customer internet access.");
+  // native/panel/access.js replaces this text with the real state.
+  const scope = node("div", "Internet access enforcement has not been checked.");
   scope.id = "scope";
   byId("filters").before(scope);
 }

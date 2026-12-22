@@ -20,4 +20,21 @@ bool traffic_state_write(const char *runtime,const TrafficState *state);
 /* A missing, stale or unsafe file reads as TRAFFIC_OFF. */
 void traffic_state_read(const char *runtime,TrafficState *out);
 void traffic_state_clear(const char *runtime);
+
+/* The same for access enforcement. SILENT is what a reader gets when the
+ * service left without a clean stop, so its last rules may still be there. */
+enum AccessMode {
+    ACCESS_OFF, ACCESS_ACTIVE, ACCESS_CLOCK, ACCESS_OFFLOAD,
+    ACCESS_STORAGE, ACCESS_RULES, ACCESS_SILENT
+};
+typedef struct {
+    int64_t beat;
+    uint32_t mode,installed;  /* installed: rules are in place and verified */
+    uint32_t allowed,denied;  /* registered devices */
+    uint32_t day,unused;      /* date of the decision, YYYYMMDD */
+} AccessState;
+enum { ACCESS_BEAT=5, ACCESS_STALE=15 };
+bool access_state_write(const char *runtime,const AccessState *state);
+void access_state_read(const char *runtime,AccessState *out);
+void access_state_clear(const char *runtime);
 #endif
