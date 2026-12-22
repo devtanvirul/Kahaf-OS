@@ -1,3 +1,6 @@
+## Phase 11 · Policy mode transitions in the isolated forwarding lab
+Test both switch directions and rejected atomic updates against dual-stack customer, personal and management paths. Verify unchanged billing and usage files and reopened decisions.
+
 ## Phase 11 · Scoped restart and exchange
 Interrupt a second unpublished directory, verify both abandoned copies remain rejected and retry under a new review. Exchange only the two disposable candidate directories and restart before reversing the exchange. Require unchanged payment, replay and journal checks.
 

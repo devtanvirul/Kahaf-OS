@@ -1,3 +1,6 @@
+# Phase 11 · Dual-stack mode transition lab
+PR #84 main passed 11/11 in 51014580410. PR #85 passed 11/11 in 51014761791 and merged at d896d72713085ab6f0a8b273377777ae3945aa05. All five guest cuts, payment replay, orphan rejection and rollback passed. Mode fixture generation passed locally. Require customer-policy for kernel enforcement evidence. This test does not implement a production mode selector.
+
 # Phase 11 · Scoped publication and rollback across restarts
 PR #83 main 51013531331 passed 11/11. PR #84 passed 11/11 in 51013829617 and merged at 1ddb0cd5b951590c712472cfb8b08d4f2a870cac. The guest preserved the receipt and original usage. The extended five-cut harness passed the three paired process cuts locally. Require guest CI for all five VM exits. Physical testing remains gated.
 
