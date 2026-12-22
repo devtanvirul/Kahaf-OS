@@ -2,6 +2,8 @@
 # Builds the package sources exactly as staged and runs them in an empty
 # network namespace. Needs root for the namespace, Chrome and Playwright.
 set -euo pipefail
+# The writer reads its kernel clock status from a file here, because a shared
+# test machine must keep its own. The package has no such option.
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -13,16 +15,20 @@ flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admin" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DBILLING_WRITER \
-    "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service}.c \
+    -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 \
+    "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd" &
+"${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/{billing,storage,registry}.c \
+    "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state}.c tests/traffic/fill.c \
+    "${SQLITE_LIB:--lsqlite3}" -o "$tmp/fill" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DASSETS="\"$tmp/assets/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"
 python=$(command -v python3)
-run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/billing_panel.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
+run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/billing_panel.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"

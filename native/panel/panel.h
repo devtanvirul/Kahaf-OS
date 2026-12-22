@@ -23,11 +23,17 @@
 #ifdef PANEL_PAYMENT_LAB
 #define PANEL_PAYMENTS
 #endif
+/* Router overview for the packaged workers. The lab workers do not answer it. */
+#if defined(PANEL_BILLING) || (!defined(PANEL_REPORTS) && !defined(PANEL_MODE_LAB))
+#define PANEL_STATUS
+#endif
 #ifdef PANEL_PAYMENTS
 #define BODY_LIMIT 288
 #else
 #define BODY_LIMIT 256
 #endif
+/* One sealed backup part as hex, with its transfer handle and number. */
+#define TRANSFER_LIMIT 8264
 #define SECURITY "Connection: close\r\nCache-Control: no-store\r\n" \
     "Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'\r\n" \
     "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"

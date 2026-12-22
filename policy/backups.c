@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "backups.h"
+#include "guard.h"
 #include "../backend/snapshot.h"
 #include <dirent.h>
 #include <errno.h>
@@ -14,7 +15,9 @@
 #define NEXT "restore-next"
 #define PRIOR "restore-prior"
 #define UNDO "before-restore"
-static const char *names[]={"","backup-1","backup-2","backup-3",UNDO};
+#define PART "import-part"
+#define INCOMING "import-new"
+static const char *names[]={"","backup-1","backup-2","backup-3",UNDO,"imported"};
 
 static bool absent(const char *path)
 {
@@ -75,6 +78,13 @@ static bool sweep(void)
     return !closedir(dir) && ok;
 }
 
+/* INCOMING passed every check before it became visible. PART never did. */
+static bool receive(void)
+{
+    if (!discard(PART)) return false;
+    return absent(INCOMING) || (discard(names[BACKUP_IMPORT]) && move(INCOMING,names[BACKUP_IMPORT]));
+}
+
 /* NEXT is staged before PRIOR. Moving its file over the live store is the
  * commit point, so PRIOR without that file means the restore happened. */
 bool backups_settle(void)
@@ -84,12 +94,12 @@ bool backups_settle(void)
             if (!discard(PRIOR)) return false;
         } else if (!discard(UNDO) || !move(PRIOR,UNDO)) return false;
     }
-    return discard(NEXT) && rotate() && sweep();
+    return discard(NEXT) && receive() && rotate() && sweep();
 }
 
 bool backup_path(int slot,char out[64])
 {
-    if (slot<1 || slot>BACKUP_UNDO) return false;
+    if (slot<1 || slot>BACKUP_COUNT) return false;
     struct stat dir,file;
     snprintf(out,64,"%s/ledger.db",names[slot]);
     return !lstat(names[slot],&dir) && S_ISDIR(dir.st_mode) && dir.st_uid==geteuid() &&
@@ -97,10 +107,10 @@ bool backup_path(int slot,char out[64])
         file.st_uid==geteuid() && !(file.st_mode&0077) && file.st_nlink==1;
 }
 
-void backups_list(BackupInfo out[BACKUP_UNDO])
+void backups_list(BackupInfo out[BACKUP_COUNT])
 {
-    memset(out,0,BACKUP_UNDO*sizeof *out);
-    for (int i=1;i<=BACKUP_UNDO;i++) {
+    memset(out,0,BACKUP_COUNT*sizeof *out);
+    for (int i=1;i<=BACKUP_COUNT;i++) {
         char path[64];
         struct stat st;
         if (backup_path(i,path) && !lstat(path,&st) && st.st_mtime>0) {
@@ -111,13 +121,18 @@ void backups_list(BackupInfo out[BACKUP_UNDO])
 }
 
 /* Leave room for the live journal. This is a check, not a reservation. */
+static bool space(uint64_t bytes,unsigned copies)
+{
+    struct statvfs fs;
+    if (statvfs(".",&fs)) return false;
+    uint64_t need=(bytes+65536)*(copies+1);
+    return fs.f_frsize && (uint64_t)fs.f_bavail>need/fs.f_frsize;
+}
+
 static bool room(const char *path,unsigned copies)
 {
     struct stat st;
-    struct statvfs fs;
-    if (lstat(path,&st) || statvfs(".",&fs)) return false;
-    uint64_t need=((uint64_t)st.st_size+65536)*(copies+1);
-    return fs.f_frsize && (uint64_t)fs.f_bavail>need/fs.f_frsize;
+    return !lstat(path,&st) && space((uint64_t)st.st_size,copies);
 }
 
 int backup_create(sqlite3 *live,const char *path)
@@ -131,8 +146,10 @@ int backup_create(sqlite3 *live,const char *path)
 int backup_restore(sqlite3 **live,const char *path,int slot)
 {
     char source[64],journal[80];
-    int rc=BAD_INPUT;
-    if (backup_path(slot,source)) {
+    /* Hold off a portal acknowledgment until the new file is in place. */
+    int guard=store_guard(3000);
+    int rc=guard<0 ? DB_ERROR : BAD_INPUT;
+    if (guard>=0 && backup_path(slot,source)) {
         rc=DB_ERROR;
         if (backups_settle() && room(path,2)) {
             rc=ledger_recover(*live,names[slot],NEXT);
@@ -141,10 +158,53 @@ int backup_restore(sqlite3 **live,const char *path,int slot)
     }
     snprintf(journal,sizeof journal,"%s-journal",path);
     /* sqlite3_close refuses a busy handle. Never replace a file in use. */
-    if (sqlite3_close(*live)) return DB_ERROR;
+    if (sqlite3_close(*live)) {
+        if (guard>=0) close(guard);
+        return DB_ERROR;
+    }
     *live=NULL;
     if (!rc && (!absent(journal) || rename(NEXT "/ledger.db",path) ||
                 !sync_dir(".") || !sync_dir(NEXT))) rc=DB_ERROR;
     if (!backups_settle()) rc=DB_ERROR;
+    if (guard>=0) close(guard);
     return rc;
+}
+
+int backup_check(int slot)
+{
+    char path[64];
+    return backup_path(slot,path) ? ledger_check(names[slot]) : BAD_INPUT;
+}
+
+int backup_stage(uint64_t bytes,bool replace,int *fd)
+{
+    if (!backups_settle()) return DB_ERROR;
+    if (!replace && !absent(names[BACKUP_IMPORT])) return BAD_INPUT;
+    if (!space(bytes,2) || mkdir(PART,0700)) return DB_ERROR;
+    *fd=open(PART "/ledger.db",O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+    if (*fd>=0) return OK;
+    backup_unstage();
+    return DB_ERROR;
+}
+
+void backup_unstage(void)
+{
+    (void)discard(PART);
+}
+
+int backup_accept(sqlite3 *reference,int64_t saved)
+{
+    /* A rollback-journal database only. SQLite would create extra files
+     * beside a file that claims write-ahead logging. */
+    unsigned char head[20];
+    int fd=open(PART "/ledger.db",O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if (fd<0) return DB_ERROR;
+    ssize_t n=read(fd,head,sizeof head);
+    close(fd);
+    if (n!=(ssize_t)sizeof head || memcmp(head,"SQLite format 3",16) ||
+        head[18]!=1 || head[19]!=1) return BAD_INPUT;
+    if (ledger_recover(reference,PART,INCOMING)) return BAD_INPUT;
+    const struct timespec times[2]={{.tv_nsec=UTIME_OMIT},{.tv_sec=saved}};
+    if (utimensat(AT_FDCWD,INCOMING "/ledger.db",times,AT_SYMLINK_NOFOLLOW)) return DB_ERROR;
+    return receive() ? OK : DB_ERROR;
 }

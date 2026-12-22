@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.7.0
+PKG_VERSION:=0.8.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -17,16 +17,21 @@ endef
 
 define Package/kahaf-admin/description
   Local C worker and opt-in procd service. Optional private HTTPS.
-  The billing writer is a separate opt-in program.
+  The billing writer and the customer portal are separate opt-in programs.
+  So is the traffic collector, which uses the nftables of the image.
 endef
 
 define Package/kahaf-admin/conffiles
 /etc/config/kahaf
 endef
 
+# Everything the customer portal links besides its own directory.
+PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal policy/portal_page \
+	policy/portal_settings policy/payment_note policy/leases policy/guard
+
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -42,12 +47,22 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra -DBILLING_WRITER \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/backend/*.c $(PKG_BUILD_DIR)/policy/*.c \
-		$(PKG_BUILD_DIR)/native/credentials.c $(PKG_BUILD_DIR)/native/service.c \
+		$(PKG_BUILD_DIR)/native/credentials.c $(PKG_BUILD_DIR)/native/service.c $(PKG_BUILD_DIR)/native/status.c \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -lcrypto \
 		-o $(PKG_BUILD_DIR)/kahaf-billing
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra -DPANEL_LIBRARY -DPANEL_BILLING \
 		-DASSETS='"/usr/share/kahaf/billing/"' \
 		$(PKG_BUILD_DIR)/panel/*.c $(TARGET_LDFLAGS) -lssl -lcrypto -o $(PKG_BUILD_DIR)/httpsd-billing
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
+		-I$(PKG_BUILD_DIR)/policy $(PKG_BUILD_DIR)/portal/*.c \
+		$(patsubst %,$(PKG_BUILD_DIR)/%.c,$(PORTAL_UNITS)) \
+		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-portal
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
+		$(PKG_BUILD_DIR)/traffic/*.c \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,usage.c rollup.c collector.c scheduler.c usage_store.c traffic_state.c) \
+		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-traffic
 endef
 
 define Package/kahaf-admin/install
@@ -59,6 +74,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
 	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
 	$(INSTALL_BIN) ./files/kahaf-https.init $(1)/etc/init.d/kahaf-https
+	$(INSTALL_BIN) ./files/kahaf-portal.init $(1)/etc/init.d/kahaf-portal
+	$(INSTALL_BIN) ./files/kahaf-traffic.init $(1)/etc/init.d/kahaf-traffic
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/usr/libexec/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/panel.cgi $(1)/usr/libexec/kahaf/panel.cgi
@@ -66,6 +83,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-admin $(1)/usr/libexec/kahaf/admin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-billing $(1)/usr/libexec/kahaf/billing
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/httpsd-billing $(1)/usr/libexec/kahaf/httpsd-billing
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-portal $(1)/usr/libexec/kahaf/portal
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-traffic $(1)/usr/libexec/kahaf/traffic
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))

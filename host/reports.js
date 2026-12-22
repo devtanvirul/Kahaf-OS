@@ -70,16 +70,20 @@ function trafficChart(rows, period, partial, dates) {
 // Appended only by isolated report builds. Share the directory's
 // post(), session lifetime and cleanup. Keep only one report open.
 const directoryCard = card;
-const usageAvailable = typeof packagedBilling === "undefined";
 card = function reportCard(customer) {
+  const {open, panel, display} = usageReport(customer);
   const article = directoryCard(customer, (entry, address) => {
-    if (!usageAvailable) return address;
     const link = node("button", "");
     link.className = "device-link";
     link.append(address, node("span", "View usage →"));
     link.onclick = () => display(entry.id);
     return link;
   });
+  article.append(open, panel, billingHistory(customer.id));
+  return article;
+};
+
+function usageReport(customer) {
   const open = node("button", "Data usage");
   const panel = document.createElement("section");
   panel.className = "usage";
@@ -241,11 +245,8 @@ card = function reportCard(customer) {
       if (initial !== "0" && output.isConnected) back.focus();
     });
   }
-  // The packaged writer has no traffic store yet. Offer no empty report.
-  if (usageAvailable) article.append(open, panel);
-  article.append(billingHistory(customer.id));
-  return article;
-};
+  return {open, panel, display};
+}
 
 // Each click fetches just one immutable ledger revision. Never sum the
 // original and its correction, or treat a reversal as another payment.

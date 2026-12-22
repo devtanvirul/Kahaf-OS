@@ -52,6 +52,7 @@ switch_billing() {
     uci set "kahaf.main.billing=$1" && uci commit kahaf || fail billing_config
     /etc/init.d/kahaf reload && /etc/init.d/kahaf-https reload || fail billing_reload
     await_ready "$old_worker"
+    portal_off
     [ "$(readlink "/proc/$running/exe")" = "/usr/libexec/kahaf/$2" ] || fail billing_worker
     count=0
     until [ "$(readlink "/proc/$(tls_pid)/exe")" = "/usr/libexec/kahaf/$3" ]; do
@@ -60,6 +61,53 @@ switch_billing() {
         sleep 1
     done
     sleep 1
+}
+# Say which hook this kernel refuses, then run the program with its messages here.
+explain_nft() {
+    /etc/init.d/kahaf-traffic stop
+    nft list ruleset
+    ls -l /etc/kahaf/state /dev/stdin
+    for hook in 'inet:hook forward' 'netdev:hook ingress device "eth1"' 'netdev:hook egress device "eth1"'; do
+        echo "Trying ${hook%%:*} ${hook#*:}"
+        nft "table ${hook%%:*} kahaf_try { chain c { type filter ${hook#*:} priority 0; policy accept; }; }" &&
+            nft delete table "${hook%%:*}" kahaf_try && echo accepted
+    done
+    /usr/libexec/kahaf/traffic eth1 /etc/kahaf/state /var/run/kahaf-admin &
+    sleep 5
+    kill $!
+    wait $!
+}
+# The packaged collector on the actual OpenWrt kernel and nft: it must get its
+# counting table, keep no other user, and remove the table when switched off.
+check_traffic() {
+    /sbin/kmodloader
+    if nft list table netdev kahaf_usage 2>/dev/null; then fail traffic_early; fi
+    /probe clock-sync || fail traffic_clock
+    uci set kahaf.main.traffic=1 && uci commit kahaf || fail traffic_config
+    /etc/init.d/kahaf-traffic start || fail traffic_start
+    count=0
+    until nft list table netdev kahaf_usage 2>/dev/null >/tmp/table &&
+        grep -q 'hook egress device "eth1"' /tmp/table && [ -s /etc/kahaf/state/usage.db ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || { explain_nft; fail traffic_table; }
+        sleep 1
+    done
+    cat /tmp/table
+    grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'counter u' /tmp/table || fail traffic_rules
+    if grep -qE 'drop|reject|mark|nat|redirect|policy [^a]' /tmp/table; then fail traffic_verdict; fi
+    collector="$(ubus -t 2 call service list '{"name":"kahaf-traffic"}' |
+        jsonfilter -e '@["kahaf-traffic"].instances.*.pid')"
+    grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$collector/status" &&
+        grep -q '^CapEff:.0000000000001000$' "/proc/$collector/status" || fail traffic_user
+    uci set kahaf.main.traffic=0 && uci commit kahaf || fail traffic_disable
+    /etc/init.d/kahaf-traffic reload || fail traffic_reload
+    count=0
+    while nft list table netdev kahaf_usage >/dev/null 2>&1 || [ -e "/proc/$collector" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail traffic_cleanup
+        sleep 1
+    done
+    echo KAHAF_TRAFFIC_PASS
 }
 expect_ack() {
     read -r ack && [ "$ack" = "$1" ] || fail "browser $1"
@@ -84,6 +132,14 @@ pkg() {
     apk --no-progress --no-network --no-cache --keys-dir /lab-keys --repositories-file /dev/null \
         --repository file:///feed/packages.adb "$@"
 }
+# Starting the service with its gate closed must do nothing. The previous
+# release in the upgrade test does not have this program yet.
+portal_off() {
+    [ -x /etc/init.d/kahaf-portal ] || return 0
+    /etc/init.d/kahaf-portal start || fail portal_start
+    [ -z "$(ubus -t 2 call service list '{"name":"kahaf-portal"}' | jsonfilter -e '@["kahaf-portal"].instances.*.pid')" ] &&
+        ! pidof portal >/dev/null && ! grep -qi ':1F90 .* 0A ' /proc/net/tcp /proc/net/tcp6 || fail portal_gate
+}
 check_disabled() {
     # Disposable guest has only ubus/procd. Installing or upgrading Kahaf
     # must not add overlay networking or a remotely reachable listener.
@@ -95,12 +151,15 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.portal)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.traffic)" != 1 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+    portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.7.0-r1
+version=0.8.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -145,14 +204,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.7.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.8.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.7.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.8.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -191,8 +250,13 @@ sleep 2
 echo KAHAF_BROWSER_READY
 expect_ack INSTALLED
 if [ "$mode" = fresh ]; then
-    empty="$(fingerprint)"
     switch_billing 1 billing httpsd-billing
+    empty="$(fingerprint)"
+    # No time service runs in this guest, so the package must refuse writes.
+    echo KAHAF_BROWSER_CLOCK
+    expect_ack CLOCK
+    [ "$empty" = "$(fingerprint)" ] || fail clock_write
+    /probe clock-sync || fail clock_sync
     echo KAHAF_BROWSER_BILLING
     expect_ack BILLING
     [ "$empty" != "$(fingerprint)" ] || fail billing_write
@@ -202,6 +266,7 @@ if [ "$mode" = fresh ]; then
     [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/billing ] || fail billing_respawn
     echo KAHAF_BROWSER_RETAINED
     expect_ack RETAINED
+    check_traffic
     before="$(fingerprint)" || fail billing_state
     switch_billing 0 admin httpsd
     echo KAHAF_BROWSER_READONLY
@@ -227,8 +292,10 @@ if pkg info -e kahaf-admin; then fail installed; fi
 if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
+    [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
-    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
+    [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
+    [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f

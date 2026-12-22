@@ -1,3 +1,11 @@
+## Overview, traffic, portal and off-router backups
+- bash tests/admin.sh runs tests/status.c with a compile-time fixture root. bash tests/billing_panel.sh compares the overview counters with the kernel and covers download, import, damaged files, clock refusals and the usage reports in Chrome.
+- bash tests/storage.sh runs tests/archive.c: tampering, truncation, storage limits and 48 interruption points.
+- bash tests/portal_service.sh runs the packaged portal and writer on a bridge with separate stations, real neighbour entries and synthetic leases. The restore stress also passes without the lock, so the direct lock tests are the evidence for it.
+- bash tests/traffic_service.sh checks exact forwarded bytes, SIGKILL, table loss and device replacement in namespaces. A kernel without IPv6 or flowtables reports SKIP for those cases. A SKIP is not a pass.
+- The clean-install SDK job checks the counting table on the OpenWrt kernel and requires KAHAF_TRAFFIC_PASS.
+All need sudo, and the browser parts need Chrome and Playwright. Roll back by setting main.traffic, main.portal or main.billing to 0.
+
 ## Rotating billing backups
 bash tests/storage.sh builds tests/backups.c with both compilers in CI. It stops the process at each rename and removal during a backup, a restore and an undo, then also interrupts the cleanup. After each case the live store must open and hold either the old or the restored records, all three slots must survive, and a completed restore must have an undo copy. An unknown file must block the operation and stay in place. bash tests/billing_panel.sh covers create, cancel, restore, forced sign-in and undo in Chrome. Process exits do not prove power-loss safety on flash. Roll back by reverting the batch. Existing backup directories are ignored by older versions.
 

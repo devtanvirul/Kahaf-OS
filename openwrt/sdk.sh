@@ -5,6 +5,7 @@ export LC_ALL=C
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+trap 'echo "sdk.sh: line $LINENO failed: $BASH_COMMAND" >&2' ERR
 cd "$work"
 url=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
 sdk=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
@@ -121,12 +122,20 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
-for program in billing httpsd-billing; do
+# The clock check reads the kernel only. No test status can replace it.
+# The package build strips section headers, so look for the imported name.
+grep -aqw adjtimex "$payload/usr/libexec/kahaf/billing"
+for program in billing httpsd-billing portal traffic; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
-  if grep -aqE 'payments-lab|isolated-writer|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
+  if grep -aqE 'payments-lab|isolated-writer|clock-test|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
 done
+# The customer program carries no admin route, cookie, credential or crypto code.
+if grep -aqE '/api/|kahaf_session|Set-Cookie|admin\.verifier|control\.sock|server\.key|portal-lab|192\.0\.2\.' "$payload/usr/libexec/kahaf/portal"; then exit 1; fi
+if readelf -d "$payload/usr/libexec/kahaf/portal" | grep -E 'NEEDED.*(libssl|libcrypto)'; then exit 1; fi
+test -x "$payload/etc/init.d/kahaf-portal"
+cmp "$payload/etc/init.d/kahaf-portal" "$repo/openwrt/kahaf-admin/files/kahaf-portal.init"
 for asset in app.js style.css; do
   cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"
 done
@@ -140,6 +149,7 @@ for asset in index.html app.js style.css enroll.html enroll.js; do
 done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
+cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
 sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
 find "$payload" -type f -printf '%P %s bytes\n' | sort

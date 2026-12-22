@@ -138,6 +138,19 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
         rc=SQLITE_OK;
     }
     sqlite3_finalize(q);
+    if (rc!=SQLITE_DONE) return rc;
+    rc=sqlite3_prepare_v2(db,"SELECT DISTINCT g.day FROM usage_cursor c JOIN usage_gap g USING(device) "
+        "WHERE c.customer=?1 AND c.device BETWEEN ?2 AND ?3 AND g.day BETWEEN ?4 AND ?5",-1,&q,NULL);
+    if (!rc) rc=sqlite3_bind_int64(q,1,customer);
+    if (!rc) rc=sqlite3_bind_int64(q,2,device);
+    if (!rc) rc=sqlite3_bind_int64(q,3,device ? device : INT64_MAX);
+    if (!rc) rc=sqlite3_bind_int(q,4,report->buckets[0].first);
+    if (!rc) rc=sqlite3_bind_int(q,5,report->buckets[report->count-1].last);
+    while (!rc && (rc=sqlite3_step(q))==SQLITE_ROW) {
+        mark(report,sqlite3_column_int(q,0),sqlite3_column_int(q,0),REPORT_INCOMPLETE);
+        rc=SQLITE_OK;
+    }
+    sqlite3_finalize(q);
     return rc==SQLITE_DONE ? SQLITE_OK : rc;
 }
 

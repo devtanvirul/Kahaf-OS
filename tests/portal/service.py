@@ -1,0 +1,499 @@
+"""Customer portal on a real bridge with separate stations.
+
+Runs as root in an empty network namespace. Services and Chrome run as the
+unprivileged caller. Neighbour entries come from the kernel. Lease files,
+customers and passwords are synthetic and removed afterwards.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+ADDRESS, PORT = "10.23.2.1", 8080
+HOST = f"{ADDRESS}:{PORT}"
+ORIGIN = "http://" + HOST
+NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
+STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
+                               "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
+
+if sys.argv[1] == "browse":  # Child in a customer station.
+    from playwright.sync_api import sync_playwright, expect
+    import shutil
+    who, shots = sys.argv[2], sys.argv[3]
+    with sync_playwright() as pw:
+        chrome = pw.chromium.launch(executable_path=shutil.which("google-chrome"), chromium_sandbox=False,
+                                    args=["--no-proxy-server"])
+        page = chrome.new_page(viewport={"width": 360, "height": 740})
+        page.set_default_timeout(10000)
+        expect.set_options(timeout=10000)
+        asked, broken = [], []
+        page.on("request", lambda r: asked.append(r.url))
+        page.on("pageerror", lambda e: broken.append(str(e)))
+        reply = page.goto(ORIGIN + "/")
+        assert page.evaluate("document.documentElement.lang") == "bn"
+        page.screenshot(path=f"{shots}/{who}.png")
+        heading = page.get_by_role("heading")
+        if who == "grace":
+            assert reply.status == 200
+            expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
+            expect(page.locator("main")).to_contain_text("গ্রাহক চার")
+            expect(page.locator("strong")).to_have_text("৳504")
+            page.get_by_role("button", name="বুঝেছি").click()
+            expect(page.get_by_role("button")).to_have_count(0)
+            expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
+            assert page.url == ORIGIN + "/"
+        elif who == "expired":
+            expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
+            expect(page.locator("form")).to_have_count(0)
+        else:
+            status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
+            assert reply.status == status
+            expect(heading).to_have_text(text)
+            page.get_by_role("link", name="আবার খুলুন").click()
+            expect(heading).to_have_text(text)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
+        assert {u for u in asked} <= {ORIGIN + "/", ORIGIN + "/ack", ORIGIN + "/favicon.ico"}, asked
+        assert not broken, broken
+        chrome.close()
+    sys.exit()
+
+if sys.argv[1] == "http":  # Child in a customer station. One JSON line per request.
+    for line in sys.stdin:
+        raw = bytes.fromhex(line)
+        try:
+            with socket.create_connection((ADDRESS, PORT), timeout=8) as s:
+                s.sendall(raw)
+                data = b""
+                while chunk := s.recv(65536):
+                    data += chunk
+            print(data.hex(), flush=True)
+        except OSError:
+            print("", flush=True)
+    sys.exit()
+
+if sys.argv[1] == "slow":  # Child in a customer station.
+    held = []
+    for i in range(10):
+        s = socket.create_connection((ADDRESS, PORT), timeout=3)
+        s.settimeout(12)
+        s.sendall(b"GET / HTTP/1.1\r\nX: ")
+        held.append(s)
+    print("held", flush=True)
+    begin = time.monotonic()
+    open_ = set(held)
+    while open_ and time.monotonic() - begin < 11:
+        for s in list(open_):
+            try:
+                s.sendall(b"a")
+                s.setblocking(False)
+                if s.recv(100) == b"":
+                    open_.discard(s)
+            except BlockingIOError:
+                pass
+            except OSError:
+                open_.discard(s)
+        time.sleep(.2)
+    print(len(open_), time.monotonic() - begin, flush=True)
+    sys.exit()
+
+build, uid, gid = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+if socket.if_nameindex() != [(1, "lo")] or os.readlink("/proc/self/ns/net") == sys.argv[4]:
+    raise RuntimeError("Expected an empty disposable network namespace")
+uid, gid = uid or 65534, gid or 65534
+lab, home = build / "lab", build / "home"
+os.chown(lab, uid, gid)
+home.mkdir()
+os.chown(home, uid, gid)
+env = {**os.environ, "HOME": str(home), "TZ": "BDT-6", "ASAN_OPTIONS": "detect_leaks=1"}
+user = dict(user=uid, group=gid, extra_groups=[], env=env)
+state, runtime, db = lab / "state", lab / "run", lab / "state/billing.db"
+leases, mark = build / "dhcp.leases", build / "clock"
+password = secrets.token_hex(16).encode()
+processes = []
+
+
+def ip(*args, ns=None):
+    enter = ["nsenter", "-t", str(ns.pid), "-n"] if ns else []
+    subprocess.run([*enter, "ip", *args], check=True, timeout=5)
+
+
+def spawn(*args, **kw):
+    p = subprocess.Popen(args, **kw)
+    processes.append(p)
+    return p
+
+
+class Station:
+    """One device on the customer bridge with its own link address."""
+    def __init__(self, n, mac=None):
+        self.n, self.address, self.mac = n, f"10.23.2.{10+n}", mac or f"02:ab:00:00:00:0{n}"
+        self.ns = spawn("unshare", "--net", "sh", "-c", "echo ready; exec sleep 600", stdout=subprocess.PIPE)
+        assert self.ns.stdout.readline() == b"ready\n"
+        ip("link", "add", f"port{n}", "type", "veth", "peer", "name", "uplink", "netns", str(self.ns.pid))
+        ip("link", "set", f"port{n}", "master", "customer", "up")
+        ip("link", "set", "uplink", "address", self.mac, "up", ns=self.ns)
+        ip("addr", "add", f"{self.address}/24", "dev", "uplink", ns=self.ns)
+        self.http = self.child("http", stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.lock = threading.Lock()
+
+    def child(self, *args, **kw):
+        return spawn("nsenter", "-t", str(self.ns.pid), "-n", "setpriv", f"--reuid={uid}", f"--regid={gid}",
+                     "--clear-groups", sys.executable, __file__, *args, env=env, **kw)
+
+    def raw(self, data):
+        with self.lock:
+            self.http.stdin.write(data.hex()+"\n")
+            self.http.stdin.flush()
+            reply = bytes.fromhex(self.http.stdout.readline())
+        if not reply:
+            return None, ""
+        head, body = reply.split(b"\r\n\r\n", 1)
+        head = head.decode()
+        assert f"Content-Length: {len(body)}\r\n" in head
+        for line in ("Cache-Control: no-store", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff",
+                     "frame-ancestors 'none'", "Connection: close"):
+            assert line in head
+        assert "Set-Cookie" not in head and b"http://" not in body and b"https://" not in body
+        return int(head.split()[1]), body.decode()
+
+    def get(self, extra="", host=HOST):
+        return self.raw(f"GET / HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n".encode())
+
+    def ack(self, token, origin=ORIGIN, extra=""):
+        return self.raw((f"POST /ack HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
+                         f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 38\r\n{extra}\r\n"
+                         f"token={token}").encode())
+
+    def notice(self):
+        """Own notice only. Returns the page token, if one is offered."""
+        status, body = self.get()
+        assert status == 200 and NAMES[self.n] in body, (status, body)
+        assert not any(name in body for n, name in NAMES.items() if n != self.n)
+        assert "0123456789" not in body  # Phone display is off by default.
+        found = re.search(r'name=token value=([0-9a-f]{32})>', body)
+        return found and found[1]
+
+    def browse(self, who):
+        p = self.child("browse", who, str(home))
+        assert p.wait(timeout=60) == 0, who
+
+
+def neutral(reply, status, text):
+    assert reply[0] == status and f"<h1>{text}</h1>" in reply[1], reply
+    assert not any(name in reply[1] for name in NAMES.values()) and "৳" not in reply[1] and "token" not in reply[1]
+
+
+def write_leases(rows):
+    temporary = build / "leases-new"
+    temporary.write_text("".join(f"{expiry} {mac} {address} * *\n" for expiry, mac, address in rows))
+    temporary.chmod(0o644)
+    temporary.rename(leases)
+
+
+def usual(ttl=3600, skip=()):
+    # Another network in the same file, as on a router with two DHCP pools.
+    write_leases([(int(time.time())+ttl, "02:cd:00:00:00:77", "10.23.1.2")] +
+                 [(int(time.time())+ttl, s.mac, s.address) for s in stations if s not in skip])
+
+
+def command(*args, program="portal", **kw):
+    return subprocess.run([build / program, *args], timeout=20, **{**user, **kw}).returncode
+
+
+def args(interface="customer", other="management", address=ADDRESS, port=PORT, file=leases, store=state):
+    return [interface, other, address, str(port), str(file), str(store)]
+
+
+def portal(program="portal-sanitized"):
+    p = spawn(build / program, *args(), **user)
+    for _ in range(100):
+        assert p.poll() is None, program
+        if subprocess.run(["ss", "-Hltn", f"sport = :{PORT}"], capture_output=True).stdout:
+            return p
+        time.sleep(.05)
+    raise AssertionError("portal not listening")
+
+
+def stop(p):
+    p.terminate()
+    assert p.wait(timeout=10) == 0, p.returncode
+
+
+def ask(frame, size):
+    code = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(15)\n"
+            "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.stdin.read()))\nprint(s.recv(512).hex())")
+    out = subprocess.run([sys.executable, "-c", code, runtime / "control.sock"], input=frame.hex().encode(),
+                         capture_output=True, timeout=25, **user)
+    data = bytes.fromhex(out.stdout.decode()) if not out.returncode else b"\xff"
+    return data[0], data[1:1+size]
+
+
+class Admin:
+    """The real writer over its private socket."""
+    def __init__(self):
+        self.process = spawn(build / "billing", "service", state, runtime, **user)
+        for _ in range(200):
+            assert self.process.poll() is None
+            if ask(b"\x01\x03"+bytes(72), 0)[0] == 2:
+                break
+            time.sleep(.05)
+        self.login()
+
+    def login(self):
+        rc, self.ticket = ask(b"\x01\x01"+password, 64)
+        assert not rc
+
+    def op(self, n, body, size=0):
+        return ask(bytes([1, n]) + self.ticket + body, size)
+
+    def review(self):
+        rc, data = self.op(26, b"\x01", 200)
+        assert not rc
+        return data[:16]
+
+    def restore(self):
+        handle = self.review()
+        rc = self.op(27, handle)[0]
+        if not rc:
+            self.login()
+        return rc
+
+
+def rows(path=db):
+    assert sql(path, "PRAGMA integrity_check") == [["ok"]]
+    return sql(path, "SELECT owner FROM portal_ack ORDER BY owner")
+
+
+def sql(path, text):
+    """Read as the service user, never as root."""
+    code = ("import json,sqlite3,sys\nc=sqlite3.connect(sys.argv[1],timeout=5)\n"
+            "print(json.dumps(c.execute(sys.argv[2]).fetchall()))")
+    out = subprocess.run([sys.executable, "-c", code, path, text], capture_output=True, check=True, timeout=20, **user)
+    return json.loads(out.stdout)
+
+
+def hold(seconds, code):
+    p = spawn(sys.executable, "-c", code + f"\nprint('held',flush=True)\nimport time\ntime.sleep({seconds})",
+              stdout=subprocess.PIPE, cwd=state, **user)
+    assert p.stdout.readline() == b"held\n"
+    return p
+
+
+try:
+    ip("link", "set", "lo", "up")
+    ip("link", "add", "customer", "type", "bridge")
+    ip("addr", "add", f"{ADDRESS}/24", "dev", "customer")
+    ip("link", "set", "customer", "up")
+    ip("link", "add", "management", "type", "bridge")
+    ip("addr", "add", "10.23.1.1/24", "dev", "management")
+    ip("link", "set", "management", "up")
+    stations = [Station(n) for n in range(1, 5)]
+    one, two, free, four = stations
+    unknown = Station(9)
+    usual()
+
+    assert command(*args()) == 1 and not state.exists()  # No store.
+    assert command("bootstrap", lab, program="admin", input=password) == 0
+    for path in (runtime,):
+        subprocess.run(["mkdir", "-m", "700", path], check=True, **user)
+    assert command(db, program="store") == 0
+    for bad in (args("lo"), args("management", "management"), args("customer", "customer"), args("customer", "lo"),
+                args(address="0.0.0.0"), args(address="10.23.1.1"), args(address="10.23.2.7"), args(address="::"),
+                args(port=80), args(port=0), args(port="8080x"), args("absent"), args(other="absent"),
+                args(file="dhcp.leases"), args(store=lab / "none"), args(store=home), args()[:5], [""]*6):
+        assert command(*bad) == 1, bad
+    assert command(*args(), user=0, group=0) == 1
+    print("PASS refused loopback, wildcard, shared, absent or foreign interfaces, low ports, root and missing store")
+
+    service = portal()
+    listening = subprocess.run(["ss", "-Hltn"], capture_output=True, text=True).stdout.split()
+    assert listening.count("LISTEN") == 1 and f"{ADDRESS}%customer:{PORT}" in listening, listening
+    # The writer has not prepared its tables, then the clock is not set.
+    neutral(one.get(), 503, LATER)
+    admin = Admin()
+    neutral(one.get(), 503, LATER)
+    neutral(unknown.get(), 503, LATER)
+    one.browse("later")
+    mark.touch()
+    assert one.notice()
+    db.rename(state / "aside.db")
+    neutral(one.get(), 503, LATER)
+    (state / "aside.db").rename(db)
+    db.chmod(0o644)
+    neutral(one.get(), 503, LATER)
+    db.chmod(0o600)
+    print("PASS one device-bound listener and a neutral page for an unset clock, new, missing or exposed store")
+
+    token = one.notice()
+    assert token and two.notice() is None
+    assert one.get()[1].count("<form") == 1 and "ইন্টারনেটের মেয়াদ শেষ" in two.get()[1]
+    neutral(free.get(), 200, NONE)
+    neutral(unknown.get(), 403, STRANGER)
+    for spoof in ("X-Forwarded-For: 10.23.2.11\r\n", "Forwarded: for=10.23.2.11\r\n", "X-Real-IP: 10.23.2.11\r\n"):
+        assert unknown.get(spoof)[0] == 400 and two.get(spoof)[0] == 400
+    for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
+        neutral(unknown.get(ignored), 403, STRANGER)
+        assert NAMES[2] in two.get(ignored)[1]
+    assert one.get(host="evil.example")[0] == 400
+    for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
+        assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
+    print("PASS two customers see only their own notice, spoofed headers and admin paths give nothing")
+
+    # Each lease problem hides the notice from a real, unchanged station.
+    now = int(time.time())
+    good = (now+3600, one.mac, one.address)
+    for table in ([], [(now-1, *good[1:])], [(now+3600, two.mac, one.address)], [(now+3600, one.mac, "10.23.2.50")],
+                  [good, (now+3600, two.mac, one.address)], [good, (now+3600, one.mac, "10.23.2.50")]):
+        write_leases(table)
+        neutral(one.get(), 403, STRANGER)
+        neutral(one.ack(token), 403, STRANGER)
+        write_leases([good])
+        token = one.notice()
+    write_leases([(int(time.time())+2, one.mac, one.address)])
+    token = one.notice()
+    time.sleep(2.1)
+    neutral(one.get(), 403, STRANGER)
+    neutral(one.ack(token), 403, STRANGER)
+    leases.write_text("damaged\n")
+    neutral(one.get(), 503, LATER)
+    leases.unlink()
+    neutral(one.get(), 503, LATER)
+    usual()
+    # The unknown device takes the address of customer 1 with its own link address.
+    ip("link", "set", "uplink", "down", ns=one.ns)
+    ip("addr", "flush", "dev", "uplink", ns=unknown.ns)
+    ip("addr", "add", f"{one.address}/24", "dev", "uplink", ns=unknown.ns)
+    ip("neigh", "flush", "dev", "customer")
+    neutral(unknown.get(), 403, STRANGER)
+    ip("addr", "flush", "dev", "uplink", ns=unknown.ns)
+    ip("addr", "add", f"{unknown.address}/24", "dev", "uplink", ns=unknown.ns)
+    ip("link", "set", "uplink", "up", ns=one.ns)
+    ip("neigh", "flush", "dev", "customer")
+    print("PASS lease mismatch, conflict, expiry, damage and a taken address reveal nothing")
+
+    token = one.notice()
+    assert rows() == []
+    for origin in (None, "null", "http://evil.example", "https://"+HOST, "http://"+ADDRESS):
+        assert one.ack(token, origin)[0] == 403
+    assert one.ack(token, extra="Sec-Fetch-Site: cross-site\r\n")[0] == 403
+    neutral(one.ack("0"*32), 409, OLD)
+    neutral(four.ack(token), 409, OLD)
+    neutral(unknown.ack(token), 409, OLD)
+    tabs = [one.notice(), one.notice()]
+    assert rows() == [] and token not in tabs
+    # The review of a restore is older than the acknowledgment, so it lapses.
+    assert admin.op(25, b"\x01")[0] == 0
+    handle = admin.review()
+    assert one.ack(token)[0] == 303 and rows() == [[1]]
+    for old in (token, *tabs):
+        neutral(one.ack(old), 409, OLD)
+    assert one.notice() is None and rows() == [[1]]
+    assert admin.op(27, handle)[0] == 4 and admin.process.poll() is None
+    print("PASS acknowledgment once, no replay, foreign token or cross-origin write, writer review expires safely")
+
+    # Contention. The portal gives up quickly and never leaves a journal.
+    token = four.notice()
+    busy = hold(3, "import sqlite3\nc=sqlite3.connect('billing.db',isolation_level=None)\nc.execute('BEGIN IMMEDIATE')")
+    assert four.notice()  # Readers continue beside a writer.
+    begin = time.monotonic()
+    neutral(four.ack(token), 503, LATER)
+    assert time.monotonic()-begin < 3
+    busy.wait()
+    token = four.notice()
+    busy = hold(2, "import fcntl\nf=open('.guard','r+')\nfcntl.flock(f,fcntl.LOCK_EX)")
+    begin = time.monotonic()
+    neutral(four.ack(token), 503, LATER)
+    assert admin.restore() == 0 and time.monotonic()-begin > 1.5  # Waited for the guard.
+    busy.wait()
+    assert rows() == [] and rows(state / "before-restore/ledger.db") == [[1]]
+    # A page from before a restore cannot write into the restored records.
+    token = four.notice()
+    assert one.ack(one.notice())[0] == 303
+    assert admin.restore() == 0
+    neutral(four.ack(token), 409, OLD)
+    assert rows() == [] and not (state / "billing.db-journal").exists()
+    print("PASS bounded waits, restore during a session, stale page refused after the swap")
+
+    # Acknowledge as fast as possible while the store is replaced repeatedly.
+    done, results = threading.Event(), {}
+    def press(station):
+        while not done.is_set():
+            status, body = station.get()
+            found = re.search(r'value=([0-9a-f]{32})>', body)
+            if found:
+                status = station.ack(found[1])[0]
+            assert status in (200, 303, 409, 503), (status, service.poll())
+            results[status] = results.get(status, 0)+1
+    workers = [threading.Thread(target=press, args=(s,)) for s in (one, four)]
+    for w in workers:
+        w.start()
+    restored = 0
+    for _ in range(25):
+        rc = admin.restore()
+        assert rc in (0, 4), rc
+        restored += not rc
+        assert admin.process.poll() is None and service.poll() is None
+        assert set(map(tuple, rows())) <= {(1,), (4,)}
+    done.set()
+    for w in workers:
+        w.join()
+    assert restored > 5 and results.get(303, 0) > 5, (restored, results)
+    assert not (state / "billing.db-journal").exists()
+    print(f"PASS {restored} restores during {results[303]} acknowledgments, records intact")
+    while admin.restore():
+        pass
+
+    slow = one.child("slow", stdout=subprocess.PIPE, text=True)
+    assert slow.stdout.readline() == "held\n"
+    begin = time.monotonic()
+    assert two.notice() is None and time.monotonic()-begin < 1
+    neutral(four.raw(b"GET / HTTP/1.1\r\nX: " + b"a"*9000 + b"\r\n\r\n"), 431, "অনুরোধটি নেওয়া যায়নি")
+    left, seconds = slow.stdout.readline().split()
+    assert left == "0" and float(seconds) < 7, (left, seconds)
+    assert one.notice()
+    print("PASS ten slow connections from one device are capped, cut off and do not delay others")
+
+    for station, who in ((four, "grace"), (two, "expired"), (free, "free"), (unknown, "unknown")):
+        station.browse(who)
+    assert rows() == [[4]]
+    print("PASS Bengali pages and acknowledgment in Chrome at 360px, one origin, no script or cookie")
+
+    # A network reload recreates the bridge under the running service.
+    ip("link", "del", "customer")
+    time.sleep(2.5)
+    assert service.poll() is None
+    assert not subprocess.run(["ss", "-Hltn", f"sport = :{PORT}"], capture_output=True).stdout
+    ip("link", "add", "customer", "type", "bridge")
+    ip("addr", "add", f"{ADDRESS}/24", "dev", "customer")
+    ip("link", "set", "customer", "up")
+    for n in (1, 2, 3, 4, 9):
+        ip("link", "set", f"port{n}", "master", "customer")
+    time.sleep(3)
+    assert one.notice()
+    stop(service)
+    assert one.get()[0] is None
+
+    # The release build, with its peak memory after normal use.
+    service = portal("portal")
+    for _ in range(200):
+        assert one.get()[0] == 200
+    peak = re.search(r"VmHWM:\s+(\d+)", Path(f"/proc/{service.pid}/status").read_text())
+    assert int(peak[1]) < 16384, peak[0]
+    assert one.ack(one.notice())[0] == 303
+    stop(service)
+    admin.process.terminate()
+    assert admin.process.wait(timeout=10) == 0
+    assert rows() == [[1], [4]]
+    print(f"PASS interface recreation, clean stop, release build under 16 MiB (peak {peak[1]} KiB)")
+finally:
+    for p in reversed(processes):
+        if p.poll() is None:
+            p.kill()
+        p.wait()

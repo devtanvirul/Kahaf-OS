@@ -1,3 +1,6 @@
+# Phase 10 · Overview, traffic, portal and off-router backups
+PR #112 passed 14/14 at e1067e6aef64c0d6856fcbc653de64b00b6dced8 and merged at aa134a5439ac36436aa5f6af018a8a73d6853c0a. Main run 51149746041 passed 12/12. Package 0.8.0 adds four parts, see CHANGELOG. Local results after integration: baseline, init, storage, admin, native, HTTPS, report service (with Chrome), billing panel, portal service and traffic service passed. The traffic test skipped its IPv6 and live flowtable cases, because the local kernel lacks both. The SDK build, the installed-package guest (KAHAF_BILLING_PASS and KAHAF_TRAFFIC_PASS) and IPv6 run only in Actions. Require all checks on the PR head, including customer-portal and traffic-collector. No hardware evidence.
+
 # Phase 11 · Rotating billing backups
 PR #111 passed 14/14 at 9eb7d9d2bfecc6b7c5036e82fa5c536751a19124, including KAHAF_BILLING_PASS from the installed APK, and merged at 4bc8fff72e57a070de9392929d2154abeecbd403. Check main run 51140512430. This batch adds backups and restore to the packaged writer. Local storage, panel and existing browser suites passed. Require billing (gcc, clang), billing-panel, filogic and clean-install on the PR head. Process interruption was tested. Power loss and flash wear were not.
 

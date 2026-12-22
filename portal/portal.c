@@ -1,0 +1,460 @@
+/* Customer notices over plain HTTP on one customer interface. One process,
+ * bounded connections, no accounts or cookies and no route to the admin
+ * panel. It never changes a firewall, DNS, DHCP or address setting. */
+#define _GNU_SOURCE
+#include "http.h"
+#include "identity.h"
+#include "guard.h"
+#include "management.h"
+#include "portal_settings.h"
+#include <arpa/inet.h>
+#include <errno.h>
+#include <net/if.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/random.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#define STORE "billing.db"
+enum { CLIENTS=16, PER_PEER=4, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
+       REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
+
+typedef struct {
+    int fd;
+    uint32_t peer;
+    int64_t opened;
+    enum { READING, SENDING, CLOSING } state;
+    size_t used,sent,size;
+    char *out;
+    char in[HEAD_MAX+ACK_BYTES+1];
+} Client;
+
+/* What one displayed page showed, kept here and never sent. */
+typedef struct {
+    int64_t until;
+    uint32_t peer;
+    uint8_t mac[6];
+    char token[TOKEN+1];
+    struct stat store;
+    Notice shown;
+} Page;
+
+static struct {
+    const char *interface,*other,*address,*leases,*state;
+    unsigned index;
+    int port,listener;
+    uint32_t ip;
+    char host[32];
+} portal;
+static Client clients[CLIENTS];
+static Page pages[PAGES];
+static volatile sig_atomic_t stopping;
+
+static void stop(int signo) { (void)signo; stopping=1; }
+
+static int64_t ticks(void)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t)) abort();
+    return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
+}
+
+/* Fixed wording. It makes no statement about an account or the internet. */
+static const struct { int status; const char *reason,*title,*text; } plain[]={
+    {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
+    {400,"Bad Request","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
+    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
+    {404,"Not Found","পাতাটি পাওয়া যায়নি","ঠিকানাটি সঠিক নয়।"},
+    {405,"Method Not Allowed","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
+    {409,"Conflict","পাতাটি পুরোনো হয়ে গেছে","বর্তমান তথ্য দেখতে পাতাটি আবার খুলুন।"},
+    {431,"Request Header Fields Too Large","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
+    {503,"Service Unavailable","একটু পরে আবার চেষ্টা করুন","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।"}
+};
+
+static void head(FILE *f,int status,const char *reason,size_t size)
+{
+    fprintf(f,"HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\n"
+        "Connection: close\r\nCache-Control: no-store\r\n"
+        "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+        "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
+        "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n%s\r\n",
+        status,reason,size,status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
+        status==405 ? "Allow: GET, POST\r\n" : "");
+}
+
+static void finish(Client *c,int status,const char *reason,const char *body,size_t size)
+{
+    FILE *f=open_memstream(&c->out,&c->size);
+    if (f) {
+        head(f,status,reason,size);
+        fwrite(body,1,size,f);
+        if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
+    }
+    c->state=SENDING;
+}
+
+static void neutral(Client *c,int status)
+{
+    size_t i=0;
+    while (plain[i].status!=status) i++;
+    char body[2048];
+    int n=snprintf(body,sizeof body,"<!doctype html><html lang=bn><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width, initial-scale=1'><title>%s</title>"
+        "<style>body{background:#f6f7f9;color:#172032;font:17px/1.6 system-ui;margin:0;padding:16px}"
+        "main{margin:6vh auto;max-width:420px;background:white;padding:22px;border-radius:20px}"
+        "h1{font-size:24px;line-height:1.35}a{display:block;padding:12px;text-align:center;"
+        "border-radius:12px;color:#173626;background:#dff5e7;text-decoration:none}</style>"
+        "<main><h1>%s</h1><p>%s</p><a href=/>আবার খুলুন</a></main></html>",
+        plain[i].title,plain[i].title,plain[i].text);
+    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0);
+}
+
+static bool private_store(struct stat *st)
+{
+    struct stat dir;
+    return !chdir(portal.state) && !lstat(".",&dir) && dir.st_uid==geteuid() && !(dir.st_mode&0077) &&
+        !lstat(STORE,st) && S_ISREG(st->st_mode) && st->st_uid==geteuid() &&
+        !(st->st_mode&0077) && st->st_nlink==1;
+}
+
+/* A short-lived connection per request, so a restored file is always picked
+ * up. Reading takes only a shared lock. The full integrity check stays in the
+ * writer, which would otherwise wait for every page view. */
+static sqlite3 *store(bool write,struct stat *id)
+{
+    sqlite3 *db=NULL;
+    sqlite3_stmt *q=NULL;
+    struct stat now;
+    int moved=1;
+    bool ok=private_store(id) &&
+        !sqlite3_open_v2(STORE,&db,(write ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY)|SQLITE_OPEN_NOFOLLOW,NULL) &&
+        !sqlite3_busy_timeout(db,write ? 1000 : 500) &&
+        !sqlite3_exec(db,"PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=EXTRA",NULL,NULL,NULL) &&
+        (write || !sqlite3_exec(db,"PRAGMA query_only=ON",NULL,NULL,NULL)) &&
+        !sqlite3_prepare_v2(db,"SELECT 1 FROM pragma_application_id,pragma_user_version,pragma_journal_mode "
+            "WHERE application_id=1262572358 AND user_version=2 AND journal_mode='delete'",-1,&q,NULL) &&
+        sqlite3_step(q)==SQLITE_ROW;
+    if (sqlite3_finalize(q)) ok=false;
+    ok=ok && !sqlite3_file_control(db,"main",SQLITE_FCNTL_HAS_MOVED,&moved) && !moved &&
+        private_store(&now) && now.st_dev==id->st_dev && now.st_ino==id->st_ino;
+    if (ok) return db;
+    sqlite3_close(db);
+    return NULL;
+}
+
+static bool current(const struct stat *id)
+{
+    struct stat now;
+    return private_store(&now) && now.st_dev==id->st_dev && now.st_ino==id->st_ino;
+}
+
+typedef struct {
+    LeaseTable leases;
+    uint64_t now;
+    int day;
+    uint8_t mac[6];
+} Witness;
+
+/* Identity comes from the socket, the kernel and the DHCP server only. */
+static enum Seen witness(uint32_t peer,Witness *w)
+{
+    struct timespec t;
+    struct tm calendar;
+    if (!clock_trusted() || clock_gettime(CLOCK_REALTIME,&t) || t.tv_sec<=0) return UNCERTAIN;
+    time_t local=t.tv_sec+21600;
+    if (!gmtime_r(&local,&calendar)) return UNCERTAIN;
+    w->now=(uint64_t)t.tv_sec;
+    w->day=(calendar.tm_year+1900)*10000+(calendar.tm_mon+1)*100+calendar.tm_mday;
+    enum Seen seen=neighbour(portal.index,peer,w->mac);
+    return seen==KNOWN ? leases_for(portal.leases,peer,w->mac,portal.ip,w->now,&w->leases) : seen;
+}
+
+static bool random_token(char out[TOKEN+1])
+{
+    unsigned char raw[TOKEN/2];
+    if (getrandom(raw,sizeof raw,0)!=(ssize_t)sizeof raw) return false;
+    for (size_t i=0;i<sizeof raw;i++) snprintf(out+2*i,3,"%02x",raw[i]);
+    return true;
+}
+
+/* Several open tabs work. One address cannot push out everybody else. */
+static Page *slot(uint32_t peer,int64_t now)
+{
+    Page *own=NULL,*oldest=pages;
+    int count=0;
+    for (Page *p=pages;p<pages+PAGES;p++) {
+        if (p->until<=now) memset(p,0,sizeof *p);
+        if (p->until<oldest->until) oldest=p;
+        if (p->until && p->peer==peer) {
+            count++;
+            if (!own || p->until<own->until) own=p;
+        }
+    }
+    return count>=PAGES_PER_PEER ? own : oldest;
+}
+
+/* A match uses up every page of this address, whatever happens next. */
+static bool claim(uint32_t peer,const char *body,int64_t now,Page *out)
+{
+    bool found=false;
+    if (memcmp(body,"token=",6)) return false;
+    for (Page *p=pages;p<pages+PAGES;p++) {
+        if (p->peer!=peer || p->until<=now) continue;
+        unsigned diff=0;
+        for (int i=0;i<TOKEN;i++) diff|=(unsigned char)(p->token[i]^body[6+i]);
+        if (!diff) { *out=*p; found=true; }
+    }
+    for (Page *p=pages;found && p<pages+PAGES;p++) if (p->peer==peer) memset(p,0,sizeof *p);
+    return found;
+}
+
+static int show(Client *c)
+{
+    Witness w,again;
+    struct stat id;
+    enum Seen seen=witness(c->peer,&w);
+    if (seen!=KNOWN) return seen==STRANGER ? 403 : 503;
+    sqlite3 *db=store(false,&id);
+    if (!db) return 503;
+    Station station;
+    Notice notice={0};
+    PortalSettings settings;
+    int rc=portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station);
+    if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
+    if (sqlite3_close(db) || !current(&id)) return 503;
+    if (rc==MISSING) return 403;
+    if (rc) return 503;
+    /* The address must not have changed hands while the page was made. */
+    seen=witness(c->peer,&again);
+    if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
+    if (notice.access==DENY) return 403;
+    if (notice.access==ALLOW) return 200;
+    PortalPrefs prefs;
+    char scratch[PORTAL_MAX+1],token[TOKEN+1]={0},*body=NULL;
+    size_t size=0;
+    if (!portal_decode(settings.data,scratch,&prefs) || (notice.pending && !random_token(token))) return 503;
+    FILE *f=open_memstream(&body,&size);
+    if (!f) return 503;
+    rc=portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
+    if (fclose(f) || rc || !size || size>BODY_MAX) {
+        free(body);
+        return 503;
+    }
+    if (notice.pending) {
+        int64_t now=ticks();
+        Page *p=slot(c->peer,now);
+        *p=(Page){.until=now+PAGE_MS,.peer=c->peer,.store=id,.shown=notice};
+        memset(p->shown.name,0,sizeof p->shown.name);
+        memset(p->shown.phone,0,sizeof p->shown.phone);
+        memcpy(p->mac,w.mac,6);
+        memcpy(p->token,token,sizeof token);
+    }
+    finish(c,200,"OK",body,size);
+    free(body);
+    return 0;
+}
+
+static int acknowledge(Client *c,const char *body)
+{
+    Page page;
+    if (!claim(c->peer,body,ticks(),&page)) return 409;
+    struct stat id;
+    if (!private_store(&id)) return 503;
+    int guard=store_guard(300);
+    if (guard<0) return 503;
+    /* With the guard held no restore can replace the file, so the journal of
+     * this commit always belongs to the current store. */
+    int result=503;
+    sqlite3 *db=store(true,&id);
+    if (db) {
+        Witness w;
+        Station station;
+        enum Seen seen=witness(c->peer,&w);
+        if (id.st_dev!=page.store.st_dev || id.st_ino!=page.store.st_ino) result=409;
+        else if (seen!=KNOWN || memcmp(w.mac,page.mac,6)) result=seen==UNCERTAIN ? 503 : 403;
+        else {
+            int rc=portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station);
+            if (!rc) rc=portal_ack(db,&station,w.day,&page.shown);
+            result=!rc ? 303 : rc==MISSING ? 403 : rc==STALE ? 409 : 503;
+        }
+        if (sqlite3_close(db)) abort();
+    }
+    close(guard);
+    return result;
+}
+
+static void answer(Client *c,int status,bool ack)
+{
+    if (status==200) status=ack ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c);
+    if (status==303) finish(c,303,"See Other","",0);
+    else if (status) neutral(c,status);
+}
+
+static void drop(Client *c)
+{
+    close(c->fd);
+    free(c->out);
+    memset(c,0,sizeof *c);
+    c->fd=-1;
+}
+
+static void receive(Client *c)
+{
+    size_t room=sizeof c->in-1-c->used;
+    ssize_t n=recv(c->fd,c->in+c->used,room,0);
+    if (n<0 && (errno==EAGAIN || errno==EINTR)) return;
+    if (n<=0) { drop(c); return; }
+    c->used+=(size_t)n;
+    /* http_head edits a complete head. Work on a copy until the body is in. */
+    char copy[sizeof c->in];
+    memcpy(copy,c->in,c->used);
+    Ask ask;
+    int status=http_head(copy,c->used,portal.host,&ask);
+    if (!status || (status==200 && ask.ack && c->used<ask.head+ACK_BYTES)) return;
+    answer(c,status,ask.ack);
+}
+
+static void transmit(Client *c)
+{
+    ssize_t n=c->size>c->sent ? send(c->fd,c->out+c->sent,c->size-c->sent,MSG_NOSIGNAL) : 0;
+    if (n<0 && (errno==EAGAIN || errno==EINTR)) return;
+    if (n<0) { drop(c); return; }
+    c->sent+=(size_t)n;
+    if (c->sent<c->size) return;
+    free(c->out);
+    c->out=NULL;
+    /* Wait briefly for the peer to close so unread input cannot reset it. */
+    if (!c->size || shutdown(c->fd,SHUT_WR)) drop(c);
+    else c->state=CLOSING;
+}
+
+static void discard(Client *c)
+{
+    char junk[1024];
+    ssize_t n=recv(c->fd,junk,sizeof junk,0);
+    if (!n || (n<0 && errno!=EAGAIN && errno!=EINTR)) drop(c);
+}
+
+static void admit(int64_t now)
+{
+    struct sockaddr_in from={0};
+    socklen_t size=sizeof from;
+    int fd=accept4(portal.listener,(struct sockaddr *)&from,&size,SOCK_CLOEXEC|SOCK_NONBLOCK);
+    if (fd<0) return;
+    uint32_t peer=ntohl(from.sin_addr.s_addr);
+    Client *free_slot=NULL;
+    int count=0;
+    for (Client *c=clients;c<clients+CLIENTS;c++) {
+        if (c->fd<0) free_slot=c;
+        else if (c->peer==peer) count++;
+    }
+    if (!free_slot || count>=PER_PEER || size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip) {
+        close(fd);
+        return;
+    }
+    free_slot->fd=fd;
+    free_slot->peer=peer;
+    free_slot->opened=now;
+}
+
+/* The device can be recreated by a network reload. Follow it only by opening
+ * a fresh socket, which repeats every address and interface check. */
+static void attach(void)
+{
+    unsigned index=if_nametoindex(portal.interface);
+    if (portal.listener>=0 && index==portal.index) return;
+    if (portal.listener>=0) {
+        close(portal.listener);
+        portal.listener=-1;
+        for (Client *c=clients;c<clients+CLIENTS;c++) if (c->fd>=0) drop(c);
+        memset(pages,0,sizeof pages);
+    }
+    if (!index) return;
+    int fd=management_socket(portal.interface,portal.other,portal.address,portal.port);
+    if (fd>=0 && !listen(fd,16) && if_nametoindex(portal.interface)==index) {
+        portal.index=index;
+        portal.listener=fd;
+    } else if (fd>=0) close(fd);
+}
+
+static int run(void)
+{
+    int64_t checked=ticks();
+    while (!stopping) {
+        struct pollfd p[CLIENTS+1];
+        int64_t now=ticks();
+        int wait=2000,busy=0;
+        for (int i=0;i<CLIENTS;i++) {
+            Client *c=clients+i;
+            p[i]=(struct pollfd){.fd=c->fd,.events=c->state==SENDING ? POLLOUT : POLLIN};
+            if (c->fd<0) continue;
+            busy++;
+            int64_t left=c->opened+(c->state==READING ? REQUEST_MS : TOTAL_MS)-now;
+            if (left<wait) wait=left>0 ? (int)left : 0;
+        }
+        p[CLIENTS]=(struct pollfd){.fd=busy<CLIENTS ? portal.listener : -1,.events=POLLIN};
+        if (poll(p,CLIENTS+1,wait)<0) {
+            if (errno==EINTR) continue;
+            return 1;
+        }
+        now=ticks();
+        for (int i=0;i<CLIENTS;i++) {
+            Client *c=clients+i;
+            if (c->fd<0) continue;
+            if (now-c->opened>=(c->state==READING ? REQUEST_MS : TOTAL_MS)) drop(c);
+            else if (!p[i].revents) continue;
+            else if (c->state==READING) receive(c);
+            else if (c->state==SENDING) transmit(c);
+            else discard(c);
+        }
+        if (p[CLIENTS].revents) admit(now);
+        if (now-checked>=2000) {
+            attach();
+            checked=now;
+        }
+    }
+    return 0;
+}
+
+int main(int argc,char **argv)
+{
+    if (argc!=7 || !geteuid() || !getegid() || !getuid() || !getgid()) return 1;
+    portal.interface=argv[1];
+    portal.other=argv[2];
+    portal.address=argv[3];
+    portal.leases=argv[5];
+    portal.state=argv[6];
+    struct in_addr ip;
+    size_t digits=strspn(argv[4],"0123456789");
+    portal.port=digits==strlen(argv[4]) && digits<6 ? atoi(argv[4]) : 0;
+    if (inet_pton(AF_INET,argv[3],&ip)!=1 || portal.port<1024 || portal.port>65535 ||
+        !strcmp(argv[1],"lo") || !strcmp(argv[2],"lo") || !strcmp(argv[1],argv[2]) ||
+        portal.leases[0]!='/' || portal.state[0]!='/') return 1;
+    portal.ip=ntohl(ip.s_addr);
+    char canonical[INET_ADDRSTRLEN];
+    if (!inet_ntop(AF_INET,&ip,canonical,sizeof canonical)) return 1;
+    snprintf(portal.host,sizeof portal.host,"%s:%d",canonical,portal.port);
+    struct stat st;
+    struct sigaction sa={.sa_handler=stop};
+    sigemptyset(&sa.sa_mask);
+    umask(0077);
+    if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0) || prctl(PR_SET_DUMPABLE,0,0,0,0) ||
+        setrlimit(RLIMIT_CORE,&(struct rlimit){0}) || !private_store(&st) ||
+        sigaction(SIGTERM,&sa,NULL) || sigaction(SIGINT,&sa,NULL)) return 1;
+    for (int i=0;i<CLIENTS;i++) clients[i].fd=-1;
+    portal.listener=-1;
+    attach();
+    if (portal.listener<0) return 1;
+    int rc=run();
+    for (Client *c=clients;c<clients+CLIENTS;c++) if (c->fd>=0) drop(c);
+    if (portal.listener>=0) close(portal.listener);
+    return rc;
+}

@@ -1,0 +1,223 @@
+// Read-only router overview for the packaged panels. Polling never extends a
+// session. The worker ends it after 15 minutes and app.js then calls closeOverview.
+const overviewEvery = 30000;
+let overviewBusy = false, overviewTimer, overviewAt = 0, overviewLoaded = false;
+const overviewText = new Map(), overviewMeters = new Map(), overviewTiles = new Map();
+
+function overviewButton(text, action) {
+  const el = node("button", text);
+  el.type = "button";
+  el.onclick = action;
+  return el;
+}
+
+const viewNav = document.createElement("nav");
+viewNav.id = "views";
+viewNav.setAttribute("aria-label", "Pages");
+viewNav.hidden = true;
+const overviewTab = overviewButton("Overview", () => showView(true));
+const customersTab = overviewButton("Customers", () => showView(false));
+viewNav.append(overviewTab, customersTab);
+
+const overview = document.createElement("section");
+overview.id = "overview";
+overview.hidden = true;
+overview.setAttribute("aria-labelledby", "overviewTitle");
+const overviewUpdated = node("span", "");
+const overviewStatus = node("p", "");
+overviewStatus.setAttribute("role", "status");
+const overviewRefresh = overviewButton("Refresh", () => refreshOverview(true));
+
+function overviewRow(list, key, label, metered) {
+  const row = document.createElement("div"), value = document.createElement("dd");
+  const text = node("span", "");
+  overviewText.set(key, text);
+  value.append(text);
+  if (metered) {
+    // The text states the same numbers, so assistive technology skips the bar.
+    const bar = document.createElement("meter");
+    Object.assign(bar, {min:0, max:100, low:70, high:85, optimum:0, hidden:true});
+    bar.setAttribute("aria-hidden", "true");
+    overviewMeters.set(key, bar);
+    value.append(bar);
+  }
+  row.append(node("dt", label), value);
+  list.append(row);
+}
+
+function overviewPanel(title, note, ...rows) {
+  const panel = document.createElement("section"), heading = node("h2", title);
+  const list = document.createElement("dl");
+  panel.className = "panel";
+  heading.id = "overview" + title.replace(/ /g, "");
+  panel.setAttribute("aria-labelledby", heading.id);
+  for (const row of rows) overviewRow(list, ...row);
+  panel.append(heading, list);
+  if (note) panel.append(node("p", note));
+  return panel;
+}
+
+{
+  const heading = node("h1", "Overview"), bar = document.createElement("div");
+  heading.id = "overviewTitle";
+  bar.className = "overview-bar";
+  bar.append(overviewUpdated, overviewRefresh);
+
+  const customers = document.createElement("section"), title = node("h2", "Customers");
+  const tiles = document.createElement("div");
+  title.id = "overviewCustomers";
+  customers.className = "panel";
+  customers.setAttribute("aria-labelledby", title.id);
+  tiles.className = "tiles";
+  for (const [key, label, state] of [["total","All customers",""], ["active","Active","Active"],
+      ["grace","Grace","Grace"], ["expired","Expired","Expired"], ["free","Free","Free"],
+      ["blocked","Blocked","Blocked"], ["devices","Registered devices"]]) {
+    const tile = state === undefined ? document.createElement("div") : overviewButton("", () => {
+      showView(false);
+      find.value = "";
+      accountState.value = state;
+      changeFilters();
+      accountState.focus();
+    });
+    const count = node("b", "");
+    overviewTiles.set(key, count);
+    tile.className = "tile";
+    tile.append(count, " ", node("span", label));
+    tiles.append(tile);
+  }
+  customers.append(title, tiles,
+    node("p", "Account records for today in Dhaka. Registered devices are saved MAC addresses, not devices online."));
+
+  const links = [["management","Management"], ["customer","Customer network"], ["wan","Internet (WAN)"]];
+  const columns = document.createElement("div");
+  columns.className = "overview-columns";
+  columns.append(
+    overviewPanel("Router", "", ["model","Model"], ["release","System"], ["uptime","Uptime"],
+      ["load","Load (1, 5, 15 min)"], ["memory","Memory",true], ["storage","Storage for records",true],
+      ["heat","Temperature"], ["clock","Router clock"], ["synced","Clock sync"]),
+    overviewPanel("Connections",
+      "Totals count all traffic on each interface since it was created, usually at startup. " +
+      "They are not customer usage. Link state does not test internet access.",
+      ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
+  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, customers, columns);
+  byId("directory").before(viewNav, overview);
+}
+
+function showView(home) {
+  overview.hidden = !home;
+  byId("directory").hidden = home;
+  for (const [tab, current] of [[overviewTab, home], [customersTab, !home]]) {
+    if (current) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  scheduleOverview();
+}
+
+// Poll only while the overview is on screen. Refresh at once when it is stale.
+function scheduleOverview() {
+  clearTimeout(overviewTimer);
+  if (!csrf || overview.hidden || document.hidden || overviewBusy) return;
+  const wait = overviewAt ? overviewEvery - (performance.now() - overviewAt) : 0;
+  overviewTimer = setTimeout(() => refreshOverview(false), Math.max(0, wait));
+}
+
+function overviewSize(bytes) {
+  let value = Number(bytes), unit = 0;
+  for (; value >= 1024 && unit < 5; unit++) value /= 1024;
+  return value.toFixed(unit && value < 100 ? 1 : 0) + " " + ["B","KB","MB","GB","TB","PB"][unit];
+}
+
+function overviewUptime(seconds) {
+  const minutes = Math.floor(Number(seconds) / 60), hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  return days ? days + " d " + hours % 24 + " h" : hours ? hours + " h " + minutes % 60 + " min" : minutes + " min";
+}
+
+function overviewPut(key, text) {
+  overviewText.get(key).textContent = text === null ? "Unavailable" : text;
+}
+
+function overviewUsed(key, total, free) {
+  const bar = overviewMeters.get(key);
+  bar.hidden = total === null || free === null;
+  if (bar.hidden) return overviewPut(key, null);
+  const used = Number(total) - Number(free), percent = Math.round(100 * used / Number(total));
+  bar.value = percent;
+  overviewPut(key, overviewSize(used) + " of " + overviewSize(total) + " used (" + percent + "%)");
+}
+
+function renderOverview({router, links, customers}) {
+  for (const [key, count] of overviewTiles) {
+    count.textContent = customers[key] === null ? "Unavailable" : customers[key];
+    count.classList.toggle("missing", customers[key] === null);
+  }
+  overviewPut("model", router.model);
+  overviewPut("release", router.release);
+  overviewPut("uptime", router.uptime === null ? null : overviewUptime(router.uptime));
+  const load = [router.load1, router.load5, router.load15];
+  overviewPut("load", load.includes(null) ? null : load.map(v => (Number(v) / 100).toFixed(2)).join(" · "));
+  overviewUsed("memory", router.memory, router.memoryFree);
+  overviewUsed("storage", router.storage, router.storageFree);
+  // The worker sends thousandths of a kelvin so a cold sensor stays positive.
+  overviewPut("heat", router.heat === null ? null : ((Number(router.heat) - 273150) / 1000).toFixed(1) + " °C");
+  const clock = router.clock === null ? NaN : Number(router.clock) * 1000;
+  overviewPut("clock", Number.isNaN(new Date(clock).getTime()) ? null :
+    new Date(clock).toLocaleString("en-GB", {timeZone:"Asia/Dhaka", dateStyle:"medium", timeStyle:"short"}));
+  overviewPut("synced", router.synced === null ? null :
+    router.synced === "1" ? "Synchronized" : "Not synchronized. Check the date before billing.");
+  const states = {up:"Link up", down:"Link down", missing:"Not found on this router", unset:"Not configured", unknown:null};
+  for (const {role, state, name, received, sent} of links) {
+    overviewPut(role, states[state] && name ? states[state] + " · " + name : states[state]);
+    const size = value => value === null ? "Unavailable" : overviewSize(value);
+    overviewPut(role + "Bytes", state === "unset" ? "Not configured" :
+      received === null && sent === null ? null : size(received) + " / " + size(sent));
+  }
+}
+
+function blankOverview(text) {
+  for (const el of [...overviewText.values(), ...overviewTiles.values()]) el.textContent = text;
+  for (const bar of overviewMeters.values()) bar.hidden = true;
+}
+
+async function refreshOverview(manual) {
+  if (overviewBusy || !csrf) return;
+  const session = generation;
+  clearTimeout(overviewTimer);
+  overviewBusy = overviewRefresh.ariaDisabled = true;
+  if (manual) overviewStatus.textContent = "Checking…";
+  try {
+    renderOverview(await post("status", {}));
+    overviewLoaded = true;
+    overviewUpdated.textContent = "Last updated " + new Date().toLocaleTimeString("en-GB", {timeZone:"Asia/Dhaka"});
+    // Announce only a requested refresh or the end of an earlier failure.
+    overviewStatus.textContent = manual ? "Status updated." : "";
+  } catch (e) {
+    if (session === generation) {
+      if (!overviewLoaded) blankOverview("Unavailable");
+      overviewStatus.textContent = "Could not refresh." + (overviewLoaded ? " The values below are from the last update." : "");
+    } else if (e.message !== "Session changed") message.textContent = e.message;
+  } finally {
+    if (session === generation) {
+      overviewBusy = overviewRefresh.ariaDisabled = false;
+      overviewAt = performance.now();
+      scheduleOverview();
+    }
+  }
+}
+
+function openOverview() {
+  viewNav.hidden = false;
+  showView(true);
+}
+
+function closeOverview() {
+  clearTimeout(overviewTimer);
+  overviewBusy = overviewRefresh.ariaDisabled = overviewLoaded = false;
+  overviewAt = 0;
+  viewNav.hidden = overview.hidden = true;
+  overviewUpdated.textContent = overviewStatus.textContent = "";
+  blankOverview("Checking…");
+}
+
+document.addEventListener("visibilitychange", scheduleOverview);
+blankOverview("Checking…");
