@@ -172,3 +172,6 @@ A single offline coordinator owns a restricted local directory containing billin
 
 ## Paired impact
 Open both registries and both traffic stores read-only. Pin both ledgers before the traffic stores, reconcile daily history against each corresponding registry and compare ordered keys without retaining all records. Keep device-day and account-day counts separate. Use exact uint64 byte totals. The first and last observed dates are not proof of uninterrupted coverage. Treat the latest date as potentially partial, particularly the current Dhaka day. Release transactions before returning to the caller. Recheck using the same handles, path identity, data_version, nondecreasing time, same Dhaka date and a 120-second window. A failed review must be discarded. No review permits activation or authenticates external files.
+
+## Paired report lab
+The opt-in report worker compares only the fixed private paired-copy directory. Authenticated commands 30, 31 and 32 open, recheck and cancel. A 196-byte success payload carries a 16-byte single-use handle, five big-endian dates and twenty unsigned 64-bit values. Browser code uses BigInt and text nodes. Recheck and cancel return a single byte. No operation stages or activates a restore. Native routes require PAIR_REVIEW_LAB on the report build. The ordinary and payment listeners omit them.

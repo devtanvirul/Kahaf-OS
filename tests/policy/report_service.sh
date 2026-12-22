@@ -15,7 +15,8 @@ for mode in release sanitized; do
             backend/{billing,storage,registry,admin}.c native/credentials.c
             policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service}.c)
     "${CC:-cc}" "${common[@]}" tests/policy/report_service.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/check"
-    "${CC:-cc}" "${common[@]}" native/service.c policy/report_worker.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/worker"
+    "${CC:-cc}" "${common[@]}" tests/policy/paired_fixture.c policy/{pair,history}.c backend/{snapshot,impact}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/paired-fixture"
+    "${CC:-cc}" "${common[@]}" -DPAIR_REVIEW_LAB native/service.c policy/{report_worker,pair,history}.c backend/{snapshot,impact}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/worker"
     "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c policy/{payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/writer"
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode/state" "$tmp/$mode/run"
     if [[ ${1:-} == --browser ]]; then
@@ -29,12 +30,13 @@ for mode in release sanitized; do
         cat native/panel/{transport,usage}.js host/{app,reports}.js > "$root/app.js"
         cat host/{style,reports}.css > "$root/style.css"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Inative \
-            -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DRUNTIME="\"$root/run\"" \
+            -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DPAIR_REVIEW_LAB -DRUNTIME="\"$root/run\"" \
             -DTLS_DIR="\"$root/\"" -DASSETS="\"$root/\"" native/panel/{adapter,https,enroll}.c \
             native/management.c -lssl -lcrypto -o "$root/report-https"
         mkdir "$root/payment-ui"
         cp "$root/"{index.html,style.css} "$root/payment-ui/"
         cat "$root/app.js" host/payments.js > "$root/payment-ui/app.js"
+        cat host/paired.js >> "$root/app.js"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Inative \
             -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DPANEL_PAYMENT_LAB -DRUNTIME="\"$root/run\"" \
             -DTLS_DIR="\"$root/\"" -DASSETS="\"$root/payment-ui/\"" native/panel/{adapter,https,enroll}.c \

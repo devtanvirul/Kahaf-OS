@@ -1,6 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 #include "report_service.h"
 #include "usage_store.h"
+#ifdef PAIR_REVIEW_LAB
+#include "pair.h"
+#include <openssl/rand.h>
+#endif
 #include <errno.h>
 #include <string.h>
 #include "../native/credentials.h"
@@ -36,6 +40,11 @@ static bool valid_billing(ReportService *s)
 typedef struct {
     ReportService service;
     struct stat ledger,billing;
+#ifdef PAIR_REVIEW_LAB
+    PairReview *pair;
+    unsigned char handle[16];
+    int64_t opened;
+#endif
 } Reader;
 
 static bool same_store(const char *path,const struct stat *saved)
@@ -45,6 +54,62 @@ static bool same_store(const char *path,const struct stat *saved)
         st.st_ino==saved->st_ino && st.st_uid==geteuid() && st.st_nlink==1 &&
         !(st.st_mode&0077);
 }
+
+#ifdef PAIR_REVIEW_LAB
+static void close_pair(Reader *r)
+{
+    pair_close(r->pair);
+    r->pair=NULL;
+    OPENSSL_cleanse(r->handle,sizeof r->handle);
+}
+
+static void put_number(unsigned char *out,int size,uint64_t value)
+{
+    while (size) { out[--size]=(unsigned char)value; value>>=8; }
+}
+
+static size_t pair_request(Reader *r,const unsigned char *in,size_t n,unsigned char *out,
+                           int64_t now,int64_t wall)
+{
+    out[0]=4;
+    if (in[1]==30 ? (n!=67 || in[66]!=1) : n!=82) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool authorized=admin_authorized(&r->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!authorized) { out[0]=2; return 1; }
+    if (in[1]!=30) {
+        if (!r->pair || CRYPTO_memcmp(in+66,r->handle,16)) return 1;
+        int rc=in[1]==31 ? pair_recheck(r->pair,wall) : OK;
+        close_pair(r);
+        if (rc) return 1;
+        out[0]=0;
+        out[1]=1;
+        return 2;
+    }
+    close_pair(r);
+    PairImpact v;
+    if (!r->service.ledger || pair_review("paired-copy",wall,&r->pair,&v) ||
+        RAND_bytes(r->handle,sizeof r->handle)!=1) {
+        close_pair(r);
+        return 1;
+    }
+    r->opened=now;
+    out[0]=0;
+    memcpy(out+1,r->handle,16);
+    int dates[]={v.as_of_day,v.current.first,v.current.last,v.saved.first,v.saved.last};
+    for (int i=0;i<5;i++) put_number(out+17+4*i,4,dates[i]);
+    uint64_t values[]={v.current.up,v.current.down,v.saved.up,v.saved.down,
+        v.accounts.added,v.accounts.removed,v.accounts.changed,
+        v.devices.added,v.devices.removed,v.devices.changed,
+        v.billing.current_taka,v.billing.candidate_taka,
+        v.billing.customers.added,v.billing.customers.removed,v.billing.customers.changed,
+        v.billing.devices.added,v.billing.devices.removed,v.billing.devices.changed,
+        v.current.days_by_customer,v.saved.days_by_customer};
+    for (int i=0;i<20;i++) put_number(out+37+8*i,8,values[i]);
+    return 197;
+}
+#endif
 
 static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
 {
@@ -74,7 +139,24 @@ static size_t dispatch(void *ctx,unsigned char *in,size_t n,unsigned char *out)
             s->ledger=NULL;
         }
     }
+#ifdef PAIR_REVIEW_LAB
+    if (reader->pair && (!s->ledger || elapsed.tv_sec<reader->opened ||
+        elapsed.tv_sec-reader->opened>=120 || elapsed.tv_sec>=s->admin.expires))
+        close_pair(reader);
+    if (n>=2 && in[0]==1 && in[1]>=30 && in[1]<=32) {
+        if (!s->ledger || !same_store("usage.db",&reader->ledger)) {
+            close_pair(reader);
+            out[0]=5;
+            return 1;
+        }
+        return pair_request(reader,in,n,out,elapsed.tv_sec,wall.tv_sec);
+    }
+    size_t bytes=report_request(s,in,n,out,elapsed.tv_sec,wall.tv_sec);
+    if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) close_pair(reader);
+    return bytes;
+#else
     return report_request(s,in,n,out,elapsed.tv_sec,wall.tv_sec);
+#endif
 }
 
 /* Isolated lab executable. No network endpoint or production startup hook. */
@@ -100,6 +182,9 @@ int main(int argc,char **argv)
         if (ok) ok=upgrade ? usage_upgrade(s->ledger) :
             usage_current(s->ledger) && service_loop(argv[2],dispatch,&reader);
     }
+#ifdef PAIR_REVIEW_LAB
+    close_pair(&reader);
+#endif
     if (s->billing) sqlite3_close(s->billing);
     if (s->ledger) sqlite3_close(s->ledger);
     OPENSSL_cleanse(&reader,sizeof reader);

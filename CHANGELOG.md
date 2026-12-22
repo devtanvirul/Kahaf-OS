@@ -1,3 +1,6 @@
+## Phase 11 · Paired report
+Compare a fixed trusted copy with both primary stores through authenticated report-only listeners. Display Bengali date coverage and exact byte totals. Invalidate reviews after permissions or saved files change. Exercise cancellation, logout and restart.
+
 ## Phase 11 · Paired impact
 Stream account-day and device-day changes with exact bytes. Reject live scheduler state in saved copies. Track four files through review and invalidate after changes, backward time, Dhaka midnight or 120 seconds.
 

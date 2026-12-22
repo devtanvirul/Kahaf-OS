@@ -267,3 +267,6 @@ Use the traffic recovery tests from the previous checkpoint. Reject an inconsist
 
 ## Paired impact
 Run the traffic suite and require the paired impact marker. Exercise account and device differences, a removed day, exact bytes above 2^53, damaged totals, a saved cursor, writes to both current files and saved usage, moved paths, clock regression and Dhaka midnight. Keep the cancellation and billing candidate checks. Revert this batch to #74 to roll back.
+
+## Paired report
+Run bash tests/check.sh, bash tests/policy/report_service.sh and bash tests/https.sh. Require "PASS paired report exact totals", "PASS paired report worker restart" and "PASS paired Bengali 360px" on both host and native. The disposable helper captures the current Dhaka fixture once. Compare hashes of both primaries and verifier. Change a saved file or its permissions after opening the dialog. Recheck must fail and consume the handle. Test cancellation, replacement, logout and restart. Ordinary panel and payment listeners must reject all three routes. To roll back discard the temporary lab and revert the paired report batch to #75.
