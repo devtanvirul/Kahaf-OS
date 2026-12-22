@@ -1,3 +1,6 @@
+## Phase 11 · Independent management continuity
+Keep an authenticated usage cursor through a mode worker interruption. Recheck billing and directory reads on that session after recovery. Require explicit logout and retain existing report crash checks.
+
 ## Phase 11 · Scoped binding checks at guest release
 Require a fresh challenge for every supervised test driver release including rollback and restart. Verify expired and conflicting records cannot clear the hold.
 
