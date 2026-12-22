@@ -19,6 +19,16 @@ static int stop_at_publication;
 int __real_renameat2(int,const char *,int,const char *,unsigned);
 int __wrap_renameat2(int a,const char *from,int b,const char *to,unsigned flags)
 {
+    if (!strcmp(to,"retained-pair")) {
+        assert(flags==RENAME_NOREPLACE);
+        const char *names[]={"billing.db","usage.db"};
+        for (int i=0;i<2;i++) {
+            sqlite3 *writer=NULL;
+            assert(!sqlite3_open_v2(names[i],&writer,SQLITE_OPEN_READWRITE,NULL));
+            assert(sqlite3_exec(writer,"BEGIN EXCLUSIVE",NULL,NULL,NULL)==SQLITE_BUSY);
+            assert(!sqlite3_close(writer));
+        }
+    }
     if (stop_at_publication && !strcmp(to,"rehearsal")) {
         assert(!strncmp(from,"work_",5) && flags==RENAME_NOREPLACE);
         sync();
@@ -60,6 +70,13 @@ static void prepare(void)
     assert(!collect_usage(usage,reg,stamp,&row,1));
     assert(!sqlite3_close(usage) && !sqlite3_close(reg) && !sqlite3_close(db));
     assert(!pair_snapshot("standby",stamp,&h) && h.up==row.up && h.down==77);
+    TrafficReview *scope=NULL;
+    TrafficImpact impact;
+    TrafficSelection item={11,1};
+    assert(!traffic_review(SELECT_DEVICES,&item,1,stamp,&scope,&impact));
+    assert(impact.removed_days==1 && impact.affected.up==row.up && impact.affected.down==77);
+    assert(!traffic_stage(scope,stamp) && traffic_stage(scope,stamp)==BAD_INPUT);
+    traffic_close(scope);
 }
 
 static PairReview *inspect(const char *name,int prior)
@@ -120,5 +137,16 @@ int main(int argc,char **argv)
     pair_close(inspect("rehearsal",1));
     pair_close(inspect("standby",0));
     verify_orphan();
+    PairImpact v;
+    r=NULL;
+    assert(!pair_review("retained-pair",stamp,&r,&v));
+    assert(v.current.up==9007199254741003ULL && v.current.down==77);
+    assert(!v.saved.device_rows && !v.saved.days_by_customer && !v.saved.up && !v.saved.down);
+    assert(v.accounts.removed==1 && v.devices.removed==1);
+    assert(v.billing.current_taka==1250 && v.billing.candidate_taka==1250 &&
+           !v.billing.ledger.removed && !v.billing.ledger.changed && !v.billing.ledger.added);
+    assert(!pair_recheck(r,stamp));
+    pair_close(r);
+    puts("PASS scoped pair retained receipt and original usage after restart");
     puts("PASS paired ext4 restart, orphan rejection, unchanged current stores and fresh offline retry");
 }

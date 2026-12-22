@@ -112,7 +112,8 @@
   - [x] Verify paired recovery across a disposable guest restart (#80).
   - [x] Verify scoped traffic impact, exact totals and no mutations (#81).
   - [x] Verify authenticated read-only traffic impact in both Bengali panels (#82).
-  - Verify offline retained aggregates, rollback, process interruption and retry.
-  - [ ] Bind offline candidate creation to a fresh, one-use scoped review.
+  - [x] Verify offline retained aggregates, rollback, process interruption and retry (#83).
+  - Verify one-use scoped staging and preserved billing after guest restart.
+  - [ ] Interrupt scoped publication and verify isolated retry and rollback.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

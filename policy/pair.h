@@ -22,7 +22,12 @@ typedef struct {
 typedef struct PairReview PairReview;
 int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpact *out);
 int pair_recheck(PairReview *review,sqlite3_int64 now);
+typedef struct TrafficReview TrafficReview;
 #ifdef PAIR_OFFLINE_LAB
+int traffic_review(enum TrafficScope scope,const TrafficSelection *rows,size_t count,
+                   sqlite3_int64 now,TrafficReview **review,TrafficImpact *out);
+int traffic_stage(TrafficReview *review,sqlite3_int64 now);
+void traffic_close(TrafficReview *review);
 int pair_rehearse(PairReview *review,sqlite3_int64 now,HistorySummary *out);
 #endif
 void pair_close(PairReview *review);
