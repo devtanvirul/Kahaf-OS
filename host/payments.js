@@ -409,7 +409,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   let mac, name, phone, cap, blocked, forced, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
-      "Saved with the customer. This version does not apply speed limits on the router." :
+      "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority is saved but not enforced." :
       "Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {

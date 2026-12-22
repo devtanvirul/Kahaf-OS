@@ -72,6 +72,28 @@ s.settimeout(None)
 print("ready", flush=True)
 carry(s, sys.argv[2])
 """
+BULK = """
+import socket, sys, time
+host, port, role = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+if host: s = socket.create_connection((host, port), timeout=10)
+else:
+    l = socket.create_server(("0.0.0.0", port))
+    print("ready", flush=True)
+    s = l.accept()[0]
+s.settimeout(10)
+if host: print("ready", flush=True)
+begin = time.monotonic()
+if role == "send":
+    try:
+        while True: s.sendall(bytes(65536))
+    except OSError: pass
+else:
+    # The first second may run at twice the limit. Measure after that.
+    while time.monotonic() < begin + 2: s.recv(65536)
+    n, begin = 0, time.monotonic()
+    while time.monotonic() < begin + 3: n += len(s.recv(65536))
+    print(n / (time.monotonic() - begin), flush=True)
+"""
 PROBE = """
 import socket, sys
 host, tries = sys.argv[1], int(sys.argv[2])
@@ -305,8 +327,8 @@ try:
     rules = listing()
     chains = re.findall(r"hook (\w+) device \"([\w-]+)\" priority ([^;]+); policy (\w+);", rules)
     assert chains == [(h, "br-customer", "filter - 10", "accept") for h in ("ingress", "egress")], rules
-    assert not re.search(r"\b(reject|queue|mark|[sd]nat|masquerade|redirect|dup|fwd|goto|jump|limit|notrack)\b", rules)
-    assert listing("inet fw4") == protected and rules.count(" drop") == 2
+    assert not re.search(r"\b(reject|queue|mark|[sd]nat|masquerade|redirect|dup|fwd|goto|jump|notrack)\b", rules)
+    assert listing("inet fw4") == protected and rules.count(" drop") == 4
     parent, worker = status(process.pid), status(child(process.pid))
     assert parent["Uid"].split() == ["65534"] * 4 and parent["Groups"].strip() == ""
     assert all(int(parent[k], 16) == 1 << 12 for k in ("CapEff", "CapPrm", "CapInh", "CapBnd", "CapAmb"))
@@ -365,6 +387,38 @@ try:
     assert flows[1].silent(3)
     access("paid", "grace", "expired", "free")
     print("PASS block, unblock, expiry, payment, new and removed device within seconds, connections cut both ways")
+
+    # Speed limits. One customer's two devices share the bucket, others do not.
+    ports = iter(range(7200, 7300))
+
+    def speed(ns, up=False):
+        """Starts one TCP stream. The receiving end measures it."""
+        port, ends = str(next(ports)), []
+        for where, host, role in ((server, "", "send recv"), (ns, SERVER, "recv send")):
+            ends.append(ready(subprocess.Popen([*inside(where), sys.executable, "-c", BULK, host, port,
+                                                role.split()[up]], stdout=subprocess.PIPE)))
+        return ends[not up], ends[up]
+
+    def result(run):
+        """Mbit/s of TCP payload"""
+        out = run[0].communicate(timeout=30)[0]
+        run[1].wait(timeout=10)
+        return float(out) * 8 / 1e6
+    free = result(speed(people["free"]))
+    edit("rate", 1, 20, 8)
+    until(lambda: '"d1"' in listing() and '"u1"' in listing(), "limits")
+    down, up = result(speed(people["paid"])), result(speed(people["paid"], up=True))
+    assert 12 < down < 21 and 4 < up < 8.5, (down, up)
+    assert result(speed(people["free"])) > 60 and free > 60, free
+    edit("attach", 1, 61, MAC["stranger"].replace(":", "").upper())
+    until(lambda: mode()[2] == 5, "second device")
+    shared = sum(map(result, [speed(people["paid"]), speed(people["stranger"])]))
+    assert 12 < shared < 21, shared
+    edit("detach", 1, 61)
+    edit("rate", 1, 0, 0)
+    until(lambda: mode()[2] == 4 and '"d1"' not in listing(), "limits removed")
+    assert result(speed(people["paid"])) > 60
+    print(f"PASS speed limits: 20 down gave {down:.1f}, 8 up gave {up:.1f}, two devices shared {shared:.1f} Mbit/s")
 
     # Dhaka midnight ends the last grace day. Four simulated seconds remain.
     now = time.time()
@@ -427,7 +481,7 @@ try:
         if "ruleset" in change:
             nft(firewall)
         assert listing() != old
-        until(lambda: listing().count(" drop") == 2 and MAC["paid"] in listing() and MAC["stranger"] not in listing(),
+        until(lambda: listing().count(" drop") == 4 and MAC["paid"] in listing() and MAC["stranger"] not in listing(),
               change)
         assert not reaches(people["stranger"], SERVER, 2) and reaches(people["paid"], SERVER)
     print("PASS removed, flushed and edited table is repaired")
@@ -532,7 +586,7 @@ try:
             process = start()
             until(lambda: mode()[0] == ACTIVE, "after the collector")
     meter.terminate()
-    assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 2
+    assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 4
     print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")
 
     # Flow offloading can bypass the rules. Keep them, but say so.

@@ -68,7 +68,7 @@ define Build/Compile
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/enforce/*.c $(addprefix $(PKG_BUILD_DIR)/traffic/,nft.c split.c follow.c) \
 		$(addprefix $(PKG_BUILD_DIR)/backend/,billing.c storage.c registry.c) \
-		$(addprefix $(PKG_BUILD_DIR)/policy/,clock.c traffic_state.c) \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,clock.c rates.c traffic_state.c) \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
 endef
 

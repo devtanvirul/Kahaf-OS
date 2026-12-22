@@ -16,6 +16,7 @@ static bool synced=true,offloaded;
 static enum GateResult set_result,check_result;
 static int sets,checks;
 static uint64_t mask; /* devices that may pass now */
+static Pass first; /* the row of device 1 */
 
 static enum GateResult set(void *c,const Pass *rows,size_t n,bool *offload)
 {
@@ -23,7 +24,10 @@ static enum GateResult set(void *c,const Pass *rows,size_t n,bool *offload)
     sets++;
     if (set_result) return set_result;
     mask=0;
-    for (size_t i=0;i<n;i++) mask|=1ULL<<rows[i].key;
+    for (size_t i=0;i<n;i++) {
+        mask|=1ULL<<rows[i].key;
+        if (rows[i].key==1) first=rows[i];
+    }
     *offload=offloaded;
     check_result=GATE_OK;
     return GATE_OK;
@@ -91,6 +95,17 @@ int main(int argc,char **argv)
     step(); step();
     assert(sets==before && checks>=2); /* only checks when nothing changed */
     puts("PASS active, grace, free and unlimited grace pass. Blocked and expired do not");
+
+    /* A changed limit is applied at once, a changed priority alone is not. */
+    Profile p;
+    assert(first.group==1 && !first.down && !first.up && !registry_profile(db,1,&p));
+    assert(!rates_append(db,1,p.version,&(Rates){0,20270110,20,5,0}));
+    before=sets; step();
+    assert(sets==before+1 && first.down==20 && first.up==5);
+    assert(!rates_append(db,1,p.version,&(Rates){1,20270110,20,5,2}));
+    step(); assert(sets==before+1);
+    expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
+    puts("PASS saved speed limits reach the rules");
 
     /* Grace ends after 13 January, at Dhaka midnight. */
     wall=utc(20270113,23,59,59); step(); expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
