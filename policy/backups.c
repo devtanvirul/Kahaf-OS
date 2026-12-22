@@ -176,6 +176,18 @@ int backup_check(int slot)
     return backup_path(slot,path) ? ledger_check(names[slot]) : BAD_INPUT;
 }
 
+int backup_usable(sqlite3 *live,int slot)
+{
+    char path[64];
+    return live && backup_path(slot,path) ? ledger_usable(live,names[slot]) : BAD_INPUT;
+}
+
+bool backups_full(void)
+{
+    for (int i=1;i<=BACKUP_SLOTS;i++) if (absent(names[i])) return false;
+    return true;
+}
+
 int backup_stage(uint64_t bytes,bool replace,int *fd)
 {
     if (!backups_settle()) return DB_ERROR;

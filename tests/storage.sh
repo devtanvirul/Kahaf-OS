@@ -38,4 +38,10 @@ for mode in release sanitized; do
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/archive"
   mkdir -m 700 "$tmp/$mode-archive"
   "$tmp/archive" "$tmp/$mode-archive"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,snapshot,impact,admin}.c \
+    policy/{records,backups,guard,collection,payment_note,rates}.c tests/records.c \
+    -Wl,--wrap=renameat2,--wrap=unlink,--wrap=rmdir "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/records"
+  mkdir -m 700 "$tmp/$mode-records"
+  "$tmp/records" "$tmp/$mode-records"
 done

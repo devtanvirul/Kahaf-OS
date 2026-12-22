@@ -276,6 +276,92 @@ def keep(page, origin, password):
     transfer(page, origin, password)
 
 
+def undo_deletion(page, origin, password):
+    box = open_backups(page)
+    box.get_by_role("button", name="Review backup 1").click()
+    box.get_by_role("button", name="Restore this copy").click()
+    expect(page.locator("#message")).to_have_text("Records restored. Sign in again.")
+    sign_in(page, origin, password, 1)
+
+
+def cleanup(page, origin, password):
+    """Delete one receipt and one customer, each reviewed and then restored."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Payment history").click()
+    history = page.locator(".receipts")
+    remove = history.get_by_role("button", name="Delete selected")
+    expect(remove).to_be_disabled()
+    history.get_by_label("Select receipt KH-001 #1").check()
+    expect(history).to_contain_text("1 receipt selected")
+    remove.click()
+    box = page.locator("dialog")
+    expect(box).to_contain_text("It does not take money back")
+    expect(box).to_contain_text("1 receipt from 1 customer")
+    expect(box).to_contain_text("1 reversed or replaced receipt not counted in it")
+    expect(box).to_contain_text("A new backup is saved first.")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    # Going back changes nothing.
+    box.get_by_role("button", name="Back").click()
+    expect(box.get_by_role("button", name="Delete 1 receipt")).to_have_count(0)
+    box.get_by_role("button", name="Close").click()
+    expect(history.locator(".receipt")).to_have_count(1)
+    remove.click()
+    box.get_by_role("button", name="Delete 1 receipt").click()
+    expect(page.locator("#message")).to_have_text("1 receipt deleted. Backup 1 holds the earlier records.")
+    expect(history).to_contain_text("No matching receipts.")
+    expect(remove).to_be_disabled()
+    card = page.locator("article")
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    billing = card.locator(".billing")
+    expect(billing).to_contain_text("Reversal · #2")
+    billing.get_by_role("button", name="Older entry").click()
+    expect(billing).to_contain_text("Receipt deleted · #1")
+    expect(billing).to_contain_text("The payment details were deleted.")
+    expect(billing).not_to_contain_text("৳1000")
+    history.get_by_role("button", name="Delete by date").click()
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("Choose a date up to today.")
+    box.get_by_label("Up to and including").fill(box.get_by_label("Up to and including").get_attribute("max"))
+    box.get_by_label("Customer ID").fill("KH-001")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("There is nothing to delete.")
+    box.get_by_role("button", name="Close").click()
+    undo_deletion(page, origin, password)
+    page.get_by_role("button", name="Payment history").click()
+    expect(history).to_contain_text("bKash · TEST-1")
+    print("PASS receipt deletion with impact, history entry and restore")
+
+    card.get_by_role("button", name="Delete customer").click()
+    expect(box).to_contain_text("Removed: name, phone and 1 registered device.")
+    expect(box).to_contain_text("Stays under the number KH-001: 1 receipt")
+    # The reviewed state changed behind the open dialog.
+    page.route("**/api/record-delete", lambda route: route.fulfill(status=400, content_type="application/json", body="{}"))
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(box).to_contain_text("Nothing was deleted. The records or backups changed.")
+    page.unroute("**/api/record-delete")
+    box.get_by_role("button", name="Review", exact=True).click()
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(page.locator("#message")).to_have_text("Customer deleted. Backup 1 holds the earlier records.")
+    expect(card).to_have_count(0)
+    page.get_by_role("button", name="Payment history").click()
+    expect(history.locator(".receipt strong")).to_have_text("KH-001 · #1")
+    undo_deletion(page, origin, password)
+    expect(card.locator("h2")).to_have_text(NAME)
+    card.get_by_role("button", name="Delete customer").click()
+    # The answer is lost after the writer finished. Never claim a failure.
+    page.evaluate("""() => { const send = window.fetch; window.fetch = async (...args) => {
+        const reply = await send(...args);
+        if (args[0] === '/api/record-delete') throw new TypeError('Lost answer');
+        return reply; }; }""")
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(page.locator("#message")).to_contain_text("Outcome uncertain.")
+    sign_in(page, origin, password, 0)
+    undo_deletion(page, origin, password)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    print("PASS customer deletion, stale review, lost answer and restore")
+
+
 def overview(page, origin, password):
     """Real link state and totals for the two lab links and a missing WAN."""
     sign_in(page, origin, password, 1)

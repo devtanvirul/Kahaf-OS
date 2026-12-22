@@ -16,7 +16,7 @@ cat native/panel/transport.js host/{app,overview}.js > "$target/src/panel/app.js
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases; do
+    backups archive clock guard portal leases records; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -27,5 +27,5 @@ cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
 cp policy/traffic_state.c "$target/src/policy/"
 mkdir "$target/src/traffic"
 cp traffic/{main,meter,recorder}.c traffic/{meter,recorder}.h "$target/src/traffic/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/traffic.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview}.js native/panel/traffic.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"

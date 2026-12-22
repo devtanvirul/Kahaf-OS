@@ -61,3 +61,9 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 #traffic p{margin:4px 0}
 #traffic summary{min-height:44px;padding:11px 0;cursor:pointer}
 #traffic button{min-height:44px}
+.receipt label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.receipt input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
+.receipt-tools{border-top:1px solid var(--line);padding-top:10px}
+.record-editor section p{margin:6px 0;color:var(--ink)}
+.record-editor button[hidden]{display:none}
+.customer-editor button.danger{background:#b3261e;color:#fff;border-color:#b3261e}
