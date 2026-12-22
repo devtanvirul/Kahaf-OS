@@ -10,4 +10,6 @@ typedef struct {
  * An empty target remains isolated until independently provisioned. */
 int history_copy(sqlite3 *source,sqlite3 *registry,sqlite3 *target,
                  sqlite3_int64 now,HistorySummary *out);
+/* Both read-only transactions are already held by the review coordinator. */
+int history_inspect(sqlite3 *src,sqlite3 *registry,sqlite3_int64 now,HistorySummary *out);
 #endif
