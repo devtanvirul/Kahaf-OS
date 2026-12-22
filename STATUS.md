@@ -1,3 +1,6 @@
+# Phase 11 · Offline paired recovery rehearsal
+PR #76 merged at 4b64ebdb5a8466398b8c5f8bf45f7ca83620d700 after 13 successful checks in 50972771261 and 50972771160. The isolated report remains read-only. The new offline-only test build stages a single reviewed pair, rejects changed inputs and exercises rollback after process exit. Local baseline and targeted Linux SQLite tests passed. Confirm both compiler jobs on the latest head. Physical storage, power loss and actual installation remain unverified.
+
 # Phase 11 · Read-only paired reports
 #75 merged at de468a0e631f8b8391df0aa08463fa2c6102b04c. PR run 50970359829 and main run 50971025304 each passed 11 checks. Continued da0034e on phase-11/paired-report. Added the private paired snapshot fixture, permission and sidecar rechecks, worker lifecycle and both browser transport checks. Local baseline and direct snapshot passed with temporary SQLite headers. Socket calls are unavailable locally. Require hosted checks before merge. No activation or installed routes.
 

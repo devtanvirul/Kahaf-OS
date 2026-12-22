@@ -175,3 +175,6 @@ Open both registries and both traffic stores read-only. Pin both ledgers before 
 
 ## Paired report lab
 The opt-in report worker compares only the fixed private paired-copy directory. Authenticated commands 30, 31 and 32 open, recheck and cancel. A 196-byte success payload carries a 16-byte single-use handle, five big-endian dates and twenty unsigned 64-bit values. Browser code uses BigInt and text nodes. Recheck and cancel return a single byte. No operation stages or activates a restore. Native routes require PAIR_REVIEW_LAB on the report build. The ordinary and payment listeners omit them.
+
+## Offline paired rehearsal
+Only the disposable rollup test enables PAIR_OFFLINE_LAB. The stage operation uses the reviewed source and a fixed rehearsal destination, consumes the review and holds all four SQLite read transactions through the no-replace publication. The coordinator checks permissions, identity and saved sidecars before publication. No report worker, payment route or firmware component can invoke the rehearsal. Only generated standby and rehearsal directories are exchanged by the test. The original registry, traffic database and backup are excluded from the exchange.
