@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 IPv6 lifetime
+## Current checkpoint · Phase 10 IPv6 restart
+Check phase-10/ipv6-restart and latest Actions before continuing. Require both epoch and restarted feed markers in customer-policy. PR #68 main passed all 11 checks. The isolated queue path still needs trusted live inputs and a serialized installer. Next independent work is the Phase 11 offline SQLite snapshot and recovery gate for disposable databases, including consistency under concurrent writes and rejection of damaged or incompatible copies. Do not deploy or touch real data.
+
+## History · Phase 10 IPv6 lifetime
 PR #67 passed both CI runs. Verify phase-10/ipv6-lifetime against the latest main and Actions history. Require isolated IPv6 expiry and fresh recovery plus all existing tests. Next harden the trusted IPv6 snapshot handoff against process restart, rollback and torn publication. Preserve strict paired operation, IPv4 continuity in the explicit independent mode, v7.3 and separate personal/management paths. No installed publication, physical offload tests or deployment.
 
 ## History · Phase 10 dual-stack downloads
