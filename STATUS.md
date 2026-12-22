@@ -1,4 +1,7 @@
-# Phase 10 · Shaping lab
+# Phase 11 · Private ledger recovery
+PR #69 merged at a3fe6f2897ff6f5b67d71e429dfe4452bfdedb92. PR run 50960958519 and main run 50961577186 passed 11/11. This batch adds separate native snapshots and recovery to a fresh directory for trusted disposable billing stores. Run GCC and Clang in release and sanitizer modes. Browser export, uploaded archives, live replacement and hardware are outside this checkpoint.
+
+## Phase 10 · Shaping lab
 ## IPv6 producer restart
 PR #68 merged at fbe564c399db949a24c2a7f16f03d8528d2ad521. PR run 50959648510 and main run 50960263050 both passed all 11 checks. The restart batch adds a private SQLite sequence fence, interruption tests and fresh revalidation of unaffected bindings. See customer-policy on the PR head for verification.
 
