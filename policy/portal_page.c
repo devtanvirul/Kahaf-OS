@@ -76,6 +76,14 @@ static void fill(FILE *f,const char *s,const Notice *n,const char *date)
 
 int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
 {
+    return portal_render_ack(f,n,p,NULL);
+}
+
+/* A same-origin referrer lets browsers send a usable Origin with the form.
+ * With no-referrer they send "Origin: null" instead. */
+int portal_render_ack(FILE *f,const Notice *n,const PortalPrefs *p,const char *token)
+{
+    if (token && (strlen(token)!=32 || strspn(token,"0123456789abcdef")!=32)) return BAD_INPUT;
     if (!f || !n || !p || (n->access!=ALLOW_GRACE && n->access!=NOTICE_ONLY)) return BAD_INPUT;
     bool grace=n->access==ALLOW_GRACE;
     const char *title=grace ? p->grace_title : p->expired_title;
@@ -85,11 +93,12 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
         !panel_text(n->name,sizeof n->name,128) ||
         (p->show_phone && !panel_text(n->phone,sizeof n->phone,32))) return BAD_INPUT;
     if (n->due) snprintf(date,sizeof date,"%02d/%02d/%04d",n->due%100,n->due/100%100,n->due/10000);
-    fputs("<!doctype html><html lang=bn><meta charset=utf-8>"
+    fprintf(f,"<!doctype html><html lang=bn><meta charset=utf-8>"
           "<meta name=viewport content='width=device-width, initial-scale=1'>"
           "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
-          "style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">"
-          "<meta name=referrer content=no-referrer><title>",f);
+          "style-src 'unsafe-inline'; form-action %s; base-uri 'none'\">"
+          "<meta name=referrer content=%s><title>",
+          token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     text(f,p->brand);
     fputs("</title><style>body{background:#f6f7f9;color:#172032;font:17px/1.6 system-ui;margin:0;padding:16px}"
           "main{margin:6vh auto;max-width:420px;background:white;padding:22px;border-radius:20px;"
@@ -98,7 +107,10 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
           "strong{font-size:26px;display:block}summary,a{display:block;background:#be3216;color:white;"
           "padding:12px;text-align:center;border-radius:12px;cursor:pointer;text-decoration:none}"
           "a{margin-top:12px;color:#173626;background:#dff5e7}main>p,details p{white-space:pre-wrap}"
-          "</style><main><header>",f);
+          ,f);
+    if (token) fputs("button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;"
+                     "font:inherit;color:white;background:#172032;cursor:pointer}",f);
+    fputs("</style><main><header>",f);
     text(f,p->brand);
     fputs("</header><h1>",f);
     fill(f,title,n,date);
@@ -117,6 +129,8 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
         text(f,p->support);
         fputs("</a>",f);
     }
+    if (token) fprintf(f,"<form method=post action=/ack><input type=hidden name=token value=%s>"
+                         "<button type=submit>বুঝেছি</button></form>",token);
     fputs("</main></html>",f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }

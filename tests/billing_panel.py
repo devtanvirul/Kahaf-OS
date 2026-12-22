@@ -303,7 +303,7 @@ try:
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
-        ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
+        ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
 
     stop(panel, -signal.SIGTERM)
     stop(writer, 0)

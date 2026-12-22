@@ -41,3 +41,18 @@ The writer refuses new records until a time service has set the router clock sin
 - The signal is the kernel status from adjtimex. BusyBox ntpd sets STA_PLL on its first correction within 0.125 s. It leaves maxerror untouched, so the kernel raises STA_UNSYNC again within a second. STA_UNSYNC alone would therefore block a healthy router. STA_PLL stays until reboot.
 - Decision: a later internet outage does not stop the owner. The clock keeps running with a small drift, while refused payments would be a real loss. After a reboot without internet, writes wait for the time service. A time set by hand or from LuCI is not enough.
 - A date earlier than the newest ledger, audit or rate date is refused for every account. If records carry a wrong future date, restore a backup from before that mistake.
+
+## Customer portal
+
+`/usr/libexec/kahaf/portal` shows Bengali billing notices over plain HTTP. It has its own init script, `kahaf-portal`, and starts only when `main.enabled`, `main.billing` and `main.portal` are all 1. The last one defaults to 0. Set these options in `main`:
+
+- `customer` is the customer interface. It must differ from `management` and cannot be `lo`.
+- `customer_address` is the router's private IPv4 address on that interface. The network must be a /24.
+- `portal_port` defaults to 8080. Ports below 1024 are refused, because the service has no privileges.
+- `portal_leases` defaults to `/tmp/dhcp.leases`.
+
+The listener is bound to that one device and address. A visitor is identified by the peer address of the connection, the kernel neighbour entry for it and the matching dnsmasq lease. All three must agree. Nothing in the request is used as identity. Everybody else gets the same neutral page. The page also stays neutral until an NTP source has set the clock since boot. `/etc/hotplug.d/ntp/90-kahaf` records that event, so the first page can take about ten minutes after the gate is opened.
+
+A customer in the grace period can press বুঝেছি once. The service then writes one row to billing.db in a short transaction. It holds `.guard` in the state directory while it writes, and a restore holds the same lock while it replaces the file. If the lock is not free, the customer is asked to try again.
+
+The service does not block or allow internet access. It adds no firewall rule, redirect or DNS record, and phones will not open the page by themselves. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
