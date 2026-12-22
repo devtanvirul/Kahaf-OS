@@ -88,8 +88,10 @@ nft -f - <<'RULES'
 table inet kahaf_lab {
     set internet { type ether_addr; }
     set notice { type ether_addr; }
+    chain operating_mode { }
     chain forward {
         type filter hook forward priority filter; policy accept;
+        iifname "cust*" oifname "uplink" jump operating_mode
         iifname "cust*" oifname "uplink" ether saddr @internet counter accept
         iifname "cust*" oifname "uplink" ether saddr @notice ip daddr 192.0.9.3 counter accept
         iifname "cust*" oifname "uplink" ether saddr @notice ip6 daddr fd09:9::3 counter accept
@@ -132,3 +134,40 @@ for stage in initial cutoff renewed; do
     probe 3 9 3 0
     echo "PASS $stage IPv4 and IPv6 forwarding with personal and management paths"
 done
+
+# Only customer-to-uplink forwarding reaches the mode chain. Never flush
+# management isolation or replace the underlying registry decisions.
+open_mode='add rule inet kahaf_lab operating_mode counter accept'
+kahaf_mode='flush chain inet kahaf_lab operating_mode'
+reject_transition() {
+    # A valid first operation and an invalid second operation must roll back together.
+    if printf '%s\n' "$1" 'flush chain inet kahaf_lab absent_chain' | nft -f - 2>"$records.error"; then
+        echo "unexpected partial transition" >&2
+        exit 1
+    fi
+    grep -q 'absent_chain' "$records.error"
+}
+stage=failed-openwrt
+reject_transition "$open_mode"
+probe 1 9 2 1
+independent
+stage=openwrt
+nft -f - <<<"$open_mode"
+for n in {1..6}; do probe "$n" 9 2 0; done
+probe 1 8 2 1
+probe 2 7 2 1
+independent
+stage=failed-kahaf
+reject_transition "$kahaf_mode"
+probe 1 9 2 0
+probe 4 9 2 0
+independent
+stage=restored
+nft -f - <<<"$kahaf_mode"
+for n in 1 2 4; do probe "$n" 9 2 1; done
+for n in 3 5 6; do probe "$n" 9 2 0; done
+probe 4 9 3 0
+probe 1 8 2 1
+probe 2 7 2 1
+independent
+echo "PASS dual-stack mode switch, failed transactions, restored customer policy and isolated paths"
