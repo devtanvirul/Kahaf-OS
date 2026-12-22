@@ -735,6 +735,24 @@ def restart(page, origin, password):
     print("PASS restart plan and reviewed restart")
 
 
+def preview(page, origin, password):
+    """The owner reads the customer's page. Text stays text."""
+    sign_in(page, origin, password, 1)
+    page.locator("article").get_by_role("button", name="Portal preview").click()
+    box = page.locator("#portalPreview")
+    shown = box.locator(".portal-page")
+    expect(shown).to_contain_text("মাসিক বিল")
+    expect(shown).to_contain_text(NAME)
+    expect(shown.locator("strong")).to_contain_text("৳")
+    shown.locator("summary").click()
+    assert not shown.locator("a, form, button, input, script, style, img").count()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Close").click()
+    expect(box).to_have_count(0)
+    sign_out(page)
+    print("PASS portal preview in the panel")
+
+
 def dhcp(page, origin, password):
     sign_in(page, origin, password, 1)
     page.get_by_role("button", name="Network", exact=True).click()

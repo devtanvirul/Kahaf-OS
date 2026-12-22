@@ -69,3 +69,10 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .record-editor section p{margin:6px 0;color:var(--ink)}
 .record-editor button[hidden]{display:none}
 .customer-editor button.danger{background:#b3261e;color:#fff;border-color:#b3261e}
+.portal-page{background:#fff;color:#172032;padding:18px;border-radius:16px;border:1px solid var(--line)}
+.portal-page p,.portal-page h3{white-space:pre-wrap;margin:8px 0}
+.portal-page .preview-brand{font-weight:750;color:#b53212}
+.portal-page section{background:#fff3df;padding:12px;border-radius:12px}
+.portal-page section strong{display:block;font-size:24px}
+.portal-page summary,.portal-page .preview-link{padding:12px;text-align:center;border-radius:12px;background:#be3216;color:#fff}
+.portal-page .preview-link{background:#dff5e7;color:#173626}
