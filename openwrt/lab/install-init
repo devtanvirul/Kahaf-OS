@@ -127,7 +127,16 @@ check_control() {
         [ -z "$(uci changes kahaf)" ] || fail control_saved
     ubus -t 2 call service list '{"name":"kahaf-traffic"}' | grep -q /usr/libexec/kahaf/traffic || fail control_reload
     # Without a radio only the configuration can be checked here.
-    [ -s /etc/config/wireless ] && cp -p /etc/config/wireless /tmp/wireless.saved
+    # netifd does not run either, so the wifi command only records its call.
+    # The console keeps the original for review.
+    [ ! -e /etc/config/wireless ] || mv /etc/config/wireless /tmp/wireless.saved
+    if [ -e /sbin/wifi ]; then
+        sed 's/^/WIFI-TOOL /' /sbin/wifi
+        mv /sbin/wifi /tmp/wifi.saved
+    fi
+    printf '#!/bin/sh\necho "$*" >>/tmp/wifi.calls\n' >/sbin/wifi
+    chmod 755 /sbin/wifi
+    if [ -e /etc/config/network ]; then cp -p /etc/config/network /tmp/network.saved; else : >/etc/config/network; fi
     uci set network.shop=interface && uci set network.shop.proto=none && uci set network.shop.device=eth1 &&
         uci commit network || fail wifi_network
     cat >/etc/config/wireless <<'EOF'
@@ -173,7 +182,11 @@ EOF
         [ "$(uci -q get wireless.@wifi-iface[0].key)" = 'personal key' ] || fail wifi_values
     rm -f /etc/config/wireless
     [ ! -e /tmp/wireless.saved ] || mv /tmp/wireless.saved /etc/config/wireless
-    uci delete network.shop && uci commit network || fail wifi_cleanup
+    # One reload for the kept change, one for the second and one for its return.
+    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail wifi_calls
+    rm -f /sbin/wifi /etc/config/network
+    [ ! -e /tmp/wifi.saved ] || mv /tmp/wifi.saved /sbin/wifi
+    [ ! -e /tmp/network.saved ] || mv /tmp/network.saved /etc/config/network
     uci set kahaf.main.traffic=0 && uci set kahaf.main.control=0 && uci commit kahaf || fail control_disable
     /etc/init.d/kahaf-traffic reload && /etc/init.d/kahaf-control reload || fail control_reload_off
     count=0
