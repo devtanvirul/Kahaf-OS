@@ -1,3 +1,8 @@
+# Phase 10 · Last seen
+Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
+
+PR #119 passed 17/17 at 78d477bf5a065e7cba2dc8aaf8432f37ccb76e94, including KAHAF_POLICY_PASS with the mode switch, and merged at 81e9208ef30a038cc8d20ee5ab5f0e00c8465835.
+
 # Phase 11 · Kahaf and plain OpenWrt mode
 Package 0.15.0 adds the mode switch as a saved option that the policy and portal services follow, see CHANGELOG. Local results: baseline, init and the billing panel suite passed. The guest must remove and restore the rules (KAHAF_POLICY_PASS). The lab's guarded mode controller (policy/MODES.md) stays out of the package: it needs a queue driver that the package does not have. No hardware evidence.
 

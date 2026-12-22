@@ -15,14 +15,15 @@ let nearbyRows = [], nearbyBusy = false;
   bar.className = "overview-bar";
   nearbyList.className = "nearby-list";
   nearbyStatus.setAttribute("role", "status");
-  for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"]])
+  for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
   nearbyShow.onchange = () => renderNearby();
   label.append(nearbyShow);
   bar.append(label, nearbyRefresh);
-  nearby.append(node("small", "CUSTOMER NETWORK · NOW"), heading, bar, nearbyStatus, nearbyList,
+  nearby.append(node("small", "CUSTOMER NETWORK"), heading, bar, nearbyStatus, nearbyList,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
-      "and can be wrong. Devices behind another router do not appear. No history is kept."));
+      "and can be wrong. Devices behind another router do not appear. When a device was last seen is kept only until the router or " +
+      "the billing service restarts."));
   overview.after(nearby);
   addView("Devices", nearby, () => loadNearby());
 }
@@ -51,12 +52,40 @@ async function readNearby() {
   return rows.sort((a, b) => a.state - b.state || (a.mac < b.mac ? -1 : 1));
 }
 
+// Registered devices in pages of six, with the time since the router last
+// reached each one and the last day with counted data.
+async function readSeen() {
+  const rows = new Map();
+  for (let after = "000000000000", page = 0; page < 1000; page++) {
+    const {frame} = await post("seen", {frame:after});
+    if (typeof frame !== "string" || !/^[0-9a-f]{268}$/.test(frame)) throw new Error("Invalid devices");
+    const count = parseInt(frame.slice(2, 4), 16);
+    if (count > 6) throw new Error("Invalid devices");
+    for (let i = 0; i < count; i++) {
+      const row = frame.slice(4 + 44 * i, 48 + 44 * i), mac = row.slice(0, 12), age = parseInt(row.slice(28, 36), 16);
+      if (mac <= after) throw new Error("Invalid devices");
+      after = mac;
+      rows.set(mac.toUpperCase().match(/../g).join(":"), {owner:BigInt("0x" + row.slice(12, 28)).toString(),
+        age:age === 0xffffffff ? null : age, day:parseInt(row.slice(36), 16)});
+    }
+    if (count < 6) break;
+  }
+  return rows;
+}
+
+function seenText({age, day}) {
+  const step = age === null ? null : age < 120 ? "just now" : age < 7200 ? Math.floor(age / 60) + " minutes ago" :
+    age < 172800 ? Math.floor(age / 3600) + " hours ago" : Math.floor(age / 86400) + " days ago";
+  return (step ? "Last seen " + step : "Not seen since the last restart") + (day ? " · Data last counted on " + recordDate(day) : "");
+}
+
 function renderNearby() {
   const wanted = nearbyShow.value;
-  nearbyList.replaceChildren(...nearbyRows.filter(row => !wanted || (row.owner === "0") === (wanted === "new")).map(row => {
-    const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now"];
-    card.append(node("h2", row.name || "Unnamed device"), node("code", row.mac),
+  nearbyList.replaceChildren(...nearbyRows.filter(row => !wanted || (wanted === "away" ? row.state > 2 && row.owner !== "0" : (row.owner === "0") === (wanted === "new"))).map(row => {
+    const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
+    card.append(node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")), node("code", row.mac),
       node("p", state[row.state] + (row.address ? " · " + row.address : "")));
+    if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
     if (row.owner !== "0") {
       const open = overviewButton(customerId(row.owner), () => {
         showView(byId("directory"));
@@ -82,12 +111,20 @@ async function loadNearby() {
   nearbyBusy = nearbyRefresh.ariaDisabled = true;
   nearbyStatus.textContent = "Checking…";
   try {
-    const rows = await readNearby();
+    const rows = await readNearby(), known = await readSeen();
     if (session !== generation) return;
     nearbyRows = rows || [];
-    const strangers = nearbyRows.filter(row => row.owner === "0").length;
+    const here = nearbyRows.length, strangers = nearbyRows.filter(row => row.owner === "0").length;
+    for (const row of nearbyRows) {
+      row.seen = known.get(row.mac);
+      known.delete(row.mac);
+    }
+    const away = [...known].map(([mac, seen]) => ({mac, state:4, address:"", owner:seen.owner, name:"", seen}));
+    away.sort((a, b) => (a.seen.age ?? Infinity) - (b.seen.age ?? Infinity) || b.seen.day - a.seen.day || (a.mac < b.mac ? -1 : 1));
+    nearbyRows.push(...away);
     nearbyStatus.textContent = !rows ? "The customer network is not configured or not available." :
-      nearbyRows.length + (nearbyRows.length === 1 ? " device" : " devices") + ", " + strangers + " not registered.";
+      here + (here === 1 ? " device" : " devices") + ", " + strangers + " not registered." +
+        (away.length ? " " + away.length + " registered but not here now." : "");
     renderNearby();
   } catch {
     if (session === generation) nearbyStatus.textContent = "Could not read the devices." +

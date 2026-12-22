@@ -606,6 +606,21 @@ def access(page, origin, password):
     print("PASS access status is enforced, waiting, offloaded, failed, silent or off as reported")
 
 
+def away(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Devices", exact=True).click()
+    section = page.locator("#nearby")
+    expect(section.get_by_role("status")).to_have_text("5 devices, 5 not registered. 1 registered but not here now.")
+    section.locator("select").select_option("away")
+    card = section.locator("article")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("02:AB:00:00:00:21")
+    expect(card).to_contain_text("Last seen just now")
+    expect(card.get_by_role("button", name="Show customer KH-001")).to_be_visible()
+    sign_out(page)
+    print("PASS registered device that left, with its last seen time")
+
+
 def nearby(page, origin, password):
     """Find, filter and register a device that the router sees."""
     sign_in(page, origin, password, 1)
