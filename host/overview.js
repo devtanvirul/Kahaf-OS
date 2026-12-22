@@ -99,7 +99,7 @@ function overviewPanel(title, note, ...rows) {
       "Totals count all traffic on each interface since it was created, usually at startup. " +
       "They are not customer usage. Link state does not test internet access.",
       ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
-  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, customers, columns);
+  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, customers, healthPanel, columns);
   byId("directory").before(viewNav, overview);
 }
 
@@ -154,6 +154,7 @@ function overviewUsed(key, total, free) {
 }
 
 function renderOverview({router, links, customers}) {
+  renderHealth(router, links);
   for (const [key, count] of overviewTiles) {
     count.textContent = customers[key] === null ? "Unavailable" : customers[key];
     count.classList.toggle("missing", customers[key] === null);
@@ -229,7 +230,9 @@ function closeOverview() {
   if (typeof closePreview === "function") closePreview();
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
+  clearHealth();
 }
 
 document.addEventListener("visibilitychange", scheduleOverview);
 blankOverview("Checking…");
+clearHealth();

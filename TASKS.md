@@ -112,6 +112,7 @@
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
   - [x] Planned and requested restart (0.11.0).
   - [x] Last seen time of registered devices (0.16.0).
+  - [x] Router health lines on the Overview (0.17.0).
   - [x] Kahaf and plain OpenWrt mode from the browser (0.15.0).
   - [x] Delete data usage by date and customer (0.14.0).
   - [x] Internet connection with automatic return (0.13.0). Test with a real provider on isolated hardware.

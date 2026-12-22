@@ -23,6 +23,7 @@ on:
       - 'host/clock.js'
       - 'host/records.js'
       - 'host/theme.js'
+      - 'host/health.js'
       - 'host/overview.js'
       - 'host/nearby.js'
       - 'host/system.js'
