@@ -118,7 +118,8 @@
   - [x] Verify isolated dual-stack policy transitions and unchanged records (#86).
   - [x] Verify established TCP, renewal and expiry during bypass, protected management and recovery (#87).
   - [x] Verify UDP switch, stale replies, unsolicited traffic and reauthorization (#88).
-  - Verify rate suspension on a shared bridge, return isolation and guarded restoration of shared caps.
-  - [ ] Combine mode transitions with established shared-link TCP turnover, fresh ownership and portal isolation.
+  - [x] Verify rate suspension on a shared bridge, return isolation and guarded restoration of shared caps.
+  - [x] Combine mode transitions with established shared-link TCP turnover, fresh ownership and portal isolation.
+  - [ ] Authenticate and persist mode changes with guarded application and interruption rollback.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

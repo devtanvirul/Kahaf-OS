@@ -1,3 +1,6 @@
+# Phase 11 · Shared TCP and portal transitions
+PR #89 merged at d3e7e8f5bf22a59a3f2a6074b01ede4a9d5fc4eb. Main run 51022880016 passed 11/11. Local baseline and syntax passed. Require hosted namespace checks for the new combined tests. No hardware evidence.
+
 # Phase 11 · Shared-interface rate suspension and restore
 PR #87 main passed 11/11 in 51020553880. PR #88 passed 11/11 in 51020756708 and merged at 2d26c5193d8d84c3c3c39ada06dddb74bf9860a3. UDP drop counts and repeated switches passed. Local C generation confirms the original shared 2 Mbps upload and 4 Mbps download queues. Require hosted kernel measurements. No production selector or hardware verification.
 
