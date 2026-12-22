@@ -1,4 +1,6 @@
 # Open verification items
+- TARGET-11 Disposable data removal cannot prove button reset, flash retention, durability or rollback on the Cudy. See docs/PHASE11.md for the remaining evidence.
+- LAB-READY In #104 the browser could interrupt the reader after rendering two customers but before the final empty page. Require completed pagination and a visible devices control before interrupting. Keep the later stale-session denial. Check for unexpected TLS only before explicit provisioning, and verify disabled remote access again after provisioning.
 - MODE-ORIGIN HTTP cookies are scoped to hosts, not ports. Keep dedicated lab management addresses, credentials and cookie names. Require customer ingress denial on both hosts and cross-service session rejection. Independent packet enforcement remains outside the lifecycle guest.
 
 - MODE-DEADLINE Test the client with its address still configured after the deadline. Remaining IPv6 reachability must never refresh the expired IPv4 evidence. The lifecycle lab holds a test driver only.
