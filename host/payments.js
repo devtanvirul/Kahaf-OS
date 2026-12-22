@@ -26,6 +26,11 @@ if (typeof panelBody === "function") {
   };
 }
 
+const packaged = typeof packagedBilling !== "undefined";
+if (packaged) {
+  login.querySelector("p").textContent = "Manage customers, payments, plans and registered devices.";
+  byId("directory").querySelector("small").textContent = "BILLING · DHAKA TIME";
+}
 let activePayment = null;
 let confirming = false;
 function discardPayment() {
@@ -315,6 +320,11 @@ showReceipts.onclick = () => {
 
 const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
+if (packaged) {
+  const scope = node("p", "Billing records only. This version does not change customer internet access.");
+  scope.id = "scope";
+  byId("filters").before(scope);
+}
 addCustomer.onclick = () => editCustomer("0");
 let editor = null, editing = 0;
 function closeEditor() {
@@ -393,7 +403,9 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   }
   let mac, name, phone, cap, blocked, forced, readRates;
   if (speed) {
-    modal.append(node("p", profile.name),node("p","Lab settings only. No changes will be applied to the router."));
+    modal.append(node("p", profile.name),node("p",packaged ?
+      "Saved with the customer. This version does not apply speed limits on the router." :
+      "Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {
     modal.append(node("p", profile.name + " · Credit ৳" + plan.credit));
@@ -601,7 +613,9 @@ portalButton.onclick = async () => {
   editor = modal;
   modal.className = "customer-editor portal-editor";
   modal.setAttribute("aria-label","Billing portal");
-  modal.append(node("h2","Billing portal"),node("p","Lab only. Messages can include {name}, {bill} and {date}."));
+  modal.append(node("h2","Billing portal"),node("p",(packaged ?
+    "Saved for the customer portal. This version does not serve the portal yet." : "Lab only.") +
+    " Messages can include {name}, {bill} and {date}."));
   const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
     "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone"];
   const limits = [30,24,180,90,650,90,650];
@@ -683,7 +697,7 @@ portalButton.onclick = async () => {
 
 // These controls exist only in the authenticated, isolated payment lab.
 const ledgerButton = node("button","Backup");
-portalButton.after(ledgerButton);
+if (!packaged) portalButton.after(ledgerButton);
 ledgerButton.onclick = () => {
   if (confirming) return;
   discardPayment();

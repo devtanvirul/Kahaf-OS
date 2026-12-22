@@ -12,3 +12,22 @@ Keep v7.3 as the detailed interaction reference. UI version and firmware release
 9. Database — backup, restore, scoped cleanup, single and bulk deletion with impact confirmation. Deleting a receipt is distinct from reversing payment.
 10. Router tests — verify actual access, DNS, AP, direct and downstream router behavior. Clearly label simulations.
 11. Firmware — local updates, compatibility checks and recovery. Retain Kahaf software after factory reset in integrated images. Never imply reset retains customer data.
+
+## Delivery matrix
+
+Updated 2026-12-22 from the source tree and package recipe. "Packaged" means present in the installable APK. "Lab" means tested only in disposable builds. Nothing here is verified on hardware.
+
+| # | Packaged | Lab only | Missing | Next step |
+| --- | --- | --- | --- | --- |
+| 1 Setup and overview | Password enrollment, sign-in | | Overview, health graphs, counts, themes, navigation, WAN, port and Wi-Fi setup | Read-only status service, then overview screen |
+| 2 Customers | Create, edit, devices, plan, block, expiry, search (0.7.0, default off) | | History picker, single and bulk deletion, portal preview per customer | Deletion with impact review |
+| 3 Devices | Registered MAC bindings | Lease and IPv6 observation | Online state, last seen, unassigned list, AP filter | Package the lease observer |
+| 4 Billing | Payment, correction, reversal, credit, grace, history (0.7.0, default off) | | | Clock check |
+| 5 Traffic | | Counters, daily store, reports, charts | Hourly data, router totals, retention limits | Package collector and reports |
+| 5 Speed limits | Saved values only | HTB and FQ-CoDel enforcement | | Supervised policy installer |
+| 6 Portal | Saved text only | Bengali HTTP portal, grace notice | Detection, IPv6 listener | Package the listener |
+| 7 Network | | Mode transitions | Wi-Fi, WAN, DHCP and port profiles | Design a guarded UCI apply with rollback |
+| 8 System | Password recovery, sessions | Kahaf and OpenWrt mode switch | Scheduled reboot, optional ZeroTier | Package mode control with the policy installer |
+| 9 Database | | Backup, impact review, separate recovery copy | Rotation, live restore, scoped cleanup | Rotating backups in the packaged writer |
+| 10 Router tests | | Namespace and guest tests | Physical tests | Task 04 |
+| 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |

@@ -119,7 +119,7 @@ static uint64_t value(const uint8_t *p)
 #ifdef PANEL_MODE_LAB
 #include "mode.h"
 #else
-#ifdef PANEL_REPORT_LAB
+#ifdef PANEL_REPORTS
 #include "usage.h"
 #endif
 
@@ -133,7 +133,7 @@ static void string(FILE *out,const uint8_t *s,size_t n)
     putc('"',out);
 }
 
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
 static size_t customer_request(char *body,uint8_t *packet)
 {
     char *id=strsep(&body,",");
@@ -250,13 +250,15 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     const char *routes[]={"","/api/login","/api/logout","/api/customers","/api/devices"};
     int op=1;
     while (op<=4 && strcmp(route,routes[op])) op++;
-#ifdef PANEL_REPORT_LAB
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_REPORTS
+#ifdef PANEL_PAYMENTS
+#ifndef PANEL_BILLING
     if (op==5 && !strcmp(route,"/api/ledger-copy")) op=25;
     if (op==5 && !strcmp(route,"/api/ledger-review")) op=26;
     if (op==5 && !strcmp(route,"/api/ledger-extra")) op=28;
     if (op==5 && !strcmp(route,"/api/ledger-cancel")) op=29;
     if (op==5 && !strcmp(route,"/api/ledger-stage")) op=27;
+#endif
     if (op==5 && !strcmp(route,"/api/portal-read")) op=22;
     if (op==5 && !strcmp(route,"/api/portal-review")) op=23;
     if (op==5 && !strcmp(route,"/api/portal-confirm")) op=24;
@@ -295,8 +297,8 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (strncmp(cookie,COOKIE,strlen(COOKIE)) ||
             !unhex(cookie+strlen(COOKIE),packet+2,32) ||
             !unhex(csrf,packet+34,32)) return error_reply(out,403);
-#ifdef PANEL_REPORT_LAB
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_REPORTS
+#ifdef PANEL_PAYMENTS
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
@@ -332,7 +334,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     ssize_t n=exchange(packet,bytes,reply);
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,197,2,2,93,2,2};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
-#ifdef PANEL_REPORT_LAB
+#ifdef PANEL_REPORTS
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op>=22 && !reply[0]) {
         headers(out,200,NULL,0);
@@ -341,7 +343,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         fputs("\"}",out);
         return 0;
     }
-#ifdef PANEL_PAYMENT_LAB
+#ifdef PANEL_PAYMENTS
     if (op>=14 && !reply[0]) return customer_reply(out,packet,reply+1);
     if (op==12 && !reply[0]) {
         unsigned method=reply[17],length=reply[18];

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Builds the package sources exactly as staged and runs them in an empty
+# network namespace. Needs root for the namespace, Chrome and Playwright.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+chmod 755 "$tmp"
+bash openwrt/stage.sh "$tmp/pkg"
+src="$tmp/pkg/src"
+mkdir -m 700 "$tmp/lab"
+flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
+paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
+"${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admin" &
+"${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DBILLING_WRITER \
+    "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service}.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
+"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
+    "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd" &
+"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DASSETS="\"$tmp/assets/\"" \
+    "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
+for job in $(jobs -p); do wait "$job"; done
+mkdir "$tmp/assets"
+cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"
+python=$(command -v python3)
+run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/billing_panel.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
+if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
+"${run[@]}"

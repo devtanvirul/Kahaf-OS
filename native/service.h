@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#ifdef PAYMENT_WRITER_LAB
+#if defined(PAYMENT_WRITER_LAB) || defined(BILLING_WRITER)
 enum { INPUT=285, OUTPUT=211 };
 #else
 enum { INPUT=258, OUTPUT=211 };

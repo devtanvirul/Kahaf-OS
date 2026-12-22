@@ -15,8 +15,20 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef BILLING_WRITER
+#ifdef PAYMENT_WRITER_LAB
+#error "Select either the packaged writer or the lab writer"
+#endif
+/* Packaged opt-in writer. It replaces the read-only worker under the same
+ * state lock and socket, so the two can never serve one store together. */
+#include <signal.h>
+#define FILE_NAME "billing.db"
+#define ACTION "service"
+#else
 /* Separate, opt-in lab executable. Never open the report reader's filename. */
 #define FILE_NAME "payments-lab.db"
+#define ACTION "--isolated-writer"
+#endif
 enum { PREPARE=9, CONFIRM=10 };
 typedef struct {
     PortalSettings settings;
@@ -306,6 +318,7 @@ static void close_recovery(Writer *w)
     w->opened=0;
 }
 
+#ifndef BILLING_WRITER
 /* Private lab only. Fixed names bound disk use. No download, upload,
  * live activation, caller filenames or overwrite operation. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -382,8 +395,9 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
     out[1]=1;
     return 2;
 }
+#endif
 
-static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
+static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out)
 {
     Writer *w=context;
     ReportService *s=&w->service;
@@ -401,7 +415,15 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     }
     if (w->recovery && (now.tv_sec<w->opened || now.tv_sec-w->opened>=120 ||
         now.tv_sec>=s->admin.expires)) close_recovery(w);
-    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) {
+#ifdef BILLING_WRITER
+        /* The single-slot lab backup has no rotation. Do not offer it here. */
+        out[0]=4;
+        return 1;
+#else
+        return recovery(w,in,n,out,now.tv_sec);
+#endif
+    }
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
         return preferences(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
@@ -480,9 +502,20 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     return size;
 }
 
+static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
+{
+    size_t size=handle(context,in,n,out);
+#ifdef BILLING_WRITER
+    /* A failed store never recovers inside this process. Send the reply, then
+     * leave. Bounded procd respawn reopens and checks the file from scratch. */
+    if (((Writer *)context)->disabled) raise(SIGTERM);
+#endif
+    return size;
+}
+
 int main(int argc,char **argv)
 {
-    if (argc!=4 || strcmp(argv[1],"--isolated-writer") || argv[2][0]!='/' ||
+    if (argc!=4 || strcmp(argv[1],ACTION) || argv[2][0]!='/' ||
         argv[3][0]!='/' || !geteuid() || !getegid()) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
@@ -493,6 +526,9 @@ int main(int argc,char **argv)
         !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
         !rates_init(s->billing) && !portal_settings_init(s->billing) &&
         service_loop(argv[3],dispatch,&w);
+#ifdef BILLING_WRITER
+    if (w.disabled) ok=false;
+#endif
     close_recovery(&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);
