@@ -369,7 +369,13 @@ static bool open_ledger(Writer *w)
     sqlite3 **db=&w->service.billing;
     return !lstat(FILE_NAME,&w->file) && verified(w) &&
         !store_open(FILE_NAME,false,db) && verified(w) && !collection_index(*db) &&
-        !rates_init(*db) && !portal_settings_init(*db);
+        !rates_init(*db) &&
+#ifdef BILLING_WRITER
+        /* Always present, so backups match whether or not the portal is used. */
+        !portal_init(*db);
+#else
+        !portal_settings_init(*db);
+#endif
 }
 
 #ifdef BILLING_WRITER

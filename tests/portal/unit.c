@@ -1,0 +1,180 @@
+#define _GNU_SOURCE
+#include "../../portal/http.h"
+#include "../../portal/identity.h"
+#include "../../policy/guard.h"
+#include "../../policy/portal_settings.h"
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define HOST "10.23.2.1:8080"
+#define GET "GET / HTTP/1.1\r\nHost: " HOST "\r\n"
+#define POST "POST /ack HTTP/1.1\r\nHost: " HOST "\r\n"
+#define SAME "Origin: http://" HOST "\r\n"
+#define FORM "Content-Type: application/x-www-form-urlencoded\r\n"
+#define SIZE "Content-Length: 38\r\n"
+
+static int parse(const char *text,size_t n,Ask *ask)
+{
+    /* Exact allocation, so the sanitizer sees any read past the input. */
+    char *data=malloc(n);
+    assert(data);
+    memcpy(data,text,n);
+    int rc=http_head(data,n,HOST,ask);
+    free(data);
+    return rc;
+}
+
+static void requests(void)
+{
+    Ask ask;
+    static const struct { int status; const char *text; } cases[]={
+        {200,GET "\r\n"},{200,GET "User-Agent: x\r\nAccept: */*\r\n\r\n"},
+        {200,POST SAME FORM SIZE "\r\n"},
+        {200,POST SAME FORM SIZE "Sec-Fetch-Site: same-origin\r\n\r\n"},
+        {0,"GET / HTTP/1.1\r\nHos"},{0,""},
+        {400,"GET / HTTP/1.1\r\n\r\n"},{400,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
+        {400,"GET / HTTP/1.1\r\nHost: 10.23.2.1\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},
+        {400,GET SIZE "\r\n"},{400,GET "\r\nextra"},{400,GET " folded\r\n\r\n"},{400,GET ": x\r\n\r\n"},
+        {400,GET "No colon\r\n\r\n"},{400,GET "X-Forwarded-For: 10.23.2.11\r\n\r\n"},
+        {400,GET "Forwarded: for=10.23.2.11\r\n\r\n"},{400,GET "X-Real-IP: 10.23.2.11\r\n\r\n"},
+        {400,GET "X: a\nY: b\r\n\r\n"},{400,GET "X: \xff\r\n\r\n"},{400,GET "X: a\rb\r\n\r\n"},
+        {400,POST SAME FORM "\r\n"},{400,POST SAME FORM "Content-Length: 038\r\n\r\n"},
+        {400,POST SAME FORM SIZE "Transfer-Encoding: chunked\r\n\r\n"},
+        {400,POST SAME FORM SIZE "Expect: 100-continue\r\n\r\n"},
+        {403,POST FORM SIZE "\r\n"},{403,POST "Origin: null\r\n" FORM SIZE "\r\n"},
+        {403,POST "Origin: http://10.23.2.1\r\n" FORM SIZE "\r\n"},
+        {403,POST "Origin: https://" HOST "\r\n" FORM SIZE "\r\n"},
+        {403,POST SAME SIZE "\r\n"},{403,POST SAME SIZE "Content-Type: text/plain\r\n\r\n"},
+        {403,POST SAME FORM SIZE "Sec-Fetch-Site: cross-site\r\n\r\n"},
+        {404,"GET /app.js HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"POST /api/login HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"GET http://" HOST "/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET\r\nHost: " HOST "\r\n\r\n"},
+        {405,"PUT / HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"GET /ack HTTP/1.1\r\nHost: " HOST "\r\n\r\n"}
+    };
+    for (size_t i=0;i<sizeof cases/sizeof *cases;i++) {
+        size_t n=strlen(cases[i].text);
+        int rc=parse(cases[i].text,n,&ask);
+        if (rc!=cases[i].status) fprintf(stderr,"case %zu gave %d\n",i,rc);
+        assert(rc==cases[i].status);
+        /* A cut request is incomplete or refused, never accepted. */
+        for (size_t cut=0;rc==200 && cut<n;cut++) assert(!parse(cases[i].text,cut,&ask));
+    }
+    assert(parse(POST SAME FORM SIZE "\r\ntoken=",strlen(POST SAME FORM SIZE "\r\ntoken="),&ask)==200 && ask.ack);
+    assert(parse("GET / HTTP/1.1\r\nHost: " HOST "\0\r\n\r\n",37,&ask)==400);
+    char big[HEAD_MAX+40];
+    memset(big,'a',sizeof big);
+    memcpy(big,GET "X: ",strlen(GET "X: "));
+    assert(!parse(big,HEAD_MAX-1,&ask) && parse(big,HEAD_MAX,&ask)==431);
+    memcpy(big+HEAD_MAX,"\r\n\r\n",4);
+    assert(parse(big,HEAD_MAX+4,&ask)==431);
+    char many[4096]=GET;
+    for (int i=0;i<48;i++) sprintf(many+strlen(many),"H%d: x\r\n",i);
+    strcat(many,"\r\n");
+    assert(parse(many,strlen(many),&ask)==400);
+}
+
+static void put(const char *text)
+{
+    FILE *f=fopen("leases","w");
+    assert(f && fputs(text,f)>=0 && !fclose(f));
+}
+
+static void leases(void)
+{
+    const uint8_t mac[]={2,0xab,0,0,0,1};
+    const uint32_t gateway=0x0a170201u,peer=0x0a17020bu;
+    LeaseTable t;
+    static const struct { enum Seen seen; const char *text; } cases[]={
+        {KNOWN,"200 02:ab:00:00:00:01 10.23.2.11 phone 01:02:ab:00:00:00:01\n"},
+        /* Other networks, unlimited leases and names never break the file. */
+        {KNOWN,"0 02:ab:00:00:00:01 10.23.2.11 * *\n200 02:cc:00:00:00:09 192.168.1.9 \xe0\xa6\x95 *\n"},
+        {KNOWN,"200 02:AB:00:00:00:01 10.23.2.11 * *\nduid 00:01\n200 1 fd00::1 * 00:01\n"},
+        {STRANGER,""},{STRANGER,"200 02:ab:00:00:00:02 10.23.2.12 * *\n"},
+        {STRANGER,"200 02:ab:00:00:00:02 10.23.2.11 * *\n"},
+        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.12 * *\n"},
+        {STRANGER,"100 02:ab:00:00:00:01 10.23.2.11 * *\n"},
+        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:02 10.23.2.11 * *\n"},
+        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 10.23.2.12 * *\n"},
+        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 192.168.1.4 * *\n"},
+        {STRANGER,"200 06-02:ab:00:00:00:01 10.23.2.11 * *\n"},
+        {UNCERTAIN,"200 02:ab:00:00:00:01 10.23.2.11 * *"},{UNCERTAIN,"garbage\n"},
+        {UNCERTAIN,"-1 02:ab:00:00:00:01 10.23.2.11 * *\n"},
+        {UNCERTAIN,"200 02:ab:00:00:00:01 10.23.2.11 * *\n200 02:ab:00:00:00:02 10.23.2.999 * *\n"}
+    };
+    for (size_t i=0;i<sizeof cases/sizeof *cases;i++) {
+        put(cases[i].text);
+        assert(leases_for("leases",peer,mac,gateway,100,&t)==cases[i].seen);
+        assert(cases[i].seen!=KNOWN || t.count==1);
+    }
+    /* More customers than the lease table holds must not hide this one. */
+    FILE *f=fopen("leases","w");
+    assert(f);
+    for (int i=2;i<250;i++) fprintf(f,"200 02:ab:00:00:00:%02x 10.23.2.%d * *\n",i==11 ? 1 : i+16,i);
+    assert(!fclose(f) && leases_for("leases",peer,mac,gateway,100,&t)==KNOWN);
+    assert(!chmod("leases",0666) && leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN);
+    assert(!chmod("leases",0644) && !link("leases","second") &&
+           leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN && !unlink("second"));
+    assert(!symlink("leases","link") && leases_for("link",peer,mac,gateway,100,&t)==UNCERTAIN);
+    assert(leases_for("missing",peer,mac,gateway,100,&t)==UNCERTAIN);
+    uint8_t seen[6];
+    assert(neighbour(1,0x7f000009u,seen)!=KNOWN && neighbour(9999,peer,seen)!=KNOWN);
+}
+
+static void guards(void)
+{
+    int fd=store_guard(0);
+    assert(fd>=0 && store_guard(40)<0);
+    int pipes[2];
+    char ready;
+    assert(!close(fd) && !pipe(pipes));
+    pid_t pid=fork();
+    if (!pid) {
+        fd=store_guard(0);
+        if (fd<0 || write(pipes[1],"x",1)!=1) _exit(1);
+        usleep(100000);
+        _exit(0);
+    }
+    assert(read(pipes[0],&ready,1)==1 && store_guard(0)<0);
+    /* The lock ends with its holder, so a crash cannot leave it behind. */
+    fd=store_guard(3000);
+    int status;
+    assert(fd>=0 && !close(fd) && waitpid(pid,&status,0)==pid && !status);
+    assert(!chmod(".guard",0644) && store_guard(0)<0 && !unlink(".guard"));
+    assert(!symlink("leases",".guard") && store_guard(0)<0 && !unlink(".guard"));
+}
+
+static void page(void)
+{
+    Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.name="<রিমা>"};
+    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false};
+    char *text[2]={0};
+    size_t size;
+    const char *token="0123456789abcdef0123456789abcdef";
+    for (int i=0;i<2;i++) {
+        FILE *f=open_memstream(text+i,&size);
+        assert(f && !portal_render_ack(f,&n,&p,i ? token : NULL) && !fclose(f));
+    }
+    assert(!strstr(text[0],"<form") && strstr(text[0],"form-action 'none'") && strstr(text[0],"no-referrer"));
+    assert(strstr(text[1],"action=/ack") && strstr(text[1],token) && strstr(text[1],"form-action 'self'") &&
+           strstr(text[1],"content=same-origin") && !strstr(text[1],"<রিমা>"));
+    assert(portal_render_ack(stdout,&n,&p,"short")==BAD_INPUT &&
+           portal_render_ack(stdout,&n,&p,"0123456789abcdef0123456789abcde>")==BAD_INPUT);
+    free(text[0]);
+    free(text[1]);
+}
+
+int main(int argc,char **argv)
+{
+    assert(argc==2 && !chdir(argv[1]));
+    umask(022);
+    requests();
+    leases();
+    guards();
+    page();
+    assert(!clock_trusted());
+    puts("PASS portal requests, lease evidence, restore guard, acknowledgment form and unset clock");
+}
