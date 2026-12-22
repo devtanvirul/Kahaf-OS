@@ -281,12 +281,51 @@ def keep(page, origin, password):
     transfer(page, origin, password)
 
 
-def undo_deletion(page, origin, password):
+def undo_deletion(page, origin, password, count=1):
     box = open_backups(page)
     box.get_by_role("button", name="Review backup 1").click()
     box.get_by_role("button", name="Restore this copy").click()
     expect(page.locator("#message")).to_have_text("Records restored. Sign in again.")
-    sign_in(page, origin, password, 1)
+    sign_in(page, origin, password, count)
+
+
+def several(page, origin, password):
+    """Close two selected customers in one step, then restore both."""
+    page.get_by_role("button", name="Add customer").click()
+    box = page.locator("dialog")
+    box.get_by_label("Full name").fill("Second Lab")
+    confirm(page)
+    cards, tools = page.locator("article"), page.locator("#directory .receipt-tools")
+    expect(cards).to_have_count(2)
+    expect(page.locator(".choose:visible")).to_have_count(0)
+    tools.get_by_role("button", name="Select customers").click()
+    erase = tools.get_by_role("button", name="Delete selected")
+    expect(erase).to_be_disabled()
+    page.locator("#find").fill("Second Lab")
+    tools.get_by_role("button", name="Select all shown").click()
+    expect(tools).to_contain_text("1 customer selected")
+    page.locator("#find").fill("")
+    page.get_by_label("Select KH-001").check()
+    expect(tools).to_contain_text("2 customers selected")
+    page.locator("#find").fill("Second Lab")
+    expect(tools).to_contain_text("2 customers selected, 1 hidden by the filter")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    erase.click()
+    # Also the one that the filter hides is named before approval.
+    expect(box).to_contain_text("KH-001 · " + NAME)
+    expect(box).to_contain_text("· Second Lab ·")
+    expect(box).to_contain_text("These accounts close for good.")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Delete 2 customers", exact=True).click()
+    expect(page.locator("#message")).to_have_text("2 customers deleted. Backup 1 holds the earlier records.")
+    expect(cards).to_have_count(0)
+    undo_deletion(page, origin, password, 2)
+    # Leave only the first customer for the later steps.
+    cards.filter(has_text="Second Lab").get_by_role("button", name="Delete customer").click()
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(page.locator("#message")).to_contain_text("Customer deleted.")
+    expect(cards).to_have_count(1)
+    print("PASS several customers closed in one reviewed step")
 
 
 def cleanup(page, origin, password):
@@ -362,6 +401,7 @@ def cleanup(page, origin, password):
     expect(page.locator("#message")).to_contain_text("Outcome uncertain.")
     sign_in(page, origin, password, 0)
     undo_deletion(page, origin, password)
+    several(page, origin, password)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
     print("PASS customer deletion, stale review, lost answer and restore")

@@ -97,14 +97,17 @@ function receiptImpact(frame) {
     ...copyNote(frame,60)]};
 }
 
-function customerImpact(customer) {
+// One or more list items. The count and every name are shown before approval.
+function customerImpact(chosen) {
   return frame => {
+    const several = chosen.length > 1;
     const [devices,count,end] = [16,20,24].map(at => Number(recordField(frame,at,4)));
-    return {action:"Delete customer", lines:[
-      customerId(customer.id) + " · " + customer.name,
-      "Removed: name, phone and " + recordCount(devices,"registered device") + ". The account closes for good.",
-      "Given up: credit " + recordTaka(recordField(frame,28,8)) + " and the plan paid through " + recordDate(end) + ". No refund is recorded.",
-      "Stays under the number " + customerId(customer.id) + ": " + recordCount(count,"receipt") + " with a total of " +
+    return {action:several ? "Delete " + recordCount(chosen.length,"customer") : "Delete customer", lines:[
+      ...chosen.map(({row}) => customerId(row.id) + " · " + (row.name || "Unnamed customer") + " · " + row.state),
+      "Removed: name, phone and " + recordCount(devices,"registered device") +
+        (several ? ". These accounts close for good." : ". The account closes for good."),
+      "Given up: credit " + recordTaka(recordField(frame,28,8)) + (several ? " in total. The latest plan is paid through " : " and the plan paid through ") + recordDate(end) + ". No refund is recorded.",
+      "Stays under " + (several ? "these numbers" : "the number " + customerId(chosen[0].row.id)) + ": " + recordCount(count,"receipt") + " with a total of " +
         recordTaka(recordField(frame,36,8)) + ", the change log with earlier device addresses, and data usage records. You can delete the receipts separately.",
       ...copyNote(frame,44)]};
   };
@@ -154,10 +157,17 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
     if (busy) return;
     reset();
     let request;
-    try { request = read(); }
-    catch (error) { info.textContent = error.message; return; }
     lock(true);
     info.textContent = "Checking…";
+    try { request = await read(); }
+    catch (error) {
+      if (current === editing) {
+        lock(false);
+        info.textContent = error.shown ? error.message : "Could not read the customers. They may have changed. Reopen and try again.";
+      }
+      return;
+    }
+    if (current !== editing) return;
     try {
       const data = await frame(...request,size);
       const result = impact(data), attempt = serial;
@@ -188,8 +198,8 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
     try {
       const reply = await frame("delete",token,5);
       closeEditor();
-      message.textContent = (reply.startsWith("02") ? "Customer deleted." :
-        recordCount(parseInt(reply.slice(2),16),"receipt") + " deleted.") + " Backup 1 holds the earlier records.";
+      message.textContent = (reply === "0200000001" ? "Customer deleted." :
+        recordCount(parseInt(reply.slice(2),16),reply.startsWith("02") ? "customer" : "receipt") + " deleted.") + " Backup 1 holds the earlier records.";
       done();
     } catch (error) {
       const text = {400:"Nothing was deleted. The records or backups changed. Review again.", 409:error.message,
@@ -209,27 +219,90 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
   if (!build) start.click();
 }
 
+function deleteCustomers(chosen) {
+  const several = chosen.length > 1;
+  recordDialog(several ? "Delete " + chosen.length + " customers" : "Delete customer",{size:53, impact:customerImpact(chosen),
+    rule:(several ? "This closes the accounts and removes the personal details." : "This closes the account and removes the personal details.") +
+      " It is not a refund or a block. To stop access only, use Plan and access.",
+    // Read the versions one by one. A small router handles few connections.
+    ask:async () => {
+      let keys = "";
+      for (const {row} of chosen) {
+        const {version} = await post("profile",{owner:row.id});
+        keys += recordHex(row.id,16) + recordHex(version,16);
+      }
+      return ["customer",keys];
+    },
+    done:() => {
+      for (const item of chosen) {
+        const index = records.indexOf(item);
+        if (index >= 0) records.splice(index,1);
+        item.el.remove();
+      }
+      closeCollection();
+      filterCards();
+      overviewAt = 0;
+    }});
+}
+
+// Selection lives in the list items, so it disappears with them on sign-out.
+const customerTools = node("div",""), chosenInfo = node("p","");
+const chooseCustomers = node("button","Select customers"), chooseShown = node("button","Select all shown");
+const deleteChosen = node("button","Delete selected");
+let choosing = false;
+
+function showChosen() {
+  const count = records.filter(item => item.box.checked).length, hidden = records.filter(item => item.box.checked && item.el.hidden).length;
+  chooseCustomers.textContent = choosing ? "Stop selecting" : "Select customers";
+  chooseShown.hidden = deleteChosen.hidden = chosenInfo.hidden = !choosing;
+  for (const item of records) item.box.parentElement.hidden = !choosing;
+  chosenInfo.textContent = !count ? "Select customers to delete, at most " + receiptMost + " at a time." :
+    recordCount(count,"customer") + " selected" + (hidden ? ", " + hidden + " hidden by the filter" : "") +
+      (count === receiptMost ? ". This is the most for one step." : "");
+  deleteChosen.disabled = !count;
+}
+
+function mark(item, value) {
+  item.box.checked = value;
+  if (records.filter(other => other.box.checked).length > receiptMost) item.box.checked = false;
+}
+
+customerTools.className = "receipt-tools";
+chosenInfo.setAttribute("role","status");
+chooseCustomers.onclick = () => {
+  choosing = !choosing;
+  for (const item of records) item.box.checked = false;
+  showChosen();
+};
+chooseShown.onclick = () => {
+  for (const item of records) if (!item.el.hidden) mark(item,true);
+  showChosen();
+};
+deleteChosen.onclick = () => deleteCustomers(records.filter(item => item.box.checked));
+customerTools.append(chooseCustomers,chooseShown,deleteChosen,chosenInfo);
+cards.before(customerTools);
+
+const plainFilter = filterCards;
+filterCards = () => {
+  const pending = plainFilter();
+  showChosen();
+  return pending;
+};
+
 const editableCard = card;
 card = function recordCard(customer) {
-  const article = editableCard(customer), remove = node("button","Delete customer");
-  remove.onclick = async () => {
-    if (confirming) return;
-    remove.disabled = true;
-    try {
-      const {version} = await post("profile",{owner:customer.id});
-      recordDialog("Delete customer",{size:53, impact:customerImpact(customer),
-        rule:"This closes the account and removes the personal details. It is not a refund or a block. To stop access only, use Plan and access.",
-        ask:() => ["customer",recordHex(customer.id,16) + recordHex(version,16)],
-        done:() => {
-          const index = records.findIndex(item => item.row.id === customer.id);
-          if (index >= 0) records.splice(index,1)[0].el.remove();
-          closeCollection();
-          filterCards();
-          overviewAt = 0;
-        }});
-    } catch { if (csrf) message.textContent = "Profile unavailable."; }
-    finally { remove.disabled = false; }
-  };
+  const article = editableCard(customer), item = records.find(entry => entry.el === article);
+  const remove = node("button","Delete customer"), wrapper = node("label","Select"), box = document.createElement("input");
+  box.type = "checkbox";
+  box.setAttribute("aria-label","Select " + customerId(customer.id));
+  box.onchange = () => { mark(item,box.checked); showChosen(); };
+  item.box = box;
+  wrapper.className = "choose";
+  wrapper.prepend(box);
+  article.prepend(wrapper);
+  remove.onclick = () => deleteCustomers([item]);
   article.append(remove);
+  showChosen();
   return article;
 };
+showChosen();

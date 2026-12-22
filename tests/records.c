@@ -258,24 +258,29 @@ static void rules(void)
     assert(!sqlite3_close(db));
 }
 
+static int shut(sqlite3 *db,sqlite3_int64 owner,sqlite3_int64 version)
+{
+    return records_close(&review,host(),&ticket,db,LIVE,100,TODAY,&(AccountKey){owner,version},1);
+}
+
 static void close_account(void)
 {
     sqlite3 *db=load(LIVE);
     int count=0;
     const CloseImpact *v=&review.closing;
-    assert(records_close(&review,host(),&ticket,db,LIVE,100,TODAY,2,1)==STALE);
-    assert(records_close(&review,host(),&ticket,db,LIVE,100,TODAY,8,1)==MISSING);
-    assert(records_close(&review,host(),&ticket,db,LIVE,100,TODAY,2,2)==OK);
+    assert(shut(db,2,1)==STALE);
+    assert(shut(db,8,1)==MISSING);
+    assert(shut(db,2,2)==OK);
     assert(v->devices==1 && v->receipts==1 && v->taka==700 && v->credit==200 && v->end==20260609);
     act(db,2,TODAY,PAY,500);
     assert(confirm(db,101,&count)==STALE);
-    assert(records_close(&review,host(),&ticket,db,LIVE,100,TODAY,2,2)==OK && v->receipts==2);
+    assert(shut(db,2,2)==OK && v->receipts==2);
     assert(confirm(db,101,&count)==OK && count==1);
     Profile p;
     assert(registry_profile(db,2,&p)==MISSING && scalar(db,"SELECT count(*) FROM ledger WHERE id=2")==3);
     assert(scalar(db,"SELECT count(*) FROM device WHERE owner=2 AND mac IS NOT NULL")==0);
     assert(scalar(db,"SELECT name='' AND phone='' FROM customer WHERE id=2")==1);
-    assert(records_close(&review,host(),&ticket,db,LIVE,100,TODAY,2,3)==MISSING);
+    assert(shut(db,2,3)==MISSING);
     /* No correction is possible any more, so the last receipt can go too. */
     assert(until(db,2,TODAY)==OK && review.receipts.count==2 && !review.receipts.kept);
     assert(confirm(db,101,&count)==OK && count==2 && !backup_check(1));
@@ -346,6 +351,7 @@ int main(int argc,char **argv)
     }
     char *old=dump(LIVE),*newest=dump("backup-1/ledger.db"),*oldest=dump("backup-3/ledger.db");
     assert(!chdir(".."));
+    static const AccountKey pair[]={{1,2},{3,5}};
     int points=0,refused=0;
     for (int op=0;op<2;op++) for (int mode=0;mode<3;mode++) {
         int before=0,after=0,finished=0;
@@ -359,7 +365,7 @@ int main(int argc,char **argv)
                 /* Count only what the confirmation does. */
                 sqlite3 *live=load(LIVE);
                 int count=0;
-                assert((op ? records_close(&review,host(),&ticket,live,LIVE,100,TODAY,1,2) :
+                assert((op ? records_close(&review,host(),&ticket,live,LIVE,100,TODAY,pair,2) :
                     until(live,0,TODAY))==OK && review.copy.plan==COPY_REPLACE);
                 countdown=stop;
                 int rc=confirm(live,101,&count);
@@ -381,7 +387,7 @@ int main(int argc,char **argv)
                 after++;
                 db=load(LIVE);
                 assert(saved && code!=7);
-                if (op) assert(scalar(db,"SELECT retired FROM customer WHERE id=1")==1);
+                if (op) assert(scalar(db,"SELECT count(*) FROM customer WHERE retired=1 AND id IN (1,3)")==2);
                 else assert(scalar(db,"SELECT count(*) FROM ledger WHERE op=4 AND basis=1")==5 &&
                             scalar(db,"SELECT count(*) FROM payment_note")==2);
                 assert(!sqlite3_close(db));

@@ -239,7 +239,8 @@ def deletions():
     for frame in (pick + ticket, pick + ticket + one[:-1], pick + ticket + one + one,
                   pick + ticket + b"".join(n(1) + n(i) for i in range(1, 52)), pick + ticket + n(1) + n(2),
                   pick + ticket + bytes([128]) + bytes(15), until + ticket + n(0) + n(today + 1, 4),
-                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + n(7) + n(1),
+                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + one + one[:-1],
+                  close + ticket + one + one, close + ticket + b"".join(n(i) + n(1) for i in range(1, 52)), close + ticket + n(7) + n(1),
                   confirm + ticket + bytes(16), confirm + ticket + bytes(15), bytes([1, 53]) + ticket + bytes(16)):
         assert ask(frame) == b"\x04", frame[1]
     reply = ask(pick + ticket + one)
