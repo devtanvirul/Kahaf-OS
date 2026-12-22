@@ -568,6 +568,27 @@ static size_t usage(Writer *w,unsigned char *in,size_t n,unsigned char *out,
     return 23;
 }
 
+/* 46 tells whether internet access is really enforced, and why not. */
+static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    AccessState state;
+    access_state_read(w->runtime,&state);
+    out[0]=0;
+    out[1]=(unsigned char)state.mode;
+    out[2]=(unsigned char)state.installed;
+    encode(out+3,4,state.allowed);
+    encode(out+7,4,state.denied);
+    encode(out+11,4,state.day);
+    return 15;
+}
+
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
  * impact rows, 29 cancel, 30 list. No path is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -726,6 +747,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     }
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
+    if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)

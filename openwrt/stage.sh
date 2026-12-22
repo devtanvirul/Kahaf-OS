@@ -26,6 +26,9 @@ cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
 # Traffic collector. A separate program, so it stays out of the billing build.
 cp policy/traffic_state.c "$target/src/policy/"
 mkdir "$target/src/traffic"
-cp traffic/{main,meter,recorder}.c traffic/{meter,recorder}.h "$target/src/traffic/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/traffic.js > "$target/src/billing/app.js"
+cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,split,follow}.h "$target/src/traffic/"
+# Access enforcement. It shares the nft, start-up and store helpers above.
+mkdir "$target/src/enforce"
+cp enforce/{main,gate,decide}.c enforce/{gate,decide}.h "$target/src/enforce/"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"

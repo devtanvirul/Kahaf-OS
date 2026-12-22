@@ -1,0 +1,561 @@
+"""Access enforcement against real nftables and forwarded packets.
+
+Runs as root in an empty network namespace that acts as the router. Customers,
+a personal device and the server are peers in their own namespaces. The rows
+are synthetic. The program under test uses a simulated clock and a shorter
+table check, nothing else.
+"""
+import datetime
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+
+build = Path(sys.argv[1])
+if socket.if_nameindex() != [(1, "lo")] or os.readlink("/proc/self/ns/net") == sys.argv[2]:
+    raise RuntimeError("Expected an empty disposable network namespace")
+UID = GID = 41873  # an unprivileged number that owns only the lab files
+state, runtime, clock = build / "state", build / "runtime", build / "clock"
+SERVER, GATEWAY = "192.0.2.2", "10.66.0.1"
+IPV6 = Path("/proc/net/if_inet6").exists()
+SERVER6 = "fd99::2"
+OFF, ACTIVE, CLOCK, OFFLOAD, STORAGE, RULES = range(6)
+TABLE = "netdev kahaf_policy"
+children = []
+
+# Every connection carries numbered lines both ways without waiting.
+STREAM = """
+import socket, sys, threading, time
+def carry(s, seen):
+    def push():
+        try:
+            while True: s.sendall(b"x\\n"); time.sleep(.05)
+        except OSError: pass
+    threading.Thread(target=push, daemon=True).start()
+    n = 0
+    while True:
+        try: data = s.recv(4096)
+        except OSError: return
+        if not data: return
+        n += len(data)
+        with open(seen, "w") as f: f.write(str(n))
+"""
+SERVE = STREAM + """
+def udp(family, host):
+    u = socket.socket(family, socket.SOCK_DGRAM)
+    if family == socket.AF_INET6: u.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+    u.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    u.bind((host, 7000))
+    while True:
+        data, peer = u.recvfrom(4096)
+        u.sendto(data, peer)
+def tcp(family, host):
+    l = socket.create_server((host, 7001), family=family)
+    while True:
+        s, peer = l.accept()
+        threading.Thread(target=carry, args=(s, sys.argv[1] + peer[0].replace(":", "_")), daemon=True).start()
+families = [(socket.AF_INET, "0.0.0.0")] + ([(socket.AF_INET6, "::")] if sys.argv[2] == "6" else [])
+for f in families:
+    for work in (udp, tcp): threading.Thread(target=work, args=f, daemon=True).start()
+time.sleep(.3)
+print("ready", flush=True)
+threading.Event().wait()
+"""
+CALL = STREAM + """
+s = socket.create_connection((sys.argv[1], 7001), timeout=5)
+s.settimeout(None)
+print("ready", flush=True)
+carry(s, sys.argv[2])
+"""
+PROBE = """
+import socket, sys
+host, tries = sys.argv[1], int(sys.argv[2])
+s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+s.settimeout(.4)
+for _ in range(tries):
+    s.sendto(b"probe", (host, 7000))
+    try: s.recv(64); sys.exit(0)
+    except socket.timeout: pass
+sys.exit(3)
+"""
+
+
+def inside(ns):
+    return ["nsenter", "-t", str(ns.pid), "-n"] if ns else []
+
+
+def ip(*args, ns=None):
+    subprocess.run([*inside(ns), "ip", *args], check=True, timeout=10)
+
+
+def nft(text):
+    subprocess.run(["nft", "-f", "-"], input=text.encode(), check=True, timeout=10)
+
+
+def listing(table=TABLE):
+    out = subprocess.run(["nft", "-a", "list", "table", *table.split()], capture_output=True, timeout=10)
+    return out.stdout.decode() if not out.returncode else ""
+
+
+def ready(p):
+    children.append(p)
+    assert p.stdout.readline() == b"ready\n"
+    return p
+
+
+def peer(name, address, gateway, mac=None, six=None):
+    ns = ready(subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 900"], stdout=subprocess.PIPE))
+    ip("link", "add", name, "type", "veth", "peer", "name", "eth0", "netns", str(ns.pid))
+    if mac:
+        ip("link", "set", "eth0", "address", mac, ns=ns)
+    ip("addr", "add", address, "dev", "eth0", ns=ns)
+    ip("link", "set", "eth0", "up", ns=ns)
+    ip("link", "set", name, "up")
+    ip("route", "add", "default", "via", gateway, ns=ns)
+    if IPV6 and six:
+        ip("addr", "add", six[0], "dev", "eth0", "nodad", ns=ns)
+        ip("-6", "route", "add", "default", "via", six[1], ns=ns)
+    return ns
+
+
+def serve(ns, tag):
+    return ready(subprocess.Popen([*inside(ns), sys.executable, "-c", SERVE, build / f"seen-{tag}-",
+                                   "6" if IPV6 else "4"], stdout=subprocess.PIPE))
+
+
+def reaches(ns, host, tries=3):
+    code = subprocess.run([*inside(ns), sys.executable, "-c", PROBE, host, str(tries)], timeout=20).returncode
+    assert code in (0, 3), code  # Any local error is a broken test, never a denial.
+    return code == 0
+
+
+class Flow:
+    """One established connection with traffic in both directions."""
+    def __init__(self, ns, host, source):
+        self.ends = [build / f"flow-{host}-{source}".replace(":", "_"),
+                     build / ("seen-wan-" + source.replace(":", "_"))]
+        self.process = ready(subprocess.Popen([*inside(ns), sys.executable, "-c", CALL, host, self.ends[0]],
+                                              stdout=subprocess.PIPE))
+
+    def counts(self):
+        return [int(p.read_text() or 0) if p.exists() else 0 for p in self.ends]
+
+    def moves(self, limit):
+        """Both ends receive new data within the limit, on the same connection."""
+        first, end = self.counts(), time.monotonic() + limit
+        while not all(b > a for a, b in zip(first, self.counts())):
+            assert self.process.poll() is None
+            if time.monotonic() > end:
+                return False
+            time.sleep(.05)
+        return True
+
+    def silent(self, limit):
+        """Neither end receives anything for a second, soon after the change."""
+        end = time.monotonic() + limit
+        while True:
+            first = self.counts()
+            time.sleep(1)
+            if first == self.counts():
+                return self.process.poll() is None
+            if time.monotonic() > end:
+                return False
+
+
+def day(offset=0):
+    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=6))) + datetime.timedelta(days=offset)
+    return int(now.strftime("%Y%m%d"))
+
+
+def edit(*args, when=0):
+    subprocess.run([build / "edit", state / "billing.db", str(day(when)), *map(str, args)], check=True, timeout=10,
+                   user=UID, group=GID, extra_groups=[], umask=0o077)
+
+
+def set_clock(offset=0, synced=1):
+    temp = build / "clock.new"
+    temp.write_text(f"{offset} {synced}\n")
+    temp.replace(clock)
+
+
+def mode():
+    """mode, installed, allowed, denied, day"""
+    try:
+        data = (runtime / "policy.state").read_bytes()
+    except FileNotFoundError:
+        return (OFF, 0, 0, 0, 0)
+    assert len(data) == 40
+    return tuple(int.from_bytes(data[i:i + 4], sys.byteorder) for i in range(16, 36, 4))
+
+
+def until(check, what, seconds=8):
+    limit = time.monotonic() + seconds
+    while not check():
+        assert process is None or process.poll() is None, (what, process.returncode)
+        assert time.monotonic() < limit, (what, mode(), listing())
+        time.sleep(.05)
+
+
+def start(program="policy"):
+    (runtime / "policy.state").unlink(missing_ok=True)
+    p = subprocess.Popen([build / program, "br-customer", state, runtime],
+                         env={"ASAN_OPTIONS": "detect_leaks=0", "TZ": "UTC"})
+    children.append(p)
+    return p
+
+
+def child(pid):
+    return int(Path(f"/proc/{pid}/task/{pid}/children").read_text())
+
+
+def status(pid):
+    return dict(line.split(":\t", 1) for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ":\t" in line)
+
+
+def bridge():
+    ip("link", "add", "br-customer", "type", "bridge")
+    for name in people:
+        ip("link", "set", "c-" + name, "master", "br-customer")
+    ip("addr", "add", GATEWAY + "/24", "dev", "br-customer")
+    if IPV6:
+        ip("addr", "add", "fd66::1/64", "dev", "br-customer", "nodad")
+    ip("link", "set", "br-customer", "up")
+
+
+def access(*allowed):
+    """Exactly these customers reach the server. Everybody reaches the router."""
+    for name, ns in people.items():
+        for host in (SERVER, SERVER6) if IPV6 else (SERVER,):
+            assert reaches(ns, host, 3 if name in allowed else 2) == (name in allowed), (name, host, mode(), listing())
+        assert reaches(ns, GATEWAY) and reaches(ns, "10.66.0.255"), name
+        assert not IPV6 or reaches(ns, "fd66::1"), name
+    assert reaches(home, SERVER) and reaches(home, "10.77.0.1") and reaches(None, SERVER)
+    # The server can open a path to the personal network as before.
+    assert reaches(server, "10.77.0.2")
+
+
+process, people = None, {}
+names = ["paid", "grace", "expired", "free", "blocked", "stranger"]
+MAC = {name: f"02:ab:00:00:00:0{i}" for i, name in enumerate(names, 1)}
+OWNER = {name: i for i, name in enumerate(names, 1)}
+try:
+    ip("link", "set", "lo", "up")
+    for i, name in enumerate(names, 1):
+        people[name] = peer("c-" + name, f"10.66.0.1{i}/24", GATEWAY, MAC[name], (f"fd66::1{i}/64", "fd66::1"))
+    server = peer("wan", SERVER + "/24", "192.0.2.1", six=(SERVER6 + "/64", "fd99::1"))
+    ip("addr", "add", "192.0.2.1/24", "dev", "wan")
+    home = peer("personal", "10.77.0.2/24", "10.77.0.1")
+    ip("addr", "add", "10.77.0.1/24", "dev", "personal")
+    bridge()
+    Path("/proc/sys/net/ipv4/ip_forward").write_text("1")
+    if IPV6:
+        ip("addr", "add", "fd99::1/64", "dev", "wan", "nodad")
+        Path("/proc/sys/net/ipv6/conf/all/forwarding").write_text("1")
+    # A stand-in for the router's own firewall, with its established shortcut.
+    # No NAT here: the server tells the connections apart by address.
+    firewall = """table inet fw4 {
+        chain forward { type filter hook forward priority 0; policy accept; ct state established accept; }
+    }
+    """
+    nft(firewall)
+    protected = listing("inet fw4")
+    serve(server, "wan")
+    serve(None, "router")
+    serve(home, "home")
+    for path in (state, runtime):
+        path.mkdir(mode=0o700)
+        os.chown(path, UID, GID)
+    set_clock()
+    plans = dict(paid=(day(10), 5, 500), grace=(day(-1), 1, 500), expired=(day(-9), 5, 500),
+                 free=(day(-9), 5, 0), blocked=(day(10), 5, 500))
+    for name, plan in plans.items():
+        edit("enroll", OWNER[name], *plan, when=-20)
+        edit("attach", OWNER[name], OWNER[name] * 10, MAC[name].replace(":", "").upper(), when=-20)
+    edit("block", OWNER["blocked"], 1, when=-3)
+    access(*names)  # Baseline: without the service everybody is online.
+
+    for args in (["lo", state, runtime], ["br-customer", "state", runtime], ["br-customer", build, runtime]):
+        assert subprocess.run([build / "untouched", *args], capture_output=True, timeout=10).returncode == 1
+    assert not listing()
+    # The untouched build uses the kernel clock status of this machine.
+    synced = subprocess.run([sys.executable, "-c", "import ctypes; b=ctypes.create_string_buffer(512); "
+                             "raise SystemExit(ctypes.CDLL(None).adjtimex(b))"]).returncode not in (5, 255)
+    process = start("untouched")
+    until(lambda: mode()[:2] == (ACTIVE if synced else CLOCK, 1), "production clock check")
+    process.terminate()
+    assert process.wait(timeout=15) == 0 and not listing() and mode()[0] == OFF
+    print("PASS production build: system clock", "synchronized" if synced else "not synchronized, reported")
+
+    flows = [Flow(people["paid"], SERVER, "10.66.0.11"), Flow(people["blocked"], SERVER, "10.66.0.15")]
+    if IPV6:
+        flows += [Flow(people["paid"], SERVER6, "fd66::11"), Flow(people["blocked"], SERVER6, "fd66::15")]
+    assert all(f.moves(5) for f in flows)
+    process = start()
+    until(lambda: mode() == (ACTIVE, 1, 3, 2, day()), "first decision")
+    assert flows[1].silent(4) and flows[0].moves(2)
+    access("paid", "grace", "free")
+    print("PASS active, grace and free pass. Expired, blocked and unregistered do not. Router and personal paths work")
+
+    rules = listing()
+    chains = re.findall(r"hook (\w+) device \"([\w-]+)\" priority ([^;]+); policy (\w+);", rules)
+    assert chains == [(h, "br-customer", "filter - 10", "accept") for h in ("ingress", "egress")], rules
+    assert not re.search(r"\b(reject|queue|mark|[sd]nat|masquerade|redirect|dup|fwd|goto|jump|limit|notrack)\b", rules)
+    assert listing("inet fw4") == protected and rules.count(" drop") == 2
+    parent, worker = status(process.pid), status(child(process.pid))
+    assert parent["Uid"].split() == ["65534"] * 4 and parent["Groups"].strip() == ""
+    assert all(int(parent[k], 16) == 1 << 12 for k in ("CapEff", "CapPrm", "CapInh", "CapBnd", "CapAmb"))
+    assert worker["Uid"].split() == [str(UID)] * 4 and worker["Gid"].split() == [str(GID)] * 4
+    assert all(not int(worker[k], 16) for k in ("CapEff", "CapPrm", "CapInh", "CapBnd", "CapAmb"))
+    assert parent["NoNewPrivs"].strip() == worker["NoNewPrivs"].strip() == "1"
+    second = subprocess.run([build / "policy", "br-customer", state, runtime], capture_output=True, timeout=15)
+    assert second.returncode == 1 and b"already running" in second.stderr and listing() == rules
+    print("PASS two unprivileged processes, one table and an unchanged firewall")
+
+    # Frames that carry a VLAN tag belong to another interface, never to this one.
+    nft('table netdev probe {\n chain c { type filter hook ingress device "br-customer" priority -5; policy accept;\n'
+        "  ether type 8021q counter\n  ether type ip ether saddr %s counter\n }\n}\n" % MAC["stranger"])
+    target = re.search(r"link/ether ([0-9a-f:]{17})", subprocess.check_output(
+        ["ip", "link", "show", "br-customer"]).decode())[1].replace(":", "")
+    raw = ("import socket\ns=socket.socket(socket.AF_PACKET,socket.SOCK_RAW)\ns.bind(('eth0',0))\n"
+           "head=bytes.fromhex('%s%s')\n"
+           "body=bytes.fromhex('0800450000200000400040110000')+bytes.fromhex('0a420010c0000202')+bytes(8)+bytes(30)\n"
+           "s.send(head+bytes.fromhex('8100000a')+body)\ns.send(head+body)\n"
+           % (target, MAC["stranger"].replace(":", "")))
+    subprocess.run([*inside(people["stranger"]), sys.executable, "-c", raw], check=True, timeout=10)
+    time.sleep(.3)
+    counted = re.findall(r"counter packets (\d+)", listing("netdev probe"))
+    nft("delete table netdev probe\n")
+    assert counted == ["1", "0"], counted
+    print("PASS a tagged frame passes, the same untagged frame does not")
+
+    # A block, a payment and an expiry act on the connections that exist.
+    def cut(change, source=0, limit=4):
+        change()
+        begin = time.monotonic()
+        for f in flows[source::2]:
+            assert f.silent(limit), (f.counts(), listing())
+        return time.monotonic() - begin
+
+    def back(change, source=0):
+        change()
+        for f in flows[source::2]:
+            assert f.moves(20), (f.counts(), listing())
+    cut(lambda: edit("block", 1, 1))
+    access("grace", "free")
+    back(lambda: edit("block", 1, 0))
+    cut(lambda: edit("expire", 1, 1))
+    back(lambda: edit("pay", 1, 500))
+    back(lambda: edit("block", 5, 0), 1)
+    access("paid", "grace", "free", "blocked")
+    edit("pay", OWNER["expired"], 500)
+    until(lambda: mode()[2:4] == (5, 0), "payment")
+    access("paid", "grace", "expired", "free", "blocked")
+    edit("attach", 1, 60, MAC["stranger"].replace(":", "").upper())
+    until(lambda: mode()[2] == 6, "new device")
+    access(*names)
+    edit("detach", 1, 60)
+    edit("block", 5, 1)
+    until(lambda: mode()[2:4] == (4, 1), "removal")
+    assert flows[1].silent(3)
+    access("paid", "grace", "expired", "free")
+    print("PASS block, unblock, expiry, payment, new and removed device within seconds, connections cut both ways")
+
+    # Dhaka midnight ends the last grace day. Four simulated seconds remain.
+    now = time.time()
+    set_clock(int(86400 - (now + 21600) % 86400) - 4)
+    time.sleep(1.5)
+    assert mode()[2:] == (4, 1, day()) and reaches(people["grace"], SERVER)
+    until(lambda: mode()[2:] == (3, 2, day(1)), "midnight", 7)
+    assert not reaches(people["grace"], SERVER)
+    set_clock()
+    until(lambda: mode()[2:] == (4, 1, day()), "clock back")
+    print("PASS expiry at Dhaka midnight")
+
+    # Kill both processes. The rules stay, and a restart takes them over.
+    def kill():
+        worker = child(process.pid)
+        process.kill()
+        process.wait(timeout=10)
+        end = time.monotonic() + 10
+        while Path(f"/proc/{worker}").exists() and "Z" not in status(worker)["State"]:
+            assert time.monotonic() < end
+            time.sleep(.05)
+    rules = listing()
+    kill()
+    assert listing() == rules
+    access("paid", "grace", "expired", "free")
+    edit("block", 1, 1)  # Decided while nobody was running.
+    (state / "billing.db").rename(state / "held.db")
+    process = start()  # The records are unreadable, so the old rules stay.
+    until(lambda: mode()[:2] == (STORAGE, 0), "unreadable at start")
+    assert listing() == rules and flows[0].moves(2)
+    (state / "held.db").rename(state / "billing.db")
+    until(lambda: mode()[:4] == (ACTIVE, 1, 3, 2), "takeover")
+    assert flows[0].silent(3) and not reaches(people["stranger"], SERVER, 1)
+    back(lambda: edit("block", 1, 0))
+    os.kill(child(process.pid), signal.SIGKILL)
+    assert process.wait(timeout=15) == 1 and listing()
+    process = start()
+    until(lambda: mode()[:4] == (ACTIVE, 1, 4, 1), "restart after a lost child")
+    print("PASS killed processes leave the rules in place and a restart takes over")
+
+    # A leftover that guards another interface is removed at the start.
+    kill()
+    nft("delete table %s\ntable %s {\n chain upload { type filter hook ingress device \"personal\" priority -10; "
+        "meta protocol { ip, ip6 } drop\n }\n}\n" % (TABLE, TABLE))
+    assert not reaches(home, SERVER, 1)
+    (state / "billing.db").rename(state / "held.db")
+    process = start()
+    until(lambda: mode()[0] == STORAGE, "foreign leftover")
+    assert not listing() and reaches(home, SERVER)
+    (state / "held.db").rename(state / "billing.db")
+    until(lambda: mode()[0] == ACTIVE, "after foreign leftover")
+    print("PASS leftover rules never reach another interface")
+
+    # Somebody removes or edits the table.
+    for change in ("delete table " + TABLE, "flush ruleset", f"flush chain {TABLE} download",
+                   "add element %s allowed { %s }" % (TABLE, MAC["stranger"]),
+                   "delete element %s allowed { %s }" % (TABLE, MAC["paid"])):
+        old = listing()
+        nft(change + "\n")
+        if "ruleset" in change:
+            nft(firewall)
+        assert listing() != old
+        until(lambda: listing().count(" drop") == 2 and MAC["paid"] in listing() and MAC["stranger"] not in listing(),
+              change)
+        assert not reaches(people["stranger"], SERVER, 2) and reaches(people["paid"], SERVER)
+    print("PASS removed, flushed and edited table is repaired")
+
+    # The interface is recreated, and the router gets another address.
+    ip("link", "del", "br-customer")
+    until(lambda: mode()[:2] == (RULES, 0), "interface gone")
+    bridge()
+    until(lambda: mode()[:2] == (ACTIVE, 1), "interface back")
+    ip("addr", "add", "10.66.0.2/24", "dev", "br-customer")
+    until(lambda: "10.66.0.2" in listing(), "new address")
+    assert reaches(people["stranger"], "10.66.0.2")
+    access("paid", "grace", "expired", "free")
+    nft("delete table inet fw4\n" + firewall)
+    access("paid", "grace", "expired", "free")
+    print("PASS recreated interface, new router address and firewall reload")
+
+    # A restore renames another file into place. Broken files change nothing.
+    def swap(source):
+        source.chmod(0o600)
+        os.chown(source, UID, GID)
+        os.replace(source, state / "billing.db")
+    good = (state / "billing.db").read_bytes()
+    edit("block", 1, 1)
+    until(lambda: mode()[2:4] == (3, 2), "before restore")
+    copy = state / "copy"
+    copy.write_bytes(good)
+    swap(copy)
+    until(lambda: mode()[2:4] == (4, 1), "restore")
+    assert reaches(people["paid"], SERVER)
+    copy.write_bytes(b"not a database")
+    swap(copy)
+    until(lambda: mode()[:2] == (STORAGE, 1), "broken file", 20)
+    nft("delete table %s\n" % TABLE)  # Repaired from memory.
+    until(lambda: MAC["paid"] in listing(), "repair without records")
+    access("paid", "grace", "expired", "free")
+    copy.write_bytes(good)
+    swap(copy)
+    until(lambda: mode()[:2] == (ACTIVE, 1), "records back")
+    db = sqlite3.connect(state / "billing.db", isolation_level=None)
+    db.execute("BEGIN EXCLUSIVE")
+    time.sleep(3)
+    assert flows[0].moves(20) and process.poll() is None
+    db.execute("ROLLBACK")
+    db.close()
+    until(lambda: mode()[:4] == (ACTIVE, 1, 4, 1), "lock released")
+    print("PASS restored, broken and locked records")
+
+    # A reboot: no time, no rules, and a clock in 1970 or far ahead.
+    process.terminate()
+    assert process.wait(timeout=15) == 0 and not listing() and not (runtime / "policy.state").exists()
+    access(*names)
+    for offset in (-int(time.time()) + 100, 86400 * 400):
+        set_clock(offset, 0)
+        process = start()
+        until(lambda: mode() == (CLOCK, 1, 4, 1, day()), "unset clock")
+        access("paid", "grace", "expired", "free")
+        process.terminate()
+        assert process.wait(timeout=15) == 0
+    process = start()
+    until(lambda: mode()[0] == CLOCK, "unset clock again")
+    edit("block", 1, 1)
+    until(lambda: mode()[2:4] == (3, 2), "block without time")
+    assert not reaches(people["paid"], SERVER, 2)
+    edit("block", 1, 0)
+    set_clock()
+    until(lambda: mode()[:4] == (ACTIVE, 1, 4, 1), "clock set")
+    print("PASS clean stop opens everything. Without a clock paid plans stay open and blocks apply")
+
+    # Together with the collector, in both start orders.
+    def used():
+        try:
+            db = sqlite3.connect((state / "usage.db").as_uri() + "?mode=ro", uri=True, timeout=5)
+            try:
+                return dict(db.execute("SELECT device,sum(up+down) FROM usage_daily WHERE device>0 GROUP BY device"))
+            finally:
+                db.close()
+        except sqlite3.OperationalError:
+            return {}
+
+    def collect():
+        p = subprocess.Popen([build / "traffic", "br-customer", state, runtime], env={"TZ": "UTC"})
+        children.append(p)
+        until(lambda: "down" in listing("netdev kahaf_usage"), "collector")
+        return p
+    for flow in flows:
+        flow.process.kill()
+        flow.process.wait(timeout=5)
+    time.sleep(1)
+    meter = collect()
+    for order in range(2):
+        time.sleep(5)
+        before = used()
+        for _ in range(5):
+            assert reaches(people["paid"], SERVER) and not reaches(people["blocked"], SERVER, 1)
+        until(lambda: used().get(10, 0) >= before.get(10, 0) + 5 * 2 * 33, "counted", 20)
+        time.sleep(5)
+        assert used().get(50, 0) == before.get(50, 0), "blocked packets were counted"
+        if not order:
+            process.terminate()
+            assert process.wait(timeout=15) == 0 and listing("netdev kahaf_usage") and not listing()
+            process = start()
+            until(lambda: mode()[0] == ACTIVE, "after the collector")
+    meter.terminate()
+    assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 2
+    print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")
+
+    # Flow offloading can bypass the rules. Keep them, but say so.
+    flow = "table inet other {\n flowtable fast { hook ingress priority 0; devices = { wan }; }\n}\n"
+    if subprocess.run(["nft", "-f", "-"], input=flow.encode(), stderr=subprocess.DEVNULL, timeout=10).returncode:
+        print("SKIP live flow table: this kernel has none. The unit test covers its report")
+    else:
+        until(lambda: mode()[:2] == (OFFLOAD, 1), "offload")
+        assert not reaches(people["blocked"], SERVER, 2)
+        nft("delete table inet other\n")
+        until(lambda: mode()[0] == ACTIVE, "offload removed")
+        print("PASS flow offloading is reported and the rules stay")
+
+    process.terminate()
+    assert process.wait(timeout=15) == 0
+    assert subprocess.check_output(["nft", "list", "tables"]).decode() == "table inet fw4\n"
+    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "usage.db"]
+    access(*names)
+    if not IPV6:
+        print("SKIP IPv6 packets: this kernel has no IPv6")
+    print("PASS clean stop: only the firewall is left and everybody is online")
+finally:
+    for p in reversed(children):
+        if p.poll() is None:
+            p.kill()
+            p.wait(timeout=5)
