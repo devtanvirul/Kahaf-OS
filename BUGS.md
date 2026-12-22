@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-DEADLINE Test the client with its address still configured after the deadline. Remaining IPv6 reachability must never refresh the expired IPv4 evidence. The lifecycle lab holds a test driver only.
 - MODE-REACQUIRE A retained address on the client is insufficient. Require a new server process, empty second store, later expiry, original file hash and a new link response. Management must remain usable before reacquisition.
 - MODE-SOURCE The guest deliberately keeps IP forwarding disabled. Feed disappearance blocks subsequent changes but active grant withdrawal and timed renewal still require packet-level verification.
 - MODE-LINK The first guest reply assertion failed in run 51045579905. Bind the challenge explicitly to the guest IPv6 address and check peer, length and uniqueness separately.
