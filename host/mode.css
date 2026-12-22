@@ -1,0 +1,15 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f1f5f8; color: #183046; font: 1rem/1.5 system-ui, sans-serif }
+main, dialog { width: min(92%, 28rem); padding: 1.4rem; border: 1px solid #d8e3e9; border-radius: 1rem; background: white; color: inherit }
+main { margin: 8vh auto }
+header { display: flex; align-items: center; justify-content: space-between; font-weight: 700 }
+span { background: #e4f5ef; color: #105d50; font-size: .85rem; padding: .3rem .65rem; border-radius: 1rem }
+h1, h2 { line-height: 1.2; margin-bottom: .5rem }
+h2 { font-size: 1.25rem }
+input, button { display: block; width: 100%; min-height: 46px; border-radius: .6rem; font: inherit; padding: .65rem; margin-top: .6rem; border: 1px solid #8496a2 }
+button { background: #086657; color: white; border: 0; font-weight: 600; cursor: pointer }
+.secondary { background: #e8eef4; color: #183046 }
+button:disabled { opacity: .65; cursor: wait }
+:focus-visible { outline: 3px solid #2375d6; outline-offset: 3px }
+dialog::backdrop { background: #11233699 }
+#status { margin-bottom: 0; overflow-wrap: anywhere }
