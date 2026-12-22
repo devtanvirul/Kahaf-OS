@@ -1,3 +1,6 @@
+# Phase 11 · Established flows across policy changes
+PR #86 main d3fcf943c30cfeb0c7655f466e99664e7ee0346f passed 11/11 in 51016595293. The next forwarding fixture holds both TCP endpoints through real registry decision replay, mode changes and a rejected transaction. Local record generation passed. Network namespaces are unavailable locally. Require the customer-policy marker on this head. No production mode selector or hardware claim.
+
 # Phase 11 · Dual-stack mode transition lab
 PR #84 main passed 11/11 in 51014580410. PR #85 passed 11/11 in 51014761791 and merged at d896d72713085ab6f0a8b273377777ae3945aa05. All five guest cuts, payment replay, orphan rejection and rollback passed. Mode fixture generation passed locally. Require customer-policy for kernel enforcement evidence. This test does not implement a production mode selector.
 
