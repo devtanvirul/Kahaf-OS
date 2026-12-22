@@ -1,3 +1,7 @@
+## Phase 10 · Router health lines 0.17.0-r1
+- The Overview shows memory, record storage, internet and customer network speed as lines of up to the last 30 minutes, from the same readings as before. No extra requests.
+- The lines exist only in the open page. They start empty at each sign-in, and a missing reading leaves a break instead of a zero.
+
 ## Phase 10 · Last seen 0.16.0-r1
 - The Devices page also lists registered devices that are not on the network now, with the time since the router last reached them and the last day with counted data.
 - The time is kept in memory only, so nothing is written to flash. After a restart it is unknown until the device returns.

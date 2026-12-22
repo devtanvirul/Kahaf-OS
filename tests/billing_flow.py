@@ -407,6 +407,33 @@ def cleanup(page, origin, password):
     print("PASS customer deletion, stale review, lost answer and restore")
 
 
+def health(page, panel):
+    """Percentages and speeds from real readings, and no speed without two close ones."""
+    tile = lambda label: panel.locator("#health .meters > div").filter(has_text=label)
+    expect(tile("Memory")).to_contain_text(re.compile(r"\d+%(Normal|Busy|High) · highest \d+%"))
+    expect(tile("Internet (WAN)")).to_contain_text("Unavailable")
+    expect(tile("Internet (WAN)").locator("path[d^=M]")).to_have_count(0)
+    page.wait_for_timeout(5500)
+    panel.get_by_role("button", name="Refresh").click()
+    expect(tile("Customer network")).to_contain_text(re.compile(r"Received [\d.]+ Mbps · sent [\d.]+ Mbps"))
+    expect(tile("Customer network").locator("path[d^=M]")).to_have_count(1)
+    speeds = page.evaluate("""() => {
+        const at = (received, sent, name = 'br0') => ({received, sent, name});
+        return [healthSpeed(at('2000000', '1000000'), at('1000000', '1000000'), 1000),
+            healthSpeed(at('1', '1'), at('9', '1'), 1000), healthSpeed(at('9', '9', 'br1'), at('1', '1'), 1000),
+            healthSpeed(at('9', null), at('1', '1'), 1000), healthSpeed(at('9', '9'), at('1', '1'), 90001),
+            healthSpeed(at('9', '9'), undefined, 0)];
+    }""")
+    assert speeds == [[8, 0], None, None, None, None, None], speeds
+    # A missing reading or a long pause breaks the line.
+    line = page.evaluate("""() => {
+        const kept = healthPoints;
+        healthPoints = [[0, 0], [30000, 50], [60000, null], [90000, 100], [300000, 100]].map(([at, memory]) => ({at, memory}));
+        try { return healthLine('memory', 1800000, 100); } finally { healthPoints = kept; }
+    }""")
+    assert line == "M0.0 38.0h.1L3.3 20.0M10.0 2.0h.1M33.3 2.0h.1", line
+
+
 def overview(page, origin, password):
     """Real link state and totals for the two lab links and a missing WAN."""
     sign_in(page, origin, password, 1)
@@ -423,9 +450,11 @@ def overview(page, origin, password):
     expect(totals.nth(2)).to_have_text("Unavailable")
     expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
     expect(panel).to_contain_text("not customer usage")
+    health(page, panel)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
-    print("PASS overview with real links, counters and account totals")
+    assert page.evaluate("healthPoints.length") == 0
+    print("PASS overview with real links, counters, health lines and account totals")
 
 
 def usage(page, origin, password, up=1234567890, down=9876543210):
