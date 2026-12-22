@@ -4,10 +4,12 @@
  * The only way from the panel to the router configuration. It runs as root
  * because it writes /etc/config/kahaf, so it does as little as possible: it
  * turns three named options on or off and reloads the one service that
- * belongs to the option, and it edits the Wi-Fi networks of the customer
- * interface with a way back (wifi.c). It has no network socket and accepts only the
+ * belongs to the option, and it edits Wi-Fi and DHCP of the customer
+ * interface with a way back (wifi.c, dhcp.c, guard.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
+#include "dhcp.h"
+#include "guard.h"
 #include "tool.h"
 #include "wifi.h"
 #include <errno.h>
@@ -103,6 +105,10 @@ static void serve(int fd,uid_t uid)
         if (enabled("network")) wifi_request(in,out);
         else out[1]=WIFI_ABSENT;
         explicit_bzero(in,sizeof in);
+    } else if (n==DHCP_REQUEST && in[0]>=DHCP_READ && in[0]<=DHCP_UNDO) {
+        length=DHCP_REPLY;
+        if (enabled("network")) dhcp_request(in,out);
+        else out[1]=WIFI_ABSENT;
     } else if (n==4 && in[0]==CONTROL_SET && in[1]<CONTROL_OPTIONS && in[2]<2 && in[3]<2) {
         out[1]=(unsigned char)change(in[1],in[2],in[3]);
         fprintf(stderr,"kahaf-control: %s %s: result %u\n",names[in[1]],in[2] ? "on" : "off",out[1]);
@@ -115,7 +121,7 @@ int main(int argc,char **argv)
 {
     struct stat st;
     /* The gate can be closed while a change still waits for its answer. */
-    if (argc==2 && !strcmp(argv[1],"recover") && !geteuid()) return wifi_start() ? 0 : 1;
+    if (argc==2 && !strcmp(argv[1],"recover") && !geteuid()) return guard_start() ? 0 : 1;
     if (argc!=2 || argv[1][0]!='/' || geteuid() || lstat(argv[1],&st) || !S_ISDIR(st.st_mode) ||
         (st.st_mode&0077) || !st.st_uid || !st.st_gid || chdir("/")) {
         fprintf(stderr,"kahaf-control: needs root and private state\n");
@@ -145,14 +151,14 @@ int main(int argc,char **argv)
     sigaction(SIGTERM,&end,NULL);
     sigaction(SIGINT,&end,NULL);
     prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0);
-    if (!wifi_start()) fprintf(stderr,"kahaf-control: earlier Wi-Fi settings could not be restored yet\n");
+    if (!guard_start()) fprintf(stderr,"kahaf-control: earlier network settings could not be restored yet\n");
     while (!stopped) {
         struct pollfd ready={fd,POLLIN,0};
-        int wait=wifi_wait();
+        int wait=guard_wait();
         struct timespec limit={wait/1000,wait%1000*1000000L};
         int n=ppoll(&ready,1,wait<0 ? NULL : &limit,&normal);
         if (n<0 && errno!=EINTR) break;
-        wifi_tick();
+        guard_tick();
         if (n<=0) continue;
         int peer=accept4(fd,NULL,NULL,SOCK_CLOEXEC);
         if (peer<0) { if (errno==EINTR || errno==ECONNABORTED) continue; break; }
@@ -161,6 +167,6 @@ int main(int argc,char **argv)
     }
     unlink(CONTROL_SOCKET);
     rmdir(CONTROL_DIR);
-    wifi_stop();
+    guard_stop();
     return stopped ? 0 : 1;
 }

@@ -17,10 +17,17 @@ enum ControlResult { CONTROL_OK, CONTROL_REFUSED, CONTROL_STALE, CONTROL_WAITING
  * key keeps the saved one. A reply never holds a key. Its bytes: zero,
  * result, networks, index, seconds left to confirm, revision (8), enabled,
  * security, flags, band (2, 5, 6 or 0), name length, name (32). */
-enum { WIFI_READ=3, WIFI_SET=4, WIFI_KEEP=5, WIFI_UNDO=6, WIFI_REQUEST=109, WIFI_REPLY=50, WIFI_SECONDS=120 };
+enum { WIFI_READ=3, WIFI_SET=4, WIFI_KEEP=5, WIFI_UNDO=6, WIFI_REQUEST=109, WIFI_REPLY=50 };
 enum WifiSecurity { WIFI_OPEN, WIFI_MIXED, WIFI_WPA3, WIFI_SAME=255 };
 enum WifiResult { WIFI_OK, WIFI_REFUSED, WIFI_STALE, WIFI_WAITING, WIFI_NEEDS_KEY, WIFI_FAILED, WIFI_ABSENT, WIFI_NOTHING };
 enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2 };
+/* Address assignment on the customer interface, with the same results. A
+ * request has DHCP_REQUEST bytes: action, index, revision (8), enabled, first
+ * address and number of addresses, counted from the start of the subnet (2
+ * each), lease in minutes (2, zero keeps another form). A reply: zero, result,
+ * pools, index, seconds left, revision (8), enabled, first, number, lease,
+ * router address (4), prefix length. */
+enum { DHCP_READ=7, DHCP_SET=8, DHCP_KEEP=9, DHCP_UNDO=10, DHCP_REQUEST=17, DHCP_REPLY=25 };
 #ifndef CONTROL_DIR
 #define CONTROL_DIR "/var/run/kahaf-control"
 #endif

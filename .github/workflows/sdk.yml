@@ -27,6 +27,7 @@ on:
       - 'host/nearby.js'
       - 'host/system.js'
       - 'host/wifi.js'
+      - 'host/dhcp.js'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

@@ -659,8 +659,8 @@ def wifi(page, origin, password):
     sign_in(page, origin, password, 1)
     tab = page.get_by_role("button", name="Network", exact=True)
     tab.click()
-    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]")
-    cards, pending = section.locator("article"), section.locator(".wifi-pending")
+    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]").first
+    cards, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(cards).to_have_count(2)
     expect(cards.nth(0)).to_contain_text("Rahim's shop")
     expect(cards.nth(0)).to_contain_text("2.4 GHz")
@@ -700,12 +700,41 @@ def wifi(page, origin, password):
     print("PASS network page: confirm, automatic return, missing password and unsafe name")
 
 
+def dhcp(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Router 10.66.4.1/23")
+    expect(card).to_contain_text("10.66.4.20 to 10.66.5.63 · 300 addresses")
+    card.get_by_role("button").click()
+    box = page.locator("#dhcpEditor")
+    box.get_by_label("Start at number").fill("400")
+    expect(box).to_contain_text("at most 510")
+    box.get_by_role("button", name="Apply").click()
+    expect(box).to_be_visible()
+    box.get_by_label("Start at number").fill("10")
+    expect(box).to_contain_text("Devices get 10.66.4.10 to 10.66.5.53.")
+    box.get_by_label("Lease time").select_option(label="1 d")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_be_visible()
+    expect(card).to_contain_text("lease 1 d")
+    pending.get_by_role("button", name="Go back now").click()
+    expect(page.locator("#dhcpStatus")).to_have_text("The earlier settings are back.")
+    expect(pending).to_be_hidden()
+    expect(card).to_contain_text("lease 2 h")
+    sign_out(page)
+    expect(card).to_have_count(0)
+    print("PASS network page: address range, limits and return")
+
+
 def guest_wifi(page, origin, password):
     """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)
     page.get_by_role("button", name="Network", exact=True).click()
     section = page.locator("#wifi")
-    card, pending = section.locator("article"), section.locator(".wifi-pending")
+    card, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(card).to_have_count(1)
     for name, security, key in (("গ্রাহক 1", "1", 'new "$(id)" key;'), ("Unconfirmed", "0", "")):
         card.get_by_role("button").click()

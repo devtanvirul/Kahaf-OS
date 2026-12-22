@@ -366,6 +366,25 @@ NETWORK = """config interface 'personal'
 
 config interface 'clients'
 \toption device 'customer'
+\toption ipaddr '10.66.4.1'
+\toption netmask '255.255.254.0'
+
+"""
+DHCP = """config dnsmasq 'main'
+\toption authoritative '1'
+
+config dhcp 'personal'
+\toption interface 'personal'
+\toption start '100'
+\toption limit '150'
+\toption leasetime '12h'
+
+config dhcp 'clients'
+\toption interface 'clients'
+\toption start '20'
+\toption limit '300'
+\toption leasetime '2h'
+\tlist dhcp_option '6,9.9.9.9'
 
 """
 
@@ -425,8 +444,8 @@ def wireless(option, log, helper):
     name = "দোকান ১".encode()
     r = call(4, 0, rev, name=name, key=key)
     assert r[1] == 0 and 0 < r[4] <= 6 and r[14] == 1 and key not in r
-    assert keep.stat().st_mode & 0o777 == 0o700 and (keep / "before").stat().st_mode & 0o777 == 0o600
-    assert (keep / "before").read_text() == WIRELESS
+    assert keep.stat().st_mode & 0o777 == 0o700 and (keep / "wireless").stat().st_mode & 0o777 == 0o600
+    assert (keep / "wireless").read_text() == WIRELESS
     assert key.decode() not in log.read_text() and "wifi reload" in log.read_text()
     assert call(4, 0, r[5:13], name=b"x")[1] == 3  # One change at a time.
     assert call(5)[1] == 0 and not keep.exists()
@@ -486,9 +505,73 @@ def wireless(option, log, helper):
         time.sleep(.05)
     assert live.read_text() == other
     print("PASS customer Wi-Fi: own networks only, no key shown, confirmed, late, stopped, crashed and foreign changes")
+    addresses(base, keep, log, ticket)
     live.write_text(WIRELESS)
     browse("wifi")
+    browse("dhcp")
     assert live.read_text().count("Shop Wi-Fi") == 1 and "old customer key" in live.read_text() and not keep.exists()
+
+
+def addresses(base, keep, log, ticket):
+    """Customer DHCP: the same guard, and only values that fit the subnet."""
+    live = base / "config/dhcp"
+    live.write_text(DHCP)
+    live.chmod(0o600)
+
+    def call(action, revision=bytes(8), start=20, limit=300, minutes=120, on=1, index=0):
+        r = ask(b"\x01\x37" + ticket + bytes([action, index]) + revision + bytes([on]) +
+                b"".join(n.to_bytes(2, "big") for n in (start, limit, minutes)))
+        assert len(r) == 25 or len(r) == 1, r
+        return r
+    router = bytes([10, 66, 4, 1, 23])
+    first = call(7)
+    rev = first[5:13]
+    assert first == b"\0\0\1\0\0" + rev + b"\1\0\x14\x01\x2c\0\x78" + router
+    assert call(6) == b"\4" and call(11) == b"\4" and call(9)[1] == call(10)[1] == 7
+    for bad in ({"start": 0}, {"limit": 0}, {"start": 211}, {"start": 65535, "limit": 65535}, {"minutes": 4},
+                {"minutes": 10081}, {"minutes": 0}, {"on": 2}):
+        assert call(8, rev, **bad)[1] == 1, bad
+    assert call(8, rev, index=1)[1] == 2 and call(8)[1] == 2 and live.read_text() == DHCP
+    (build / "init/dnsmasq").rename(build / "init/away")
+    assert call(8, rev, start=30)[1] == 5 and live.read_text() == DHCP and not keep.exists()
+    (build / "init/away").rename(build / "init/dnsmasq")
+    log.unlink()
+    r = call(8, rev, start=210, minutes=30, on=0)
+    assert r[1] == 0 and 0 < r[4] <= 6 and r[13:20] == b"\0\0\xd2\x01\x2c\0\x1e", r
+    assert "dnsmasq reload" in log.read_text() and "wifi" not in log.read_text() and (keep / "dhcp").exists()
+    assert call(8, r[5:13])[1] == 3
+    # The question belongs to this file. The Wi-Fi part neither shows nor answers it.
+    blank = bytes(107)
+    for action, result in ((3, 0), (5, 7), (6, 7)):
+        w = ask(b"\x01\x36" + ticket + bytes([action, 0]) + blank)
+        assert w[1] == result and w[4] == 0
+    assert call(9)[1] == 0 and not keep.exists()
+    changed = live.read_text()
+    assert changed == DHCP.replace("'20'", "'210'").replace("'2h'", "'30m'").replace(
+        "\tlist dhcp_option '6,9.9.9.9'\n", "\tlist dhcp_option '6,9.9.9.9'\n\toption ignore '1'\n"), changed
+    assert call(8, call(7)[5:13], start=5)[1] == 0
+    end = time.monotonic() + 9
+    while keep.exists():
+        assert time.monotonic() < end
+        time.sleep(.05)
+    assert live.read_text() == changed
+    # Forms that this page does not write are kept or left out.
+    network = base / "config/network"
+    for text, seen in ((changed.replace("'30m'", "'infinite'"), b"\0\0"), (changed.replace("'30m'", "'1d'"), b"\x05\xa0"),
+                       (changed.replace("'210'", "'abc'"), None)):
+        live.write_text(text)
+        r = call(7)
+        assert r[2] == (seen is not None) and (seen is None or r[18:20] == seen), text
+    live.write_text(changed.replace("'30m'", "'infinite'"))
+    assert call(8, call(7)[5:13], start=6, minutes=0)[1] == 0 and "infinite" in live.read_text()
+    assert call(10)[1] == 0 and "'210'" in live.read_text()
+    for address, there in (("10.66.4.1/23", 1), ("10.66.4.1/8", 0), ("10.66.4.1/31", 0), ("bad", 0), ("10.66.4.1/2x", 0)):
+        network.write_text(NETWORK.replace("10.66.4.1", address).replace("\toption netmask '255.255.254.0'\n", ""))
+        r = call(7)
+        assert r[2] == there and (not there or r[20:] == router), address
+    network.write_text(NETWORK)
+    live.write_text(DHCP)
+    print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
 def services():
@@ -500,15 +583,15 @@ def services():
     (build / "uci").write_text(f"""#!/bin/sh
 echo "$*" >>{log}
 [ "$1" = -q ] && shift
-case "$*" in *wireless*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
+case "$*" in *wireless*|*dhcp*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
 case "$1" in
 get) cat {values}/"$2" 2>/dev/null ;;
 changes) cat {build}/pending 2>/dev/null; true ;;
 set) [ ! -e {build}/broken ] && echo "${{2#*=}}" >{values}/"${{2%%=*}}" ;;
 esac
 """)
-    for name in ("traffic", "portal", "policy"):
-        (init / f"kahaf-{name}").write_text(f"#!/bin/sh\necho {name} $* >>{log}\n")
+    for name in ("kahaf-traffic", "kahaf-portal", "kahaf-policy", "dnsmasq"):
+        (init / name).write_text(f"#!/bin/sh\necho {name.removeprefix('kahaf-')} $* >>{log}\n")
     for path in (build / "uci", *init.iterdir()):
         path.chmod(0o755)
 
