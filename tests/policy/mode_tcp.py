@@ -1,4 +1,4 @@
-"""Hold both ends of real TCP connections across the lab's nft transactions."""
+"""Hold both ends of real TCP and UDP flows across the lab's nft transactions."""
 import os
 import select
 import socket
@@ -15,7 +15,7 @@ router=os.open("/proc/self/ns/net",os.O_RDONLY)
 families=(socket.AF_INET,socket.AF_INET6)
 
 
-def endpoint(peer,family):
+def endpoint(peer,family,kind=socket.SOCK_STREAM):
     # Sockets keep their namespace after this single-threaded process returns.
     if peer:
         pid=int(sys.argv[peer])
@@ -24,12 +24,12 @@ def endpoint(peer,family):
             assert os.fstat(fd).st_ino not in (os.fstat(router).st_ino,os.stat("/proc/1/ns/net").st_ino)
             os.setns(fd,os.CLONE_NEWNET)
             assert {n for _,n in socket.if_nameindex()}=={"lo","endpoint"}
-            sock=socket.socket(family,socket.SOCK_STREAM)
+            sock=socket.socket(family,kind)
         finally:
             os.setns(router,os.CLONE_NEWNET)
             os.close(fd)
     else:
-        sock=socket.socket(family,socket.SOCK_STREAM)
+        sock=socket.socket(family,kind)
     sock.settimeout(3)
     return stack.enter_context(sock)
 
@@ -58,6 +58,38 @@ def connect(peer,family,service=9,last=2):
             else:
                 raise AssertionError("customer connected to protected listener")
     return client,server
+
+
+def datagrams(peer,family,last=2):
+    server=endpoint(9,family,socket.SOCK_DGRAM)
+    server.bind((address(family,9,last),0))
+    client=endpoint(peer,family,socket.SOCK_DGRAM)
+    client.connect(server.getsockname())
+    server.connect(client.getsockname())
+    return client,server
+
+
+def unsolicited(family):
+    # OpenWrt mode grants customer egress only. A fresh uplink datagram
+    # must not count as a reply, even for an otherwise authorized device.
+    server=endpoint(9,family,socket.SOCK_DGRAM)
+    client=endpoint(5,family,socket.SOCK_DGRAM)
+    server.bind((address(family,9,2),0))
+    client.bind((address(family,5,2),0))
+    assert server.sendto(b"inbound",client.getsockname())==7
+    assert not select.select([client],[],[],.2)[0]
+    client.connect(server.getsockname())
+    server.connect(client.getsockname())
+    exchange((client,server))
+
+
+def denied_udp(pairs):
+    # A late server reply goes first, before any new customer packet.
+    for client,server in pairs:
+        assert server.send(b"stale reply")==11
+        assert client.send(b"revoked")==7
+    sockets=[end for pair in pairs for end in pair]
+    assert not select.select(sockets,[],[],.3)[0]
 
 
 def exchange(pair):
@@ -109,10 +141,17 @@ def ready(stage):
 with ExitStack() as stack:
     stable=[connect(peer,family,service,last) for family in families
             for peer,service,last in ((7,9,2),(8,9,2),(8,8,1),(7,7,1),(5,9,2),(3,9,3))]
+    stable_udp=[datagrams(peer,f,last) for f in families
+                for peer,last in ((5,2),(7,2),(8,2),(3,3),(4,3))]
+    expiring_udp=[datagrams(4,f) for f in families]
+    for pair in stable_udp+expiring_udp:
+        exchange(pair)
     expiring=[connect(4,f) for f in families]
     for pair in stable+expiring:
         exchange(pair)
     ready("open")
+    stable_udp.extend(datagrams(3,f) for f in families)
+    revoked_udp=expiring_udp+[datagrams(peer,f) for f in families for peer in (1,2)]
     renewed=[connect(3,f) for f in families]
     unknown=[connect(1,f) for f in families]
     blocked=[connect(2,f) for f in families]
@@ -120,7 +159,7 @@ with ExitStack() as stack:
         for service in (7,8):
             exchange(connect(service,f,service,1))
     for stage in ("cutoff","renewed","rejected","restore"):
-        for pair in stable+expiring+renewed+unknown+blocked:
+        for pair in stable+expiring+renewed+unknown+blocked+stable_udp+revoked_udp:
             exchange(pair)
         if stage=="restore":
             drain(expiring+unknown+blocked)
@@ -131,5 +170,19 @@ with ExitStack() as stack:
         exchange(pair)
     for f in families:
         exchange(connect(4,f,9,3))
+    denied_udp(revoked_udp)
+    for pair in stable_udp:
+        exchange(pair)
+    for f in families:
+        unsolicited(f)
+    ready("reopen")
+    for f in families:
+        unsolicited(f)
+    for pair in stable_udp+revoked_udp+stable+renewed:
+        exchange(pair)
+    ready("reapply")
+    denied_udp(revoked_udp)
+    for pair in stable_udp+stable+renewed:
+        exchange(pair)
     print("complete",flush=True)
 os.close(router)
