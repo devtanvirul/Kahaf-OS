@@ -143,7 +143,23 @@ esac
 guarded
 [ "$(instance reader)" = "$old" ] && [ "$(instance panel)" = "$panel" ] || exit 1
 wait "$probe"
+i=0
+while [ ! -f /tmp/mode-dhcp/observed ]; do
+    i=$((i+1))
+    [ "$i" -lt 5 ]
+    sleep 1
+done
+guarded
+[ "$dns" -gt 1 ] && [ "$(cat /proc/$dns/comm)" = dnsmasq ] || exit 1
+[ "$(awk '{print $22}' /proc/$dns/stat)" = "$ticks" ]
+before_mode=$(sha256sum /tmp/mode-state/policy-mode.db)
+kill "$dns"
 wait "$feed"
+[ -s /tmp/mode-dhcp/leases.1 ]
+/mode-probe offline
+[ "$before_mode" = "$(sha256sum /tmp/mode-state/policy-mode.db)" ]
+[ -f /tmp/mode-state/held ]
+guarded
 [ ! -S /tmp/mode-feed.sock ]
 second=$(instance mode)
 [ "$second" -gt 1 ] && [ "$second" != "$first" ] || exit 1

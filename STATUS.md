@@ -1,3 +1,6 @@
+# Phase 11 · Loss of the DHCP producer
+PR #98 merged at f1e6b597eba884f31b07a8f58603eb328bd72286 after 11/11 in 51061674584 and both SDK jobs in 51061674579. Guest observed a 600 second DHCP lease and five SLAAC exchanges. Explicit IPv6 source binding and independent reply checks passed. Review main 51062906770. The added source loss case requires guest-durability. No live forwarding.
+
 # Phase 11 · Guest DHCP and SLAAC
 PR #97 main ae5af8f1f90d9f9145c7458e2448c2cb40aa927a passed 11/11 in 51041064371. Local baseline, native builds, shell and Python syntax passed. Require hosted guest evidence. No live activation.
 
