@@ -1,3 +1,7 @@
+## Phase 11 · Kahaf and plain OpenWrt mode 0.15.0-r1
+- The System page can switch to plain OpenWrt mode and back. Plain mode pauses access rules, speed limits and the notice page together. Accounts, payments, usage and every switch stay saved.
+- Going back shows how many devices on the network are not registered.
+
 ## Phase 9 · Delete data usage by date 0.14.0-r1
 - The System page can delete daily usage up to a chosen date, for one customer or all. The review shows days, customers and totals first. It works while the collector runs.
 - Usage is in no backup, so this is final, and the page says so. The last two days, customers, devices and payments stay.

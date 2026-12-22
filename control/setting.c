@@ -53,3 +53,29 @@ void keep_request(const unsigned char *in,unsigned char *out)
     out[1]=(unsigned char)result;
     out[2]=months();
 }
+
+/* The same rule as in the init scripts. Anything else is Kahaf mode. */
+static bool plain(void)
+{
+    char value[64];
+    get("kahaf.main.mode",value);
+    return !strcmp(value,"openwrt");
+}
+
+void mode_request(const unsigned char *in,unsigned char *out)
+{
+    enum ControlResult result=CONTROL_OK;
+    if (in[0]==MODE_SET) {
+        char *const policy[]={INIT_DIR "/kahaf-policy","reload",NULL},*const portal[]={INIT_DIR "/kahaf-portal","reload",NULL};
+        if (in[1]>1 || in[2]>1) result=CONTROL_REFUSED;
+        else if (in[2]!=plain()) result=CONTROL_STALE;
+        else if (!(result=setting_save("mode",in[1] ? "openwrt" : "kahaf"))) {
+            /* Both, also when the first one fails. */
+            bool first=run(policy,NULL,NULL,0),second=run(portal,NULL,NULL,0);
+            if (!first || !second) result=CONTROL_FAILED;
+        }
+        fprintf(stderr,"kahaf-control: %s mode: result %d\n",in[1] ? "plain OpenWrt" : "Kahaf",result);
+    }
+    out[1]=(unsigned char)result;
+    out[2]=plain();
+}

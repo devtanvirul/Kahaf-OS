@@ -179,6 +179,13 @@ Rollback: choose "Go back now", or do not answer. To close the page, empty `main
 
 A missed time is not made up. "Restart now" ignores the plan, the clock and the uptime, but also waits for a pending network change. procd stops the services in the normal order. With `main.control=0` nothing is planned.
 
+### Kahaf and plain OpenWrt mode
+`main.mode` is `kahaf` or `openwrt`. Any other value counts as `kahaf`, so a typing error never opens the network. With `openwrt` the init scripts of `kahaf-policy` and `kahaf-portal` behave as if their gates were closed: the rules are removed, every device on the customer network gets internet, and the notice page stops. The options `policy` and `portal`, all records, the billing panel and data usage collection stay as they are. The mode survives a restart.
+
+The System page writes the option through the root helper and reloads both services. It needs `main.control=1`. Without the page: `uci set kahaf.main.mode=openwrt; uci commit kahaf; reload_config`.
+
+This does not reset or replace any OpenWrt setting. Wi-Fi, DHCP and internet settings made in the panel stay.
+
 ### Usage history
 `main.traffic_keep` is the number of full months of usage history to keep, 3 to 120. The default 0 keeps everything, and so does any value that cannot be read. The current month always stays in addition. The System page writes the option and reloads the collector.
 

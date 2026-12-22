@@ -30,7 +30,7 @@ const switchResults = ["", "The change was refused.", "The setting had already c
   byId("directory").before(system);
   addView("System", system, () => {
     loadSystem();
-    askRestart(11).then(() => askKeep(14));
+    askRestart(11).then(() => askKeep(14)).then(() => askConsole(20));
   });
 }
 
@@ -111,19 +111,26 @@ async function reviewSwitch(i, active) {
   }
   box.showModal();
   if (active || i !== 2) return;
+  const text = await strangerNote();
+  if (session !== generation || !box.isConnected) return;
+  info.textContent = text;
+  apply.disabled = false;
+}
+
+// What enforcement would do to the devices that are on the network now.
+async function strangerNote() {
   let rows = null;
   try { rows = await readNearby(); } catch { /* reported below */ }
-  if (session !== generation || !box.isConnected) return;
   const strangers = rows ? rows.filter(row => row.owner === "0").length : 0;
-  info.textContent = !rows ? "The devices on the network could not be checked. Every unregistered device will lose internet at once." :
+  return !rows ? "The devices on the network could not be checked. Every unregistered device will lose internet at once." :
     strangers ? strangers + (strangers === 1 ? " device" : " devices") + " on the network now " + (strangers === 1 ? "is" : "are") +
       " not registered and will lose internet at once. See the Devices page. Access points and routers count too." :
       "All devices seen now are registered. Blocked and expired customers will lose internet at once.";
-  apply.disabled = false;
 }
 
 function closeSystem() {
   closeRestart();
+  closeConsole();
   closeKeep();
   systemBusy = systemRefresh.ariaDisabled = false;
   systemStatus.textContent = "";

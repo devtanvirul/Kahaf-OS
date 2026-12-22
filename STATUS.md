@@ -1,3 +1,6 @@
+# Phase 11 · Kahaf and plain OpenWrt mode
+Package 0.15.0 adds the mode switch as a saved option that the policy and portal services follow, see CHANGELOG. Local results: baseline, init and the billing panel suite passed. The guest must remove and restore the rules (KAHAF_POLICY_PASS). The lab's guarded mode controller (policy/MODES.md) stays out of the package: it needs a queue driver that the package does not have. No hardware evidence.
+
 # Phase 9 · Delete data usage by date
 Package 0.14.0 adds scoped deletion of daily usage, see CHANGELOG. Local results: baseline and the billing panel suite passed, with a stale review, a locked store and a repeated confirmation. The lab's paired traffic cleanup (PAIR_OFFLINE_LAB) stays out of the package. No hardware evidence.
 

@@ -13,12 +13,13 @@ clear_rules() {
 }
 
 start_service() {
-	local enabled billing policy management customer state runtime
+	local enabled billing policy management customer state runtime mode
 	config_load kahaf || return 1
 	config_get_bool enabled main enabled 0
 	config_get_bool billing main billing 0
 	config_get_bool policy main policy 0
-	if [ "$enabled" != 1 ] || [ "$billing" != 1 ] || [ "$policy" != 1 ]; then
+	config_get mode main mode kahaf
+	if [ "$enabled" != 1 ] || [ "$billing" != 1 ] || [ "$policy" != 1 ] || [ "$mode" = openwrt ]; then
 		clear_rules
 		return 0
 	fi
