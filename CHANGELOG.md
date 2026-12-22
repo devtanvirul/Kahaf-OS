@@ -1,3 +1,8 @@
+## Phase 10 · Service control from the browser 0.10.0-r1
+- System page behind `main.control`, default off. It turns traffic collection, the customer notice page and access enforcement on or off, each after a review. Before enforcement starts, the review counts the devices on the network that would lose internet.
+- A small root helper makes the change. It accepts only the panel's service account and only those three options. It refuses when other `kahaf` settings are uncommitted, when the value changed since the page was read, or when the configuration is incomplete.
+- Network page behind `main.network`, default off. It changes name, security, password and state of the Wi-Fi networks that belong to the customer interface alone. The old settings are kept on flash and return after two minutes without confirmation, also after a crash or a power cut. Passwords are never shown.
+
 ## Phase 10 · Access enforcement, record deletion and themes 0.9.0-r1
 - Optional internet access enforcement by plan, block and expiry behind `main.policy`, default off. One nftables table on the customer interface lets registered devices in good standing pass and cuts existing connections in both directions. The panel shows the real state.
 - Download and upload limits per customer behind the same option, shared by all devices of the customer. Saved priority is not enforced yet.

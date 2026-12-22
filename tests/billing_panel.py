@@ -6,6 +6,7 @@ unprivileged caller. All records are synthetic and removed afterwards.
 import os
 from pathlib import Path
 import secrets
+import shutil
 import signal
 import socket
 import sqlite3
@@ -315,6 +316,274 @@ nonsense
     browse("nearby")
 
 
+WIRELESS = """config wifi-device 'radio0'
+\toption type 'mac80211'
+\toption band '2g'
+
+config wifi-device 'radio1'
+\toption band '5g'
+\toption disabled '1'
+
+config wifi-iface 'home'
+\toption device 'radio0'
+\toption network 'personal'
+\toption mode 'ap'
+\toption ssid 'Owner'
+\toption encryption 'sae'
+\toption key 'private owner key'
+
+config wifi-iface
+\toption device 'radio0'
+\toption network 'clients'
+\toption mode 'ap'
+\toption ssid 'Rahim'\\''s shop'
+\toption encryption 'psk2+ccmp'
+\toption key 'old customer key'
+
+config wifi-iface 'both'
+\toption device 'radio0'
+\tlist network 'clients'
+\tlist network 'personal'
+\toption mode 'ap'
+\toption ssid 'Shared'
+
+config wifi-iface 'uplink'
+\toption device 'radio1'
+\toption network 'clients'
+\toption mode 'sta'
+\toption ssid 'Uplink'
+
+config wifi-iface 'fast'
+\toption device 'radio1'
+\toption network 'clients'
+\toption mode 'ap'
+\toption ssid 'Open 5'
+\toption encryption 'none'
+\toption disabled '1'
+
+"""
+NETWORK = """config interface 'personal'
+\toption device 'management'
+
+config interface 'clients'
+\toption device 'customer'
+
+"""
+
+
+def wireless(option, log, helper):
+    """Customer Wi-Fi: only our networks, and always a way back."""
+    base, keep = build / "uci-root", build / "keep"
+    (base / "config").mkdir(parents=True)
+    (base / "staged").mkdir()
+    live = base / "config/wireless"
+    live.write_text(WIRELESS)
+    live.chmod(0o600)
+    (base / "config/network").write_text(NETWORK)
+    (build / "wifi").write_text(f"#!/bin/sh\n[ ! -e {build}/no-radio ] || exit 1\necho wifi $* >>{log}\n")
+    (build / "wifi").chmod(0o755)
+    ticket = login()
+
+    def call(action, index=0, revision=bytes(8), on=1, security=1, name=b"", key=b"", ticket=ticket):
+        return ask(b"\x01\x36" + ticket + bytes([action, index]) + revision + bytes([on, security, len(name)]) +
+                   name.ljust(32, b"\0") + bytes([len(key)]) + key.ljust(63, b"\0"))
+
+    def seen(index=0):
+        r = call(3, index)
+        assert len(r) == 50 and r[1] == 0 and not r[18 + r[17]:].strip(b"\0"), r
+        return {"count": r[2], "left": r[4], "rev": r[5:13], "on": r[13], "security": r[14], "flags": r[15],
+                "band": r[16], "name": r[18:18 + r[17]]}
+    assert call(3)[1] == 6  # The gate is closed.
+    option("network", "1")
+    one, two = seen(), seen(1)
+    assert one == {"count": 2, "left": 0, "rev": one["rev"], "on": 1, "security": 255, "flags": 1, "band": 2,
+                   "name": b"Rahim's shop"}
+    assert two == {**one, "on": 0, "security": 0, "flags": 2, "band": 5, "name": b"Open 5"}
+    option("customer", "management")
+    assert call(3)[1:3] == b"\0\0"  # Never a network of the management interface.
+    option("customer", "customer")
+
+    rev, key = one["rev"], b'new "$(id)" key;'
+    assert call(4, 0, rev, ticket=bytes(64)) == b"\2" and call(2) == b"\4" and call(7) == b"\4"
+    for bad in ({"name": b""}, {"name": b"it's"}, {"name": b"a\nset"}, {"name": b"x", "key": b"short"},
+                {"name": b"x", "key": b"quote ' quote"}, {"name": b"x", "key": "কাহাফ ওএস".encode()},
+                {"name": b"x", "on": 2}, {"name": b"x", "security": 3}, {"name": b"x", "security": 0, "key": key}):
+        assert call(4, 0, rev, **bad)[1] == 1, bad
+    assert call(4, 1, rev, name=b"x", security=1)[1] == 4  # An open network gets a password first.
+    assert call(4, 2, rev, name=b"x")[1] == 2 and call(4, 0, bytes(8), name=b"x")[1] == 2
+    (base / "staged/wireless").write_text('[["home", "ssid", "Draft"]]')
+    assert call(4, 0, rev, name=b"x")[1] == 3
+    (base / "staged/wireless").unlink()
+    for obstacle in (base / "broken", build / "no-radio"):
+        obstacle.touch()
+        assert call(4, 0, rev, name=b"x")[1] == 5
+        obstacle.unlink()
+        assert live.read_text() == WIRELESS and not keep.exists() and not (base / "staged/wireless").exists()
+    assert call(5)[1] == call(6)[1] == 7 and live.read_text() == WIRELESS
+
+    # Kept: only the named options of the one network differ.
+    log.unlink()
+    name = "দোকান ১".encode()
+    r = call(4, 0, rev, name=name, key=key)
+    assert r[1] == 0 and 0 < r[4] <= 6 and r[14] == 1 and key not in r
+    assert keep.stat().st_mode & 0o777 == 0o700 and (keep / "before").stat().st_mode & 0o777 == 0o600
+    assert (keep / "before").read_text() == WIRELESS
+    assert key.decode() not in log.read_text() and "wifi reload" in log.read_text()
+    assert call(4, 0, r[5:13], name=b"x")[1] == 3  # One change at a time.
+    assert call(5)[1] == 0 and not keep.exists()
+    changed = WIRELESS.replace("Rahim'\\''s shop", name.decode()).replace("psk2+ccmp", "sae-mixed").replace(
+        "old customer key'", key.decode() + "'").replace(
+        key.decode() + "'\n", key.decode() + "'\n\toption disabled '0'\n")
+    assert live.read_text() == changed, live.read_text()
+
+    # Not confirmed: back in time, and at once on request.
+    def unanswered(**how):
+        r = call(4, 0, seen()["rev"], name=b"Lost", on=0, **how)
+        assert r[1] == 0 and "'Lost'" in live.read_text()
+    def back(seconds):
+        end = time.monotonic() + seconds
+        while live.read_text() != changed or keep.exists():
+            assert time.monotonic() < end, live.read_text()
+            time.sleep(.05)
+    begin = time.monotonic()
+    unanswered()
+    back(9)
+    assert time.monotonic() - begin > 4 and seen()["left"] == 0
+    assert live.stat().st_mode & 0o777 == 0o600 and live.stat().st_uid == 0
+    unanswered(security=0)
+    assert call(6)[1] == 0 and live.read_text() == changed
+    # A stop, a crash and a closed gate end the same way.
+    unanswered()
+    stop(helper, 0)
+    assert live.read_text() == changed and not keep.exists()
+
+    def again():
+        one = subprocess.Popen([build / "control-helper", state], env=env)
+        processes.append(one)
+        end = time.monotonic() + 10
+        while call(3)[1] != 0:
+            assert one.poll() is None and time.monotonic() < end
+            time.sleep(.05)
+        return one
+    helper = again()
+    unanswered()
+    helper.kill()
+    helper.wait()
+    helper = again()
+    back(2)
+    unanswered()
+    helper.kill()
+    helper.wait()
+    subprocess.run([build / "control-helper", "recover"], check=True, timeout=40)
+    assert live.read_text() == changed and not keep.exists()
+    # Somebody else's newer settings are never overwritten.
+    helper = again()
+    unanswered()
+    other = live.read_text().replace("Owner", "Owner 2")
+    live.write_text(other)
+    end = time.monotonic() + 9
+    while keep.exists():
+        assert time.monotonic() < end
+        time.sleep(.05)
+    assert live.read_text() == other
+    print("PASS customer Wi-Fi: own networks only, no key shown, confirmed, late, stopped, crashed and foreign changes")
+    live.write_text(WIRELESS)
+    browse("wifi")
+    assert live.read_text().count("Shop Wi-Fi") == 1 and "old customer key" in live.read_text() and not keep.exists()
+
+
+def services():
+    """The root helper: who may ask, what it may change, and when it refuses."""
+    # A stand-in for uci with one file per option. The guest uses the real one.
+    values, init, log = build / "values", build / "init", build / "calls"
+    values.mkdir()
+    init.mkdir()
+    (build / "uci").write_text(f"""#!/bin/sh
+echo "$*" >>{log}
+[ "$1" = -q ] && shift
+case "$*" in *wireless*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
+case "$1" in
+get) cat {values}/"$2" 2>/dev/null ;;
+changes) cat {build}/pending 2>/dev/null; true ;;
+set) [ ! -e {build}/broken ] && echo "${{2#*=}}" >{values}/"${{2%%=*}}" ;;
+esac
+""")
+    for name in ("traffic", "portal", "policy"):
+        (init / f"kahaf-{name}").write_text(f"#!/bin/sh\necho {name} $* >>{log}\n")
+    for path in (build / "uci", *init.iterdir()):
+        path.chmod(0o755)
+
+    def option(name, value):
+        (values / f"kahaf.main.{name}").write_text(value + "\n")
+    option("management", "management")
+    option("customer", "customer")
+    ticket = login()
+    read, change = b"\x01\x30" + ticket + b"\x01", b"\x01\x35" + ticket
+    assert ask(read) == b"\0\6\0\0\0"  # No helper: say so.
+    for args, who in ((["relative"], {}), ([state], user), ([build], {})):
+        assert subprocess.run([build / "control-helper", *args], capture_output=True, timeout=10,
+                              **who).returncode == 1
+    helper = subprocess.Popen([build / "control-helper", state], env=env)
+    processes.append(helper)
+    socket_path = build / "control/control.sock"
+    until = time.monotonic() + 10
+    while ask(read)[1] != 0:
+        assert helper.poll() is None and time.monotonic() < until
+        time.sleep(.05)
+    assert socket_path.stat().st_mode & 0o777 == 0o660 and socket_path.stat().st_uid == 0
+    assert subprocess.run([build / "control-helper", state], timeout=10).returncode == 1
+    assert ask(read) == b"\0\0\0\5\0"  # The notice page still needs an address.
+    # Only the service account may ask. Root itself gets no answer.
+    for frame in (b"\x01", b"\x02\x02\x01\x00"):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        s.settimeout(5)
+        s.connect(str(socket_path))
+        try:
+            s.send(frame)
+            assert s.recv(16) == b""
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        s.close()
+    direct = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(10)\n"
+              "s.connect(sys.argv[1])\ns.send(bytes.fromhex(sys.argv[2]))\nprint(s.recv(16).hex())")
+    for frame in ("03", "02", "02030100", "02020200", "0202010001", "0101"):
+        out = run(sys.executable, "-c", direct, socket_path, frame, capture_output=True, check=True).stdout
+        assert out.strip() == b"0001000000", frame
+    for body in (b"\3\1\0", b"\2\2\0", b"\2\1\2", b"\2\1"):
+        assert ask(change + body) == b"\4", body
+    assert ask(b"\x01\x35" + bytes(64) + b"\2\1\0") == b"\2" and ask(b"\x01\x30" + bytes(64) + b"\1") == b"\2"
+    log.unlink()
+    assert ask(change + b"\1\1\0") == b"\0\4\0\5\0"   # not ready
+    assert ask(change + b"\2\0\1") == b"\0\2\0\5\0"   # another value was seen
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert ask(change + b"\2\1\0") == b"\0\3\0\5\1"   # would commit somebody else's change
+    (build / "pending").unlink()
+    (build / "broken").touch()
+    assert ask(change + b"\2\1\0") == b"\0\5\0\5\0"
+    (build / "broken").unlink()
+    assert "revert kahaf" in log.read_text() and "reload" not in log.read_text() and "commit" not in log.read_text()
+    log.unlink()
+    assert ask(change + b"\2\1\0") == b"\0\0\4\5\0"
+    calls = [line for line in log.read_text().splitlines() if " get " not in line and "changes" not in line]
+    assert calls == ["-q set kahaf.main.policy=1", "-q commit kahaf", "policy reload"], calls
+    assert ask(change + b"\2\0\1") == b"\0\0\0\5\0"
+    option("customer", "management")
+    assert ask(read) == b"\0\0\0\0\0"
+    option("customer", "customer")
+    (init / "kahaf-traffic").write_text("#!/bin/sh\nexit 1\n")
+    assert ask(change + b"\0\1\0") == b"\0\5\1\5\0"   # saved, but the service did not start
+    assert ask(change + b"\0\0\1")[1] == 5
+    print("PASS root helper: one caller, three options, stale, waiting, unready and failed changes")
+    (init / "kahaf-traffic").write_text(f"#!/bin/sh\necho traffic $* >>{log}\n")
+    browse("system")
+    wireless(option, log, helper)
+    helper = processes[-1]
+    assert (values / "kahaf.main.policy").read_text() == "1\n"
+    stop(helper, 0)
+    assert not socket_path.parent.exists()
+    browse("system_absent")
+
+
 processes = []
 try:
     # Show this namespace's links instead of the caller's.
@@ -382,6 +651,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]
@@ -465,3 +735,6 @@ finally:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
+    # Directories of root. The shell script that made the rest is no root in CI.
+    for name in ("values", "init", "uci-root", "keep", "control"):
+        shutil.rmtree(build / name, ignore_errors=True)
