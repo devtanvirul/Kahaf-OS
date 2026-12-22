@@ -10,7 +10,7 @@ common = ["qemu-system-aarch64", "-machine", "virt", "-cpu", "cortex-a53",
           "-initrd", "diskram", "-drive", "if=none,id=lab,file=state.raw,format=raw,cache=none",
           "-device", "virtio-blk-pci,drive=lab", "-append"]
 retained = []
-paired = False
+paired = scoped = False
 for stage, marker in (("pay", "CUT_COMMITTED"), ("dirty", "CUT_UNCOMMITTED"),
                       ("paircut", "CUT_PAIR_STAGED"), ("verify", "DISK_RECOVERY_PASS")):
     args = f"console=ttyAMA0 rdinit=/disk-init kahaf_disk=1 stage={stage} panic=1 quiet"
@@ -20,6 +20,8 @@ for stage, marker in (("pay", "CUT_COMMITTED"), ("dirty", "CUT_UNCOMMITTED"),
             for raw in vm.stdout:
                 line = raw.decode(errors="replace").strip()
                 print(line)
+                if stage == "verify" and line.startswith("PASS scoped pair retained receipt"):
+                    scoped = True
                 if stage == "verify" and line.startswith("PASS paired ext4 restart,"):
                     paired = True
                 if line.startswith("RETAINED "):
@@ -39,5 +41,6 @@ for stage, marker in (("pay", "CUT_COMMITTED"), ("dirty", "CUT_UNCOMMITTED"),
             if vm.poll() is None:
                 vm.kill()
 assert paired, "missing paired recovery verification"
+assert scoped, "missing scoped retention verification"
 assert len(retained) == 2 and retained[0] == retained[1], retained
 print("PASS payment survived all three cuts, replay rejected, hot journal recovered")
