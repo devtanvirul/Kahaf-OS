@@ -243,3 +243,6 @@ Run bash tests/check.sh and bash tests/policy.sh using the customer-policy depen
 9. Reject a failed two-table update atomically. Verify both prior guards and the forwarding hold while management and personal paths work.
 10. Restore the old generation, dynamically resolve both original neighbors, restore both paths and deny the displaced station.
 Retain #66 distinct-port tests and all previous rate assertions. For rollback destroy the namespace and revert this batch to #66. No live network changes.
+
+## Independent IPv6 lifetime
+Run bash tests/check.sh and the full customer-policy job. Require a real extended deadline, an unexpired IPv4 lease, replay and future-time rejection, immutable records, and identical withdrawn queues and rules after a competing record expires. Check both directions before withdrawal, remove scoped IPv6 conntrack state and remove the temporary guard before negative probes. Verify continued IPv4 downloads at the 6 Mbps class, unaffected TCP sessions, management and personal access, then fresh confirmed IPv6 recovery with byte-identical rules and queues and a measured IPv6 download. Exercise malformed and empty updates. The fixture supplies trusted observations. Destroy the namespaces and revert this batch to #67 for rollback.

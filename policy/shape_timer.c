@@ -23,8 +23,7 @@ int shaping_timer_arm(int fd,const ShapingEvidence *e)
     return timerfd_settime(fd,TFD_TIMER_ABSTIME|TFD_TIMER_CANCEL_ON_SET,&spec,NULL) ? DB_ERROR : OK;
 }
 
-int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size_t count,
-                          ShapingEvidence *e,FILE *queues,FILE *rules)
+static int fired_at(int fd,ShapingEvidence *e)
 {
     uint64_t fired;
     ssize_t n;
@@ -34,7 +33,22 @@ int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size
         clock_gettime(CLOCK_REALTIME,&now) || now.tv_sec<=0 ||
         (uint64_t)now.tv_sec<e->now) return STALE;
     e->now=(uint64_t)now.tv_sec;
-    int rc=shaping_refresh(db,candidates,count,e,queues,rules);
+    return OK;
+}
+
+int shaping_deadline6(int fd,sqlite3 *db,const ShapingLease *leases,size_t count,
+                      ShapingEvidence *e,FILE *queues,FILE *rules)
+{
+    int rc=fired_at(fd,e);
+    if (!rc) rc=shaping_refresh6(db,leases,count,e,queues,rules);
+    return rc ? rc : shaping_timer_arm(fd,e);
+}
+
+int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size_t count,
+                          ShapingEvidence *e,FILE *queues,FILE *rules)
+{
+    int rc=fired_at(fd,e);
+    if (!rc) rc=shaping_refresh(db,candidates,count,e,queues,rules);
     return rc ? rc : shaping_timer_arm(fd,e);
 }
 

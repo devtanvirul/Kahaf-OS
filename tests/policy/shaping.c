@@ -96,11 +96,74 @@ static void timed(sqlite3 *db,ShapingLease *leases,const char *queue,const char 
     puts("PASS timer rearmed after DHCP renewal and fired on extended deadline");
 }
 
+static void lifetime6(sqlite3 *db,ShapingLease *leases)
+{
+    time_t start=time(NULL);
+    int fd=timerfd_create(CLOCK_REALTIME,TFD_CLOEXEC);
+    assert(start>0 && fd>=0);
+    assert(!rates_append(db,leases[0].owner,3,&(Rates){1,20261221,4,4,2}));
+    assert(!rates_append(db,leases[2].owner,2,&(Rates){1,20261221,6,5,2}));
+    LeaseTable table={0};
+    snapshot(&table,1,start,start+90,false);
+    Binding6 rows[4]={0};
+    for (int i=0;i<3;i++)
+        rows[i]=(Binding6){.address={0x20,1,0xd,0xb8,0,1,[15]=i+2},
+            .station={2,0xab,0,0,0,i+1},.origin=DHCP6_RESOLVED,.interface=3,
+            .expires=start+90,.confirmed=true};
+    ShapingFeed6 feed={0};
+    ShapingEvidence e={&table,NULL,0,3,start,0,0};
+    rows[2].expires=start+2;
+    assert(!shaping_receive6(&feed,&e,1,start,rows,3));
+    assert(!shaping_timer_arm(fd,&e));
+    rows[2].expires=start+4;
+    assert(!shaping_receive6(&feed,&e,2,start,rows,3));
+    assert(!shaping_timer_arm(fd,&e));
+    assert(shaping_receive6(&feed,&e,1,start,rows,3)==STALE);
+    assert(shaping_receive6(&feed,&e,3,start+1,rows,3)==BAD_INPUT);
+    FILE *q=fopen("expired6","wx"),*r=fopen("denied6","wx");
+    assert(q && r && !shaping_deadline6(fd,db,leases,3,&e,q,r));
+    assert(e.now>=rows[2].expires && lease_lookup(&table,rows[2].station,e.now));
+    assert(!fclose(q) && !fclose(r));
+    struct itimerspec timer;
+    assert(!timerfd_gettime(fd,&timer) && timer.it_value.tv_sec>0);
+    rows[2].expires=start+90;
+    assert(shaping_receive6(&feed,&e,3,start,rows,3)==STALE);
+    assert(e.v6[2].expires<=e.now);
+    rows[3]=rows[2];
+    rows[3].station[5]=8;
+    rows[3].expires=e.now+2;
+    assert(!shaping_receive6(&feed,&e,3,e.now,rows,4));
+    assert(!shaping_timer_arm(fd,&e));
+    q=fopen("conflict6","wx");
+    r=fopen("blocked6","wx");
+    assert(q && r && !shaping_deadline6(fd,db,leases,3,&e,q,r));
+    assert(e.now>=rows[3].expires && !e.v6[2].confirmed);
+    assert(!fclose(q) && !fclose(r));
+    assert(shaping_receive6(&feed,&e,3,e.now,rows,3)==STALE);
+    assert(shaping_receive6(&feed,&e,4,e.now,NULL,1)==BAD_INPUT && !e.count);
+    assert(shaping_receive6(&feed,&e,4,e.now,rows,3)==STALE);
+    assert(!shaping_receive6(&feed,&e,5,e.now,NULL,0) && !e.count);
+    puts("PASS real extended IPv6 deadline, delayed evidence rejection and latched conflict");
+    FILE *ready=fopen("withdrawn6","wx");
+    assert(ready && !fclose(ready));
+    while (access("renew6",F_OK)) usleep(20000);
+    time_t now=time(NULL);
+    assert(now>0 && (uint64_t)now>=e.now);
+    e.now=now;
+    rows[2].origin=SLAAC_CONFIRMED;
+    assert(!shaping_receive6(&feed,&e,6,e.now,rows,3));
+    q=fopen("recovered6","wx");
+    r=fopen("approved6","wx");
+    assert(q && r && !shaping_refresh6(db,leases,3,&e,q,r));
+    assert(!shaping_timer_arm(fd,&e) && !fclose(q) && !fclose(r) && !close(fd));
+}
+
 int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
     bool timer=argc==5 && !strcmp(argv[2],"--timer");
-    assert((timer || argc==14) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    bool timer6=argc==4 && !strcmp(argv[2],"--timer6");
+    assert((timer || timer6 || argc==14) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -117,6 +180,12 @@ int main(int argc,char **argv)
     }
     assert(!rates_append(db,big,3,&(Rates){0,day,4,2,1}));
     assert(!rates_append(db,1,2,&(Rates){0,day,0,5,2}));
+    if (timer6) {
+        assert(!chdir(argv[3]));
+        lifetime6(db,leases);
+        assert(!sqlite3_close(db));
+        return 0;
+    }
     if (timer) {
         timed(db,leases,argv[3],argv[4]);
         assert(!sqlite3_close(db));

@@ -28,7 +28,7 @@ peer() {
 }
 link() {
     local n=$1 dev=$2 net=$3
-    unshare --net -- sleep 120 &
+    unshare --net -- sleep infinity &
     peers[n]=$!
     for _ in {1..100}; do
         [[ $(readlink "/proc/${peers[n]}/ns/net") != "$(readlink /proc/self/ns/net)" ]] && break
@@ -61,7 +61,7 @@ peer 1 ip link set endpoint master brtest
 peer 1 ip link set brtest up
 for i in 2 3 4; do
     n=$((i+3))
-    unshare --net -- sleep 120 &
+    unshare --net -- sleep infinity &
     peers[n]=$!
     for _ in {1..100}; do
         [[ $(readlink "/proc/${peers[n]}/ns/net") != "$(readlink /proc/self/ns/net)" ]] && break
@@ -534,8 +534,7 @@ for pair in "192.0.2.4 198.51.100.2" "2001:db8:1::4 2001:db8:2::2"; do
     [[ $status == 1 ]]
 done
 touch "$dir/continue2"
-wait "$continuity_client"
-wait "$continuity_server"
+await_continuity 2
 independent
 echo "PASS reverse ownership, original dual-stack access restored and successor denied"
 hold_customers
@@ -544,6 +543,70 @@ peer 6 ip -6 addr del 2001:db8:1::4/128 dev station
 flush_pair
 nft delete table arp lab_owner
 nft delete table ip6 lab_owner
+# Keep the previous generation in place until its guarded replacement.
+install_generation "$dir/prior" "$dir/classifier"
+peer 7 ping -n -c 2 -W 2 -i .1 2001:db8:2::2 >/dev/null
+peer 2 ping -n -c 2 -W 2 -i .1 2001:db8:1::4 >/dev/null
+conntrack -L -f ipv6 -s 2001:db8:1::4 >"$dir/before6"
+[[ -s $dir/before6 ]]
+# Guard only the affected address through timer processing. The ordinary
+# short customer hold still protects each non-atomic queue replacement.
+nft -f - <<'RULES'
+table inet expiry6 {
+ chain hold {
+  type filter hook forward priority -21; policy accept;
+  iifname "labcust" ip6 saddr 2001:db8:1::4 drop
+  oifname "labcust" ip6 daddr 2001:db8:1::4 drop
+ }
+}
+RULES
+as_customer timeout 32 "$dir/shape" "$dir/clock6.db" --timer6 "$dir" &
+producer6=$!
+for _ in {1..450}; do
+    [[ -f $dir/withdrawn6 ]] && break
+    kill -0 "$producer6"
+    sleep .025
+done
+[[ -f $dir/withdrawn6 ]]
+cmp "$dir/expired6" "$dir/conflict6"
+cmp "$dir/denied6" "$dir/blocked6"
+hold_customers
+retire_address ipv6 2001:db8:1::4
+install_generation "$dir/expired6" "$dir/denied6"
+nft delete table inet expiry6
+for dev in labwan labcust; do
+    filters=$(tc filter show dev "$dev" parent 1:)
+    [[ $filters == *"192.0.2.4"* && $filters != *"2001:db8:1::4"* ]]
+done
+deny 7 2001:db8:2::2
+deny 2 2001:db8:1::4
+peer 6 ping -n -c 2 -W 2 -i .1 2001:db8:2::2 >/dev/null
+independent
+touch "$dir/continue3"
+await_continuity 3
+peer 2 python3 "$download" "$dir" server v4only 4 &
+sender=$!
+peer 7 python3 "$download" "$dir" client v4only 4
+wait "$sender"
+echo "PASS independent IPv6 withdrawal in both directions, IPv4 remains capped"
+touch "$dir/renew6"
+wait "$producer6"
+cmp "$dir/recovered6" "$dir/prior"
+cmp "$dir/approved6" "$dir/classifier"
+hold_customers
+retire_address ipv6 2001:db8:1::4
+install_generation "$dir/recovered6" "$dir/approved6"
+peer 2 ping -n -c 2 -W 2 -i .1 2001:db8:1::4 >/dev/null
+peer 2 python3 "$download" "$dir" server renew6 6 &
+sender=$!
+peer 7 python3 "$download" "$dir" client renew6 6
+wait "$sender"
+touch "$dir/continue4"
+wait "$continuity_client"
+wait "$continuity_server"
+independent
+echo "PASS fresh confirmed IPv6 recovery and restored cap"
+hold_customers
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
 reset_queues
