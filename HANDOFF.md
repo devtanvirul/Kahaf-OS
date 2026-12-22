@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Live expiry
+## Current checkpoint · Dedicated procd mode panel
+Check main, PRs #102–105 and current CI, including guest-durability and SDK jobs. The dedicated management address 10.23.1.3 is a disposable guest fixture only. Require both new panel markers and ten fresh responses. Preserve English management, Bengali customer portal and frozen v7.3. Keep the report guest forwarding guard closed. Combine the panel with the separate real namespace queue and portal test next. Review firmware/README.md before any hardware work. Verify backup restoration, upgrade, reset and recovery on hardware only after explicit authorization and target confirmation.
+
+## History · Live expiry
 Check main, phase-11/live-lease-expiry and open PRs. Require timed expiry with an unchanged source PID and start time, retained revision, management continuity and fresh recovery. Next connect isolated packet controls and the authenticated English panel. See policy/MODES.md and docs/TESTING.md. Preserve hardware gates.
 ## History · Reacquisition after producer loss
 Check phase-11/guest-reacquisition, main and PRs. Verify both DHCP ACKs, supervised binding, source loss, renewed mode and management continuity in guest-durability. English administration and Bengali portal per host/LANGUAGE.md. Next exercise timed expiry while the source remains alive and independent real packet withdrawal in a disposable guest. Use fresh full evidence before scoped opening. Preserve queue caps, portal isolation, personal and management paths. The existing procd guest keeps IP forwarding off. No production mutations or physical target work. See policy/MODES.md and TASKS.md.

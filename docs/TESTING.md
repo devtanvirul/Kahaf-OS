@@ -1,3 +1,6 @@
+## Supervised mode panel
+Run bash tests/policy/report_service.sh --browser and bash tests/policy/disk.sh on their respective hosted runners. Expect PASS mode HTTPS, PASS panel switches both and PASS dedicated mode panel. The guest test retains the first eight challenge checks and adds one per panel change. Verify real HTTPS responses on both private guest hosts, old session denial after expiry, rejection of cross-service credentials, idempotent stale rejection, revision 2 to 3 to 4, ongoing billing access and listener shutdown. UI interactions use loopback Chromium. The ARM64 test compares served assets byte for byte and uses certificate-verified HTTP clients. Forwarding stays disabled. Revert this guest patch as one unit to restore the earlier isolated loopback-only mode panel.
+
 ## Timed guest expiry
 Run bash tests/policy/disk.sh on the isolated ARM64 runner. The two-minute DHCP range allows a real deadline within CI. Require three ACKs and eight unique IPv6 exchanges, PASS live dnsmasq deadline and PASS same producer reacquisition. No clock jumps after startup. Keep management authenticated and customer forwarding off throughout. The extra watchdog time covers the real wait. Restore the five lab files together from #101 to roll back. No production configuration changes.
 

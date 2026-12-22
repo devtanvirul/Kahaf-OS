@@ -1,3 +1,6 @@
+## Phase 11 · Independent management origins
+Wire the native English mode panel to procd in a disposable ARM64 guest. Use distinct TLS credentials, cookie names, IP addresses and service users for reports and policy. Reject old mode credentials across expiry. Require an independent billing session during both authenticated transitions. Keep the existing production listener unchanged.
+
 ## Phase 11 · Timed guest expiry
 The isolated lease test waits for an actual two-minute lease to expire with dnsmasq alive. Check a hold, rejected changes and a third acquisition without restarting the lease source.
 

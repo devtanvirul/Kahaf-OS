@@ -25,6 +25,7 @@ ip rule add from 10.23.2.2 table 102
 ip route add 10.23.2.0/24 dev tap2 table 102
 ip route add 10.23.1.1/32 via 10.23.2.1 dev tap2 table 102
 if (( bindings )); then
+    ip route add 10.23.1.3/32 via 10.23.2.1 dev tap2 table 102
     # One anonymous pipe, two ordered renewal requests. Never evaluate input.
     exec 9> >(
         hook=$(mktemp)

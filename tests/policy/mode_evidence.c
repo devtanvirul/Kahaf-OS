@@ -109,11 +109,12 @@ static void expire(unsigned pid,unsigned long long ticks)
 
 int main(int argc,char **argv)
 {
-    assert((argc==3 || (argc==4 && (!strcmp(argv[3],"renew") || !strcmp(argv[3],"expiry")))) && getuid()==0 && !chdir("/tmp/mode-dhcp"));
+    assert((argc==3 || (argc==4 && (!strcmp(argv[3],"panel") || !strcmp(argv[3],"renew") || !strcmp(argv[3],"expiry")))) && getuid()==0 && !chdir("/tmp/mode-dhcp"));
     unsigned pid=strtoul(argv[1],NULL,10);
     unsigned long long ticks=strtoull(argv[2],NULL,10);
     const bool renewal=argc==4;
     if (renewal && !strcmp(argv[3],"expiry")) { expire(pid,ticks); return 0; }
+    bool panel=renewal && !strcmp(argv[3],"panel");
     alarm(85);
     int listener=socket(AF_UNIX,SOCK_SEQPACKET,0);
     assert(listener>=0 && !bind(listener,(const void *)&addr,sizeof addr));
@@ -121,7 +122,7 @@ int main(int argc,char **argv)
     Challenge prior={0};
     pid_t previous=0;
     /* Boot, OpenWrt, failed change rollback, respawn, Kahaf. */
-    for (int phase=0;phase<(renewal ? 1 : 5);phase++) {
+    for (int phase=0;phase<(panel ? 2 : renewal ? 1 : 5);phase++) {
         int fd=accept(listener,NULL,NULL);
         assert(fd>=0);
         struct ucred peer=identity(fd);
@@ -152,6 +153,7 @@ int main(int argc,char **argv)
     }
     if (renewal) {
         assert(source_process(pid,ticks) && !unlink(addr.sun_path));
+        if (panel) { puts("PASS panel switches both require fresh evidence"); return 0; }
         puts("PASS separate DHCP generation and fresh SLAAC response after source loss");
         return 0;
     }
