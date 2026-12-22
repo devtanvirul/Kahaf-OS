@@ -5,11 +5,13 @@
  * because it writes /etc/config/kahaf, so it does as little as possible: it
  * turns three named options on or off and reloads the one service that
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
- * interface with a way back (wifi.c, dhcp.c, guard.c). It has no network socket and accepts only the
+ * interface with a way back (wifi.c, dhcp.c, guard.c). It can also
+ * restart the router, at a planned time or on request (schedule.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
 #include "guard.h"
+#include "schedule.h"
 #include "tool.h"
 #include "wifi.h"
 #include <errno.h>
@@ -110,6 +112,9 @@ static void serve(int fd,uid_t uid)
         length=DHCP_REPLY;
         if (enabled("network")) dhcp_request(in,out);
         else out[1]=WIFI_ABSENT;
+    } else if (n==SCHEDULE_REQUEST && in[0]>=SCHEDULE_READ && in[0]<=SCHEDULE_NOW) {
+        length=SCHEDULE_REPLY;
+        schedule_request(in,out);
     } else if (n==4 && in[0]==CONTROL_SET && in[1]<CONTROL_OPTIONS && in[2]<2 && in[3]<2) {
         out[1]=(unsigned char)change(in[1],in[2],in[3]);
         fprintf(stderr,"kahaf-control: %s %s: result %u\n",names[in[1]],in[2] ? "on" : "off",out[1]);
@@ -155,11 +160,14 @@ int main(int argc,char **argv)
     if (!guard_start()) fprintf(stderr,"kahaf-control: earlier network settings could not be restored yet\n");
     while (!stopped) {
         struct pollfd ready={fd,POLLIN,0};
-        int wait=guard_wait();
+        int wait=guard_wait(),other=schedule_wait();
+        if (wait<0 || (other>=0 && other<wait)) wait=other;
         struct timespec limit={wait/1000,wait%1000*1000000L};
         int n=ppoll(&ready,1,wait<0 ? NULL : &limit,&normal);
         if (n<0 && errno!=EINTR) break;
         guard_tick();
+        if (stopped) break;
+        schedule_tick();
         if (n<=0) continue;
         int peer=accept4(fd,NULL,NULL,SOCK_CLOEXEC);
         if (peer<0) { if (errno==EINTR || errno==ECONNABORTED) continue; break; }
