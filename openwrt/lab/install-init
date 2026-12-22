@@ -120,7 +120,7 @@ check_control() {
         [ "$count" -lt 20 ] || fail control_socket
         sleep 1
     done
-    ls -ln /var/run/kahaf-control/control.sock | grep -q '^srw-rw---- .* 0 .*32768 ' || fail control_mode
+    ls -l /var/run/kahaf-control/control.sock | grep -Eq '^srw-rw---- +[0-9]+ root +kahaf ' || fail control_mode
     echo KAHAF_BROWSER_SERVICES
     expect_ack SERVICES
     [ "$(uci -q get kahaf.main.traffic)" = 1 ] && [ "$(uci -q get kahaf.main.policy)" = 0 ] &&
