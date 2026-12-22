@@ -1,3 +1,6 @@
+## Phase 10 · Independent IPv6 lifetime
+Add optional IPv4 continuity during IPv6 withdrawal, snapshot ordering and conflict latching, scoped IPv6 retirement and TCP rate checks on both sides of renewal. Preserve strict paired generation.
+
 ## Phase 10 · Dynamic neighbors and TCP tuple reuse
 Derive ARP and IPv6 neighbor guards from validated bindings. Exercise delayed advertisements, duplicate ownership, missing successors, cache recovery, both TCP tuple reuses, unrelated connection continuity, atomic failure and reverse handoff. No emulator or live interface changes.
 
