@@ -1,3 +1,6 @@
+# Phase 11 · Durable mode selection
+PR #90 main passed 11/11 in 51029956364. PR #91 passed 11/11 in 51030451179, including release and sanitizer markers on GCC, Clang and native ARM64 and authenticated queue rollback. Merge 9a4f55f839759b2d2aa527c8c5cb134700dbe5a0. Check main run 51031335803. The new mode disk tests passed both process cuts locally. Require guest-durability evidence for VM restart. No physical power-loss evidence or target verification.
+
 # Phase 11 · Authenticated mode control
 PR #90 passed 11/11 in 51029111357 and merged at c8dc38de3877fd3b3bf271ad4e43dce9e4ced8d7. Main run 51029956364. Confirmed portal refusal, both established sockets, successor caps, withdrawal and refreshed recovery on the PR. Local GCC release and driver protocol passed. Local LeakSanitizer could not run under ptrace. Require hosted admin and customer-policy checks. No installed selector or hardware changes.
 

@@ -1,3 +1,6 @@
+## Phase 11 · Mode state across guest restarts
+Add two machine cuts on the private ext4 disk. Recover the original mode before commit and the new mode after commit. Require the original verifier, a new session, stale refusal and a guarded switch back.
+
 ## Phase 11 · Authenticated mode controller
 Persist the selected mode and revision in a separate private SQLite store. Require session and CSRF authorization and reconcile interrupted transitions behind a customer guard. Connect the controller to real queue rollback and portal gates in the disposable lab only.
 

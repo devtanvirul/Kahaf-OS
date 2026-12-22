@@ -61,8 +61,19 @@ case "$(cat /proc/cmdline)" in
         [ -s scope-boot ] && [ "$(cat scope-boot)" != "$boot" ] || exit 1
         echo "$boot" >exchange-boot
         /paired-disk exchange ;;
+    *stage=modeinstall*)
+        [ -s exchange-boot ] && [ "$(cat exchange-boot)" != "$boot" ] || exit 1
+        echo "$boot" >mode-install-boot
+        /mode-disk install ;;
+    *stage=modecommit*)
+        [ -s mode-install-boot ] && [ "$(cat mode-install-boot)" != "$boot" ] || exit 1
+        [ -s mode-state/policy-mode.db-journal ]
+        echo "$boot" >mode-commit-boot
+        /mode-disk commit ;;
     *stage=verify*)
         [ -s exchange-boot ] && [ "$(cat exchange-boot)" != "$boot" ] || exit 1
+        [ -s mode-commit-boot ] && [ "$(cat mode-commit-boot)" != "$boot" ] || exit 1
+        /mode-disk verify
         /paired-disk verify
         [ -s fixture.db-journal ]
         /disk-test fixture.db verify
