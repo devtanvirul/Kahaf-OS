@@ -1,13 +1,13 @@
 /* Overview frames from fixture files. STATUS_ROOT is fixed at compile time. */
 #define _GNU_SOURCE
 #include "../native/status.h"
+#include "../policy/clock_rule.h"
 #include <assert.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
-#include <sys/timex.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -68,7 +68,10 @@ static void system_fields(void)
     assert(field(8)>=(uint64_t)time(NULL)-5 && field(8)<=(uint64_t)time(NULL));
     struct timex tx={.modes=0};
     int clock=adjtimex(&tx);
-    assert(field(9)==(clock<0 ? NONE : clock!=TIME_ERROR && !(tx.status&STA_UNSYNC)));
+    assert(field(9)==(clock<0 ? NONE : clock_rule(tx.status)));
+    /* Fresh boot, healthy BusyBox router, other daemon, broken clock. */
+    assert(!clock_rule(STA_UNSYNC) && clock_rule(STA_PLL|STA_UNSYNC));
+    assert(clock_rule(0) && !clock_rule(STA_PLL|STA_CLOCKERR));
 
     save("proc/uptime","93784.59 1.00\n");
     save("proc/loadavg","0.07 1.50 12.99 1/80 4242\n");

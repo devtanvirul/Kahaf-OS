@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "status.h"
+#include "../policy/clock_rule.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <openssl/crypto.h>
@@ -7,7 +8,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
-#include <sys/timex.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -172,8 +172,7 @@ static size_t read_system(unsigned char *out)
     time_t wall=time(NULL);
     if (wall>0) f[8]=wall;
     struct timex tx={.modes=0};
-    int clock=adjtimex(&tx);
-    if (clock>=0) f[9]=clock!=TIME_ERROR && !(tx.status&STA_UNSYNC);
+    if (adjtimex(&tx)>=0) f[9]=clock_rule(tx.status);
     f[10]=temperature();
     out[0]=0;
     for (int i=0;i<STATUS_FIELDS;i++) put(out+1+8*i,f[i]);

@@ -57,3 +57,7 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .ledger-editor progress{display:block;width:100%;margin:10px 0;accent-color:var(--accent)}
 #clock{padding:4px 14px 14px;border:1px solid var(--accent);border-radius:14px;background:var(--paper);margin-bottom:14px}
 #clock p{color:var(--ink)}
+#traffic{margin:0 0 16px;font-size:14px}
+#traffic p{margin:4px 0}
+#traffic summary{min-height:44px;padding:11px 0;cursor:pointer}
+#traffic button{min-height:44px}

@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -323,7 +323,7 @@ showReceipts.onclick = () => {
 const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
 if (packaged) {
-  const scope = node("p", "Billing records only. This version does not change customer internet access.");
+  const scope = node("p", "Records only. This version does not change customer internet access.");
   scope.id = "scope";
   byId("filters").before(scope);
 }

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "identity.h"
+#include "../policy/clock_rule.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -10,24 +11,15 @@
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/timex.h>
 #include <time.h>
 #include <unistd.h>
 
-/* busybox ntpd leaves STA_UNSYNC set. Its hotplug event creates this file in
- * volatile storage, in a directory only root can write. */
-#ifndef CLOCK_MARK
-#define CLOCK_MARK "/var/run/kahaf-clock"
-#endif
 #define LEASE_BYTES 131072
 
 bool clock_trusted(void)
 {
     struct timex t={0};
-    int state=adjtimex(&t);
-    if (state>=0 && state!=TIME_ERROR && !(t.status&STA_UNSYNC)) return true;
-    struct stat st;
-    return !lstat(CLOCK_MARK,&st) && S_ISREG(st.st_mode) && !st.st_uid && !(st.st_mode&0022);
+    return adjtimex(&t)>=0 && clock_rule(t.status);
 }
 
 enum Seen neighbour(unsigned interface,uint32_t peer,uint8_t mac[6])

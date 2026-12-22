@@ -62,6 +62,38 @@ switch_billing() {
     done
     sleep 1
 }
+# The packaged collector on the actual OpenWrt kernel and nft: it must get its
+# counting table, keep no other user, and remove the table when switched off.
+check_traffic() {
+    /sbin/kmodloader
+    if nft list table netdev kahaf_usage 2>/dev/null; then fail traffic_early; fi
+    /probe clock-sync || fail traffic_clock
+    uci set kahaf.main.traffic=1 && uci commit kahaf || fail traffic_config
+    /etc/init.d/kahaf-traffic start || fail traffic_start
+    count=0
+    until nft list table netdev kahaf_usage 2>/dev/null >/tmp/table &&
+        grep -q 'hook egress device "eth1"' /tmp/table && [ -s /etc/kahaf/state/usage.db ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || { nft list ruleset; logread; fail traffic_table; }
+        sleep 1
+    done
+    cat /tmp/table
+    grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'counter u' /tmp/table || fail traffic_rules
+    if grep -qE 'drop|reject|mark|nat|redirect|policy [^a]' /tmp/table; then fail traffic_verdict; fi
+    collector="$(ubus -t 2 call service list '{"name":"kahaf-traffic"}' |
+        jsonfilter -e '@["kahaf-traffic"].instances.*.pid')"
+    grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$collector/status" &&
+        grep -q '^CapEff:.0000000000001000$' "/proc/$collector/status" || fail traffic_user
+    uci set kahaf.main.traffic=0 && uci commit kahaf || fail traffic_disable
+    /etc/init.d/kahaf-traffic reload || fail traffic_reload
+    count=0
+    while nft list table netdev kahaf_usage >/dev/null 2>&1 || [ -e "/proc/$collector" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail traffic_cleanup
+        sleep 1
+    done
+    echo KAHAF_TRAFFIC_PASS
+}
 expect_ack() {
     read -r ack && [ "$ack" = "$1" ] || fail "browser $1"
 }
@@ -104,7 +136,8 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
-    [ "$(uci -q get kahaf.main.portal)" != 1 ] && [ ! -e /var/run/kahaf-clock ] &&
+    [ "$(uci -q get kahaf.main.portal)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.traffic)" != 1 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
@@ -218,6 +251,7 @@ if [ "$mode" = fresh ]; then
     [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/billing ] || fail billing_respawn
     echo KAHAF_BROWSER_RETAINED
     expect_ack RETAINED
+    check_traffic
     before="$(fingerprint)" || fail billing_state
     switch_billing 0 admin httpsd
     echo KAHAF_BROWSER_READONLY
@@ -243,6 +277,7 @@ if pkg info -e kahaf-admin; then fail installed; fi
 if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
+    [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] || fail residual

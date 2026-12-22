@@ -1,12 +1,8 @@
 #define _DEFAULT_SOURCE
 #include "clock.h"
+#include "clock_rule.h"
 #include <stdio.h>
-#include <sys/timex.h>
 
-/* The kernel starts with STA_UNSYNC and without STA_PLL. BusyBox ntpd sets
- * STA_PLL on its first small correction but leaves maxerror at its limit, so
- * the kernel raises STA_UNSYNC again within a second. STA_PLL stays until a
- * reboot. Other daemons may skip STA_PLL and clear STA_UNSYNC instead. */
 bool clock_disciplined(void)
 {
     int status;
@@ -22,8 +18,7 @@ bool clock_disciplined(void)
     if (adjtimex(&t)<0) return false;
     status=t.status;
 #endif
-    if (status&STA_CLOCKERR) return false;
-    return (status&STA_PLL) || !(status&STA_UNSYNC);
+    return clock_rule(status);
 }
 
 int clock_latest(sqlite3 *db)
