@@ -278,7 +278,8 @@ def portal_action(sock, op, body, ticket):
     low, high, expected = {22:(10, 10, 210), 23:(28, 127, 16), 24:(16, 16, 8),
                            25:(1, 1, 1), 26:(1, 1, 200), 27:(16, 16, 1),
                            28:(16, 16, 48), 29:(16, 16, 1), 30:(1, 1, 196),
-                           31:(16, 16, 1), 32:(16, 16, 1)}[op]
+                           31:(16, 16, 1), 32:(16, 16, 1), 33:(1, 113, 92),
+                           34:(16, 16, 1), 35:(16, 16, 1)}[op]
     if not low <= len(data) <= high or data.hex() != body["frame"]:
         raise ValueError
     rc, result = exchange(sock, bytes((1, op)) + ticket + data, expected)

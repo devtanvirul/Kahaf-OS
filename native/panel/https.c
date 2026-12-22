@@ -178,6 +178,9 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/pair-review HTTP/1.1")) route="/api/pair-review";
     if (!strcmp(r.line,"POST /api/pair-check HTTP/1.1")) route="/api/pair-check";
     if (!strcmp(r.line,"POST /api/pair-cancel HTTP/1.1")) route="/api/pair-cancel";
+    if (!strcmp(r.line,"POST /api/traffic-preview HTTP/1.1")) route="/api/traffic-preview";
+    if (!strcmp(r.line,"POST /api/traffic-check HTTP/1.1")) route="/api/traffic-check";
+    if (!strcmp(r.line,"POST /api/traffic-cancel HTTP/1.1")) route="/api/traffic-cancel";
 #endif
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
 #endif

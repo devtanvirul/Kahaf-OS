@@ -1,3 +1,6 @@
+# Phase 11 · Authenticated traffic impact
+PR #81 main 52a3e342d0cda468c8cac5f2990bc23a62c61b9b passed 11/11 in run 51009226380. Both report listeners now expose read-only review in the isolated lab. Baseline and release compilation passed locally. The local service could not start its socket. Require hosted socket, browser, native and SDK checks for this head.
+
 # Phase 11 · Read-only traffic cleanup impact
 PR #80 merged at d3f1cf4acd0ff27328730c2bc67add73b6eb35ef after 11/11 checks. The guest recovered after three abrupt exits, including an interrupted paired publication. Local release tests passed for native scoped impact. Local LeakSanitizer could not run under ptrace. Require hosted compiler and ARM64 results on this head. Browser integration and actual cleanup remain open.
 

@@ -93,7 +93,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.server.reports:
             routes += ("/api/billing", "/api/quote")
             if not self.server.payments:
-                routes += ("/api/usage", "/api/pair-review", "/api/pair-check", "/api/pair-cancel")
+                routes += ("/api/usage", "/api/pair-review", "/api/pair-check", "/api/pair-cancel",
+                           "/api/traffic-preview", "/api/traffic-check", "/api/traffic-cancel")
         if self.server.payments:
             routes += ("/api/ledger-copy", "/api/ledger-review", "/api/ledger-stage",
                        "/api/ledger-extra", "/api/ledger-cancel",
@@ -152,7 +153,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if rc:
                 return (403 if rc == 2 else 503), {}
             return 200, {}, COOKIE + "=; Max-Age=0"
-        pair = {"/api/pair-review":30, "/api/pair-check":31, "/api/pair-cancel":32}
+        pair = {"/api/pair-review":30, "/api/pair-check":31, "/api/pair-cancel":32,
+                "/api/traffic-preview":33, "/api/traffic-check":34, "/api/traffic-cancel":35}
         if self.server.reports and not self.server.payments and self.path in pair:
             from usage import portal_action
             return portal_action(sock, pair[self.path], body, ticket)

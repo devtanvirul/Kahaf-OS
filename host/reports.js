@@ -208,6 +208,7 @@ card = function reportCard(customer) {
             loadPage().then(() => back.focus());
           };
           box.append(node("small", labels.get(row.id)), details);
+          if (typeof trafficChoice==="function") box.append(trafficChoice(row.id,customer.id));
         }
         if (!result.rows.length && data.kind === "devices")
           output.append(node("p", "No device history for this account."));
