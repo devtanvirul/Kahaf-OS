@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Independent management session
+## Current checkpoint · Observed dual-stack evidence
+Check phase-11/observed-mode-bindings, main and open PRs. Verify guest-durability and the observed dnsmasq marker. Owner language decision on 2026-12-22 supersedes earlier handoffs. English admin panel, Bengali customer portal. Preserve the frozen emulator and customer data. The two-link guest tests one enrolled station with forwarding off. Next exercise producer loss, renewal and revocation under the independent hold. Integrate real scoped traffic, queue and portal controls before enabling mode changes in the panel. No hardware changes.
+
+## History · Independent management session
 Check phase-11/mode-management-continuity, main, open PRs and guest-durability. Require the management cursor marker, supervised binding rejection, mode respawn, independent report crash, and clean stop. Review policy/MODES.md and docs/TESTING.md. The private mode worker and reader remain separate. Next replace isolated fixture evidence with independently observed leases and IPv6 confirmation in the disposable guest. Exercise producer loss, expiry, fresh activation, packet denial, queue restoration and portal separation in one supervised topology before wiring authenticated Bengali management controls. Keep all live and hardware gates closed.
 
 ## History · Supervised evidence gate

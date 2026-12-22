@@ -1,3 +1,6 @@
+# Phase 11 · Guest DHCP and SLAAC
+PR #97 main ae5af8f1f90d9f9145c7458e2448c2cb40aa927a passed 11/11 in 51041064371. Local baseline, native builds, shell and Python syntax passed. Require hosted guest evidence. No live activation.
+
 # Phase 11 · Management continuity during mode failure
 PR #95 main passed 11/11 in 51038349496. PR #96 passed 11/11 in 51038513366, merged at 992f74c9be951183fdfdc4ab4c5b71fb60463fd6. Verify main run 51039378719. Local syntax and baseline passed. Require authenticated HTTPS continuity in guest-durability. No target or deployment changes.
 

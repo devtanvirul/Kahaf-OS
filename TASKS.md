@@ -127,6 +127,7 @@
   - [x] Reopen the shared bridge after interrupted reconciliation only with complete dual-stack pair checks and restored queues in the namespace.
   - [x] Exercise fresh evidence checks across procd boot, rollback, respawn and return with a disposable producer.
   - [x] Verify the independent management session and in-flight reporting across the isolated mode outage.
+  - [ ] Apply English to administrator-facing controls and messages. Retain Bengali customer portal text and unchanged v7.3.
   - [ ] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

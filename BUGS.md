@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-OBSERVE The fixed lab station and active IPv6 challenge are scoped to a dedicated link. Do not extrapolate to a shared untrusted bridge. Expiry and source loss require independent withdrawal even between release requests.
 - MODE-REAP PR #97 run 51039556739 saw an early peer identity assertion immediately after stream shutdown. A listening descriptor can outlive the request socket during exit. Wait for ESRCH before dialing and still require the new PID and exact peer credentials.
 - MODE-SESSION A surviving panel PID does not prove access. Reuse the original management ticket and an outstanding usage cursor inside the guarded outage. Only the failed service should lose its sessions.
 - MODE-FEED A fresh challenge correlates a reply with an attempt. Only an authoritative producer can prove current ownership. Guest test records may not be used to authorize traffic or infer production readiness.
