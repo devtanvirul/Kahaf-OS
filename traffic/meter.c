@@ -221,8 +221,9 @@ static int64_t elapsed(void)
 
 /* Fixed program and arguments, no shell, no inherited environment. Output is
  * bounded, and the child is killed at the deadline. Rules arrive in a memory
- * file: OpenWrt has no /dev/stdin, and its nft reads regular files only.
- * With rules, the messages of nft go to our own error output. */
+ * file, because OpenWrt has no /dev/stdin. The messages about rules go to our
+ * own error output. Others are hidden, but only if this user may write to
+ * /dev/null. */
 static bool run(char *const args[],const char *input,size_t length,char *out,size_t size)
 {
     int in=input ? memfd_create("nft",MFD_CLOEXEC) : open("/dev/null",O_RDONLY|O_CLOEXEC);
@@ -241,9 +242,9 @@ static bool run(char *const args[],const char *input,size_t length,char *out,siz
     if (!pid) {
         sigset_t none;
         sigemptyset(&none);
-        int quiet=input ? 2 : open("/dev/null",O_WRONLY|O_CLOEXEC);
+        int quiet=input ? -1 : open("/dev/null",O_WRONLY|O_CLOEXEC);
         char *const env[]={"PATH=/usr/sbin:/sbin","LC_ALL=C",NULL};
-        if (quiet<0 || dup2(in,0)<0 || dup2(result[1],1)<0 || dup2(quiet,2)<0 ||
+        if (dup2(in,0)<0 || dup2(result[1],1)<0 || (quiet>=0 && dup2(quiet,2)<0) ||
             signal(SIGPIPE,SIG_DFL)==SIG_ERR || sigprocmask(SIG_SETMASK,&none,NULL)) _exit(126);
         execve(NFT,args,env);
         _exit(127);
