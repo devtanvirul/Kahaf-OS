@@ -5,9 +5,9 @@
  * because it writes /etc/config/kahaf, so it does as little as possible: it
  * turns three named options on or off and reloads the one service that
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
- * interface with a way back (wifi.c, dhcp.c, guard.c). It can also
- * restart the router, at a planned time or on request (schedule.c), and set how long usage
- * history stays (setting.c). It has no network socket and accepts only the
+ * interface and the internet connection with a way back (wifi.c, dhcp.c,
+ * uplink.c, guard.c). It can also restart the router, at a planned time or on
+ * request (schedule.c), and set how long usage history stays (setting.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
@@ -15,6 +15,7 @@
 #include "schedule.h"
 #include "setting.h"
 #include "tool.h"
+#include "uplink.h"
 #include "wifi.h"
 #include <errno.h>
 #include <poll.h>
@@ -100,7 +101,7 @@ static void serve(int fd,uid_t uid)
     struct ucred peer;
     socklen_t size=sizeof peer;
     struct timeval limit={.tv_sec=2};
-    unsigned char in[WIFI_REQUEST+1],out[WIFI_REPLY]={0};
+    unsigned char in[UPLINK_REQUEST+1],out[UPLINK_REPLY]={0};
     size_t length=CONTROL_REPLY;
     if (getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&size) || peer.uid!=uid ||
         setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&limit,sizeof limit)) return;
@@ -114,6 +115,10 @@ static void serve(int fd,uid_t uid)
         length=DHCP_REPLY;
         if (enabled("network")) dhcp_request(in,out);
         else out[1]=WIFI_ABSENT;
+    } else if (n==UPLINK_REQUEST && in[0]>=UPLINK_READ && in[0]<=UPLINK_UNDO) {
+        length=UPLINK_REPLY;
+        uplink_request(in,out);
+        explicit_bzero(in,sizeof in);
     } else if (n==SCHEDULE_REQUEST && in[0]>=SCHEDULE_READ && in[0]<=SCHEDULE_NOW) {
         length=SCHEDULE_REPLY;
         schedule_request(in,out);

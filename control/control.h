@@ -38,6 +38,17 @@ enum { SCHEDULE_OFF, SCHEDULE_DAILY, SCHEDULE_WEEKLY };
  * (0 for all, or 3 to 120), and the value that the owner saw. A reply: zero,
  * result, saved months. */
 enum { KEEP_READ=14, KEEP_SET=15, KEEP_REQUEST=3, KEEP_REPLY=3 };
+/* The internet connection, with WifiResult. A request has UPLINK_REQUEST
+ * bytes: action, revision (8), type, address (4), prefix length, gateway (4),
+ * two DNS servers (4 each, zero for none), then user name and password, each
+ * with a length and UPLINK_TEXT bytes. An empty password keeps the saved one.
+ * A reply never holds a password: zero, result, type (0 for another one),
+ * seconds left, revision (8), address (4), prefix length, gateway (4), DNS (4
+ * each), flags, present address (4), user name length, user name. */
+enum { UPLINK_READ=16, UPLINK_SET=17, UPLINK_KEEP=18, UPLINK_UNDO=19, UPLINK_TEXT=48,
+       UPLINK_REQUEST=29+2*UPLINK_TEXT, UPLINK_REPLY=35+UPLINK_TEXT };
+enum { UPLINK_DHCP=1, UPLINK_PPPOE, UPLINK_STATIC };
+enum { UPLINK_HAS_SECRET=1, UPLINK_OTHER_DNS=2, UPLINK_LONG_USER=4, UPLINK_KNOWN=8, UPLINK_UP=16 };
 #ifndef CONTROL_DIR
 #define CONTROL_DIR "/var/run/kahaf-control"
 #endif

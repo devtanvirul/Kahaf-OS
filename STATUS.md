@@ -1,3 +1,8 @@
+# Phase 10 · Internet connection from the browser
+Package 0.13.0 adds the internet connection to the Network page, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci and ubus. In the guest the real uci is used and the network reload is recorded. No provider was ever contacted and no live WAN was changed. No hardware evidence.
+
+PR #117 passed 17/17 at 9a120e4cf2e2e0ebc3044019b9a140b9f1702eb6, including KAHAF_CONTROL_PASS with the usage history limit, and merged at 91a4b8f4fb389a8367933812dc89efb3c7eb8383.
+
 # Phase 10 · Portal preview per customer
 Package 0.12.0 adds a read-only preview of the customer's portal page and an optional limit for usage history, see CHANGELOG. Local results: baseline, init, storage, traffic, HTTPS and the billing panel suite passed. Several selected customers can be deleted in one step. No hardware evidence.
 

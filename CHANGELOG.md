@@ -1,3 +1,9 @@
+## Phase 10 · Internet connection from the browser 0.13.0-r1
+- The Network page can switch the internet interface between DHCP, PPPoE and a fixed IPv4 address, with optional DNS servers. It shows whether the interface has an address now.
+- Off until `main.uplink` names the interface. An interface on the customer or management device is refused.
+- The earlier settings return unless the owner confirms within two minutes, also after a failure, a crash or a power cut. The saved PPPoE password never reaches the browser.
+- A fixed address that overlaps another network of the router is refused.
+
 ## Phase 10 · Portal preview per customer 0.12.0-r1
 - "Portal preview" on a customer card shows the page that this customer gets today, made by the same functions as the portal itself. Active, blocked and unregistered customers get a short explanation instead. It reads only and never marks a notice as seen.
 - The owner can limit how long data usage history stays, from 3 months to 10 years. The default keeps everything. The System page explains the deletion first. The collector then removes whole old months, away from midnight.

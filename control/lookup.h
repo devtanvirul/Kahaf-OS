@@ -2,6 +2,7 @@
 #define KAHAF_LOOKUP_H
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 enum { ZONES=8, SECTIONS=32 };
 /* A name that is safe in a uci script. */
@@ -11,6 +12,9 @@ bool word(const char *s);
 bool option(const char *text,const char *config,const char *section,const char *name,char *out,size_t size);
 /* Prints section number i of a type and finds its name. */
 bool show(const char *config,const char *type,int i,char *text,size_t size,char section[64]);
+/* Address of an interface from the output of uci show, with /prefix or with a
+ * separate netmask. */
+bool subnet(const char *text,const char *zone,uint32_t *address,unsigned *prefix);
 /* The logical interfaces on the customer device. */
 int zones(char out[ZONES][64]);
 #endif

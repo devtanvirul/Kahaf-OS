@@ -6,7 +6,6 @@
 #include "guard.h"
 #include "lookup.h"
 #include "tool.h"
-#include <arpa/inet.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,28 +29,17 @@ static bool number(const char *s,size_t digits,unsigned max,unsigned *out)
     return v<=max;
 }
 
-/* Address with /prefix, or address and a separate netmask. */
-static bool subnet(const char *zone,Pool *p)
+static bool network(const char *zone,Pool *p)
 {
-    char key[96],address[64],mask[64];
-    struct in_addr a,m;
-    snprintf(key,sizeof key,"network.%.63s.ipaddr",zone);
-    get(key,address);
-    char *slash=strchr(address,'/');
-    if (slash) {
-        *slash++=0;
-        if (!number(slash,strlen(slash),32,&p->prefix)) return false;
-    } else {
-        snprintf(key,sizeof key,"network.%.63s.netmask",zone);
-        get(key,mask);
-        if (inet_pton(AF_INET,mask,&m)!=1) return false;
-        uint32_t bits=ntohl(m.s_addr);
-        for (p->prefix=0;p->prefix<32 && bits&0x80000000U;bits<<=1) p->prefix++;
-        if (bits) return false;
+    char text[2048],section[64];
+    uint32_t a;
+    for (int i=0;i<SECTIONS && show("network","interface",i,text,sizeof text,section);i++) {
+        if (strcmp(section,zone)) continue;
+        if (!subnet(text,zone,&a,&p->prefix) || p->prefix<16 || p->prefix>29) return false;
+        for (int k=0;k<4;k++) p->address[k]=(unsigned char)(a>>(24-8*k));
+        return true;
     }
-    if (p->prefix<16 || p->prefix>29 || inet_pton(AF_INET,address,&a)!=1) return false;
-    memcpy(p->address,&a,4);
-    return true;
+    return false;
 }
 
 static unsigned lease(const char *s)
@@ -75,7 +63,7 @@ static int pools(Pool out[ZONES])
         int z=0;
         if (!option(text,"dhcp",p->section,"interface",value,sizeof value)) continue;
         while (z<found && strcmp(value,zone[z])) z++;
-        if (z==found || !subnet(zone[z],p)) continue;
+        if (z==found || !network(zone[z],p)) continue;
         /* What dnsmasq uses when the option is missing. */
         if (!option(text,"dhcp",p->section,"start",value,sizeof value)) strcpy(value,"100");
         if (!number(value,strlen(value),65535,&p->start)) continue;
