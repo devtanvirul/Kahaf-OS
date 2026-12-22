@@ -37,21 +37,21 @@ card = function paymentCard(customer) {
   const article = directoryCard(String(customer.cap) === "2147483647" ? {...customer,cap:"Unlimited"} : customer,
     (entry, address) => {
       const row = node("div", "");
-      const replace = node("button", "MAC বদলান");
-      const detach = node("button", "ডিভাইস সরান");
+      const replace = node("button", "Replace MAC");
+      const detach = node("button", "Detach device");
       replace.onclick = () => editCustomer(customer.id, {device:entry});
       detach.onclick = () => editCustomer(customer.id, {device:entry,detach:true});
       row.append(address, replace, detach);
       return row;
     });
-  const attach = node("button", "ডিভাইস যোগ করুন");
+  const attach = node("button", "Add device");
   attach.onclick = () => editCustomer(customer.id, {device:{id:"0",mac:""}});
   article.append(attach);
-  const edit = node("button", "প্রোফাইল সম্পাদনা");
+  const edit = node("button", "Edit profile");
   edit.onclick = () => editCustomer(customer.id);
-  const terms = node("button", "প্ল্যান ও অ্যাক্সেস");
+  const terms = node("button", "Plan and access");
   terms.onclick = () => editCustomer(customer.id, {terms:true});
-  const speed = node("button", "গতিসীমা");
+  const speed = node("button", "Speed limits");
   speed.onclick = () => editCustomer(customer.id, {speed:true});
   article.append(edit, terms, speed);
   article.append(billingHistory(customer.id));
@@ -62,25 +62,25 @@ function paymentActions(owner, entry) {
   const box = document.createElement("div");
   box.className = "quote";
   const op = document.createElement("select");
-  op.setAttribute("aria-label", "লেনদেন");
-  op.add(new Option("পেমেন্ট", "pay"));
+  op.setAttribute("aria-label", "Transactions");
+  op.add(new Option("Payment", "pay"));
   if (entry.op === "1" || entry.op === "2") {
-    op.add(new Option("সংশোধন", "correct"));
-    op.add(new Option("পেমেন্ট বাতিল", "undo"));
+    op.add(new Option("Correction", "correct"));
+    op.add(new Option("Reverse payment", "undo"));
   }
   const money = document.createElement("input");
-  money.setAttribute("aria-label", "টাকার পরিমাণ");
+  money.setAttribute("aria-label", "Amount");
   money.inputMode = "numeric";
-  money.placeholder = "পূর্ণ টাকায় লিখুন";
+  money.placeholder = "Enter whole taka";
   money.maxLength = 19;
   const basis = document.createElement("select");
-  basis.setAttribute("aria-label", "মেয়াদ গণনা");
-  basis.add(new Option("স্বয়ংক্রিয়", "auto"));
-  basis.add(new Option("আগের মেয়াদ থেকে", "paid"));
+  basis.setAttribute("aria-label", "Calculate expiry");
+  basis.add(new Option("Automatic", "auto"));
+  basis.add(new Option("From previous expiry", "paid"));
   const presets = document.createElement("div");
   presets.className = "month-options";
   for (const months of [1, 3, 6, 12]) {
-    const quick = node("button", months + " মাস");
+    const quick = node("button", months + (months === 1 ? " month" : " months"));
     quick.onclick = async () => {
       if (confirming) return;
       reset();
@@ -92,9 +92,9 @@ function paymentActions(owner, entry) {
         if (serial !== current || !box.isConnected) return;
         if (quote.revision !== entry.revision) throw new Error("Changed revision");
         money.value = quote.amount;
-        details.textContent = months + " মাস · ৳" + quote.amount;
+        details.textContent = months + (months === 1 ? " month · ৳" : " months · ৳") + quote.amount;
       } catch {
-        if (serial === current) details.textContent = "সর্বশেষ হিসাব আবার দেখুন।";
+        if (serial === current) details.textContent = "Review the latest balance again.";
       } finally {
         if (serial === current) review.disabled = false;
       }
@@ -102,14 +102,14 @@ function paymentActions(owner, entry) {
     presets.append(quick);
   }
   const method = document.createElement("select");
-  method.setAttribute("aria-label", "পেমেন্টের মাধ্যম");
+  method.setAttribute("aria-label", "Payment method");
   for (const label of ["Cash", "bKash", "Nagad", "Bank", "Other"]) method.add(new Option(label));
   const reference = document.createElement("input");
-  reference.setAttribute("aria-label", "রেফারেন্স");
-  reference.placeholder = "রেফারেন্স (ঐচ্ছিক)";
+  reference.setAttribute("aria-label", "Reference");
+  reference.placeholder = "Reference (optional)";
   reference.maxLength = 64;
   reference.autocomplete = "off";
-  const review = node("button", "হিসাব যাচাই করুন");
+  const review = node("button", "Review payment");
   const details = document.createElement("div");
   details.setAttribute("role", "status");
   let serial = 0, expiry;
@@ -129,7 +129,7 @@ function paymentActions(owner, entry) {
     reset();
     const amount = money.hidden ? "0" : money.value;
     if (!money.hidden && !/^[1-9][0-9]{0,18}$/.test(amount)) {
-      details.textContent = "সঠিক পরিমাণ লিখুন।";
+      details.textContent = "Enter a valid amount.";
       return;
     }
     activePayment = reset;
@@ -149,12 +149,12 @@ function paymentActions(owner, entry) {
       const value = op.value === "undo" ? entry.amount : result.amount;
       const customer = box.closest("article").querySelector("h2").textContent;
       details.append(node("strong", customer + " · #" + owner),
-          node("p", action + " · ৳" + value + " · " + (op.value === "pay" ? "নতুন এন্ট্রি" :
-              "আগের এন্ট্রি #" + entry.revision + " · ৳" + entry.amount)),
-          node("p", "নতুন মেয়াদ " + date + " · জমা ৳" + result.credit));
+          node("p", action + " · ৳" + value + " · " + (op.value === "pay" ? "New entry" :
+              "Previous entry #" + entry.revision + " · ৳" + entry.amount)),
+          node("p", "New expiry " + date + " · Credit ৳" + result.credit));
       if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
-      const confirm = node("button", "নিশ্চিত করুন");
-      const cancel = node("button", "ফিরে যান");
+      const confirm = node("button", "Confirm");
+      const cancel = node("button", "Back");
       cancel.onclick = () => { reset(); review.focus(); };
       confirm.onclick = async () => {
         if (current !== serial || !box.isConnected || confirm.disabled || confirming) return;
@@ -182,11 +182,11 @@ function paymentActions(owner, entry) {
           records[index] = records.pop();
           old.replaceWith(fresh);
           filterCards();
-          message.textContent = "হিসাব সংরক্ষিত · #" + owner + " · রসিদ #" + receipt.revision;
+          message.textContent = "Payment saved · Customer #" + owner + " · Receipt #" + receipt.revision;
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
         } catch {
           if (session === generation || !csrf)
-            clearSession("ফলাফল নিশ্চিত নয়। আবার লগইন করে হিসাব দেখুন। যাচাই ছাড়া পেমেন্ট আবার দেবেন না।");
+            clearSession("Outcome uncertain. Sign in again and check the ledger before retrying payment.");
         } finally {
           if (session === generation) confirming = false;
           if (activePayment === reset) activePayment = null;
@@ -197,14 +197,14 @@ function paymentActions(owner, entry) {
       expiry = setTimeout(() => {
         if (current === serial && box.isConnected && !confirm.disabled) {
           reset();
-          details.textContent = "যাচাইয়ের সময় শেষ। আবার হিসাব যাচাই করুন।";
+          details.textContent = "Review expired. Review the payment again.";
         }
       }, 60000);
       cancel.focus();
     } catch {
       if (current === serial) {
         reset();
-        details.textContent = "হিসাব যাচাই করা যায়নি। সর্বশেষ তথ্য দেখুন।";
+        details.textContent = "Could not verify payment. Check the latest details.";
       }
     }
   };
@@ -313,7 +313,7 @@ showReceipts.onclick = () => {
   load();
 };
 
-const addCustomer = node("button", "গ্রাহক যোগ করুন");
+const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
 addCustomer.onclick = () => editCustomer("0");
 let editor = null, editing = 0;
@@ -352,8 +352,8 @@ function rateControls(modal, controls, rates) {
     select.onchange();
     return () => select.value==="custom" ? (/^[1-9][0-9]{0,3}$/.test(custom.value) ? custom.value : "") : select.value;
   }
-  const down = limit("ডাউনলোড",rates.down), up = limit("আপলোড",rates.up);
-  const priority = choice("অগ্রাধিকার",[["0","Normal"],["1","High"],["2","Low"]],rates.priority);
+  const down = limit("Download",rates.down), up = limit("Upload",rates.up);
+  const priority = choice("Priority",[["0","Normal"],["1","High"],["2","Low"]],rates.priority);
   return () => ({...rates,down:down(),up:up(),priority:priority.value});
 }
 
@@ -369,16 +369,16 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       if (plan.version !== profile.version) throw new Error("Profile changed");
     }
   } catch {
-    message.textContent = "প্রোফাইল পাওয়া যায়নি।";
+    message.textContent = "Profile unavailable.";
     return;
   }
   if (current !== editing || !csrf) return;
   const modal = document.createElement("dialog");
   editor = modal;
   modal.className = "customer-editor";
-  modal.setAttribute("aria-label", "গ্রাহকের তথ্য");
-  const action = device && (detach ? "ডিভাইস সরান" : device.mac ? "MAC বদলান" : "ডিভাইস যোগ করুন");
-  modal.append(node("h2", speed ? "গতিসীমা · " + customerId(owner) : terms ? "প্ল্যান · " + customerId(owner) : device ? action + " · " + customerId(owner) : creating ? "গ্রাহক যোগ করুন" : "প্রোফাইল · " + customerId(owner)));
+  modal.setAttribute("aria-label", "Customer details");
+  const action = device && (detach ? "Detach device" : device.mac ? "Replace MAC" : "Add device");
+  modal.append(node("h2", speed ? "Speed limits · " + customerId(owner) : terms ? "Plan · " + customerId(owner) : device ? action + " · " + customerId(owner) : creating ? "Add customer" : "Profile · " + customerId(owner)));
   const controls = [];
   function field(label, text, type, max) {
     const wrapper = node("label", label);
@@ -393,50 +393,50 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   }
   let mac, name, phone, cap, blocked, forced, readRates;
   if (speed) {
-    modal.append(node("p", profile.name),node("p","শুধু ল্যাবের সেটিংস। রাউটারে প্রয়োগ হবে না।"));
+    modal.append(node("p", profile.name),node("p","Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {
-    modal.append(node("p", profile.name + " · জমা ৳" + plan.credit));
+    modal.append(node("p", profile.name + " · Credit ৳" + plan.credit));
   } else if (device) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
-    if (detach) modal.append(node("p", "আগের ব্যবহারের ইতিহাস সংরক্ষিত থাকবে।"));
-    else mac = field("নতুন MAC ঠিকানা", "", "text", 17);
+    if (detach) modal.append(node("p", "Previous usage history will be retained."));
+    else mac = field("New MAC address", "", "text", 17);
   } else {
-    name = field("পুরো নাম", profile.name, "text", 50);
-    phone = field("ফোন (ঐচ্ছিক)", profile.phone, "tel", 24);
-    cap = field("ডিভাইস সীমা · ০ হলে সীমাহীন", profile.cap, "text", 3);
+    name = field("Full name", profile.name, "text", 50);
+    phone = field("Phone (optional)", profile.phone, "tel", 24);
+    cap = field("Device limit · 0 for unlimited", profile.cap, "text", 3);
   }
   if (cap) cap.inputMode = "numeric";
   let fee, end, grace;
   if (creating || terms) {
-    fee = field("মাসিক বিল · ০ হলে ফ্রি", terms ? plan.fee : "500", "text", 6);
+    fee = field("Monthly fee · 0 for free", terms ? plan.fee : "500", "text", 6);
     fee.inputMode = "numeric";
     const date = new Date(profile.today.replace(/(....)(..)(..)/, "$1-$2-$3T00:00:00Z"));
     const d = date.getUTCDate();
     date.setUTCDate(1);
     date.setUTCMonth(date.getUTCMonth()+2,0);
     date.setUTCDate(Math.min(d,date.getUTCDate())-1);
-    end = field("বিল পরিশোধের শেষ তারিখ", date.toISOString().slice(0,10), "date");
+    end = field("Paid through", date.toISOString().slice(0,10), "date");
     end.min = "2000-01-01";
     end.max = "2199-12-31";
-    grace = field("গ্রেস পিরিয়ড · ৫, ৭ বা অন্য দিন, -১ সীমাহীন", "5", "text", 4);
+    grace = field("Grace days · 5, 7 or custom, -1 for unlimited", "5", "text", 4);
     if (terms) {
       end.value = plan.end.replace(/(....)(..)(..)/, "$1-$2-$3");
       grace.value = String(Number(plan.graceCode)-1);
-      blocked = field("গ্রাহক ব্লক করুন", "", "checkbox");
-      forced = field("মেয়াদ শেষ হিসেবে চিহ্নিত করুন", "", "checkbox");
+      blocked = field("Block customer", "", "checkbox");
+      forced = field("Mark as expired", "", "checkbox");
       blocked.checked = plan.blocked === "1";
       forced.checked = plan.forced === "1";
-      modal.append(node("p", "পরিবর্তনের পর আগের পেমেন্ট সরাসরি সংশোধন বা বাতিল করা যাবে না। জমা অপরিবর্তিত থাকবে।"));
+      modal.append(node("p", "After this change you cannot directly correct or reverse the previous payment. Credit stays unchanged."));
     }
     fee.oninput = () => { grace.disabled = fee.value === "0"; };
     fee.oninput();
-  } else if (!device && !speed) modal.append(node("p", "বিল, জমা ও মেয়াদ অপরিবর্তিত থাকবে।"));
+  } else if (!device && !speed) modal.append(node("p", "Fee, credit and expiry stay unchanged."));
   const info = node("p", "");
   info.setAttribute("role", "status");
-  const save = node("button", "তথ্য যাচাই করুন");
-  const back = node("button", "ফিরে যান");
-  const cancel = node("button", "বন্ধ করুন");
+  const save = node("button", "Review details");
+  const back = node("button", "Back");
+  const cancel = node("button", "Close");
   let review = null, serial = 0, busy = false;
   function invalidate() {
     serial++;
@@ -444,7 +444,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
     info.textContent = "";
     back.hidden = true;
     save.disabled = false;
-    save.textContent = "তথ্য যাচাই করুন";
+    save.textContent = "Review details";
   }
   invalidate();
   modal.oninput = invalidate;
@@ -456,11 +456,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
     const generationAtStart = generation;
     const address = mac ? mac.value.trim().toUpperCase() : "";
     if (mac && !/^(?:[0-9A-F]{12}|[0-9A-F]{2}([:-])[0-9A-F]{2}(?:\1[0-9A-F]{2}){4})$/.test(address)) {
-      info.textContent = "MAC ঠিকানা যাচাই করুন।";
+      info.textContent = "Check the MAC address.";
       return;
     }
     if (terms && fee.value!=="0" && !/^(?:-1|0|[1-9][0-9]{0,3})$/.test(grace.value)) {
-      info.textContent = "গ্রেস পিরিয়ড যাচাই করুন।";
+      info.textContent = "Check the grace period.";
       return;
     }
     const data = speed ? readRates() : terms ? {owner, version:plan.version, revision:plan.revision, fee:fee.value,
@@ -470,11 +470,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       cap:cap.value, fee:creating ? fee.value : "0", end:creating ? end.value.replaceAll("-", "") : "0",
       grace:creating ? (fee.value==="0" ? "5" : grace.value) : "0"};
     if (speed && (!data.down || !data.up)) {
-      info.textContent = "১ থেকে ৯৯৯৯ Mbps দিন অথবা Unlimited বাছুন।";
+      info.textContent = "Enter 1 to 9999 Mbps or choose Unlimited.";
       return;
     }
     if (!speed && !terms && !device && (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(","))) {
-      info.textContent = "নাম (সর্বোচ্চ ১২৮ বাইট) ও ফোন যাচাই করুন।";
+      info.textContent = "Check the name (128 bytes maximum) and phone.";
       return;
     }
     save.disabled = true;
@@ -485,22 +485,22 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
         if (attempt!==serial || current!==editing) return;
         review = result;
         const rate = v => v==="0" ? "Unlimited" : v+" Mbps";
-        info.textContent = speed ? "ডাউনলোড " + rate(data.down) + " · আপলোড " + rate(data.up) +
-          " · " + ["Normal","High","Low"][data.priority] : terms ? "বিল ৳" + plan.fee + " → ৳" + data.fee +
-          " · মেয়াদ " + end.value + " · গ্রেস " + (Number(data.graceCode)-1) +
-          (blocked.checked ? " · ব্লক" : " · ব্লক নেই") +
-          (forced.checked ? " · মেয়াদ শেষ চিহ্নিত" : " · স্বাভাবিক মেয়াদ") :
-          device ? action + " · " + (device.mac || "নতুন") + " → " +
-          (data.next || "বিচ্ছিন্ন") : customerId(result.owner) + " · " + data.name + " · " +
-          (data.phone || "ফোন নেই") + " · ডিভাইস " + (data.cap==="0" ? "সীমাহীন" : data.cap) +
-          (creating ? " · ৳" + data.fee + " · " + end.value + " · গ্রেস " + data.grace : "");
-        save.textContent = "নিশ্চিত করুন";
+        info.textContent = speed ? "Download " + rate(data.down) + " · Upload " + rate(data.up) +
+          " · " + ["Normal","High","Low"][data.priority] : terms ? "Fee ৳" + plan.fee + " → ৳" + data.fee +
+          " · Expiry " + end.value + " · Grace " + (Number(data.graceCode)-1) +
+          (blocked.checked ? " · Blocked" : " · Unblocked") +
+          (forced.checked ? " · Forced expiry" : " · Normal expiry") :
+          device ? action + " · " + (device.mac || "New") + " → " +
+          (data.next || "Detached") : customerId(result.owner) + " · " + data.name + " · " +
+          (data.phone || "No phone") + " · Devices " + (data.cap==="0" ? "Unlimited" : data.cap) +
+          (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace : "");
+        save.textContent = "Confirm";
         back.hidden = false;
       } catch {
         if (attempt===serial) info.textContent = speed ?
-          "গতিসীমা বদলান অথবা সর্বশেষ তথ্য আবার খুলুন।" : terms ?
-          "পরিবর্তন, বিল ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।" : device ?
-          "MAC, ডিভাইস সীমা ও বর্তমান সংযোগ যাচাই করুন।" : "নাম, ফোন, সীমা ও তারিখ যাচাই করুন। পুরোনো তথ্য হলে আবার খুলুন।";
+          "Change the speed limits or reopen the latest details." : terms ?
+          "Check the changes, fee and date. Reopen if outdated." : device ?
+          "Check the MAC address, device limit and current binding." : "Check name, phone, limit and date. Reopen if outdated.";
       } finally {
         if (attempt===serial) save.disabled = false;
       }
@@ -516,7 +516,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       if (!row || row.id !== result.owner) throw new Error("Customer changed");
       closeEditor();
       if (creating && !more.hidden) {
-        message.textContent = customerId(row.id) + " · সংরক্ষিত। আইডি দিয়ে খুঁজুন।";
+        message.textContent = customerId(row.id) + " · Saved. Search by ID.";
         return;
       }
       if (creating) {
@@ -530,10 +530,10 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
         old.replaceWith(fresh);
       }
       filterCards();
-      message.textContent = customerId(row.id) + " · সংরক্ষিত";
+      message.textContent = customerId(row.id) + " · Saved";
     } catch {
       if (generationAtStart===generation || !csrf)
-        clearSession("ফলাফল নিশ্চিত নয়। আবার লগইন করে গ্রাহকের তথ্য দেখুন।");
+        clearSession("Outcome uncertain. Sign in again and check customer details.");
     } finally {
       if (generationAtStart===generation) confirming = false;
     }
@@ -545,7 +545,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
 }
 
 // Keep revisions opaque. A 64-bit database revision may exceed Number.MAX_SAFE_INTEGER.
-const portalButton = node("button", "বিল পোর্টাল");
+const portalButton = node("button", "Billing portal");
 addCustomer.after(portalButton);
 function hexBytes(bytes) {
   return Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("");
@@ -594,20 +594,21 @@ portalButton.onclick = async () => {
   let settings;
   try { settings = await readPortal(current); }
   catch {
-    if (current===editing) message.textContent = "সেটিংস পড়া যায়নি। আবার খুলুন।";
+    if (current===editing) message.textContent = "Settings unavailable. Reopen to retry.";
     return;
   }
   const modal = document.createElement("dialog");
   editor = modal;
   modal.className = "customer-editor portal-editor";
-  modal.setAttribute("aria-label","বিল পোর্টাল");
-  modal.append(node("h2","বিল পোর্টাল"),node("p","শুধু ল্যাবের জন্য। বার্তায় {name}, {bill} ও {date} ব্যবহার করতে পারেন।"));
-  const labels = ["নেটওয়ার্কের নাম","সহায়তার ফোন (ঐচ্ছিক)","বিল পরিশোধের তথ্য (ঐচ্ছিক)",
-    "স্মরণিকার শিরোনাম","স্মরণিকার বার্তা","মেয়াদ শেষের শিরোনাম","মেয়াদ শেষের বার্তা","গ্রাহকের ফোন দেখান"];
+  modal.setAttribute("aria-label","Billing portal");
+  modal.append(node("h2","Billing portal"),node("p","Lab only. Messages can include {name}, {bill} and {date}."));
+  const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
+    "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone"];
   const limits = [30,24,180,90,650,90,650];
   const fields = labels.map((label,i) => {
     const wrapper = node("label",label);
     const input = document.createElement([2,4,6].includes(i) ? "textarea" : "input");
+    if (i>=2 && i<=6) input.lang = "bn";
     if (i===7) {
       input.type = "checkbox";
       input.checked = settings.values[i]==="1";
@@ -623,8 +624,8 @@ portalButton.onclick = async () => {
   });
   const info = node("p",""), preview = node("section","");
   info.setAttribute("role","status");
-  const review = node("button","প্রিভিউ ও যাচাই"), save = node("button","সেভ নিশ্চিত করুন");
-  const cancel = node("button","বন্ধ করুন");
+  const review = node("button","Preview and review"), save = node("button","Confirm save");
+  const cancel = node("button","Close");
   let approval, snapshot, busy=false;
   function invalidate() {
     approval = snapshot = null;
@@ -644,7 +645,7 @@ portalButton.onclick = async () => {
     invalidate();
     const data = values();
     if (data.some(s=>s.includes("\x1f"))) {
-      info.textContent = "লেখায় অবৈধ অক্ষর আছে।";
+      info.textContent = "Text contains invalid characters.";
       return;
     }
     lock(true);
@@ -652,14 +653,14 @@ portalButton.onclick = async () => {
       const raw = data.join("\x1f");
       approval = await reviewPortal(current,settings.revision,raw);
       snapshot = raw;
-      preview.append(node("h3",data[0]),node("p","টেমপ্লেট প্রিভিউ · গ্রাহকের তথ্য পরে বসবে"));
+      preview.append(node("h3",data[0]),node("p","Template preview · Customer details are inserted later"));
       for (const i of [3,5]) preview.append(node("h4",data[i]),node("p",data[i+1]));
       preview.append(node("p",data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),
-        node("p",data[1] || "সহায়তার ফোন নেই"),node("p",data[7]==="1" ? "গ্রাহকের ফোন দৃশ্যমান" : "গ্রাহকের ফোন গোপন"));
+        node("p",data[1] || "No support phone"),node("p",data[7]==="1" ? "Customer phone visible" : "Customer phone hidden"));
       save.hidden = false;
       preview.scrollIntoView({block:"start"});
     } catch {
-      info.textContent = "যাচাই হয়নি। লেখা ও ফোন দেখুন। অন্য কেউ সেভ করলে আবার খুলুন।";
+      info.textContent = "Check text and phone. Reopen if another user saved changes.";
     } finally { lock(false); }
   };
   save.onclick = async () => {
@@ -668,10 +669,10 @@ portalButton.onclick = async () => {
     try {
       await portalFrame("confirm",approval,8,current);
       closeEditor();
-      message.textContent = "বিল পোর্টাল সেভ হয়েছে।";
+      message.textContent = "Billing portal saved.";
     } catch {
       invalidate();
-      info.textContent = "সেভ নিশ্চিত হয়নি। আবার খুলে সেটিংস দেখুন।";
+      info.textContent = "Save unconfirmed. Reopen and check settings.";
     } finally { lock(false); }
   };
   invalidate();
@@ -681,7 +682,7 @@ portalButton.onclick = async () => {
 };
 
 // These controls exist only in the authenticated, isolated payment lab.
-const ledgerButton = node("button","ব্যাকআপ");
+const ledgerButton = node("button","Backup");
 portalButton.after(ledgerButton);
 ledgerButton.onclick = () => {
   if (confirming) return;
@@ -690,11 +691,11 @@ ledgerButton.onclick = () => {
   const modal = document.createElement("dialog");
   editor = modal;
   modal.className = "customer-editor ledger-editor";
-  modal.setAttribute("aria-label","বিলের ব্যাকআপ");
-  const copy = node("button","ব্যাকআপ রাখুন");
-  const review = node("button","পরিবর্তন দেখুন");
-  const stage = node("button","আলাদা কপি প্রস্তুত করুন");
-  const cancel = node("button","বন্ধ করুন");
+  modal.setAttribute("aria-label","Billing backup");
+  const copy = node("button","Create backup");
+  const review = node("button","Review changes");
+  const stage = node("button","Prepare separate copy");
+  const cancel = node("button","Close");
   const summary = node("section","");
   const info = node("p","");
   info.setAttribute("role","status");
@@ -706,13 +707,13 @@ ledgerButton.onclick = () => {
   }
   function show(frame,extra) {
     const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
-      BigInt("0x"+value).toLocaleString("bn-BD"));
-    summary.append(node("p","কার্যকর রসিদের মোট টাকা এখন ৳"+values[27]+"। কপিতে ৳"+values[28]+"।"));
-    const names=["গ্রাহক","ডিভাইস","হিসাবের এন্ট্রি","কার্যকর রসিদ","পেমেন্টের তথ্য","গতিসীমা","পরিবর্তনের ইতিহাস","পোর্টাল সেটিংস","নোটিশ দেখার রেকর্ড"];
+      BigInt("0x"+value).toLocaleString("en-GB"));
+    summary.append(node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"।"));
+    const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
     names.forEach((name,i) => {
       const line=node("p","");
       line.append(node("strong",name),node("br",""),node("span",
-        "যোগ "+values[3*i]+" · বাদ "+values[3*i+1]+" · বদল "+values[3*i+2]));
+        "Added "+values[3*i]+" · Removed "+values[3*i+1]+" · Changed "+values[3*i+2]));
       summary.append(line);
     });
     token=frame.slice(0,32);
@@ -725,7 +726,7 @@ ledgerButton.onclick = () => {
     stage.hidden=true;
     summary.replaceChildren();
     lock(true);
-    info.textContent="যাচাই চলছে…";
+    info.textContent="Checking…";
     try {
       const {frame}=await post("ledger-"+action,{frame:data});
       if (current!==editing) return;
@@ -735,17 +736,17 @@ ledgerButton.onclick = () => {
         if (current!==editing) return;
         if (typeof extra!=="string" || !/^[0-9a-f]{96}$/.test(extra)) throw new Error();
         show(frame,extra);
-        info.textContent="ব্যাকআপ ব্যবহার করলে এই হিসাবগুলো বদলাবে। পরবর্তী ধাপে শুধু আলাদা কপি তৈরি হবে।";
+        info.textContent="Restoring would change these records. The next step only prepares a separate copy.";
       } else {
         if (frame!=="01") throw new Error();
-        info.textContent=action==="copy" ? "ব্যাকআপ সংরক্ষিত হয়েছে। এখন পরিবর্তন দেখুন।" :
-          "আলাদা কপি প্রস্তুত। চালু হিসাব অপরিবর্তিত আছে।";
+        info.textContent=action==="copy" ? "Backup saved. Review changes now." :
+          "Separate copy ready. Live records unchanged.";
       }
     } catch {
       if (current!==editing) return;
-      info.textContent=action==="stage" ? "কপি প্রস্তুত হয়নি। আবার পরিবর্তন দেখুন।" :
-        action==="copy" ? "নতুন ব্যাকআপ রাখা যায়নি। আগের কপি থাকলে পরিবর্তন দেখুন।" :
-        "যাচাই করা যায়নি। আগে ব্যাকআপ রাখুন।";
+      info.textContent=action==="stage" ? "Copy unavailable. Review changes again." :
+        action==="copy" ? "Could not save a new backup. Review changes if a previous copy exists." :
+        "Could not verify. Create a backup first.";
     } finally { lock(false); }
   }
   copy.onclick=()=>run("copy");
@@ -759,14 +760,14 @@ ledgerButton.onclick = () => {
         const reply=await post("ledger-cancel",{frame:token});
         if (reply.frame!=="01") throw new Error();
       } catch {
-        if (current===editing) message.textContent="রিভিউ বাতিল নিশ্চিত হয়নি। সেশন বন্ধ করুন।";
+        if (current===editing) message.textContent="Cancellation unconfirmed. End the session.";
       }
     }
     if (current===editing) closeEditor();
   };
   modal.oncancel=e=>{ e.preventDefault(); if (!busy) cancel.click(); };
-  modal.append(node("h2","বিলের ব্যাকআপ"),
-    node("p","ল্যাবে একটি ব্যাকআপ ও একটি আলাদা কপি রাখা যায়। চালু হিসাব বা আগের কপি বদলাবে না। আলাদা ট্রাফিক ডেটাবেস এই কপিতে নেই।"),
+  modal.append(node("h2","Billing backup"),
+    node("p","The lab allows one backup and one separate copy. Live records and existing copies stay unchanged. The separate traffic database is excluded."),
     copy,review,info,summary,stage,cancel);
   document.body.append(modal);
   modal.showModal();
