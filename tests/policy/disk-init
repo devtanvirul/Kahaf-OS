@@ -53,8 +53,16 @@ case "$(cat /proc/cmdline)" in
         [ -s fixture.db-journal ]
         echo "$boot" >pair-boot
         /paired-disk cut ;;
+    *stage=scopecut*)
+        [ -s pair-boot ] && [ "$(cat pair-boot)" != "$boot" ] || exit 1
+        echo "$boot" >scope-boot
+        /paired-disk scope-cut ;;
+    *stage=exchange*)
+        [ -s scope-boot ] && [ "$(cat scope-boot)" != "$boot" ] || exit 1
+        echo "$boot" >exchange-boot
+        /paired-disk exchange ;;
     *stage=verify*)
-        [ "$(cat pair-boot)" != "$boot" ]
+        [ -s exchange-boot ] && [ "$(cat exchange-boot)" != "$boot" ] || exit 1
         /paired-disk verify
         [ -s fixture.db-journal ]
         /disk-test fixture.db verify
