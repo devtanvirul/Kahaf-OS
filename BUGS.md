@@ -1,4 +1,5 @@
 # Open verification items
+- PAIR-INTERRUPT A stopped process can leave a private work_ directory after the first database or immediately before publication. Preserve it for investigation. Never select it for recovery. A file-size limit is not equivalent to full storage or hardware power loss.
 - PAIR-STAGE A separate recheck and later copy could leave a gap for a source change. The offline fixture now retains the read locks through publication. Reproduce with a write after review or altered file privacy. See docs/TESTING.md. A process exit test cannot establish flash durability.
 - PAIR-PRIVACY File identity alone missed chmod after opening a comparison. Recheck owner, mode, links, directory and saved sidecars before using a handle. Regression in tests/policy/paired_socket.py. Rollback in docs/TESTING.md.
 - CI-APT Main run 50968861517 timed out during Ubuntu libssl package downloads before customer-policy tests began. The same job passed on retry without changes. Keep dependency checks and the full suite enabled.
