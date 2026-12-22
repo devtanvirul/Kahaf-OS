@@ -1,4 +1,7 @@
 # Phase 10 · Shaping lab
+## IPv6 producer restart
+PR #68 merged at fbe564c399db949a24c2a7f16f03d8528d2ad521. PR run 50959648510 and main run 50960263050 both passed all 11 checks. The restart batch adds a private SQLite sequence fence, interruption tests and fresh revalidation of unaffected bindings. See customer-policy on the PR head for verification.
+
 ## Independent IPv6 lifetime
 PR #67 merged at e070bcb301d1f397ac891a6ecb873eb79c5b5a9f with 11 passing checks on main (50957982101). The next isolated batch exercises timer-driven IPv6 withdrawal and reauthorization with continuing IPv4. Check customer-policy on the latest SHA for results.
 
