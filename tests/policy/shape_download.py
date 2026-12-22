@@ -15,9 +15,12 @@ remote = "2001:db8:2::2" if ipv6 else "198.51.100.2"
 reuse = generation == "reuse"
 port = 45200 if old or reuse else 45201
 source_port = 45100 if old or reuse else 45101
-tag = bytes([int(family) + {"old":0, "new":100, "reuse":200}[generation]])
+if generation in ("v4only", "renew6"):
+    port = 45202 if ipv6 else 45203
+    source_port = port - 100
+tag = bytes([int(family) + {"old":0, "new":100, "reuse":200, "v4only":30, "renew6":40}[generation]])
 prefix = root / (generation + family)
-cap = 6 if old else 4
+cap = 6 if old or generation in ("v4only", "renew6") else 4
 warmup = 256_000
 length = cap * 500_000  # Four seconds at the configured ceiling.
 

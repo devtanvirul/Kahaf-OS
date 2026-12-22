@@ -32,4 +32,16 @@ int shaping_timer_refresh(int fd,sqlite3 *db,const ShapingLease *candidates,size
                           ShapingEvidence *e,FILE *queues,FILE *rules);
 int shaping_watch_next(int fd,uint64_t generation,sqlite3 *db,const ShapingLease *candidates,
                        size_t count,ShapingEvidence *e,FILE *queues,FILE *rules);
+
+/* Private complete IPv6 snapshots from one trusted, serialized lab producer. */
+typedef struct {
+    uint64_t revision,observed;
+    Binding6 rows[256];
+} ShapingFeed6;
+int shaping_receive6(ShapingFeed6 *feed,ShapingEvidence *e,uint64_t revision,
+                     uint64_t observed,const Binding6 *rows,size_t count);
+int shaping_refresh6(sqlite3 *db,const ShapingLease *leases,size_t count,
+                     const ShapingEvidence *e,FILE *out,FILE *rules);
+int shaping_deadline6(int fd,sqlite3 *db,const ShapingLease *leases,size_t count,
+                      ShapingEvidence *e,FILE *queues,FILE *rules);
 #endif

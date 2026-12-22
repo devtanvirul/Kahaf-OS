@@ -152,3 +152,6 @@ A second guarded lab transition starts with two real TCP sockets on the old stat
 
 ## Dynamic neighbor turnover
 The lab constructs one ARP and one IPv6 input chain from a checked registry binding, current IPv4 lease and independent IPv6 evidence. Guard both the advertised target and source on the customer link. Flush only the reassigned pair and let the kernel discover it. The rollback transaction restores the former generation under a forwarding hold before releasing it. Per-station input counters, kernel TCP errors and a separate persistent customer session provide independent evidence.
+
+## Independent IPv6 lifetime
+Strict paired batches retain their original semantics. The isolated shaping_refresh6 path starts with an enrolled, verified IPv4 binding and emits IPv6 classifiers and both flower filters only for independently confirmed IPv6. IPv4 loss still removes the pair. A serialized producer supplies complete, current-second snapshots. Copies prevent subsequent producer edits from changing the active generation. A newer malformed payload withdraws evidence. A competing live claim invalidates both records until a fresh snapshot arrives. Re-arm the absolute timer after each change and discard failed output. The namespace guard covers generation changes. No persistent feed or installed timer service is implied.

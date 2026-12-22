@@ -35,7 +35,7 @@ for i, family in enumerate((socket.AF_INET, socket.AF_INET6)):
     conn.settimeout(60)
     streams.append(conn)
 
-for stage in range(3):
+for stage in range(5):
     if stage and not server:
         wait(root/f"continue{stage}")
     for i, stream in enumerate(streams):
@@ -51,4 +51,4 @@ for stage in range(3):
 for stream in streams:
     stream.close()
 if not server:
-    print("PASS uninterrupted IPv4 NAT and IPv6 TCP sessions across transfer and rollback")
+    print("PASS uninterrupted IPv4 NAT and IPv6 TCP sessions across transfer, rollback, expiry and renewal")
