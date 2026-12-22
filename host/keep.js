@@ -1,7 +1,7 @@
 // Packaged billing only. How long usage history stays on the router. The
 // default keeps everything. A shorter time deletes records, so it is reviewed.
 const keepBlock = document.createElement("div"), keepChoice = document.createElement("select"), keepStatus = node("p", "");
-const keepSave = overviewButton("Change", () => reviewKeep());
+const keepLabel = node("label", "Keep"), keepSave = overviewButton("Change", () => reviewKeep());
 let keepBusy = false, keepSeen = 0;
 
 function keepName(months) {
@@ -9,13 +9,12 @@ function keepName(months) {
 }
 
 {
-  const label = node("label", "Keep");
   keepBlock.id = "keep";
   keepBlock.hidden = true;
   keepStatus.setAttribute("role", "status");
   keepChoice.setAttribute("aria-label", "Keep");
-  label.append(keepChoice);
-  keepBlock.append(node("h2", "Data usage history"), label, keepStatus, keepSave);
+  keepLabel.append(keepChoice);
+  keepBlock.append(node("h2", "Data usage history"), keepLabel, keepSave, " ", overviewButton("Delete by date", () => cleanUsage()), keepStatus);
   system.append(keepBlock);
 }
 
@@ -33,8 +32,10 @@ async function askKeep(action, months = 0) {
     keepChoice.replaceChildren(...[...new Set([0, 3, 6, 12, 24, 36, 60, keepSeen])].sort((a, b) => a - b)
       .map(n => new Option(keepName(n), n)));
     keepChoice.value = keepSeen;
-    keepBlock.hidden = result === 6;
-    keepStatus.textContent = switchResults[result] || (action === 15 ? "Saved." : "");
+    keepBlock.hidden = false;
+    // Deleting by date works without the root helper.
+    keepLabel.hidden = keepSave.hidden = result === 6;
+    keepStatus.textContent = (result === 6 ? "" : switchResults[result]) || (action === 15 ? "Saved." : "");
   } catch {
     if (session === generation) keepStatus.textContent = "The history setting could not be read or saved.";
   } finally {
@@ -65,6 +66,24 @@ function reviewKeep() {
   box.onclose = () => box.remove();
   document.body.append(box);
   box.showModal();
+}
+
+function usageImpact(frame) {
+  const [days, customers, first, last, rows] = Array.from({length:5}, (_, i) => Number(recordField(frame, 16 + 4 * i, 4)));
+  if (!rows) return {lines:["There is no data usage to delete in this range."]};
+  if (/^0+$/.test(frame.slice(0, 32))) return {lines:["This is too much for one step. Choose an earlier date or one customer."]};
+  return {action:"Delete usage of " + recordCount(days, "day"), lines:[
+    recordCount(days, "day") + " with records from " + recordCount(customers, "customer") + " · " +
+      (first === last ? recordDate(first) : recordDate(first) + " – " + recordDate(last)),
+    "Download " + usageGB(recordField(frame, 44, 8)) + ", upload " + usageGB(recordField(frame, 36, 8)) + ".",
+    "This cannot be undone. No backup contains data usage.",
+    "Stays: customers, devices, payments, and all newer usage. Reports show the deleted days as not recorded."]};
+}
+
+function cleanUsage() {
+  recordDialog("Delete data usage by date", {done:() => {}, usage:true, size:52, impact:usageImpact,
+    rule:"Deletes daily download and upload totals for good. Collection goes on.",
+    build:field => recordRange(field, "usage", 2)});
 }
 
 function closeKeep() {

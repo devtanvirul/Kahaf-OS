@@ -74,5 +74,6 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 #restart label[hidden]{display:none}
 #restart select,#restart input,#keep select{display:block;min-height:46px;max-width:100%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;border-radius:10px;padding:8px}
 #restart button,#keep button{min-height:44px}
+#keep [hidden]{display:none}
 .wifi-pending{margin:14px 0;padding:16px;border:2px solid var(--accent);border-radius:16px;background:var(--paper)}
 .wifi-pending button{min-height:44px}

@@ -180,6 +180,8 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/record-until HTTP/1.1")) route="/api/record-until";
     if (!strcmp(r.line,"POST /api/record-customer HTTP/1.1")) route="/api/record-customer";
     if (!strcmp(r.line,"POST /api/record-delete HTTP/1.1")) route="/api/record-delete";
+    if (!strcmp(r.line,"POST /api/record-usage HTTP/1.1")) route="/api/record-usage";
+    if (!strcmp(r.line,"POST /api/record-usage-delete HTTP/1.1")) route="/api/record-usage-delete";
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
     if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
     if (!strcmp(r.line,"POST /api/access-status HTTP/1.1")) route="/api/access-status";
