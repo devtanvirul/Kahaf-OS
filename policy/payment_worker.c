@@ -25,6 +25,7 @@
 #include "archive.h"
 #include "backups.h"
 #include "clock.h"
+#include "records.h"
 #include "../native/status.h"
 #include "traffic_state.h"
 #include "usage_store.h"
@@ -56,6 +57,7 @@ typedef struct {
     int64_t moved;
     bool clock_seen;
     StatusLinks links;
+    RecordReview records;
     const char *runtime;
     struct stat usage;
 #endif
@@ -434,7 +436,7 @@ static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state)
 static bool dated(unsigned char op)
 {
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
-        op==21 || op==23 || op==24;
+        op==21 || op==23 || op==24 || (op>=49 && op<=52);
 }
 
 /* 36 export one slot, 37 read a sealed part, 38 start an import, 39 write a
@@ -589,6 +591,82 @@ static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned ch
     return 15;
 }
 
+static size_t copy_state(const CopyState *copy,unsigned char *out)
+{
+    out[0]=(unsigned char)copy->plan;
+    encode(out+1,8,(uint64_t)copy->slots[BACKUP_SLOTS-1].saved);
+    return 9;
+}
+
+/* 49 review picked receipts, 50 review receipts up to a date, 51 review
+ * closing a customer, 52 confirm the review. A zero token cannot confirm. */
+static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n<66) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    ReportService *s=&w->service;
+    RecordReview *r=&w->records;
+    const unsigned char *data=in+66;
+    size_t size=1;
+    int rc=admin_authorized(&s->admin,&t,now) ? BAD_INPUT : FORBIDDEN;
+    n-=66;
+    if (rc!=FORBIDDEN && in[1]==52 && n==16) {
+        enum RecordKind kind;
+        int count;
+        rc=records_confirm(r,&s->admin,&t,s->billing,FILE_NAME,now,today,data,&kind,&count);
+        if (rc!=STALE) {
+            /* The slots and records behind these may have moved. */
+            close_recovery(w);
+            close_transfer(w);
+            payment_clear(&w->review);
+            customer_clear(&w->customer);
+        }
+        if (!rc) {
+            out[1]=(unsigned char)kind;
+            encode(out+2,4,(uint64_t)count);
+            size=6;
+        }
+        if (rc==DB_ERROR) w->disabled=true;
+    } else if (rc!=FORBIDDEN && in[1]==51 && n==16) {
+        rc=records_close(r,&s->admin,&t,s->billing,FILE_NAME,now,today,number(data),number(data+8));
+        if (!rc) {
+            const CloseImpact *v=&r->closing;
+            memcpy(out+1,r->token,16);
+            encode(out+17,4,(uint64_t)v->devices);
+            encode(out+21,4,(uint64_t)v->receipts);
+            encode(out+25,4,(uint64_t)v->end);
+            encode(out+29,8,(uint64_t)v->credit);
+            encode(out+37,8,(uint64_t)v->taka);
+            size=45+copy_state(&r->copy,out+45);
+        }
+    } else if (rc!=FORBIDDEN && ((in[1]==49 && n>=16 && n<=16*RECORDS_PICK && !(n%16)) ||
+               (in[1]==50 && n==12))) {
+        if (in[1]==50)
+            rc=records_until(r,&s->admin,&t,s->billing,FILE_NAME,now,today,number(data),
+                             (int)(decode32(data+8)&INT32_MAX));
+        else {
+            ReceiptKey keys[RECORDS_PICK];
+            for (size_t i=0;i<n/16;i++) keys[i]=(ReceiptKey){number(data+16*i),number(data+16*i+8)};
+            rc=records_pick(r,&s->admin,&t,s->billing,FILE_NAME,now,today,keys,(int)(n/16));
+        }
+        if (!rc) {
+            const ReceiptImpact *v=&r->receipts;
+            const int fields[]={v->count,v->reversed,v->kept,v->added,v->customers,v->first,v->last};
+            memcpy(out+1,r->token,16);
+            for (size_t i=0;i<7;i++) encode(out+17+4*i,4,(uint64_t)fields[i]);
+            encode(out+45,8,(uint64_t)v->taka);
+            encode(out+53,8,(uint64_t)v->month);
+            size=61+copy_state(&r->copy,out+61);
+        }
+    }
+    OPENSSL_cleanse(&t,sizeof t);
+    out[0]=!rc ? 0 : rc==FORBIDDEN ? 2 : rc==EXISTS ? STATUS_STORAGE :
+           rc==DB_ERROR || rc==AUTH_ERROR ? 5 : 4;
+    return size;
+}
+
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
  * impact rows, 29 cancel, 30 list. No path is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -648,6 +726,7 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
         /* Every pending approval refers to the replaced records. */
         payment_clear(&w->review);
         customer_clear(&w->customer);
+        records_clear(&w->records);
         OPENSSL_cleanse(&w->portal,sizeof w->portal);
         OPENSSL_cleanse(&w->walk,sizeof w->walk);
         OPENSSL_cleanse(&w->service.admin,sizeof w->service.admin);
@@ -716,6 +795,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         close_recovery(w);
 #ifdef BILLING_WRITER
         close_transfer(w);
+        records_clear(&w->records);
 #endif
         payment_clear(&w->review);
         customer_clear(&w->customer);
@@ -745,6 +825,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
             if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
         }
     }
+    if (n>=2 && in[0]==1 && in[1]>=49 && in[1]<=52)
+        return records(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
@@ -780,6 +862,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
             close_recovery(w);
 #ifdef BILLING_WRITER
             close_transfer(w);
+            records_clear(&w->records);
 #endif
             OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);

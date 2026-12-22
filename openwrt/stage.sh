@@ -10,13 +10,15 @@ cp backend/*.{c,h} "$target/src/backend/"
 cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,service.c,service.h,status.c,status.h,worker.c} "$target/src/native/"
 cp -R openwrt/kahaf-admin/files "$target/"
 mkdir -p "$target/src/panel"
-cp native/management.{c,h} native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/index.html host/style.css "$target/src/panel/"
+cp native/management.{c,h} native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
+sed 's|^<script src="/app.js" defer>|<script src="/theme.js"></script>\n&|' host/index.html > "$target/src/panel/index.html"
+grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
 cat native/panel/transport.js host/{app,overview}.js > "$target/src/panel/app.js"
 # Packaged billing writer. Name each source so no lab driver can slip in.
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases; do
+    backups archive clock guard portal leases records; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -30,5 +32,6 @@ cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,decide}.c enforce/{gate,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
+cp host/theme.js "$target/src/billing/"

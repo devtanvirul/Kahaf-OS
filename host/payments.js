@@ -256,6 +256,7 @@ showReceipts.onclick = () => {
   const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
   const inputs = [owner, query, filter, search];
   receipts.append(summary, ...inputs, list, next);
+  if (typeof receiptTools === "function") receipts.append(receiptTools(() => load()));
   async function load(token = "") {
     next.hidden = true;
     next.onclick = null;
@@ -297,6 +298,7 @@ showReceipts.onclick = () => {
                     node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
         if (row.note.method) item.append(node("div", row.note.method +
           (row.note.reference ? " · " + row.note.reference : "")));
+        if (typeof pickReceipt === "function") pickReceipt(item, row);
         list.append(item);
       }
       if (!page.rows.length) list.append(node("p", "No matching receipts."));

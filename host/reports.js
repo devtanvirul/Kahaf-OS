@@ -265,7 +265,7 @@ function billingHistory(owner) {
     try {
       const entry = await post("billing", {owner, before});
       if (!area.isConnected || current !== version) return;
-      const types = ["Opening plan", "Payment", "Correction", "Reversal", "Access policy / plan"];
+      const types = ["Opening plan", "Payment", "Correction", "Reversal", "Access policy / plan", "Receipt deleted"];
       const rev = entry.revision;
       const heading = node("strong", types[entry.op] + " · #" + rev);
       heading.tabIndex = -1;
@@ -277,6 +277,7 @@ function billingHistory(owner) {
       }
       if (entry.op === "1" || entry.op === "2")
         output.append(node("div", "৳" + entry.amount + " · Months added " + entry.months));
+      if (entry.op === "5") output.append(node("div", "The payment details were deleted. The balance and dates did not change."));
       output.append(node("div", "Credit ৳" + entry.credit + " · Monthly fee ৳" + entry.fee),
                     node("div", "Paid through " + date(entry.end)));
       if (rev !== "0") {
