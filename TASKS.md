@@ -99,7 +99,7 @@
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
-  - [x] Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
+  - [x] Verify authenticated recovery impact in the English admin UI and stale reviews on the isolated payment listeners.
   - [x] Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
   - [x] Verify independent daily usage copy and zero-baseline cold start on both compilers.
   - [x] Verify paired snapshot consistency and failure between private stores in the lab.
@@ -111,7 +111,7 @@
   - [x] Verify ENOSPC and retry in a private 4 MiB tmpfs (#79).
   - [x] Verify paired recovery across a disposable guest restart (#80).
   - [x] Verify scoped traffic impact, exact totals and no mutations (#81).
-  - [x] Verify authenticated read-only traffic impact in both Bengali panels (#82).
+  - [x] Verify authenticated read-only traffic impact in both admin adapters (#82, English since #99).
   - [x] Verify offline retained aggregates, rollback, process interruption and retry (#83).
   - [x] Verify one-use scoped staging and preserved billing after guest restart (#84).
   - [x] Verify interrupted scoped publication, isolated retry and rollback after exchange (#85).
@@ -132,7 +132,10 @@
   - [x] Reacquire a lease from a replacement guest producer with an empty store and verify new evidence under closed ingress.
   - [x] Exercise timed DHCP expiry, stale evidence denial and fresh recovery on the same isolated server.
   - [x] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
-  - [ ] Verify authenticated panel transitions with the isolated packet and queue driver.
+  - [x] Verify authenticated panel transitions with the isolated packet and queue driver (#106).
+  - [x] Verify stock reference integrity, clean private-data removal in a disposable mount and remote-off defaults on install and upgrade (#104).
+  - [ ] Verify the installed layout, independent recovery, trusted backup and explicit target authorization before any target work (04).
+  - [ ] Verify the production supervisor and packet installer together, including real interface mapping, offload and recovery on the approved target.
   - [ ] Verify retained settings, integrated software after reset and optional remote isolation on the approved target.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

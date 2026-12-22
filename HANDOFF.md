@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Dedicated procd mode panel
+## Current checkpoint · Phase 11 lab results and target gates
+
+Read [Phase 11 evidence](docs/PHASE11.md), firmware/README.md and the top of STATUS.md. Compare main, open PRs and CI first. Keep English administration and Bengali customer delivery. No production mode control is enabled. Keep the frozen emulator, LAN4 and all live networks unchanged. The next target checks depend on independent identification, recovery evidence and owner permission. Do not infer the boot layout from the product name or from the stock image comparison. Phase 12 remains gated.
+
+## History · Dedicated procd mode panel
 Check main, PRs #102–105 and current CI, including guest-durability and SDK jobs. The dedicated management address 10.23.1.3 is a disposable guest fixture only. Require both new panel markers and ten fresh responses. Preserve English management, Bengali customer portal and frozen v7.3. Keep the report guest forwarding guard closed. Combine the panel with the separate real namespace queue and portal test next. Review firmware/README.md before any hardware work. Verify backup restoration, upgrade, reset and recovery on hardware only after explicit authorization and target confirmation.
 
 ## History · Live expiry
