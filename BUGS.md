@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-REACQUIRE A retained address on the client is insufficient. Require a new server process, empty second store, later expiry, original file hash and a new link response. Management must remain usable before reacquisition.
 - MODE-SOURCE The guest deliberately keeps IP forwarding disabled. Feed disappearance blocks subsequent changes but active grant withdrawal and timed renewal still require packet-level verification.
 - MODE-LINK The first guest reply assertion failed in run 51045579905. Bind the challenge explicitly to the guest IPv6 address and check peer, length and uniqueness separately.
 - MODE-OBSERVE The fixed lab station and active IPv6 challenge are scoped to a dedicated link. Do not extrapolate to a shared untrusted bridge. Expiry and source loss require independent withdrawal even between release requests.

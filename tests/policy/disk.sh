@@ -91,6 +91,8 @@ grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
 grep -q '^PASS procd report recovery ' report.log
 grep -q '^PASS supervised stop ' report.log
 grep -q '^PASS observed dnsmasq lease' report.log
+grep -q '^PASS separate DHCP generation' report.log
+grep -q '^PASS renewed mode service' report.log
 grep -q '^PASS source loss invalidates' report.log
 grep -q '^PASS absent producer prevents switch' report.log
 grep -q '^PASS supervised binding challenges,' report.log

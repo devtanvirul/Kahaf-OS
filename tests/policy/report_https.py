@@ -110,7 +110,7 @@ def test():
     seen = set()
     def answer():
         with link:
-            while len(seen)<5:
+            while len(seen)<6:
                 token, peer = link.recvfrom(64)
                 assert peer[0]=="2001:db8:1::1", peer
                 assert len(token)==16, len(token)
@@ -144,9 +144,15 @@ def test():
     assert bill["revision"] == "4" and bill["credit"] == "125"
     request("/api/usage", query, status=403)
     ack("MODE_DOWN")
+    wait_for("RENEW")
+    assert len(seen)==5
+    assert request("/api/billing", "1,0", survivor)[0] == bill
+    assert os.write(9,b"renew\n")==6
+    os.close(9)
+    ack("RENEW")
     wait_for("READY")
     responder.join(timeout=2)
-    assert len(seen)==5 and not responder.is_alive()
+    assert len(seen)==6 and not responder.is_alive()
     assert request("/api/billing", "1,0", survivor)[0] == bill
     assert request("/api/customers", "0", survivor)[0]["id"] == "1"
     request("/api/logout", "-", survivor)
