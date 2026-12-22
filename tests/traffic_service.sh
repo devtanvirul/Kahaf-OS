@@ -16,10 +16,10 @@ for mode in release sanitized; do
     extra=(-O2)
     if [[ $mode == sanitized ]]; then extra=("${clean[@]}"); fi
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode-run"
-    "${CC:-cc}" "${flags[@]}" "${extra[@]}" traffic/meter.c policy/traffic_state.c \
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" traffic/{meter,nft}.c policy/traffic_state.c \
         tests/traffic/meter.c -o "$tmp/meter"
     "$tmp/meter" "$tmp/$mode-run"
-    "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" traffic/recorder.c tests/traffic/recorder.c \
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" traffic/{recorder,follow}.c tests/traffic/recorder.c \
         "$sql" -o "$tmp/recorder"
     TZ=UTC "$tmp/recorder" "$tmp/$mode" 2>"$tmp/log" || { cat "$tmp/log"; exit 1; }
 done

@@ -6,6 +6,7 @@ between steps.
 """
 import base64
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -91,7 +92,11 @@ def write(page, origin, password):
     """Create an account, bind a device, save rates and record a payment."""
     sign_in(page, origin, password, 0)
     expect(page.locator("#clock")).to_be_hidden()
-    expect(page.locator("#scope")).to_contain_text("does not change customer internet access")
+    scope = page.locator("#scope")
+    expect(scope).to_contain_text("Internet access is not enforced.")
+    expect(scope).to_contain_text("Speed limits are saved but not enforced.")
+    scope.locator("summary").click()
+    expect(scope).to_contain_text("not registered here then loses internet at once")
     expect(page.locator("#traffic")).to_contain_text("Data usage collection is not running.")
     expect(page.locator("#traffic")).not_to_contain_text("Earlier records")
     # Nothing that this package cannot do is offered as a working control.
@@ -139,7 +144,7 @@ def write(page, origin, password):
     box.get_by_role("button", name="Close").click()
     sign_out(page)
     # The reports exist now, but never without a session.
-    for route in ("usage", "usage-status"):
+    for route in ("usage", "usage-status", "access-status"):
         assert page.evaluate(status, route) == 403, route
     print("PASS packaged writer: customer, device, rates and payment")
 
@@ -349,6 +354,46 @@ def usage_absent(page, origin, password):
     expect(note.get_by_role("button")).to_be_enabled()
     sign_out(page)
     print("PASS missing or unsafe usage records are not shown")
+
+
+def access(page, origin, password):
+    """The text follows the state file, and only a verified state is a claim."""
+    fill, runtime = os.environ["KAHAF_FILL"], os.environ["KAHAF_RUNTIME"]
+    scope = page.locator("#scope")
+
+    def state(*values):
+        subprocess.run([fill, runtime, "access", *map(str, values)], check=True, timeout=10)
+
+    def again():
+        scope.get_by_role("button").click()
+        expect(scope.get_by_role("button")).to_be_enabled()
+    state(1, 1, 1, 2)
+    sign_in(page, origin, password, 1)
+    expect(scope).to_contain_text("Internet access is enforced.")
+    expect(scope).to_contain_text("1 device allowed. 2 registered devices blocked or expired.")
+    expect(scope).to_contain_text("Unregistered devices have no internet")
+    expect(scope.locator("details")).to_have_count(0)
+    state(2, 1, 5, 0)
+    again()
+    expect(scope).to_contain_text("the router clock is not reliable yet. Plans are checked against 14/01/2027")
+    for values, text in (((3, 1, 5, 0), "not reliably enforced. Flow offloading is on"),
+                         ((4, 1, 5, 0), "The last rules stay in place."),
+                         ((4, 0, 0, 0), "No rules are confirmed on the router."),
+                         ((5, 0, 5, 0), "The router rules cannot be installed"),
+                         ((6, 1, 5, 0), "Access enforcement stopped responding."),
+                         ((1, 0, 5, 0), "Access enforcement status is not available.")):
+        state(*values)
+        again()
+        expect(scope).to_contain_text(text)
+        expect(scope).not_to_contain_text("Internet access is enforced")
+        expect(scope).not_to_contain_text("5 devices allowed")
+        expect(scope).to_contain_text("Speed limits are saved but not enforced.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    os.unlink(os.path.join(runtime, "policy.state"))
+    again()
+    expect(scope).to_contain_text("Internet access is not enforced.")
+    sign_out(page)
+    print("PASS access status is enforced, waiting, offloaded, failed, silent or off as reported")
 
 
 def readonly(page, origin, password):
