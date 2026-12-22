@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["ledger-copy", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -695,6 +695,21 @@ portalButton.onclick = async () => {
   modal.showModal();
 };
 
+// Show what replacing the live records with a copy would change.
+function ledgerImpact(frame, extra) {
+  const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
+    BigInt("0x"+value).toLocaleString("en-GB"));
+  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"।")];
+  const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
+  names.forEach((name,i) => {
+    const line=node("p","");
+    line.append(node("strong",name),node("br",""),node("span",
+      "Added "+values[3*i]+" · Removed "+values[3*i+1]+" · Changed "+values[3*i+2]));
+    rows.push(line);
+  });
+  return rows;
+}
+
 // These controls exist only in the authenticated, isolated payment lab.
 const ledgerButton = node("button","Backup");
 if (!packaged) portalButton.after(ledgerButton);
@@ -720,16 +735,7 @@ ledgerButton.onclick = () => {
     for (const item of [copy,review,stage,cancel]) item.disabled=value;
   }
   function show(frame,extra) {
-    const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
-      BigInt("0x"+value).toLocaleString("en-GB"));
-    summary.append(node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"।"));
-    const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
-    names.forEach((name,i) => {
-      const line=node("p","");
-      line.append(node("strong",name),node("br",""),node("span",
-        "Added "+values[3*i]+" · Removed "+values[3*i+1]+" · Changed "+values[3*i+2]));
-      summary.append(line);
-    });
+    summary.append(...ledgerImpact(frame,extra));
     token=frame.slice(0,32);
     stage.hidden=false;
   }

@@ -22,6 +22,7 @@
 /* Packaged opt-in writer. It replaces the read-only worker under the same
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
+#include "backups.h"
 #define FILE_NAME "billing.db"
 #define ACTION "service"
 #else
@@ -42,6 +43,9 @@ typedef struct {
     ImpactRows extra[2];
     LedgerReview *recovery;
     unsigned char handle[16];
+#ifdef BILLING_WRITER
+    int slot;
+#endif
     int64_t opened;
     PortalDraft portal;
     PaymentReview review;
@@ -318,7 +322,123 @@ static void close_recovery(Writer *w)
     w->opened=0;
 }
 
-#ifndef BILLING_WRITER
+static size_t impact_reply(Writer *w,const LedgerImpact *v,unsigned char *out,int64_t now)
+{
+    w->extra[0]=v->settings;
+    w->extra[1]=v->ack;
+    w->opened=now;
+    out[0]=0;
+    memcpy(out+1,w->handle,16);
+    const ImpactRows rows[]={v->customers,v->devices,v->ledger,v->receipts,v->notes,v->rates,v->audit};
+    for (size_t i=0;i<7;i++) {
+        encode(out+17+i*24,8,rows[i].added);
+        encode(out+25+i*24,8,rows[i].removed);
+        encode(out+33+i*24,8,rows[i].changed);
+    }
+    encode(out+185,8,v->current_taka);
+    encode(out+193,8,v->candidate_taka);
+    return 201;
+}
+
+/* Shared by both writers. Returns the reply size, or 0 for other requests. */
+static size_t review_reply(Writer *w,const unsigned char *in,unsigned char *out)
+{
+    if (in[1]!=28 && in[1]!=29) return 0;
+    if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
+    if (in[1]==29) {
+        close_recovery(w);
+        out[0]=0;
+        out[1]=1;
+        return 2;
+    }
+    if (ledger_review_check(w->recovery)) {
+        close_recovery(w);
+        return 1;
+    }
+    for (size_t i=0;i<2;i++) {
+        encode(out+1+i*24,8,w->extra[i].added);
+        encode(out+9+i*24,8,w->extra[i].removed);
+        encode(out+17+i*24,8,w->extra[i].changed);
+    }
+    out[0]=0;
+    return 49;
+}
+
+static bool open_ledger(Writer *w)
+{
+    sqlite3 **db=&w->service.billing;
+    return !lstat(FILE_NAME,&w->file) && verified(w) &&
+        !store_open(FILE_NAME,false,db) && verified(w) && !collection_index(*db) &&
+        !rates_init(*db) && !portal_settings_init(*db);
+}
+
+#ifdef BILLING_WRITER
+/* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
+ * impact rows, 29 cancel, 30 list. No path or upload is ever accepted. */
+static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (in[1]>=27 && in[1]<=29 ? n!=82 : n!=67) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    size_t size=review_reply(w,in,out);
+    if (size) return size;
+    if (in[1]==30) {
+        if (in[66]!=1) return 1;
+        BackupInfo list[BACKUP_UNDO];
+        backups_list(list);
+        for (size_t i=0;i<BACKUP_UNDO;i++) {
+            encode(out+1+i*16,8,(uint64_t)list[i].saved);
+            encode(out+9+i*16,8,(uint64_t)list[i].bytes);
+        }
+        out[0]=0;
+        return 65;
+    }
+    if (in[1]==26) {
+        char path[64];
+        LedgerImpact v;
+        close_recovery(w);
+        if (!backup_path(in[66],path)) return 1;
+        if (ledger_review_open(FILE_NAME,path,&w->recovery) ||
+            ledger_review_read(w->recovery,&v) || RAND_bytes(w->handle,16)!=1) {
+            close_recovery(w);
+            out[0]=5;
+            return 1;
+        }
+        w->slot=in[66];
+        return impact_reply(w,&v,out,now);
+    }
+    if (in[1]==25) {
+        if (in[66]!=1) return 1;
+        close_recovery(w);
+        if (backup_create(w->service.billing,FILE_NAME)) { out[0]=5; return 1; }
+    } else {
+        if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
+        int slot=w->slot,rc=ledger_review_check(w->recovery);
+        close_recovery(w);
+        if (rc) return 1;
+        rc=backup_restore(&w->service.billing,FILE_NAME,slot);
+        if (w->service.billing || !open_ledger(w)) {
+            w->disabled=true;
+            out[0]=5;
+            return 1;
+        }
+        if (rc) { out[0]=5; return 1; }
+        /* Every pending approval refers to the replaced records. */
+        payment_clear(&w->review);
+        customer_clear(&w->customer);
+        OPENSSL_cleanse(&w->portal,sizeof w->portal);
+        OPENSSL_cleanse(&w->walk,sizeof w->walk);
+        OPENSSL_cleanse(&w->service.admin,sizeof w->service.admin);
+    }
+    out[0]=0;
+    out[1]=1;
+    return 2;
+}
+#else
 /* Private lab only. Fixed names bound disk use. No download, upload,
  * live activation, caller filenames or overwrite operation. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -336,26 +456,8 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
         (in[1]==26 && (lstat(backup,&st) || !S_ISDIR(st.st_mode) ||
             st.st_uid!=geteuid() || (st.st_mode&0077))) ||
         (in[1]==27 && !lstat("ledger-candidate",&st))) return 1;
-    if (in[1]==28 || in[1]==29) {
-        if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
-        if (in[1]==29) {
-            close_recovery(w);
-            out[0]=0;
-            out[1]=1;
-            return 2;
-        }
-        if (ledger_review_check(w->recovery)) {
-            close_recovery(w);
-            return 1;
-        }
-        for (size_t i=0;i<2;i++) {
-            encode(out+1+i*24,8,w->extra[i].added);
-            encode(out+9+i*24,8,w->extra[i].removed);
-            encode(out+17+i*24,8,w->extra[i].changed);
-        }
-        out[0]=0;
-        return 49;
-    }
+    size_t size=review_reply(w,in,out);
+    if (size) return size;
     if (in[1]==27) {
         if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
         int rc=ledger_review_check(w->recovery);
@@ -375,20 +477,7 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
                 out[0]=5;
                 return 1;
             }
-            w->extra[0]=v.settings;
-            w->extra[1]=v.ack;
-            w->opened=now;
-            out[0]=0;
-            memcpy(out+1,w->handle,16);
-            const ImpactRows rows[]={v.customers,v.devices,v.ledger,v.receipts,v.notes,v.rates,v.audit};
-            for (size_t i=0;i<7;i++) {
-                encode(out+17+i*24,8,rows[i].added);
-                encode(out+25+i*24,8,rows[i].removed);
-                encode(out+33+i*24,8,rows[i].changed);
-            }
-            encode(out+185,8,v.current_taka);
-            encode(out+193,8,v.candidate_taka);
-            return 201;
+            return impact_reply(w,&v,out,now);
         }
     }
     out[0]=0;
@@ -415,15 +504,10 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     }
     if (w->recovery && (now.tv_sec<w->opened || now.tv_sec-w->opened>=120 ||
         now.tv_sec>=s->admin.expires)) close_recovery(w);
-    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) {
 #ifdef BILLING_WRITER
-        /* The single-slot lab backup has no rotation. Do not offer it here. */
-        out[0]=4;
-        return 1;
-#else
-        return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==30) return recovery(w,in,n,out,now.tv_sec);
 #endif
-    }
+    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
         return preferences(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
@@ -522,9 +606,11 @@ int main(int argc,char **argv)
     if (dir<0) return 1;
     Writer w={0};
     ReportService *s=&w.service;
-    bool ok=load_verifier(&s->verifier) && !lstat(FILE_NAME,&w.file) && verified(&w) &&
-        !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
-        !rates_init(s->billing) && !portal_settings_init(s->billing) &&
+#ifdef BILLING_WRITER
+    /* Leftovers never block billing. Each backup request checks again. */
+    (void)backups_settle();
+#endif
+    bool ok=load_verifier(&s->verifier) && open_ledger(&w) &&
         service_loop(argv[3],dispatch,&w);
 #ifdef BILLING_WRITER
     if (w.disabled) ok=false;

@@ -154,11 +154,14 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     const char *route=NULL;
 #ifdef PANEL_REPORTS
 #ifdef PANEL_PAYMENTS
-#ifndef PANEL_BILLING
     if (!strcmp(r.line,"POST /api/ledger-copy HTTP/1.1")) route="/api/ledger-copy";
     if (!strcmp(r.line,"POST /api/ledger-review HTTP/1.1")) route="/api/ledger-review";
     if (!strcmp(r.line,"POST /api/ledger-extra HTTP/1.1")) route="/api/ledger-extra";
     if (!strcmp(r.line,"POST /api/ledger-cancel HTTP/1.1")) route="/api/ledger-cancel";
+#ifdef PANEL_BILLING
+    if (!strcmp(r.line,"POST /api/ledger-restore HTTP/1.1")) route="/api/ledger-restore";
+    if (!strcmp(r.line,"POST /api/ledger-list HTTP/1.1")) route="/api/ledger-list";
+#else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
 #endif
     if (!strcmp(r.line,"POST /api/portal-read HTTP/1.1")) route="/api/portal-read";

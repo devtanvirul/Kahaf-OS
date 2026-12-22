@@ -125,7 +125,7 @@ for program in billing httpsd-billing; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
-  if grep -aqE 'payments-lab|isolated-writer|ledger-(copy|candidate)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
+  if grep -aqE 'payments-lab|isolated-writer|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
 done
 for asset in app.js style.css; do
   cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"

@@ -1,3 +1,6 @@
+## Phase 11 · Rotating billing backups
+The packaged billing writer keeps the three newest verified backups and can restore one after an impact review. A restore first keeps the replaced records in a separate copy, which can be restored the same way. It ends the session and voids pending approvals. Interrupted work is finished or dropped when the writer starts. The lab writer keeps its single backup and separate candidate.
+
 ## Phase 10 · Packaged billing writer 0.7.0-r1
 The installable package can now create customers, bind devices, change plans and record, correct or reverse payments in the real billing store. New programs `billing` and `httpsd-billing` replace the read-only pair when `kahaf.main.billing` is 1. It defaults to 0 and needs both existing gates. Shared codecs moved from lab macro names to PANEL_REPORTS and PANEL_PAYMENTS. Lab listeners, fixed lab addresses and the single-slot backup are compiled out. The panel states that it does not change internet access, speeds or serve the customer portal yet.
 

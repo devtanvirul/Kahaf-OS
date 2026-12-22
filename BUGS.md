@@ -1,6 +1,6 @@
 # Open verification items
 - BILLING-SCOPE The packaged writer records blocks, expiry, rates and portal text. No packaged component enforces them. The panel says so. Do not remove those notes before the policy installer ships.
-- BILLING-BACKUP The lab backup has one slot and no rotation, so the packaged writer rejects operations 25 to 29. Copy the stopped private store before enabling the writer on real records.
+- BILLING-BACKUP Backups live on the same flash as the records. They do not protect against a lost router, failed flash or factory reset. An authenticated download with a safe import is still missing. A backup made under a different table layout is refused.
 - BILLING-CLOCK The writer uses the system date in Dhaka time. A router without a battery clock can start with an old date. An account rejects a day before its last entry, but a new account cannot detect it. Require a synchronized clock check before release.
 - BILLING-JOURNAL After a writer crash, the read-only worker cannot roll back a hot journal. Let the writer restart once before switching billing off.
 
