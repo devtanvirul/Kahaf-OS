@@ -35,6 +35,8 @@ def verify(folder, secret, query, big, native=False):
                     data = data["password"]
                 elif route == "logout":
                     data = "-"
+                elif route.startswith("pair-"):
+                    data = data["frame"]
                 elif route == "quote":
                     data = ",".join(data[k] for k in ("owner", "value", "unit", "basis"))
                 elif route == "billing":
@@ -110,7 +112,16 @@ def verify(folder, secret, query, big, native=False):
         assert payment["credit"] == "125" and payment["amount"] == "625"
         request(200, token, auth)
         request(400, token, auth)
+        pair = {"frame":"01"}
+        request(403, pair, {**auth,"X-Kahaf-CSRF":"0"*64}, "pair-review")
+        request(400, {"frame":"0100"}, auth, "pair-review")
+        reply, _ = request(200, pair, auth, "pair-review")
+        assert len(reply["frame"]) == 392
+        handle = {"frame":reply["frame"][:32]}
+        request(200, handle, auth, "pair-cancel")
+        request(400, handle, auth, "pair-check")
         request(200, {}, auth, "logout")
+        request(403, pair, auth, "pair-review")
         request(403, headers=auth)
         request(403, history, auth, "billing")
         request(403, quote, auth, "quote")
@@ -125,6 +136,22 @@ def verify(folder, secret, query, big, native=False):
             page.locator("#password").fill(secret.decode())
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("article")).to_have_count(2)
+            pair_button = page.get_by_role("button",name="ব্যাকআপ তুলনা",exact=True)
+            dialog = page.locator(".pair-report")
+            pair_button.click()
+            expect(dialog).to_contain_text("শুধু তুলনা করা হয়েছে")
+            expect(dialog).to_contain_text("ঢাকার তারিখ")
+            expect(dialog).to_contain_text("শেষ দিনের হিসাবও অসম্পূর্ণ হতে পারে")
+            expect(dialog.get_by_text(f"আপলোড {big+21} বাইট",exact=True)).to_have_count(2)
+            expect(dialog.get_by_text("ডাউনলোড 70 বাইট",exact=True)).to_have_count(2)
+            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+            dialog.get_by_text("বন্ধ করুন",exact=True).click()
+            expect(dialog).to_have_count(0)
+            pair_button.click()
+            dialog.get_by_text("আবার যাচাই করুন",exact=True).click()
+            expect(dialog).to_contain_text("কোনো পরিবর্তন পাওয়া যায়নি")
+            dialog.get_by_text("বন্ধ করুন",exact=True).click()
+            expect(dialog).to_have_count(0)
             card = page.locator("article").first
             history_button = card.get_by_role("button", name="Billing history")
             history_button.click()
@@ -263,9 +290,15 @@ def verify(folder, secret, query, big, native=False):
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
             assert requests.count(origin+"/api/login") == 1
             assert all(url.startswith(origin+"/") and "?" not in url for url in requests)
-            page.locator("#exit").click()
+            pair_button.click()
+            expect(dialog).to_contain_text("শুধু তুলনা করা হয়েছে")
+            page.locator("#exit").evaluate("el => el.click()")
+            expect(dialog).to_have_count(0)
             expect(page.locator("#login")).to_be_visible()
             assert not page.locator("article").count() and not page.context.cookies() and not errors
+            assert requests.count(origin+"/api/pair-cancel") == 1
+            assert requests.count(origin+"/api/pair-check") == 1
+            print("PASS paired Bengali 360px, exact totals, cancel, recheck and logout", "native" if native else "host")
             browser.close()
         print("PASS non-mutating payment previews and credit", "native" if native else "host")
         print("PASS billing history, credit, correction, reversal and session checks", "native" if native else "host")

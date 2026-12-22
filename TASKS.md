@@ -103,7 +103,7 @@
   - [x] Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
   - [x] Verify independent daily usage copy and zero-baseline cold start on both compilers.
   - [x] Verify paired snapshot consistency and failure between private stores in the lab.
-  - Verify paired history, partial-day boundaries and stale candidates on the current PR.
-  - [ ] Add a separate authenticated adapter for read-only paired review.
-  - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
+  - [x] Verify paired history, partial-day boundaries and stale candidates (#75).
+  - [x] Add authenticated read-only paired comparison to isolated report listeners.
+  - [ ] Offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
