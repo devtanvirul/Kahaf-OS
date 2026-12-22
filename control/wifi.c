@@ -55,6 +55,7 @@ static bool plain(const unsigned char *s,size_t n,bool ascii)
     return true;
 }
 
+/* The name of an anonymous section follows its options, so compare by position. */
 static bool applied(const void *wanted)
 {
     const Wanted *want=wanted;
@@ -62,7 +63,7 @@ static bool applied(const void *wanted)
     Network list[ZONES];
     if (networks(list)!=want->count) return false;
     const Network *b=&list[want->index];
-    return !strcmp(a->section,b->section) && !strcmp(a->name,b->name) && a->enabled==b->enabled &&
+    return !strcmp(a->name,b->name) && a->enabled==b->enabled &&
         !strcmp(a->encryption,b->encryption);
 }
 
