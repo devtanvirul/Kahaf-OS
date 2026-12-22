@@ -121,11 +121,13 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
+# The clock check reads the kernel only. No test status can replace it.
+readelf -Ws --dyn-syms "$payload/usr/libexec/kahaf/billing" | grep -w adjtimex
 for program in billing httpsd-billing; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
-  if grep -aqE 'payments-lab|isolated-writer|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
+  if grep -aqE 'payments-lab|isolated-writer|clock-test|ledger-(candidate|stage)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
 done
 for asset in app.js style.css; do
   cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"

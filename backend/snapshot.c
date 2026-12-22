@@ -118,10 +118,10 @@ int ledger_snapshot(sqlite3 *source,const char *name)
     return publish(source,source,name);
 }
 
-int ledger_recover(sqlite3 *reference,const char *snapshot,const char *name)
+static int open_snapshot(const char *snapshot,sqlite3 **out)
 {
-    if (!reference || !label(snapshot) || !private_path(".",true) ||
-        !private_path(snapshot,true)) return BAD_INPUT;
+    if (!label(snapshot) || !private_path(".",true) || !private_path(snapshot,true))
+        return BAD_INPUT;
     char path[80];
     snprintf(path,sizeof path,"%s/ledger.db",snapshot);
     if (!private_path(path,false)) return BAD_INPUT;
@@ -132,11 +132,29 @@ int ledger_recover(sqlite3 *reference,const char *snapshot,const char *name)
         snprintf(side,sizeof side,"%s%s",path,suffix[i]);
         if (!lstat(side,&st) || errno!=ENOENT) return BAD_INPUT;
     }
+    if (!sqlite3_open_v2(path,out,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) &&
+        !sqlite3_exec(*out,"PRAGMA trusted_schema=OFF; PRAGMA query_only=ON",NULL,NULL,NULL))
+        return OK;
+    sqlite3_close(*out);
+    *out=NULL;
+    return DB_ERROR;
+}
+
+int ledger_recover(sqlite3 *reference,const char *snapshot,const char *name)
+{
+    if (!reference) return BAD_INPUT;
     sqlite3 *source=NULL;
-    int rc=DB_ERROR;
-    if (!sqlite3_open_v2(path,&source,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) &&
-        !sqlite3_exec(source,"PRAGMA trusted_schema=OFF; PRAGMA query_only=ON",NULL,NULL,NULL))
-        rc=publish(source,reference,name);
+    int rc=open_snapshot(snapshot,&source);
+    if (!rc) rc=publish(source,reference,name);
+    if (source && sqlite3_close(source)) return DB_ERROR;
+    return rc;
+}
+
+int ledger_check(const char *snapshot)
+{
+    sqlite3 *source=NULL;
+    int rc=open_snapshot(snapshot,&source);
+    if (!rc && !valid(source,source)) rc=DB_ERROR;
     if (source && sqlite3_close(source)) return DB_ERROR;
     return rc;
 }

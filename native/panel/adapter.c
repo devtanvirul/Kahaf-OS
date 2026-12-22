@@ -33,7 +33,7 @@ static const char *env(const char *key)
 static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
-        status==404?"Not Found":status==403?"Forbidden":status==429?"Too Many Requests":"Service Unavailable";
+        status==409?"Conflict":status==507?"Insufficient Storage":status==404?"Not Found":status==403?"Forbidden":status==429?"Too Many Requests":"Service Unavailable";
 #ifdef PANEL_LIBRARY
     fprintf(out,"HTTP/1.1 %d %s\r\n" SECURITY
             "Content-Type: application/json; charset=utf-8\r\n",status,reason);
@@ -86,7 +86,7 @@ static int unhex(const char *s,uint8_t *dest,size_t bytes)
     return 1;
 }
 
-static ssize_t exchange(const uint8_t *packet,size_t len,uint8_t *reply)
+static ssize_t exchange_size(const uint8_t *packet,size_t len,uint8_t *reply,size_t most)
 {
     struct sockaddr_un addr={.sun_family=AF_UNIX,.sun_path=CONTROL};
     struct stat st;
@@ -104,9 +104,14 @@ static ssize_t exchange(const uint8_t *packet,size_t len,uint8_t *reply)
         !getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&size) && size==sizeof peer &&
         peer.pid>0 && peer.uid==uid && peer.gid==gid &&
         send(fd,packet,len,MSG_NOSIGNAL)==(ssize_t)len)
-        n=recv(fd,reply,212,MSG_TRUNC);
+        n=recv(fd,reply,most,MSG_TRUNC);
     close(fd);
     return n;
+}
+
+static ssize_t exchange(const uint8_t *packet,size_t len,uint8_t *reply)
+{
+    return exchange_size(packet,len,reply,212);
 }
 
 static uint64_t value(const uint8_t *p)
@@ -219,6 +224,18 @@ static int customer_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
 }
 #endif
 
+/* Status 6 is an unreliable clock and 7 is a storage failure. Neither ends
+ * the session. */
+static int refused(FILE *out,unsigned status)
+{
+    return error_reply(out,status==2?403:status==3?429:status==4?400:
+        status==6?409:status==7?507:503);
+}
+
+#ifdef PANEL_BILLING
+#include "transfer.h"
+#endif
+
 #ifndef PANEL_LIBRARY
 int main(void)
 {
@@ -244,6 +261,10 @@ int main(void)
 int panel_request(FILE *out,const char *route,const char *cookie,
                   const char *csrf,char *body,size_t len)
 {
+#ifdef PANEL_BILLING
+    if (!strncmp(route,"/api/backup-",12) || !strcmp(route,"/api/clock"))
+        return transfer_request(out,route,cookie,csrf,body,len);
+#endif
     if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
         memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
@@ -336,7 +357,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     }
     ssize_t n=exchange(packet,bytes,reply);
 #ifdef PANEL_PAYMENTS
-    enum { LAST=65 };
+    enum { LAST=81 };
 #else
     enum { LAST=197 };
 #endif
@@ -375,7 +396,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         fprintf(out,"null");
         return 0;
     }
-    if (reply[0]) return error_reply(out,reply[0]==2?403:reply[0]==3?429:reply[0]==4?400:503);
+    if (reply[0]) return refused(out,reply[0]);
     const uint8_t *data=reply+1;
     const char *states[]={"Invalid","Blocked","Expired","Free","Active","Grace"};
     if (op==3 && value(data+40)>=6) return error_reply(out,503);

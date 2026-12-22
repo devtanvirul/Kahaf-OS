@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/timex.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -13,6 +14,11 @@
 int main(int argc,char **argv)
 {
     if (argc!=2) return 1;
+    if (!strcmp(argv[1],"clock-sync")) {
+        /* Same status BusyBox ntpd sets after its first small correction. */
+        struct timex t={.modes=ADJ_OFFSET|ADJ_STATUS|ADJ_TIMECONST,.status=STA_PLL,.constant=2};
+        return adjtimex(&t)<0;
+    }
     struct passwd *pw=getpwnam("kahaf");
     if (!pw || !pw->pw_uid || !pw->pw_gid || setgid(pw->pw_gid) || setuid(pw->pw_uid))
         return 2;

@@ -6,8 +6,11 @@ between steps.
 """
 import base64
 import hashlib
+from pathlib import Path
 import shutil
 import subprocess
+import tempfile
+import time
 from contextlib import contextmanager
 
 from playwright.sync_api import expect
@@ -52,9 +55,37 @@ def confirm(page):
     expect(dialog).to_have_count(0)
 
 
+def clock(page, origin, password):
+    """Before the router has the time: reads work, new records do not."""
+    sign_in(page, origin, password, 0)
+    warning = page.locator("#clock")
+    expect(warning).to_contain_text("router clock is not set yet")
+    warning.get_by_role("button", name="Check again").click()
+    expect(warning.get_by_role("button", name="Check again")).to_be_enabled()
+    expect(warning).to_contain_text("New payments and changes are paused")
+    page.get_by_role("button", name="Add customer").click()
+    dialog = page.locator("dialog")
+    dialog.get_by_label("Full name").fill(NAME)
+    dialog.get_by_role("button", name="Review details").click()
+    expect(dialog).to_contain_text("Nothing was saved. The router clock is not reliable yet.")
+    expect(dialog.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
+    dialog.get_by_role("button", name="Close").click()
+    page.get_by_role("button", name="Billing portal").click()
+    dialog.get_by_role("button", name="Preview and review").click()
+    expect(dialog).to_contain_text("The router clock is not reliable yet.")
+    dialog.get_by_role("button", name="Close").click()
+    page.get_by_role("button", name="Payment history").click()
+    expect(page.locator(".receipts")).to_contain_text("No matching receipts.")
+    expect(page.locator("article")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    print("PASS untrusted clock: refused changes, clear notice and working reads")
+
+
 def write(page, origin, password):
     """Create an account, bind a device, save rates and record a payment."""
     sign_in(page, origin, password, 0)
+    expect(page.locator("#clock")).to_be_hidden()
     expect(page.locator("#scope")).to_contain_text("does not change customer internet access")
     # Nothing that this package cannot do is offered as a working control.
     for absent in ("Backup", "Compare backups", "Data usage"):
@@ -154,6 +185,85 @@ def reverse(page, origin, password):
     sign_out(page)
     print("PASS backup restore, sign-out and return to the replaced records")
     print("PASS packaged writer: retained records, reversal and receipt history")
+
+
+PASSPHRASE = "নিরাপদ copy passphrase"
+
+
+def transfer(page, origin, password):
+    """Download a backup, reject altered files, then import and restore it."""
+    sign_in(page, origin, password, 1)
+    box = open_backups(page)
+    box.get_by_role("button", name="Download backup 1").click()
+    start = box.get_by_role("button", name="Download encrypted file")
+    first, again = box.get_by_label("File passphrase"), box.get_by_label("Repeat passphrase")
+    first.fill("too short")
+    start.click()
+    expect(box.get_by_role("status")).to_have_text("Use at least 12 characters.")
+    first.fill(PASSPHRASE)
+    start.click()
+    expect(box.get_by_role("status")).to_have_text("The passphrases do not match.")
+    again.fill(PASSPHRASE)
+    with page.expect_download() as saved:
+        start.click()
+    assert saved.value.suggested_filename.endswith(".kahaf")
+    good = Path(saved.value.path()).read_bytes()
+    expect(box.get_by_role("status")).to_contain_text("File ready")
+    expect(box.get_by_label("File passphrase")).to_have_count(0)
+    assert good.startswith(b"KAHAFBK\x01") and b"SQLite" not in good and b"CREATE" not in good
+    assert len(good) > 40 + 4112 and PASSPHRASE.encode() not in good
+
+    # Slow the parts down so that Stop is reached during the download.
+    page.route("**/api/backup-read", lambda route: (time.sleep(.3), route.continue_()))
+    box.get_by_role("button", name="Download backup 1").click()
+    first.fill(PASSPHRASE)
+    again.fill(PASSPHRASE)
+    start.click()
+    box.get_by_role("button", name="Stop").click()
+    expect(box.get_by_role("status")).to_have_text("Download stopped.")
+    page.unroute("**/api/backup-read")
+
+    def attempt(data, passphrase, message, replace=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "copy.kahaf"
+            path.write_bytes(data)
+            box.get_by_role("button", name="Import file").click()
+            box.get_by_label("Backup file").set_input_files(path)
+            box.get_by_label("File passphrase").fill(passphrase)
+            if replace:
+                box.get_by_role("button", name="Check and import").click()
+                expect(box.get_by_role("status")).to_contain_text("Confirm that the earlier imported copy")
+                box.get_by_label("Replace the imported copy").check()
+            box.get_by_role("button", name="Check and import").click()
+            expect(box.get_by_role("status")).to_contain_text(message)
+            expect(box.get_by_role("button", name="Import file")).to_be_enabled()
+
+    damaged = "Wrong passphrase, or the file is damaged or incomplete."
+    attempt(good, PASSPHRASE + "x", damaged)
+    attempt(good[:-1] + bytes([good[-1] ^ 1]), PASSPHRASE, damaged)
+    attempt(good[:40] + good[40+4112:40+2*4112] + good[40:40+4112] + good[40+2*4112:], PASSPHRASE, damaged)
+    attempt(good[:-4112], PASSPHRASE, "This file cannot be imported.")
+    attempt(b"x" * 5000, PASSPHRASE, "This file cannot be imported.")
+    expect(box.get_by_role("button", name="Review imported file")).to_have_count(0)
+    attempt(good, PASSPHRASE, "File imported.")
+    expect(box.get_by_role("button", name="Review imported file")).to_be_visible()
+    attempt(good[:-1] + bytes([good[-1] ^ 1]), PASSPHRASE, damaged, replace=True)
+    attempt(good, PASSPHRASE, "File imported.", replace=True)
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Close").click()
+    # Until the restore is confirmed the live records keep the reversal.
+    card = page.locator("article")
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    expect(card.locator(".billing")).to_contain_text("Reversal · #2")
+    restore(page, origin, password, "imported file", "Payment · #1", "Recorded")
+    restore(page, origin, password, "before last restore", "Reversal · #2", "Reversed")
+    sign_out(page)
+    print("PASS encrypted download, rejected files, separate import and reviewed restore")
+
+
+def keep(page, origin, password):
+    reverse(page, origin, password)
+    transfer(page, origin, password)
 
 
 def readonly(page, origin, password):
