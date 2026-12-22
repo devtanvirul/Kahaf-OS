@@ -1,3 +1,6 @@
+## Phase 11 · Paired guest restart
+Interrupt the networkless OpenWrt guest on ext4 immediately before paired publication. Require unchanged current and previous histories, rejection of the abandoned directory and a fresh review and retry. Preserve existing dirty-journal checks.
+
 ## Phase 11 · Storage preflight
 Reject unsafe paths, overflow, limited file capacity and existing outputs before staging. Keep no-replace publication for late collisions. Exercise exact block boundaries, real child process write limits and a full 4 MiB disposable tmpfs.
 

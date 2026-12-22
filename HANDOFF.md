@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 storage preflight
+## Current checkpoint · Phase 11 paired guest recovery
+Check phase-11/paired-guest, main, open PRs and latest checks. Verify guest-durability contains the paired ext4 restart marker and the original payment replay and hot-journal result. #79 confirmed actual ENOSPC and retry. Preserve the separation between browser review and offline recovery. No hardware or firmware activity. The next independent software task is a read-only scoped cleanup impact preview for retained traffic under the database requirement in docs/REQUIREMENTS.md. Preserve billing records, receipt reversals and active scheduler state. No destructive action in the preview. Follow TASKS.md for other open gates.
+
+## History · Phase 11 storage preflight
 Check phase-11/storage-preflight, main and PR checks. PR #78 passed the interruption and fresh retry checks. Require the storage preflight marker twice in each billing job and retain paired browser checks. Require the real ENOSPC marker in customer-policy from its private 4 MiB tmpfs. Next verify a guest restart after interrupted paired recovery and preserve published copies across reboot in an isolated image. Never fill the runner root or a real device. Hardware recovery, flash durability and production activation are unverified. Keep all network and firmware gates in place.
 
 ## History · Phase 11 interrupted paired staging
