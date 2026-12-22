@@ -70,8 +70,8 @@ static bool confirmed(const ShapingLease *l,const ShapingEvidence *e,bool *v4)
         if (!p || !*p) return false;
         mac[i/2]=(uint8_t)((mac[i/2]<<4)|(p-hex));
     }
-    const Lease *v4=lease_lookup(e->v4,mac,e->now);
-    if (!v4 || v4->address!=0xc0000200u+l->host) return false;
+    const Lease *binding=lease_lookup(e->v4,mac,e->now);
+    if (!binding || binding->address!=0xc0000200u+l->host) return false;
     if (v4) *v4=true;
     const uint8_t prefix[8]={0x20,1,0xd,0xb8,0,1,0,0};
     uint8_t addr[16]={0};
