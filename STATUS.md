@@ -1,4 +1,8 @@
-# Phase 10 · Dynamic neighbor turnover
+# Phase 10 · Shaping lab
+## Independent IPv6 lifetime
+PR #67 merged at e070bcb301d1f397ac891a6ecb873eb79c5b5a9f with 11 passing checks on main (50957982101). The next isolated batch exercises timer-driven IPv6 withdrawal and reauthorization with continuing IPv4. Check customer-policy on the latest SHA for results.
+
+## Dynamic neighbor turnover
 PR #66 merged at 3d5c674ca9ac0b17a684625e865a4048ddd83bf7. All 11 main checks passed in run 50893504462. IPv4 and IPv6 TCP delivered 5.822 Mbps before reassignment and 3.923 and 3.849 Mbps after. The next batch replaces temporary static neighbor pins in the isolated lab and verifies ten additional outcomes. Check the current PR and customer-policy logs for acceptance. No installed changes or hardware tests.
 
 # Phase 10 · Established downloads across reassignment
