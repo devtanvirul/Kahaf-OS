@@ -190,3 +190,6 @@ Under PAIR_REVIEW_LAB only, operation 33 takes a ticket and either 02 alone or 0
 
 ## Retained daily history
 The PAIR_OFFLINE_LAB fixture calls history_retain with read-only usage and registry handles and an empty independently initialized destination. It validates all original aggregates including excluded rows, inserts only retained devices, rebuilds account days with integer sums and checks the resulting history against the measured impact before committing. Empty days disappear. A successful empty result has no persistent selection or approval. The test owns the destination and never activates it. The reporting service has no history_retain entry point.
+
+## Scoped paired staging
+Only PAIR_OFFLINE_LAB may create a TrafficReview. It copies the ordered IDs and calculated impact and retains read-only connections without holding transactions across review time. The sole staging attempt must precede 120 seconds and Dhaka midnight. It reacquires billing before usage and compares SQLite data_version on the original handles and private path metadata. Locks remain held through publication. The existing paired builder writes a complete billing snapshot and retained daily history, compares all measured fields and uses the fixed retained-pair name without replacement. Close the review after any outcome. The browser comparison cannot authorize this operation.

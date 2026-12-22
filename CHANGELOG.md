@@ -1,3 +1,6 @@
+## Phase 11 · Scoped paired candidate
+Bind an immutable device selection and measured impact to the original private databases for one staging attempt. Pin both generations during no-replace publication. Verify billing and original history after restart in the networkless guest.
+
 ## Phase 11 · Offline scoped history rehearsal
 Stream retained device rows into an empty private usage store. Rebuild account days, independently reconcile remaining bytes and counts before commit, and test veto, retry and process exit. Preserve the original daily rows and scheduler state.
 

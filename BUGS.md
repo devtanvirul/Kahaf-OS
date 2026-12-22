@@ -1,4 +1,5 @@
 # Open verification items
+- SCOPED-STAGE Equal totals alone cannot identify the reviewed source. Require original file identity, change times and SQLite generation checks on both retained connections. If publication reports a storage error, inspect the fixed destination before retry. Never overwrite it or automatically activate an offline candidate.
 - TRAFFIC-COPY Reusing original account totals after excluding device rows would overstate retained traffic. Rebuild each account day from retained rows and reject inconsistent input. The isolated history copy contains no active collection state. Do not substitute it for the scheduler database.
 - TRAFFIC-REVIEW The report listener shares one short-lived review slot. A new comparison supersedes the previous handle. Reopen the preview on stale state. Read-only totals cover daily history only. No deletion or authorization is implied.
 - TRAFFIC-SCOPE Daily totals belong to stable device and owner IDs. A reused address cannot identify historical usage. Per-address splits within one device are unavailable. Preview does not authorize deletion.

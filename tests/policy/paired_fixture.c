@@ -132,6 +132,28 @@ int main(void)
     time_t now=time(NULL);
     interruption(now);
     preview(now);
+    TrafficSelection selection={2,1};
+    TrafficReview *scope=NULL;
+    TrafficImpact v;
+    assert(!traffic_review(SELECT_DEVICES,&selection,1,now,&scope,&v));
+    assert(v.affected.up==2 && v.remaining_down==60);
+    selection.device=1;
+    v.affected.up=0;
+    assert(!traffic_stage(scope,now) && traffic_stage(scope,now)==BAD_INPUT);
+    traffic_close(scope);
+    assert(!traffic_review(ALL_TRAFFIC,NULL,0,now,&scope,&v));
+    assert(traffic_stage(scope,now)!=OK && traffic_stage(scope,now)==BAD_INPUT);
+    traffic_close(scope);
+    PairReview *kept=NULL;
+    PairImpact checked;
+    assert(!pair_review("retained-pair",now,&kept,&checked));
+    assert(checked.saved.up==9007199254741012ULL && checked.saved.down==60);
+    assert(checked.devices.removed==1 && !checked.devices.changed && checked.accounts.changed==1);
+    assert(checked.billing.current_taka==checked.billing.candidate_taka &&
+           !checked.billing.customers.changed && !checked.billing.devices.changed);
+    assert(!pair_recheck(kept,now));
+    pair_close(kept);
+    puts("PASS frozen scoped review, one-use paired staging, original billing and collision refusal");
     if (pair_snapshot("paired-copy",now,&summary)!=OK) return 1;
     PairReview *review=NULL;
     PairImpact impact;
