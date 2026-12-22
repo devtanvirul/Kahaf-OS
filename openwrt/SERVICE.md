@@ -27,7 +27,7 @@ Set `main.billing` to 1 to replace the read-only worker and listener with `billi
 
 It accepts customer, device, plan, rate, payment and portal text changes. Each change is reviewed, then confirmed with a single-use value tied to the session. If the store fails or is replaced, the writer answers unavailable and exits. procd restarts it within its normal limits. Enrollment and password recovery stay in the read-only listener.
 
-The writer changes records only. It does not change firewall rules, queues, DHCP or the customer portal.
+The writer changes records only. It does not change firewall rules, queues, DHCP or the customer portal. Access is enforced only by the separate service under Access enforcement below.
 
 Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
 
@@ -84,3 +84,30 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 **Rollback.** Set `main.traffic` to 0 and reload the service. The table is removed and usage.db is kept. If the program was killed, `nft delete table netdev kahaf_usage` removes a leftover table.
 
 Run `bash tests/traffic_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither test covers physical hardware, its offload engine or its real throughput.
+
+## Access enforcement
+
+Set `main.policy` to 1 to let only registered customers in good standing use the internet. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-policy`. Speed limits are not enforced.
+
+**Before turning it on.** Every device on the customer interface that is not registered loses internet at once. That includes access points and routers there, and every device if nothing is registered. Register them first, and turn off software and hardware flow offloading.
+
+**Rule.** `registry_access` decides, as for the panel. Active, free and grace pass. Blocked, expired and unregistered devices do not. Dates change at Dhaka midnight. A change in billing.db takes effect within about 3 seconds, also on connections that already exist.
+
+**Processes.** As with the collector, one process keeps only CAP_NET_ADMIN, runs as nobody and owns the table. The other runs as the state owner without capabilities and reads billing.db. It sends device numbers and MAC addresses only.
+
+**Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and VLAN-tagged frames always pass. There is no mark, NAT or redirect, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
+
+**Failures.**
+- A crash leaves the rules in place. procd restarts the service after 5 seconds without a limit on attempts, and the new process replaces the rules in one step.
+- A clean stop, a closed gate or package removal deletes the table. Then every device is online. If the program and procd are both gone, use `nft delete table netdev kahaf_policy`.
+- If billing.db cannot be read, the last rules stay. After a restore the new file is followed at once.
+- After a reboot without a synchronized clock, plans are judged by the newest date in the records. A plan that ended after that date stays open until the clock is set. Blocks apply.
+- If the clock is set but earlier than some records, the clock counts. An account with a later record is judged on the date of that record.
+- A changed or missing table is repaired within about 12 seconds, a recreated interface or new router address within about 3.
+- If any flowtable exists, blocked devices with offloaded connections may stay online. The rules stay, because they still stop new connections, but the panel says that enforcement is not reliable.
+
+**Panel.** After sign-in the customer page shows the real state with counts of allowed and blocked devices. A service that has been silent for 15 seconds is reported as not responding.
+
+**Limits.** A copied MAC address passes as the device it imitates. Customers behind their own router share its MAC. Traffic switched between customers without the router is not affected. A blocked or unregistered device on the customer interface cannot be reached from other networks through the router. DNS or web requests that the firewall redirects to the router are blocked, because they are not addressed to it. The limit is 2048 allowed devices. Above that the last rules stay.
+
+Run `bash tests/policy_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither covers physical hardware.
