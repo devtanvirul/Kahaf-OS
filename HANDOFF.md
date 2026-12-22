@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 offline paired rehearsal
+## Current checkpoint · Phase 11 interrupted paired staging
+Inspect phase-11/recovery-interruption, latest main and CI. Require the child write limit and paired rollback markers in GCC and Clang. The linker wrapper exists only in the private test executable. No physical storage or power loss claim. Next unblocked work is a read-only preflight for storage capacity and private recovery paths before staging, including insufficient headroom, overflow and concurrent changes. Keep the current billing and report listeners separate. No activation, deployment or router access. Hardware checks remain gated.
+
+## History · Phase 11 offline paired rehearsal
 Check main, phase-11/paired-rehearsal and current Actions results. PR #76 passed 13 PR checks. Verify the paired staging and rollback marker in both billing jobs and the unchanged paired report browsers. Next test interrupted staging before publication, exhausted storage and safe identification of orphan work directories on disposable files. Keep the review panel read-only. Never auto-promote abandoned copies. Physical recovery, deployment, firmware and activation require separate authorization.
 
 ## History · Phase 11 paired report
