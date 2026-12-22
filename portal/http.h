@@ -10,7 +10,7 @@ typedef struct {
 } Ask;
 
 /* Returns 0 until the head is complete, 200 for one of the two supported
- * requests, or an error status. Writes separators into data once complete.
+ * requests, 302 for a page of another site, or an error status. Writes separators into data once complete.
  * host is the only accepted authority. Nothing here identifies a customer. */
 int http_head(char *data,size_t used,const char *host,Ask *out);
 #endif

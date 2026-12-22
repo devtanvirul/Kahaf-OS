@@ -161,6 +161,7 @@ class Station:
                      "frame-ancestors 'none'", "Connection: close"):
             assert line in head
         assert "Set-Cookie" not in head and b"http://" not in body and b"https://" not in body
+        self.head = head
         return int(head.split()[1]), body.decode()
 
     def get(self, extra="", host=HOST):
@@ -341,7 +342,10 @@ try:
     for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
         neutral(unknown.get(ignored), 403, STRANGER)
         assert NAMES[2] in two.get(ignored)[1]
-    assert one.get(host="evil.example")[0] == 400
+    # A page of another site only gets the address of the notice, nothing about a customer.
+    reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
+    assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
+    assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
     print("PASS two customers see only their own notice, spoofed headers and admin paths give nothing")
