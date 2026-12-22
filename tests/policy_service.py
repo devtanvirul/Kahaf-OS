@@ -246,6 +246,13 @@ def status(pid):
     return dict(line.split(":\t", 1) for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ":\t" in line)
 
 
+def running(pid):
+    try:
+        return "Z" not in status(pid)["State"]
+    except (FileNotFoundError, ProcessLookupError):  # It can end between open and read.
+        return False
+
+
 def bridge():
     ip("link", "add", "br-customer", "type", "bridge")
     for name in people:
@@ -445,7 +452,7 @@ try:
         process.kill()
         process.wait(timeout=10)
         end = time.monotonic() + 10
-        while Path(f"/proc/{worker}").exists() and "Z" not in status(worker)["State"]:
+        while running(worker):
             assert time.monotonic() < end
             time.sleep(.05)
     rules = listing()
