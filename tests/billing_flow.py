@@ -753,6 +753,27 @@ def preview(page, origin, password):
     print("PASS portal preview in the panel")
 
 
+def history(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block = page.locator("#keep")
+    expect(block.get_by_label("Keep")).to_have_value("0")
+    block.get_by_label("Keep").select_option(label="2 years")
+    block.get_by_role("button", name="Change").click()
+    box = page.locator("#keepReview")
+    expect(box).to_contain_text("older than 24 full months are deleted for good")
+    box.get_by_role("button", name="Cancel").click()
+    expect(box).to_have_count(0)
+    block.get_by_role("button", name="Change").click()
+    box.get_by_role("button", name="Delete older records").click()
+    expect(block.get_by_role("status")).to_have_text("Saved.")
+    expect(block.get_by_label("Keep")).to_have_value("24")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    expect(block).to_be_hidden()
+    print("PASS usage history: consequence shown before it is saved")
+
+
 def dhcp(page, origin, password):
     sign_in(page, origin, password, 1)
     page.get_by_role("button", name="Network", exact=True).click()

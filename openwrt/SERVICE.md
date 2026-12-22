@@ -169,3 +169,8 @@ dnsmasq serves every network, so a reload interrupts address assignment and loca
 - no network change waits for its answer
 
 A missed time is not made up. "Restart now" ignores the plan, the clock and the uptime, but also waits for a pending network change. procd stops the services in the normal order. With `main.control=0` nothing is planned.
+
+### Usage history
+`main.traffic_keep` is the number of full months of usage history to keep, 3 to 120. The default 0 keeps everything, and so does any value that cannot be read. The current month always stays in addition. The System page writes the option and reloads the collector.
+
+The collector itself deletes, because it owns `usage.db`. It removes one whole month per transaction, never in the last minute before midnight, and logs each removal. Totals of a month disappear together with its device rows, so reports stay consistent and show those days as unrecorded. The file does not shrink, but its pages are used again. Billing backups never contain usage, so deleted usage cannot be restored.
