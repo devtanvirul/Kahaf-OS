@@ -27,7 +27,7 @@ Set `main.billing` to 1 to replace the read-only worker and listener with `billi
 
 It accepts customer, device, plan, rate, payment and portal text changes. Each change is reviewed, then confirmed with a single-use value tied to the session. If the store fails or is replaced, the writer answers unavailable and exits. procd restarts it within its normal limits. Enrollment and password recovery stay in the read-only listener.
 
-This service writes records only. It does not change firewall rules, queues, DHCP or the customer portal.
+The writer changes records only. It does not change firewall rules, queues, DHCP or the customer portal.
 
 Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
 
@@ -51,8 +51,36 @@ The writer refuses new records until a time service has set the router clock sin
 - `portal_port` defaults to 8080. Ports below 1024 are refused, because the service has no privileges.
 - `portal_leases` defaults to `/tmp/dhcp.leases`.
 
-The listener is bound to that one device and address. A visitor is identified by the peer address of the connection, the kernel neighbour entry for it and the matching dnsmasq lease. All three must agree. Nothing in the request is used as identity. Everybody else gets the same neutral page. The page also stays neutral until an NTP source has set the clock since boot. `/etc/hotplug.d/ntp/90-kahaf` records that event, so the first page can take about ten minutes after the gate is opened.
+The listener is bound to that one device and address. A visitor is identified by the peer address of the connection, the kernel neighbour entry for it and the matching dnsmasq lease. All three must agree. Nothing in the request is used as identity. Everybody else gets the same neutral page. The page also stays neutral until a time service has set the clock since boot. The same clock rule applies as for the writer.
 
 A customer in the grace period can press বুঝেছি once. The service then writes one row to billing.db in a short transaction. It holds `.guard` in the state directory while it writes, and a restore holds the same lock while it replaces the file. If the lock is not free, the customer is asked to try again.
 
 The service does not block or allow internet access. It adds no firewall rule, redirect or DNS record, and phones will not open the page by themselves. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
+
+## Traffic collector
+
+Set `main.traffic` to 1 to count each registered device's traffic. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-traffic`. It needs `/usr/sbin/nft`, which firewall4 images include, and netdev ingress and egress hooks in the kernel. Without them it records nothing and logs the reason.
+
+**Processes.** The program starts as root and splits. One process keeps only CAP_NET_ADMIN, runs as nobody and owns the nftables table. The other runs as the state owner with no capabilities, reads billing.db and writes usage.db. They exchange fixed-size records only. No shell is used.
+
+**Table.** `table netdev kahaf_usage` is the only table it creates, changes or removes. It has one ingress and one egress chain on the customer interface, one pair of counters per device and the policy accept. It has no drop, reject, mark, NAT or redirect rule. A clean stop saves a final reading and removes the table. A stale table is removed at the next start.
+
+**What is counted.** IP bytes, headers included and Ethernet headers excluded, matched by the registered MAC. Download is matched by destination MAC as packets leave toward the customer, so NAT and reused IP addresses cannot credit another customer. Traffic with the router's own addresses is excluded.
+- Uploads that the firewall later blocks and downloads that a queue later drops are included.
+- Packets merged by GRO or GSO count one header, so totals can be slightly below the wire size.
+- Traffic bridged directly between customers, unregistered devices and hourly detail are not recorded.
+- A spoofed MAC is credited to the device it imitates.
+- `main.customer` must be the interface that holds the customer gateway address, for example the bridge or VLAN interface, not a bridge port.
+- Customers behind another router appear as that router's MAC.
+
+**Flow offloading.** Offloaded packets bypass the counters. If any nftables flowtable exists, recording stops and the panel says so. Turn off software and hardware flow offloading before use.
+
+**Time.** Recording starts only when the clock rule above is met and the year is 2026 or later. Readings are saved every 300 seconds, at Dhaka midnight and when devices change, each in one transaction. A midnight reading that finishes more than one second late is discarded and a new epoch starts. A missing period is never estimated. Days with a first reading, restart, lost table, device replacement or missed midnight are marked Incomplete. Up to five minutes of traffic can be lost each time. Days without readings show as no records.
+
+**Reports.** The billing panel opens usage.db read-only and shows collection status after sign-in. A missing, replaced, locked or unrecognized usage.db never stops billing. After the collector is killed, the status can remain current for up to 90 seconds.
+
+**Restoring billing records.** usage.db is not part of billing backups. If a restored billing.db is older than the recorded device history, those devices are not recorded and the log names the first one. Restore the later billing records, or detach the device and add it again. No history is deleted.
+
+**Rollback.** Set `main.traffic` to 0 and reload the service. The table is removed and usage.db is kept. If the program was killed, `nft delete table netdev kahaf_usage` removes a leftover table.
+
+Run `bash tests/traffic_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither test covers physical hardware, its offload engine or its real throughput.

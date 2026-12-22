@@ -175,6 +175,8 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/backup-write HTTP/1.1")) route="/api/backup-write";
     if (!strcmp(r.line,"POST /api/backup-cancel HTTP/1.1")) route="/api/backup-cancel";
     if (!strcmp(r.line,"POST /api/clock HTTP/1.1")) route="/api/clock";
+    if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+    if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
 #else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
 #endif

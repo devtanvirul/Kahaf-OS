@@ -92,12 +92,14 @@ def write(page, origin, password):
     sign_in(page, origin, password, 0)
     expect(page.locator("#clock")).to_be_hidden()
     expect(page.locator("#scope")).to_contain_text("does not change customer internet access")
+    expect(page.locator("#traffic")).to_contain_text("Data usage collection is not running.")
+    expect(page.locator("#traffic")).not_to_contain_text("Earlier records")
     # Nothing that this package cannot do is offered as a working control.
     for absent in ("Backup", "Compare backups", "Data usage"):
         expect(page.get_by_role("button", name=absent, exact=True)).to_have_count(0)
     status = """async route => (await fetch('/api/' + route, {method:'POST', body:'01',
         headers:{'Content-Type':'application/octet-stream'}})).status"""
-    for route in ("ledger-stage", "usage", "pair-review", "change", "setup"):
+    for route in ("ledger-stage", "pair-review", "change", "setup"):
         assert page.evaluate(status, route) == 400, route
     page.get_by_role("button", name="Add customer").click()
     dialog = page.locator("dialog")
@@ -136,6 +138,9 @@ def write(page, origin, password):
     assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
     box.get_by_role("button", name="Close").click()
     sign_out(page)
+    # The reports exist now, but never without a session.
+    for route in ("usage", "usage-status"):
+        assert page.evaluate(status, route) == 403, route
     print("PASS packaged writer: customer, device, rates and payment")
 
 
@@ -290,6 +295,60 @@ def overview(page, origin, password):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
     print("PASS overview with real links, counters and account totals")
+
+
+def usage(page, origin, password, up=1234567890, down=9876543210):
+    """Saved readings appear with exact bytes and an honest incomplete day."""
+    sign_in(page, origin, password, 1)
+    note = page.locator("#traffic")
+    expect(note).to_contain_text("Collecting data usage for 1 device.")
+    expect(note).to_contain_text("Last saved")
+    page.get_by_role("button", name="Data usage", exact=True).click()
+    report = page.locator(".usage [aria-live]")
+    whole = f"{up + down} bytes"
+    expect(report).to_contain_text(whole)
+    expect(report).to_contain_text(f"↓ {down} · ↑ {up}")
+    expect(report).to_contain_text("Device #1")
+    expect(report).not_to_contain_text("Incomplete")
+    report.get_by_role("button", name="View timeline for device #1").click()
+    expect(report).to_contain_text("Current MAC · " + MAC)
+    expect(report.locator("svg")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="← Previous period").click()
+    expect(report).to_contain_text("Incomplete")
+    page.get_by_role("button", name="← Previous period").click()
+    expect(report).to_contain_text("No recorded data")
+    expect(report).to_contain_text("No records")
+    sign_out(page)
+    print("PASS packaged reports: exact bytes, incomplete and missing days")
+
+
+def usage_replaced(page, origin, password):
+    usage(page, origin, password, 5, 7)
+
+
+def usage_busy(page, origin, password):
+    """A locked store delays a report. It never ends the session or billing."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Data usage", exact=True).click()
+    expect(page.locator(".usage [aria-live]")).to_contain_text("Report unavailable. Reopen to refresh.")
+    page.get_by_role("button", name="Billing history", exact=True).click()
+    expect(page.locator(".billing")).to_contain_text("Reversal")
+    sign_out(page)
+    print("PASS busy usage records leave billing available")
+
+
+def usage_absent(page, origin, password):
+    """No trusted store: say why, offer no report and invent nothing."""
+    sign_in(page, origin, password, 1)
+    note = page.locator("#traffic")
+    expect(note).to_contain_text("Flow offloading is on")
+    expect(note).to_contain_text("No usage records available yet.")
+    expect(page.get_by_role("button", name="Data usage", exact=True)).to_have_count(0)
+    note.get_by_role("button").click()
+    expect(note.get_by_role("button")).to_be_enabled()
+    sign_out(page)
+    print("PASS missing or unsafe usage records are not shown")
 
 
 def readonly(page, origin, password):

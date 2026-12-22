@@ -23,5 +23,9 @@ cp policy/*.h "$target/src/policy/"
 # Customer portal. No panel, session or credential source belongs here.
 mkdir -p "$target/src/portal"
 cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js > "$target/src/billing/app.js"
+# Traffic collector. A separate program, so it stays out of the billing build.
+cp policy/traffic_state.c "$target/src/policy/"
+mkdir "$target/src/traffic"
+cp traffic/{main,meter,recorder}.c traffic/{meter,recorder}.h "$target/src/traffic/"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/traffic.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"

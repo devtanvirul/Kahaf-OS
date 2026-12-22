@@ -42,6 +42,14 @@ int usage_drain(sqlite3 *db,sqlite3 *registry);
  * SQLITE_BUSY also signals more archived days to process on a later tick. */
 int usage_tick(sqlite3 *db,sqlite3 *registry,sqlite3_int64 now,bool force,
                UsageSource source,void *context);
+/* Packaged collector. One transaction for a complete observed batch, using
+ * the same binding, epoch and day checks as usage_tick. Drain a queue first.
+ * Counters live in the kernel, so a separate durable capture gains nothing
+ * and doubles the flash writes. The caller owns the timing: take a sample at
+ * each Dhaka midnight, or give every stream a new epoch after missing one.
+ * A sequence of 1 marks the affected days in usage_gap. A stream may be left
+ * out only when the registry no longer supports its binding. */
+int usage_commit(sqlite3 *db,sqlite3 *registry,const Snapshot *batch);
 /* One blocking iteration for the lab runner. No lock held during sleep. */
 int usage_wait_tick(sqlite3 *db,sqlite3 *registry,UsageSource source,void *context);
 #endif

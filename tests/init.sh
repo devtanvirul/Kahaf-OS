@@ -167,21 +167,56 @@ test "$(service_triggers)" = kahaf
 if grep -Eq 'nft|iptables|fw4|uci (set|add|commit)|dnsmasq|ip (addr|link|route)' "$tmp/portal-init"; then exit 1; fi
 echo 'PASS portal triple opt-in, separate interface and address, missing store and identity'
 
-# Only a real NTP event with the portal gate on marks the clock as set.
-sed "s|/var/run/|$tmp/|g" "$dir/kahaf-clock.hotplug" >"$tmp/clock"
-sh -n "$tmp/clock"
-clock() { (ACTION=$1 stratum=$2; uci() { echo "$notice"; }; . "$tmp/clock"); }
-notice=0
-clock stratum 3
-notice=1
-clock stratum 16
-clock stratum ''
-clock step 3
-clock unsync 3
-test ! -e "$tmp/kahaf-clock"
-clock stratum 3
-test -f "$tmp/kahaf-clock"
-rm "$tmp/kahaf-clock"
-clock periodic 15
-test -f "$tmp/kahaf-clock"
-echo 'PASS clock marker needs the portal gate and a synchronized source'
+# The traffic collector needs three gates and an explicit customer interface.
+grep -q "option traffic '0'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-traffic.init"
+printf '#!/bin/sh\n' >"$tmp/nft"
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/sbin/nft|$tmp/nft|g" \
+    "$dir/kahaf-traffic.init" >"$tmp/traffic-init"
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        'traffic main traffic 0') traffic=$count ;;
+        *) return 1 ;;
+    esac
+}
+config_get() {
+    case "$1" in
+        management) management=$own ;;
+        customer) customer=$other ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/traffic-init"
+test "$USE_PROCD" = 1
+own=mgmt
+other=client
+for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
+    set -- $gates
+    flag=$1 writer=$2 count=$3
+    test -z "$(start_service)"
+done
+flag=1
+writer=1
+count=1
+if start_service; then exit 1; fi # nft is not executable yet
+chmod +x "$tmp/nft"
+for pair in 'mgmt mgmt' 'mgmt lo' ' client' 'mgmt '; do
+    own=${pair% *}
+    other=${pair#* }
+    if start_service >"$tmp/calls"; then exit 1; fi
+    test ! -s "$tmp/calls"
+done
+own=mgmt
+other=client
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run" "$tmp/calls"
+grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'limits core=0 0' "$tmp/calls"
+if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+rm "$tmp/state/billing.db"
+if start_service >"$tmp/calls"; then exit 1; fi
+test ! -s "$tmp/calls"
+test "$(service_triggers)" = kahaf
+echo 'PASS traffic collector triple opt-in, separate interfaces and missing store'
