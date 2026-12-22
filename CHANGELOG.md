@@ -1,3 +1,12 @@
+## Phase 10 · Overview, traffic, portal and off-router backups 0.8.0-r1
+Four parts of the product move from the lab or the emulator into the installable package. Every new service defaults to off.
+- Overview screen with router health, link state and account totals in both packaged panels. Unknown values show as unavailable.
+- Per-device traffic collection behind `main.traffic`, with the usage reports in the billing panel. Missing periods show as missing or incomplete.
+- Bengali customer portal behind `main.portal`, on the customer interface only.
+- Passphrase-protected download of a billing backup, and import as a separate copy that needs the normal review and restore.
+- The writer refuses new records until a time service has set the router clock.
+Restores and portal acknowledgments now share a lock, because an outside write during a restore could replay an old journal into the restored records. A failed backup or an early-clock quote no longer signs the owner out. One clock rule serves all programs: BusyBox ntpd leaves the kernel flag STA_UNSYNC set on a healthy router, so that flag alone would have stopped traffic recording for good.
+
 ## Phase 11 · Rotating billing backups
 The packaged billing writer keeps the three newest verified backups and can restore one after an impact review. A restore first keeps the replaced records in a separate copy, which can be restored the same way. It ends the session and voids pending approvals. Interrupted work is finished or dropped when the writer starts. The lab writer keeps its single backup and separate candidate.
 

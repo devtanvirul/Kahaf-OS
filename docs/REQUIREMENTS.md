@@ -19,15 +19,15 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
-| 1 Setup and overview | Password enrollment, sign-in | | Overview, health graphs, counts, themes, navigation, WAN, port and Wi-Fi setup | Read-only status service, then overview screen |
+| 1 Setup and overview | Password enrollment, sign-in, overview with router, links and account counts (0.8.0) | | Health graphs, themes, WAN, port and Wi-Fi setup | Theme choice |
 | 2 Customers | Create, edit, devices, plan, block, expiry, search (0.7.0, default off) | | History picker, single and bulk deletion, portal preview per customer | Deletion with impact review |
 | 3 Devices | Registered MAC bindings | Lease and IPv6 observation | Online state, last seen, unassigned list, AP filter | Package the lease observer |
-| 4 Billing | Payment, correction, reversal, credit, grace, history (0.7.0, default off) | | | Clock check |
-| 5 Traffic | | Counters, daily store, reports, charts | Hourly data, router totals, retention limits | Package collector and reports |
+| 4 Billing | Payment, correction, reversal, credit, grace, history, clock check (default off) | | | Enforcement through the policy installer |
+| 5 Traffic | Counters, daily store, reports, charts (0.8.0, default off) | Scoped cleanup | Hourly data, router totals, retention limits | Retention limits |
 | 5 Speed limits | Saved values only | HTB and FQ-CoDel enforcement | | Supervised policy installer |
-| 6 Portal | Saved text only | Bengali HTTP portal, grace notice | Detection, IPv6 listener | Package the listener |
+| 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off) | | Detection, IPv6 listener | Detection with the policy installer |
 | 7 Network | | Mode transitions | Wi-Fi, WAN, DHCP and port profiles | Design a guarded UCI apply with rollback |
 | 8 System | Password recovery, sessions | Kahaf and OpenWrt mode switch | Scheduled reboot, optional ZeroTier | Package mode control with the policy installer |
-| 9 Database | Three rotating billing backups, impact review, restore with undo (default off) | Paired traffic backup, scoped traffic cleanup | Off-router copy, record deletion | Off-router copy |
+| 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo (default off) | Paired traffic backup, scoped traffic cleanup | Record deletion | Deletion with impact review |
 | 10 Router tests | | Namespace and guest tests | Physical tests | Task 04 |
 | 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |

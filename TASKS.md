@@ -99,11 +99,13 @@
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
   - [x] Package the reviewed writer behind a default-off gate and test it from the installed APK (0.7.0).
   - [x] Add rotating backups and reviewed restore to the packaged writer.
-  - [ ] Add an off-router backup copy with safe import.
-  - [ ] Require a synchronized clock before the packaged writer accepts records.
-  - [ ] Package persistent traffic collection and reports.
-  - [ ] Package the customer portal listener.
-  - [ ] Build the overview, network profile, system and record cleanup screens on real data. No implementation exists outside v7.3.
+  - [x] Add an off-router backup copy with safe import.
+  - [x] Require a synchronized clock before the packaged writer accepts records.
+  - [x] Package persistent traffic collection and reports.
+  - [x] Package the customer portal listener.
+  - [x] Build the overview screen on real data.
+  - [ ] Package the supervised policy installer for access and speed limits.
+  - [ ] Build the network profile, system and record cleanup screens on real data. No implementation exists outside v7.3.
 
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
