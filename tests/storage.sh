@@ -26,4 +26,10 @@ for mode in release sanitized; do
     backend/{billing,storage,registry,snapshot}.c tests/rollback.c \
     "${SQLITE_LIB:--lsqlite3}" -o "$tmp/rollback"
   (cd "$tmp" && ./rollback)
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,snapshot}.c policy/backups.c tests/backups.c \
+    -Wl,--wrap=renameat2,--wrap=rename,--wrap=unlink,--wrap=rmdir \
+    "${SQLITE_LIB:--lsqlite3}" -o "$tmp/backups"
+  mkdir -m 700 "$tmp/$mode-backups"
+  "$tmp/backups" "$tmp/$mode-backups"
 done
