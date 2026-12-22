@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 traffic panel
+## Current checkpoint · Phase 11 retained traffic
+Compare phase-11/retained-traffic, main and open PRs. Require both retained traffic process cuts and retained history rollback on compiler and ARM64 jobs. Next bind an offline selection and exact reviewed impact to one-use source snapshots, rejecting stale IDs, changed data, expiry and reused reviews before creating an isolated candidate. Keep browser preview read-only. No live activation or router operations.
+
+## History · Phase 11 traffic panel
 Check phase-11/traffic-panel, main, open PRs and CI. Require Bengali traffic impact in both 360px panels and stale review rejection after an external commit. Next test scoped cleanup on an isolated offline copy only, comparing every remaining account day with its devices. Protect billing, scheduler, pending rows, identity and source files. Keep mutation away from browser and production pending independent recovery tests.
 
 ## History · Phase 11 traffic impact

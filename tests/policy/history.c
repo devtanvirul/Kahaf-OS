@@ -91,10 +91,13 @@ int main(int argc,char **argv)
     sql(src,"DELETE FROM usage_retired;INSERT INTO usage_pending VALUES(11,2,'02ABCD000001',1,3,1,2,1798739901,1)");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
     assert(history_preview(ro,reg,stamp,ALL_TRAFFIC,NULL,0,&v)==SQLITE_CONSTRAINT);
+    assert(history_retain(ro,reg,dst,stamp,ALL_TRAFFIC,NULL,0,&v)==SQLITE_CONSTRAINT);
     assert(v.affected.down==55 && !scalar(dst,"SELECT count(*) FROM usage_daily"));
     sql(src,"DELETE FROM usage_pending;UPDATE usage_daily SET down=56 WHERE device=0");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
     assert(history_preview(ro,reg,stamp,SELECT_DEVICES,&item,1,&v)==SQLITE_CONSTRAINT);
+    assert(history_retain(ro,reg,dst,stamp,SELECT_DEVICES,&item,1,&v)==SQLITE_CONSTRAINT);
+    assert(!scalar(dst,"SELECT count(*) FROM usage_daily"));
     assert(v.affected.down==55 && sqlite3_get_autocommit(ro) && sqlite3_get_autocommit(reg));
     sql(src,"UPDATE usage_daily SET down=55 WHERE device=0;UPDATE usage_daily SET device=12 WHERE device=11");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
@@ -214,6 +217,15 @@ int main(int argc,char **argv)
     assert(!history_preview(history,preview_db,stamp,ALL_TRAFFIC,NULL,0,&v));
     assert(v.affected.days_by_customer==2 && v.removed_days==2 && v.affected.device_rows==2 &&
            v.affected.first==20261230 && v.affected.last==20261231 && v.affected.down==84);
+    sqlite3 *clean=fresh("clean-history");
+    TrafficSelection wrong={11,2};
+    assert(history_retain(history,preview_db,clean,stamp,SELECT_DEVICES,&wrong,1,&v)==SQLITE_NOTFOUND);
+    assert(!history_retain(history,preview_db,clean,stamp,SELECT_DEVICES,&item,1,&v));
+    assert(v.removed_days==2 && !v.adjusted_days && v.affected.down==84);
+    assert(!scalar(clean,"SELECT count(*) FROM usage_daily"));
+    assert(scalar(history,"SELECT count(*) FROM usage_daily")==4);
+    assert(!sqlite3_close(clean));
+    puts("PASS offline retained history over two dates, wrong owner, pending and inconsistent rows refused");
     assert(!sqlite3_close(history) && !sqlite3_close(preview_db));
     puts("PASS read-only traffic preview, multiple dates, pending and inconsistent totals");
     stage_loss(stamp);

@@ -1,4 +1,5 @@
 # Open verification items
+- TRAFFIC-COPY Reusing original account totals after excluding device rows would overstate retained traffic. Rebuild each account day from retained rows and reject inconsistent input. The isolated history copy contains no active collection state. Do not substitute it for the scheduler database.
 - TRAFFIC-REVIEW The report listener shares one short-lived review slot. A new comparison supersedes the previous handle. Reopen the preview on stale state. Read-only totals cover daily history only. No deletion or authorization is implied.
 - TRAFFIC-SCOPE Daily totals belong to stable device and owner IDs. A reused address cannot identify historical usage. Per-address splits within one device are unavailable. Preview does not authorize deletion.
 - GUEST-PAIR A synchronized work directory may persist across abrupt guest loss before the final rename. The guest must reject it and recover through a fresh review. Emulated ext4 cannot establish flash behavior, wear or physical board recovery.
