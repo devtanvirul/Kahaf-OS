@@ -1,3 +1,6 @@
+# Phase 11 · Private authenticated mode socket
+PR #91 main passed 11/11 in 51031335803. PR #92 passed 11/11 in 51031458572. Confirmed both mode cuts and seven-cut guest recovery. Merge 6713dec0c45a512ba21381ad43686df467131512, main run 51032362292. Private worker compiled locally and baseline passed. Local SOCK_SEQPACKET unavailable. Require both hosted socket markers per compiler and native ARM64. No installed service or hardware test.
+
 # Phase 11 · Durable mode selection
 PR #90 main passed 11/11 in 51029956364. PR #91 passed 11/11 in 51030451179, including release and sanitizer markers on GCC, Clang and native ARM64 and authenticated queue rollback. Merge 9a4f55f839759b2d2aa527c8c5cb134700dbe5a0. Check main run 51031335803. The new mode disk tests passed both process cuts locally. Require guest-durability evidence for VM restart. No physical power-loss evidence or target verification.
 
