@@ -187,8 +187,18 @@ echo "PASS authenticated concurrent portal publication, UID separation and resta
 peer 7 python3 tests/policy/portal_client.py free
 for n in 2 3 4; do peer "$n" python3 tests/policy/portal_client.py denied; done
 independent
-stop_portal
-nft delete table inet labportal
+# Keep the same HTTP process alive to distinguish isolation from shutdown.
+portal_closed() {
+    kill -0 "$portal_pid"
+    for n in 5 6 7 2 3 4; do peer "$n" python3 tests/policy/portal_client.py refused; done
+    nft list chain inet portal_pause gate | grep -Eq 'counter packets [3-9][0-9]* '
+}
+portal_active() {
+    peer 5 python3 tests/policy/portal_client.py restarted
+    peer 6 python3 tests/policy/portal_client.py published-expired
+    peer 7 python3 tests/policy/portal_client.py free
+    for n in 2 3 4; do peer "$n" python3 tests/policy/portal_client.py denied; done
+}
 echo "PASS isolated portal identity, grace acknowledgment, replay, expiry, bypass and denial"
 tc -batch "$dir/batch"
 independent
@@ -274,11 +284,24 @@ mode_paths() {
 }
 sha256sum "$dir/shape.db" "$dir/batch" "$dir/classifier" >"$dir/mode-before"
 hold_customers
-reset_queues
-for dev in labwan labcust; do
-    [[ $(tc qdisc show dev "$dev") != *htb* ]]
-done
-nft delete table inet labhold
+nft -f - <<'RULES'
+table inet portal_pause {
+    chain gate {
+        type filter hook input priority -30; policy accept;
+        iifname "labcust" tcp dport 8080 counter reject with tcp reset
+    }
+}
+RULES
+suspend_rates() {
+    local dev
+    reset_queues
+    for dev in labwan labcust; do
+        [[ $(tc qdisc show dev "$dev") != *htb* ]]
+    done
+    nft delete table inet labhold
+}
+suspend_rates
+portal_closed
 mode_paths
 flow open_up
 flow open_down
@@ -294,13 +317,21 @@ tc qdisc show dev labwan | grep -q 'qdisc htb 1: root'
 [[ $(tc qdisc show dev labcust) != *htb* ]]
 deny 5 198.51.100.2
 deny 2 2001:db8:1::3
+portal_closed
 independent
 reset_queues
 tc -batch "$dir/batch"
 for dev in labwan labcust; do
     tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'
 done
-nft delete table inet labhold
+nft -f - <<'RULES'
+delete table inet portal_pause
+delete table inet labhold
+RULES
+portal_active
+stop_portal
+nft delete table inet labportal
+echo "PASS portal blocked during suspension and partial restore, same listener and isolated accounts restored"
 mode_paths
 flow kahaf_up
 flow kahaf_down
@@ -438,6 +469,19 @@ for family in 4 6; do
     [[ -f $dir/old$family.received ]]
 done
 
+# Prove both live sockets carry fresh data without queues before the
+# guarded transfer. The next install must use the successor's rates.
+hold_customers
+suspend_rates
+touch "$dir/unshaped"
+for family in 4 6; do
+    for _ in {1..200}; do
+        [[ -f $dir/old$family.exchanged ]] && break
+        sleep .025
+    done
+    [[ -f $dir/old$family.exchanged ]]
+done
+independent
 hold_customers
 # Check both directions of the original tuple, including flows initiated
 # upstream. Scope deletions to the relinquished address, never the zone.
@@ -555,6 +599,7 @@ learn_pair 02:ab:00:00:00:02
 deny 7 198.51.100.2
 deny 7 2001:db8:2::2
 independent
+echo "PASS shared TCP payloads across suspension and capped successor after ownership change"
 echo "PASS established TCP downloads retired on both endpoints, dual-stack caps and no cross-owner packets"
 echo "PASS IPv6 reassignment, scoped conntrack retirement and stale return rejection"
 # Repeat with both original ports immediately after endpoint retirement.
@@ -666,6 +711,15 @@ sender=$!
 peer 7 python3 "$download" "$dir" client v4only 4
 wait "$sender"
 echo "PASS independent IPv6 withdrawal in both directions, IPv4 remains capped"
+# Removing HTB must never resurrect withdrawn IPv6 evidence.
+hold_customers
+suspend_rates
+deny 7 2001:db8:2::2
+deny 2 2001:db8:1::4
+peer 7 ping -n -c 1 -W 2 198.51.100.2 >/dev/null
+peer 6 ping -n -c 1 -W 2 2001:db8:2::2 >/dev/null
+independent
+echo "PASS expired IPv6 remains isolated without HTB before fresh confirmation"
 touch "$dir/renew6"
 wait "$producer6"
 cmp "$dir/recovered6" "$dir/prior"

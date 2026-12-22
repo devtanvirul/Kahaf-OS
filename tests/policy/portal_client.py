@@ -27,7 +27,14 @@ def request(path="/",status=200,form=None,headers=None):
 
 
 mode=sys.argv[1]
-if mode=="denied":
+if mode=="refused":
+    try:
+        request()
+    except ConnectionRefusedError:
+        pass
+    else:
+        raise AssertionError("portal reachable during suspension")
+elif mode=="denied":
     try:
         request()
     except (ConnectionRefusedError,TimeoutError):
