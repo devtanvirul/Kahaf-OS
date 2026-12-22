@@ -1,3 +1,6 @@
+## Phase 11 · Paired private snapshot
+Hold a rollback-journal registry read transaction across the history capture. Validate owners against the actual ledger copy and publish both files by one no-replace directory rename. Exercise independent candidate recovery and a registry path change during validation.
+
 ## Phase 11 · Separate traffic history
 Copy committed daily traffic into an empty private scheduler database. Validate ownership and totals with bounded memory and retain exact 64-bit bytes. Keep transient source state, queued observations and live counter baselines out of the copy.
 

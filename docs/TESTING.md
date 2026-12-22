@@ -261,3 +261,6 @@ Run the storage and payment service suites from the previous checkpoint. Require
 
 ## Traffic recovery
 Run bash tests/check.sh and bash tests/policy/rollup.sh under GCC and Clang. Require rejection of a wrong owner, invalid calendar day, aggregate mismatch, future clock, pending, incomplete and overdue readings, unexpected schema, busy source transaction visibility and nonempty target. Veto commit, verify zero persisted rows and retry. Copy through an intermediate archive, then require an independent zero baseline and idempotent first delta above the JavaScript safe integer boundary. Roll back by discarding the disposable stores and reverting to #72.
+
+## Paired backup
+Use the traffic recovery tests from the previous checkpoint. Reject an inconsistent total after ledger staging and verify no final name. Capture with an uncommitted registry edit, then change both sources after publication. Reject a sidecar and move the saved registry from a progress callback during validation. Require no stale candidate. Verify the final separate candidate has the original name and exact traffic while both current stores retain the later changes. Revert to #73 and remove the disposable fixtures for rollback.
