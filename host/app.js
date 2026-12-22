@@ -8,6 +8,7 @@ let filterVersion = 0, scanning = false;
 let csrf = "", timer, cursor = "0", generation = 0;
 
 function clearSession(text = "") {
+  if (typeof closeOverview === "function") closeOverview();
   if (typeof closePairReport === "function") closePairReport();
   if (typeof closeCollection === "function") closeCollection();
   if (typeof discardPayment === "function") discardPayment();
@@ -206,6 +207,7 @@ login.onsubmit = async e => {
     timer = setTimeout(() => clearSession("Session expired."), 900000);
     login.hidden = true;
     exit.hidden = more.hidden = byId("directory").hidden = false;
+    if (typeof openOverview === "function") openOverview();
     await more.onclick();
   } catch (e) { message.textContent = e.message; }
   finally { login.reset(); submit.disabled = false; }

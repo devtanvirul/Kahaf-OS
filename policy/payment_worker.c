@@ -23,7 +23,9 @@
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
 #include "archive.h"
+#include "backups.h"
 #include "clock.h"
+#include "../native/status.h"
 #define FILE_NAME "billing.db"
 #define ACTION "service"
 #else
@@ -50,6 +52,7 @@ typedef struct {
     unsigned char transfer[16];
     int64_t moved;
     bool clock_seen;
+    StatusLinks links;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -641,6 +644,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         now.tv_sec>=s->admin.expires)) close_recovery(w);
 #ifdef BILLING_WRITER
     expire_transfer(w,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
+        return status_request(&w->links,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==30) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=36 && in[1]<=41)
         return transfer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
@@ -753,6 +758,11 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
 
 int main(int argc,char **argv)
 {
+#ifdef BILLING_WRITER
+    /* Optional management, customer and WAN device names for the overview. */
+    bool named=argc==7;
+    if (named) argc=4;
+#endif
     if (argc!=4 || strcmp(argv[1],ACTION) || argv[2][0]!='/' ||
         argv[3][0]!='/' || !geteuid() || !getegid()) return 1;
     umask(0077);
@@ -761,6 +771,7 @@ int main(int argc,char **argv)
     Writer w={0};
     ReportService *s=&w.service;
 #ifdef BILLING_WRITER
+    if (named) status_links(&w.links,argv+4);
     /* Leftovers never block billing. Each backup request checks again. */
     (void)backups_settle();
 #endif

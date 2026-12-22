@@ -16,7 +16,7 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admin" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DBILLING_WRITER \
     -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 \
-    "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service}.c \
+    "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd" &
@@ -26,6 +26,6 @@ for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"
 python=$(command -v python3)
-run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/billing_panel.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
+run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/billing_panel.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"

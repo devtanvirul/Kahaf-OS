@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import hashlib
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -51,6 +52,19 @@ def keyboard_sign_in(page):
     page.keyboard.press("Tab")
     expect(submit).to_be_focused()
     page.keyboard.press("Enter")
+    if native:
+        # Overview is the first page. Reach the directory by keyboard only.
+        expect(page.locator("#overview")).to_be_visible()
+        tab = page.get_by_role("button", name="Overview", exact=True)
+        page.keyboard.press("Tab")
+        if page.locator("#exit").evaluate("el => el === document.activeElement"):
+            page.keyboard.press("Tab")
+        expect(tab).to_be_focused()
+        expect(tab).to_have_attribute("aria-current", "page")
+        page.keyboard.press("Tab")
+        expect(page.get_by_role("button", name="Customers", exact=True)).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("#overview")).to_be_hidden()
     expect(page.locator("#directory")).to_be_visible()
 
     # The hidden form leaves either Sign out or the first filter as the next stop.
@@ -108,6 +122,8 @@ def keyboard_directory(page):
 def signed_in(page, sign_in=login):
     sign_in(page)
     expect(page.locator("article")).to_have_count(9)
+    if native and page.locator("#overview").is_visible():
+        page.get_by_role("button", name="Customers", exact=True).click()
     expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
     assert not page.locator("img").count()
     assert not page.evaluate("document.cookie")
@@ -156,6 +172,100 @@ def denied(page, message):
     assert not page.context.cookies() and not page.locator("article").count()
 
 
+def overview_values(page):
+    panel = page.locator("#overview")
+    expect(panel).to_contain_text("Last updated")
+    for label, count in (("All customers", 11), ("Active", 0), ("Grace", 0), ("Expired", 10),
+                         ("Free", 1), ("Blocked", 0)):
+        expect(panel.get_by_role("button", name=f"{count} {label}", exact=True)).to_be_visible()
+    expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
+    rows = panel.locator("dl > div")
+    # This process has no device names, board file or release file.
+    for label in ("Management", "Customer network", "Internet (WAN)"):
+        expect(rows.filter(has_text=label).locator("dd")).to_have_text("Not configured")
+    for label in ("Model", "System"):
+        expect(rows.filter(has=page.get_by_text(label, exact=True)).locator("dd")).to_have_text("Unavailable")
+    expect(rows.filter(has_text="Load (1, 5, 15 min)").locator("dd")).to_have_text(
+        re.compile(r"^\d+\.\d\d · \d+\.\d\d · \d+\.\d\d$"))
+    expect(rows.filter(has_text="Storage for records").locator("dd")).to_have_text(re.compile(r"used \(\d+%\)$"))
+    for width in (320, 360, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 780})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.set_viewport_size({"width": 360, "height": 780})
+    panel.get_by_role("button", name="1 Free", exact=True).click()
+    expect(page.locator("#accountState")).to_be_focused()
+    expect(page.locator("article:visible h2")).to_have_text(["Second"])
+    print("PASS overview totals, unavailable values, phone and desktop widths and filtered directory")
+
+
+def overview_polling(browser):
+    """Fake browser time only. The worker keeps its own clock and session."""
+    context = browser.new_context(ignore_https_errors=True, viewport={"width": 360, "height": 780})
+    context.clock.install()  # One clock for both tabs.
+    replies = {}
+
+    def tab():
+        page = context.new_page()
+        calls = replies[page] = []
+        page.on("response", lambda r: r.url.endswith("/api/status") and calls.append(r.status))
+        page.goto(url)
+        login(page)
+        expect(page.locator("#overview")).to_contain_text("Last updated")
+        expect(page.locator("#more")).to_be_enabled()
+        context.clock.pause_at(page.evaluate("Date.now() / 1000 + 1"))  # Seconds.
+        return page
+
+    def after(page, seconds, statuses):
+        calls = replies[page]
+        calls.clear()
+        context.clock.run_for(seconds * 1000)
+        until = time.monotonic() + 5
+        while len(calls) < len(statuses) and time.monotonic() < until:
+            page.wait_for_timeout(50)
+        page.wait_for_timeout(250)  # Then require that nothing else follows.
+        assert calls == statuses, (calls, statuses)
+
+    first = tab()
+    after(first, 27, [])
+    after(first, 3, [200])
+    after(first, 30, [200])
+    first.get_by_role("button", name="Customers", exact=True).click()
+    after(first, 90, [])
+    first.get_by_role("button", name="Overview", exact=True).click()
+    after(first, 1, [200])
+    visibility = """hidden => { Object.defineProperty(document, 'hidden', {value:hidden, configurable:true});
+        document.dispatchEvent(new Event('visibilitychange')); }"""
+    first.evaluate(visibility, True)
+    after(first, 90, [])
+    first.evaluate(visibility, False)
+    after(first, 1, [200])
+    context.route("**/api/status", lambda route: route.abort())
+    context.clock.run_for(30000)
+    expect(first.locator("#overview [role=status]")).to_have_text(
+        "Could not refresh. The values below are from the last update.")
+    expect(first.get_by_role("button", name="11 All customers", exact=True)).to_be_visible()
+    context.unroute("**/api/status")
+    first.get_by_role("button", name="Refresh", exact=True).click()
+    expect(first.locator("#overview [role=status]")).to_have_text("Status updated.")
+
+    # A newer sign-in ends the first session. Its next poll must not end the newer one.
+    context.clock.resume()
+    second = tab()
+    after(first, 30, [403])
+    expect(first.locator("#message")).to_have_text("Please sign in again.")
+    expect(first.locator("#overview")).to_be_hidden()
+    after(first, 90, [])
+    second.get_by_role("button", name="Refresh", exact=True).click()
+    expect(second.locator("#overview [role=status]")).to_have_text("Status updated.")
+    # Polling does not postpone the browser deadline either.
+    context.clock.run_for(900000)
+    expect(second.locator("#message")).to_have_text("Session expired.")
+    expect(second.locator("#overview")).to_be_hidden()
+    after(second, 90, [])
+    context.close()
+    print("PASS overview polling, hidden tab, failure, replaced session and expiry")
+
+
 native = sys.argv[2:] == ["native"]
 args = ["tests/cgi_server.py", root] if native else ["host/server.py", "panel", root, "0"]
 panel = subprocess.Popen([sys.executable, *args],
@@ -187,6 +297,8 @@ try:
                 assert page.evaluate("""async () => (await fetch('/api/customers', {
                     method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
                     'X-Kahaf-CSRF':'0'.repeat(64)}})).status""") == 403
+                assert page.evaluate("""async () => (await fetch('/api/status', {
+                    method:'POST', body:'-', headers:{'Content-Type':'application/octet-stream'}})).status""") == 403
                 page.reload()
                 signed_in(page)
             first.kill()
@@ -210,6 +322,15 @@ try:
             expect(page.locator("#find")).to_have_value("")
             expect(page.locator("#accountState")).to_have_value("")
             assert not page.context.cookies() and not page.locator("article").count()
+            if native:
+                login(page)
+                overview_values(page)
+                page.locator("#exit").click()
+                expect(page.locator("#login")).to_be_visible()
+                expect(page.locator("#views")).to_be_hidden()
+                overview_polling(browser)
+            else:
+                expect(page.locator("#overview")).to_have_count(0)
         browser.close()
     assert panel.poll() is None
 finally:
