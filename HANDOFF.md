@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 traffic impact
+## Current checkpoint · Phase 11 traffic panel
+Check phase-11/traffic-panel, main, open PRs and CI. Require Bengali traffic impact in both 360px panels and stale review rejection after an external commit. Next test scoped cleanup on an isolated offline copy only, comparing every remaining account day with its devices. Protect billing, scheduler, pending rows, identity and source files. Keep mutation away from browser and production pending independent recovery tests.
+
+## History · Phase 11 traffic impact
 Compare phase-11/traffic-preview and main with current PRs and checks. Require the scoped traffic preview marker on both compilers and ARM64. Next expose a read-only authenticated preview in both Bengali panels with session, CSRF and stale review protections. Use historical device and owner IDs and display all-date scope. Never infer identity from a reused MAC or treat a preview as approval. Preserve billing, scheduler and recovery isolation. Physical verification remains gated.
 
 ## History · Phase 11 paired guest recovery

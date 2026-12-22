@@ -1,4 +1,5 @@
 # Open verification items
+- TRAFFIC-REVIEW The report listener shares one short-lived review slot. A new comparison supersedes the previous handle. Reopen the preview on stale state. Read-only totals cover daily history only. No deletion or authorization is implied.
 - TRAFFIC-SCOPE Daily totals belong to stable device and owner IDs. A reused address cannot identify historical usage. Per-address splits within one device are unavailable. Preview does not authorize deletion.
 - GUEST-PAIR A synchronized work directory may persist across abrupt guest loss before the final rename. The guest must reject it and recover through a fresh review. Emulated ext4 cannot establish flash behavior, wear or physical board recovery.
 - PAIR-CAPACITY Available space may change after preflight. The admission estimate is not a reservation. Keep the no-replace rename, post-write checks and independent retry. File-size limits and exact arithmetic do not prove physical storage behavior.

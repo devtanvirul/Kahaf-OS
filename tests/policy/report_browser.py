@@ -35,7 +35,7 @@ def verify(folder, secret, query, big, native=False):
                     data = data["password"]
                 elif route == "logout":
                     data = "-"
-                elif route.startswith("pair-"):
+                elif route.startswith(("pair-","traffic-")):
                     data = data["frame"]
                 elif route == "quote":
                     data = ",".join(data[k] for k in ("owner", "value", "unit", "basis"))
@@ -112,6 +112,14 @@ def verify(folder, secret, query, big, native=False):
         assert payment["credit"] == "125" and payment["amount"] == "625"
         request(200, token, auth)
         request(400, token, auth)
+        all_rows={"frame":"02"}
+        request(403, all_rows, {**auth,"X-Kahaf-CSRF":"0"*64}, "traffic-preview")
+        request(400, {"frame":"01"}, auth, "traffic-preview")
+        result,_=request(200, all_rows, auth, "traffic-preview")
+        assert len(result["frame"])==184
+        key={"frame":result["frame"][:32]}
+        request(200,key,auth,"traffic-cancel")
+        request(400,key,auth,"traffic-check")
         pair = {"frame":"01"}
         request(403, pair, {**auth,"X-Kahaf-CSRF":"0"*64}, "pair-review")
         request(400, {"frame":"0100"}, auth, "pair-review")
@@ -136,6 +144,13 @@ def verify(folder, secret, query, big, native=False):
             page.locator("#password").fill(secret.decode())
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("article")).to_have_count(2)
+            impact=page.locator(".traffic-report")
+            picked=page.get_by_role("button",name="নির্বাচিত ট্রাফিক পর্যালোচনা")
+            expect(picked).to_be_disabled()
+            page.get_by_text("সব ডিভাইসের ট্রাফিক পর্যালোচনা",exact=True).click()
+            expect(impact).to_contain_text(f"বাদ যাবে এমন আপলোড {big+21} বাইট")
+            expect(impact).to_contain_text("বাদ 1 · সংশোধন 0")
+            impact.get_by_text("বন্ধ করুন",exact=True).click()
             pair_button = page.get_by_role("button",name="ব্যাকআপ তুলনা",exact=True)
             dialog = page.locator(".pair-report")
             pair_button.click()
@@ -195,6 +210,7 @@ def verify(folder, secret, query, big, native=False):
             old = panel.get_by_role("button", name="View timeline for device #2", exact=True)
             expect(old.locator("..")).to_contain_text("History · no current MAC")
             expect(old.locator("..")).not_to_contain_text("02:AB")
+            panel.get_by_label("ডিভাইস #2 নির্বাচন",exact=True).check()
             more = panel.get_by_role("button", name="Next page")
             more.click()
             expect(panel).to_contain_text("Device #6")
@@ -202,6 +218,19 @@ def verify(folder, secret, query, big, native=False):
             expect(panel).to_contain_text("Device #" + str(big))
             expect(more).to_be_hidden()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            panel.get_by_label(f"ডিভাইস #{big} নির্বাচন",exact=True).check()
+            expect(picked).to_contain_text("2/7")
+            picked.click()
+            expect(impact).to_contain_text(f"বাদ যাবে এমন আপলোড {big+2} বাইট")
+            expect(impact).to_contain_text("বাদ 0 · সংশোধন 1")
+            expect(impact).to_contain_text("অবশিষ্ট আপলোড 19 বাইট")
+            assert impact.evaluate("el => el.scrollWidth <= el.clientWidth")
+            impact.get_by_text("আবার যাচাই করুন",exact=True).click()
+            expect(impact).to_contain_text("হিসাব আবার যাচাই হয়েছে")
+            impact.get_by_text("বন্ধ করুন",exact=True).click()
+            page.get_by_text("নির্বাচন বাতিল",exact=True).click()
+            expect(picked).to_be_disabled()
+            print("PASS Bengali traffic impact across pages, exact counters and recheck", "native" if native else "host")
             details = panel.get_by_role("button", name=f"View timeline for device #{big}")
             expect(panel).to_contain_text("Current MAC · 02:AB:00:00:00:AA")
             expect(panel).not_to_contain_text("02:AB:00:00:00:07")
