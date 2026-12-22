@@ -303,3 +303,6 @@ Run bash tests/policy.sh on the disposable customer-policy runner. The guarded e
 
 ## Established TCP mode changes
 Run bash tests/policy.sh on the disposable Ubuntu 24.04 runner with Python 3.12. The network fixture holds both endpoints of IPv4 and IPv6 sockets across expiry and payment replay in OpenWrt mode, a rejected restore and a successful restore. Require TCP resets at both senders and no delivered revoked payload. Check renewed, free, notice, personal and router listener continuity without reconnecting. Customer attempts to the protected router listeners must receive explicit refusal. Check both file hashes and reopened decisions. Each peer represents one station. Revert to #86 to roll back this fixture.
+
+## UDP mode continuity
+Run bash tests/policy.sh on the namespace runner. Exchange datagrams through grace expiry, renewal and rejected restore. Send the server reply first after each successful restore. Require six revoked sockets across both families to deliver no bytes in either direction twice. Require exactly twelve denied uploads and sixteen denied downloads including four unsolicited uplink packets. Prove the same endpoints work for fresh customer-initiated traffic. Preserve TCP, protected-path and database checks. Revert to #87 for rollback.
