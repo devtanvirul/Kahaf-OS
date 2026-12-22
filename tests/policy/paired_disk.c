@@ -14,12 +14,12 @@
 #include <unistd.h>
 
 static const sqlite3_int64 stamp=1798739900;
-static int stop_at_publication;
+static int stop_at_publication,stop_at_scope;
 
 int __real_renameat2(int,const char *,int,const char *,unsigned);
 int __wrap_renameat2(int a,const char *from,int b,const char *to,unsigned flags)
 {
-    if (!strcmp(to,"retained-pair")) {
+    if (!strcmp(to,"retained-pair") && strcmp(from,"standby")) {
         assert(flags==RENAME_NOREPLACE);
         const char *names[]={"billing.db","usage.db"};
         for (int i=0;i<2;i++) {
@@ -27,6 +27,13 @@ int __wrap_renameat2(int a,const char *from,int b,const char *to,unsigned flags)
             assert(!sqlite3_open_v2(names[i],&writer,SQLITE_OPEN_READWRITE,NULL));
             assert(sqlite3_exec(writer,"BEGIN EXCLUSIVE",NULL,NULL,NULL)==SQLITE_BUSY);
             assert(!sqlite3_close(writer));
+        }
+        if (stop_at_scope) {
+            assert(!strncmp(from,"work_",5));
+            sync();
+            puts("CUT_SCOPE_STAGED");
+            assert(!fflush(stdout));
+            for (;;) pause();
         }
     }
     if (stop_at_publication && !strcmp(to,"rehearsal")) {
@@ -93,7 +100,7 @@ static PairReview *inspect(const char *name,int prior)
     return r;
 }
 
-static void verify_orphan(void)
+static void verify_orphan(int expected)
 {
     DIR *d=opendir(".");
     assert(d);
@@ -109,7 +116,38 @@ static void verify_orphan(void)
         assert(pair_review(e->d_name,stamp,&r,&v)==BAD_INPUT && !r);
         count++;
     }
-    assert(!closedir(d) && count==1);
+    assert(!closedir(d) && count==expected);
+}
+
+static void verify_scope(const char *name)
+{
+    PairImpact v;
+    PairReview *r=NULL;
+    assert(!pair_review(name,stamp,&r,&v));
+    assert(v.current.up==9007199254741003ULL && v.current.down==77);
+    assert(!v.saved.device_rows && !v.saved.days_by_customer && !v.saved.up && !v.saved.down);
+    assert(v.accounts.removed==1 && v.devices.removed==1);
+    assert(v.billing.current_taka==1250 && v.billing.candidate_taka==1250 &&
+           !v.billing.ledger.removed && !v.billing.ledger.changed && !v.billing.ledger.added);
+    assert(!pair_recheck(r,stamp));
+    pair_close(r);
+}
+
+static void stage_scope(void)
+{
+    TrafficSelection item={11,1};
+    TrafficImpact v;
+    TrafficReview *r=NULL;
+    assert(!traffic_review(SELECT_DEVICES,&item,1,stamp,&r,&v));
+    assert(!traffic_stage(r,stamp) && !stop_at_scope);
+    traffic_close(r);
+}
+
+static void exchange_copies(void)
+{
+    assert(!renameat2(AT_FDCWD,"standby",AT_FDCWD,"retained-pair",RENAME_EXCHANGE));
+    int fd=open(".",O_DIRECTORY|O_RDONLY|O_CLOEXEC);
+    assert(fd>=0 && !fsync(fd) && !close(fd));
 }
 
 int main(int argc,char **argv)
@@ -124,29 +162,49 @@ int main(int argc,char **argv)
     assert(!chdir("paired"));
     struct stat st;
     assert(lstat("rehearsal",&st)<0 && errno==ENOENT);
+    if (!strcmp(argv[1],"scope-cut")) {
+        verify_orphan(1);
+        verify_scope("retained-pair");
+        assert(!renameat2(AT_FDCWD,"retained-pair",AT_FDCWD,"saved-scope",RENAME_NOREPLACE));
+        stop_at_scope=1;
+        stage_scope();
+        return 1;
+    }
+    if (!strcmp(argv[1],"exchange")) {
+        verify_orphan(2);
+        assert(lstat("retained-pair",&st)<0 && errno==ENOENT);
+        verify_scope("saved-scope");
+        pair_close(inspect("standby",0));
+        stage_scope();
+        verify_scope("retained-pair");
+        exchange_copies();
+        sync();
+        puts("CUT_SCOPE_EXCHANGED");
+        assert(!fflush(stdout));
+        for (;;) pause();
+    }
+    if (!strcmp(argv[1],"verify")) {
+        verify_scope("standby");
+        pair_close(inspect("retained-pair",0));
+        exchange_copies();
+    }
     pair_close(inspect("standby",0));
     PairReview *r=inspect("prior",1);
     stop_at_publication=!strcmp(argv[1],"cut");
     if (!stop_at_publication) {
         assert(!strcmp(argv[1],"verify"));
-        verify_orphan();
+        verify_orphan(2);
     }
     HistorySummary h;
     assert(!pair_rehearse(r,stamp,&h) && !stop_at_publication);
     pair_close(r);
     pair_close(inspect("rehearsal",1));
     pair_close(inspect("standby",0));
-    verify_orphan();
-    PairImpact v;
-    r=NULL;
-    assert(!pair_review("retained-pair",stamp,&r,&v));
-    assert(v.current.up==9007199254741003ULL && v.current.down==77);
-    assert(!v.saved.device_rows && !v.saved.days_by_customer && !v.saved.up && !v.saved.down);
-    assert(v.accounts.removed==1 && v.devices.removed==1);
-    assert(v.billing.current_taka==1250 && v.billing.candidate_taka==1250 &&
-           !v.billing.ledger.removed && !v.billing.ledger.changed && !v.billing.ledger.added);
-    assert(!pair_recheck(r,stamp));
-    pair_close(r);
+    verify_orphan(2);
+    verify_scope("saved-scope");
+    verify_scope("retained-pair");
+    pair_close(inspect("standby",0));
+    puts("PASS scoped interruption, retry, exchange restart and rollback");
     puts("PASS scoped pair retained receipt and original usage after restart");
     puts("PASS paired ext4 restart, orphan rejection, unchanged current stores and fresh offline retry");
 }

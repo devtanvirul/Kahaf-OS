@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 scoped candidate
+## Current checkpoint · Phase 11 scoped restart
+Check phase-11/scoped-restart, main, open PRs and latest CI. Confirm guest-durability includes scoped rollback and five cuts. The browser only previews cleanup. Offline rehearsal never promotes a live store. Next investigate the existing v7.3 Kahaf/OpenWrt mode controls and implement an isolated mode transition and rollback test preserving billing, traffic and management/recovery access. Review existing policy, boot and isolation tests first. No real router or network changes. Keep production cleanup, target recovery, firmware and physical storage gates open.
+
+## History · Phase 11 scoped candidate
 Compare main, phase-11/scoped-stage and open PRs. Check GCC, Clang, ARM64 and guest logs for one-use staging, retained receipt and unchanged usage. Next exercise a scoped candidate interrupted before publication, abandoned-work rejection, retry and rollback with independent current and retained copies. Keep scheduler state separate. No production deletion, activation, reset or hardware operation. Review docs/REQUIREMENTS.md and TASKS.md for remaining gates.
 
 ## History · Phase 11 retained traffic

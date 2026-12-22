@@ -1,3 +1,6 @@
+# Phase 11 · Scoped publication and rollback across restarts
+PR #83 main 51013531331 passed 11/11. PR #84 passed 11/11 in 51013829617 and merged at 1ddb0cd5b951590c712472cfb8b08d4f2a870cac. The guest preserved the receipt and original usage. The extended five-cut harness passed the three paired process cuts locally. Require guest CI for all five VM exits. Physical testing remains gated.
+
 # Phase 11 · Single-use scoped traffic staging
 PR #82 main passed 11/11 in 51012511904. PR #83 passed 11/11 in 51012799842 and merged at 6b55f95f950cafa0a41a1f6d9335df17f3ed750b. Local release fixtures passed for scoped paired staging, source locks, fresh review and receipt preservation. Require guest-durability for emulated restart evidence. The offline candidate never becomes the active database.
 

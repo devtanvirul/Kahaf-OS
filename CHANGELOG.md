@@ -1,3 +1,6 @@
+## Phase 11 · Scoped restart and exchange
+Interrupt a second unpublished directory, verify both abandoned copies remain rejected and retry under a new review. Exchange only the two disposable candidate directories and restart before reversing the exchange. Require unchanged payment, replay and journal checks.
+
 ## Phase 11 · Scoped paired candidate
 Bind an immutable device selection and measured impact to the original private databases for one staging attempt. Pin both generations during no-replace publication. Verify billing and original history after restart in the networkless guest.
 
