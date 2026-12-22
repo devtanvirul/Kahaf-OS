@@ -72,7 +72,8 @@ define Build/Compile
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
-		$(PKG_BUILD_DIR)/control/main.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
+		$(PKG_BUILD_DIR)/control/main.c $(PKG_BUILD_DIR)/control/tool.c \
+		$(PKG_BUILD_DIR)/control/wifi.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
 endef
 
 define Package/kahaf-admin/install

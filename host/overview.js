@@ -225,6 +225,7 @@ function closeOverview() {
   for (const [, section] of views) if (section !== byId("directory")) section.hidden = true;
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeSystem === "function") closeSystem();
+  if (typeof closeWifi === "function") closeWifi();
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
 }

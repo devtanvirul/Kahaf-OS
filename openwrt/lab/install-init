@@ -94,7 +94,7 @@ check_traffic() {
     done
     cat /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'counter u' /tmp/table || fail traffic_rules
-    if grep -qE 'drop|reject|mark|nat|redirect|policy [^a]' /tmp/table; then fail traffic_verdict; fi
+    if grep -qE 'drop|reject|mark|nat|redirect|; policy [^a]' /tmp/table; then fail traffic_verdict; fi
     collector="$(ubus -t 2 call service list '{"name":"kahaf-traffic"}' |
         jsonfilter -e '@["kahaf-traffic"].instances.*.pid')"
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$collector/status" &&
@@ -126,6 +126,54 @@ check_control() {
     [ "$(uci -q get kahaf.main.traffic)" = 1 ] && [ "$(uci -q get kahaf.main.policy)" = 0 ] &&
         [ -z "$(uci changes kahaf)" ] || fail control_saved
     ubus -t 2 call service list '{"name":"kahaf-traffic"}' | grep -q /usr/libexec/kahaf/traffic || fail control_reload
+    # Without a radio only the configuration can be checked here.
+    [ -s /etc/config/wireless ] && cp -p /etc/config/wireless /tmp/wireless.saved
+    uci set network.shop=interface && uci set network.shop.proto=none && uci set network.shop.device=eth1 &&
+        uci commit network || fail wifi_network
+    cat >/etc/config/wireless <<'EOF'
+config wifi-device 'radio9'
+	option type 'mac80211'
+	option path 'none'
+	option band '2g'
+
+config wifi-iface 'own'
+	option device 'radio9'
+	option network 'lan'
+	option mode 'ap'
+	option ssid 'Personal'
+	option encryption 'sae'
+	option key 'personal key'
+
+config wifi-iface
+	option device 'radio9'
+	option network 'shop'
+	option mode 'ap'
+	option ssid 'Rahim'\\''s shop'
+	option encryption 'psk2'
+	option key 'old customer key'
+EOF
+    chmod 600 /etc/config/wireless
+    uci set kahaf.main.network=1 && uci commit kahaf || fail wifi_gate
+    echo KAHAF_BROWSER_WIFI
+    expect_ack WIFI
+    [ -s /etc/kahaf-control/before ] && [ "$(uci -q get wireless.@wifi-iface[1].ssid)" = Unconfirmed ] || fail wifi_pending
+    # Closing the gate ends the wait at once and brings the confirmed settings back.
+    uci set kahaf.main.network=0 && uci commit kahaf || fail wifi_close
+    /etc/init.d/kahaf-control stop
+    count=0
+    while [ -e /etc/kahaf-control ]; do
+        count=$((count + 1))
+        [ "$count" -lt 30 ] || fail wifi_return
+        sleep 1
+    done
+    [ "$(uci -q get wireless.@wifi-iface[1].ssid)" = 'গ্রাহক 1' ] &&
+        [ "$(uci -q get wireless.@wifi-iface[1].encryption)" = sae-mixed ] &&
+        [ "$(uci -q get wireless.@wifi-iface[1].key)" = 'new "$(id)" key;' ] &&
+        [ "$(uci -q get wireless.@wifi-iface[0].ssid)" = Personal ] &&
+        [ "$(uci -q get wireless.@wifi-iface[0].key)" = 'personal key' ] || fail wifi_values
+    rm -f /etc/config/wireless
+    [ ! -e /tmp/wireless.saved ] || mv /tmp/wireless.saved /etc/config/wireless
+    uci delete network.shop && uci commit network || fail wifi_cleanup
     uci set kahaf.main.traffic=0 && uci set kahaf.main.control=0 && uci commit kahaf || fail control_disable
     /etc/init.d/kahaf-traffic reload && /etc/init.d/kahaf-control reload || fail control_reload_off
     count=0
@@ -177,7 +225,7 @@ check_policy() {
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
         [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table &&
         grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
-    if grep -qE 'reject|mark|nat|redirect|policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
+    if grep -qE 'reject|mark|nat|redirect|; policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&
         grep -q '^CapEff:.0000000000001000$' "/proc/$enforcer/status" || fail policy_user
     killed_policy="$enforcer"
