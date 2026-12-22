@@ -14,9 +14,10 @@ import threading
 assert os.geteuid() and os.getegid()
 assert {name for _, name in socket.if_nameindex()} == {"lo", "tap1", "tap2"}
 ip = "10.23.1.1"
-origin = "https://" + ip + ":8443"
+mode_ip = "10.23.1.3"
 root = Path("reports")
 tls = ssl.create_default_context(cafile=str(root / "report-tls/server.crt"))
+mode_tls = ssl.create_default_context(cafile=str(root / "mode-tls/server.crt"))
 secret = (root / "report-secret").read_text().strip()
 query = "devices,1,0,0,1,"
 
@@ -40,7 +41,7 @@ def ack(stage):
 def isolation():
     # A routed ping proves that denial isn't simply a disconnected client.
     subprocess.run(["ping", "-I", "10.23.2.2", "-c", "2", "-W", "2", ip], check=True)
-    for target in (ip, "10.23.2.1"):
+    for target in (ip, mode_ip, "10.23.2.1"):
         with socket.socket() as sock:
             sock.bind(("10.23.2.2", 0))
             sock.settimeout(2)
@@ -49,8 +50,10 @@ def isolation():
     print("PASS customer denied on both guest addresses with routed control")
 
 
-def request(path, body=None, auth=None, status=200):
-    conn = http.client.HTTPSConnection(ip, 8443, context=tls, timeout=15)
+def request(path, body=None, auth=None, status=200, *, mode=False):
+    host = mode_ip if mode else ip
+    origin = "https://" + host + ":8443"
+    conn = http.client.HTTPSConnection(host, 8443, context=mode_tls if mode else tls, timeout=15)
     headers = {"Origin": origin, "Content-Type": "application/octet-stream", **(auth or {})}
     try:
         conn.request("GET" if body is None else "POST", path, body, headers)
@@ -68,8 +71,9 @@ def request(path, body=None, auth=None, status=200):
         conn.close()
 
 
-def login():
-    data, cookie = request("/api/login", secret)
+def login(mode=False):
+    password = (root/"mode-secret").read_text().strip() if mode else secret
+    data, cookie = request("/api/login", password, mode=mode)
     assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=Strict"))
     return {"Cookie": cookie.split(";")[0], "X-Kahaf-CSRF": data["csrf"]}
 
@@ -110,7 +114,7 @@ def test():
     seen = set()
     def answer():
         with link:
-            while len(seen)<8:
+            while len(seen)<10:
                 token, peer = link.recvfrom(64)
                 assert peer[0]=="2001:db8:1::1", peer
                 assert len(token)==16, len(token)
@@ -152,17 +156,41 @@ def test():
     wait_for("LEASE_ACTIVE")
     assert len(seen)==6
     assert request("/api/billing", "1,0", survivor)[0] == bill
+    stale_mode = login(mode=True)
+    assert request("/api/mode","-",stale_mode,mode=True)[0] == {"revision":"2","mode":0}
     ack("LEASE_ACTIVE")
     wait_for("EXPIRED")
     assert len(seen)==7
+    request("/api/mode","-",stale_mode,503,mode=True)
     assert request("/api/billing", "1,0", survivor)[0] == bill
     isolation()
     assert os.write(9,b"rebind\n")==7
     os.close(9)
     ack("EXPIRED")
+    wait_for("CONTROLS")
+    assert len(seen)==8
+    assert "dev tap2" in subprocess.check_output(["ip","route","get",mode_ip,"from","10.23.2.2"],text=True)
+    subprocess.run(["ping","-I","10.23.2.2","-c","2","-W","2",mode_ip],check=True)
+    isolation()
+    request("/api/mode","-",stale_mode,403,mode=True)
+    request("/api/mode","-",survivor,403,mode=True)
+    for name, asset in [("/", "index.html"),("/app.js","app.js"),("/style.css","style.css")]:
+        assert request(name,mode=True)[0] == (root/"mode-ui"/asset).read_bytes()
+    controls = login(mode=True)
+    request("/api/billing","1,0",controls,403)
+    assert request("/api/mode","-",controls,mode=True)[0] == {"mode":0,"revision":"2"}
+    for revision, target_mode in [(2,1),(3,0)]:
+        body = f"{revision},{target_mode}"
+        assert request("/api/change",body,controls,mode=True)[0] == {}
+        assert request("/api/change",body,controls,mode=True)[0] == {"result":"stale"}
+        assert request("/api/mode","-",controls,mode=True)[0] == {"mode":target_mode,"revision":str(revision+1)}
+        assert request("/api/billing","1,0",survivor)[0] == bill
+    request("/api/logout","-",controls,mode=True)
+    request("/api/mode","-",controls,403,mode=True)
+    ack("CONTROLS")
     wait_for("READY")
     responder.join(timeout=2)
-    assert len(seen)==8 and not responder.is_alive()
+    assert len(seen)==10 and not responder.is_alive()
     assert request("/api/billing", "1,0", survivor)[0] == bill
     assert request("/api/customers", "0", survivor)[0]["id"] == "1"
     request("/api/logout", "-", survivor)
@@ -200,6 +228,9 @@ def test():
     with socket.socket() as sock:
         sock.settimeout(3)
         assert sock.connect_ex((ip, 8443)) == errno.ECONNREFUSED
+    with socket.socket() as sock:
+        sock.settimeout(3)
+        assert sock.connect_ex((mode_ip, 8443)) == errno.ECONNREFUSED
     ack("STOPPED")
     assert vm.wait(timeout=20) == 0
     print("PASS OpenWrt report HTTPS, shared login, worker outage, stale cursor and logout")

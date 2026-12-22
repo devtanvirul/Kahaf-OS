@@ -249,7 +249,12 @@ int main(int argc,char **argv)
         alarm(0);
     }
 #if defined(PANEL_REPORT_LAB) && defined(REPORT_GUEST)
-    if (gate || strcmp(argv[1],"eth0") || strcmp(argv[2],"eth1") || strcmp(ip,"10.23.1.1")) return 1;
+#ifdef PANEL_MODE_LAB
+    const char *address="10.23.1.3";
+#else
+    const char *address="10.23.1.1";
+#endif
+    if (gate || strcmp(argv[1],"eth0") || strcmp(argv[2],"eth1") || strcmp(ip,address)) return 1;
     int listener=management_socket(argv[1],argv[2],ip,PORT);
 #elif defined(PANEL_REPORT_LAB)
     if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;

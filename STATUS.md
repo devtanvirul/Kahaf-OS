@@ -1,3 +1,6 @@
+# Phase 11 · Supervised management controls
+PR #102 passed all 11 checks and both SDK jobs, with three observed two-minute leases and eight unique IPv6 challenges. #103 browser job 157682410090 passed the dedicated English control flow including rollback and restart. The next guest test requires isolated TLS origins and two further evidence exchanges. See #104 for offline release checks. No hardware evidence.
+
 # Phase 11 · Live expiry
 Main #101 at 2eef0e4d56f37f2523053506a103c80806093f21 passed 11/11 in 51065789272. Local baseline and expiry helper compilation passed. Verify the three actual acquisitions and eight replies in guest-durability. Forwarding stays off.
 

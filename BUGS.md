@@ -1,4 +1,6 @@
 # Open verification items
+- MODE-ORIGIN HTTP cookies are scoped to hosts, not ports. Keep dedicated lab management addresses, credentials and cookie names. Require customer ingress denial on both hosts and cross-service session rejection. Independent packet enforcement remains outside the lifecycle guest.
+
 - MODE-DEADLINE Test the client with its address still configured after the deadline. Remaining IPv6 reachability must never refresh the expired IPv4 evidence. The lifecycle lab holds a test driver only.
 - MODE-REACQUIRE A retained address on the client is insufficient. Require a new server process, empty second store, later expiry, original file hash and a new link response. Management must remain usable before reacquisition.
 - MODE-SOURCE The guest deliberately keeps IP forwarding disabled. Feed disappearance blocks subsequent changes but active grant withdrawal and timed renewal still require packet-level verification.
