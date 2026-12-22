@@ -1,3 +1,6 @@
+# Phase 11 · Single-use scoped traffic staging
+PR #82 main passed 11/11 in 51012511904. PR #83 passed 11/11 in 51012799842 and merged at 6b55f95f950cafa0a41a1f6d9335df17f3ed750b. Local release fixtures passed for scoped paired staging, source locks, fresh review and receipt preservation. Require guest-durability for emulated restart evidence. The offline candidate never becomes the active database.
+
 # Phase 11 · Isolated retained traffic
 PR #82 passed 13/13 (51011149278 and 51011149322) and merged at 8dac2b03b73f2009285c6e109f77c64da5eb20e0. Both Bengali panels, exact totals, stale session and external write rejection passed. The offline retained-history release fixture passed locally, including process interruption and retry. LeakSanitizer under local ptrace remains unavailable. Verify hosted sanitizer and ARM64 results on the branch. No active cleanup or deployment.
 

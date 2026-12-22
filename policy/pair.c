@@ -118,10 +118,49 @@ static bool fixed(sqlite3 *db)
 
 static bool intact(PairReview *r);
 
+#ifdef PAIR_OFFLINE_LAB
+struct TrafficReview {
+    sqlite3 *db[2];
+    struct stat stamp[2];
+    sqlite3_int64 version[2],opened;
+    bool used;
+    TrafficImpact impact;
+    enum TrafficScope scope;
+    size_t count;
+    TrafficSelection rows[];
+};
+
+static const char *const paths[]={"billing.db","usage.db"};
+
+static bool same_files(TrafficReview *r)
+{
+    if (!private_item(".",true)) return false;
+    for (int i=0;i<2;i++) {
+        struct stat s,*before=&r->stamp[i];
+        if (!private_item(paths[i],false) || !standalone(paths[i]) ||
+            !fixed(r->db[i]) || lstat(paths[i],&s) ||
+            before->st_dev!=s.st_dev || before->st_ino!=s.st_ino ||
+            before->st_ctim.tv_sec!=s.st_ctim.tv_sec ||
+            before->st_ctim.tv_nsec!=s.st_ctim.tv_nsec) return false;
+    }
+    return true;
+}
+
+static bool same_impact(const TrafficImpact *a,const TrafficImpact *b)
+{
+    const HistorySummary *x=&a->affected,*y=&b->affected;
+    return x->days_by_customer==y->days_by_customer && x->device_rows==y->device_rows &&
+        x->up==y->up && x->down==y->down && x->first==y->first && x->last==y->last &&
+        a->removed_days==b->removed_days && a->adjusted_days==b->adjusted_days &&
+        a->remaining_up==b->remaining_up && a->remaining_down==b->remaining_down &&
+        a->as_of_day==b->as_of_day;
+}
+#endif
+
 /* Lock the registry before copying it. DELETE journal readers prevent a
  * writer from committing a replacement until the usage snapshot finishes.
  * The copied registry supplies the actual ownership lookups. */
-static int build(PairReview *review,sqlite3 *reference,const char *saved,const char *name,
+static int build(TrafficReview *filter,PairReview *review,sqlite3 *reference,const char *saved,const char *name,
                  sqlite3_int64 now,HistorySummary *out)
 {
     if (!valid_name(name) || !out || !private_item(".",true) ||
@@ -161,14 +200,28 @@ static int build(PairReview *review,sqlite3 *reference,const char *saved,const c
     int fd=open(daily,O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
     if (fd<0 || close(fd) || !reader(ledger,&copy) ||
         sqlite3_open_v2(daily,&dest,SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOFOLLOW,NULL) ||
-        schedule_init(dest) || !usage_upgrade(dest) ||
-        history_copy(records,copy,dest,now,&summary)) goto done;
+        schedule_init(dest) || !usage_upgrade(dest)) goto done;
+#ifdef PAIR_OFFLINE_LAB
+    if (filter) {
+        TrafficImpact actual;
+        if (history_retain(records,copy,dest,now,filter->scope,
+                           filter->count ? filter->rows : NULL,filter->count,&actual) ||
+            !same_impact(&actual,&filter->impact)) goto done;
+        summary=actual.affected;
+    }
+#else
+    if (filter) goto done;
+#endif
+    if (!filter && history_copy(records,copy,dest,now,&summary)) goto done;
     if (sqlite3_close(dest)) goto done;
     dest=NULL;
     if (sqlite3_close(copy)) goto done;
     copy=NULL;
     if (!fixed(guard) || !fixed(records) || !synced(daily) || !synced(stage) ||
         (review && !intact(review)) ||
+#ifdef PAIR_OFFLINE_LAB
+        (filter && !same_files(filter)) ||
+#endif
         renameat2(AT_FDCWD,stage,AT_FDCWD,name,RENAME_NOREPLACE)) goto done;
     created=false;
     if (synced(".")) {
@@ -193,14 +246,14 @@ done:
 
 int pair_snapshot(const char *name,sqlite3_int64 now,HistorySummary *out)
 {
-    return build(NULL,NULL,NULL,name,now,out);
+    return build(NULL,NULL,NULL,NULL,name,now,out);
 }
 
 int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
                    sqlite3_int64 now,HistorySummary *out)
 {
     if (!name) return BAD_INPUT;
-    return build(NULL,reference,name,candidate,now,out);
+    return build(NULL,NULL,reference,name,candidate,now,out);
 }
 
 struct PairReview {
@@ -350,6 +403,81 @@ int pair_recheck(PairReview *r,sqlite3_int64 now)
 }
 
 #ifdef PAIR_OFFLINE_LAB
+void traffic_close(TrafficReview *r)
+{
+    if (!r) return;
+    for (int i=0;i<2;i++) if (r->db[i]) sqlite3_close(r->db[i]);
+    free(r);
+}
+
+static bool lock_traffic(TrafficReview *r,bool verify)
+{
+    for (int i=0;i<2;i++) {
+        sqlite3 *db=r->db[i];
+        sqlite3_stmt *q=NULL;
+        if (sqlite3_exec(db,i ? "BEGIN; SELECT day FROM usage_daily LIMIT 1" :
+                                "BEGIN; SELECT id FROM customer LIMIT 1",NULL,NULL,NULL) ||
+            sqlite3_prepare_v2(db,"PRAGMA data_version",-1,&q,NULL)) return false;
+        sqlite3_int64 v=sqlite3_step(q)==SQLITE_ROW ? sqlite3_column_int64(q,0) : 0;
+        if (sqlite3_finalize(q) || !v || (verify && v!=r->version[i])) return false;
+        r->version[i]=v;
+    }
+    return same_files(r);
+}
+
+static int unlock_traffic(TrafficReview *r,int rc)
+{
+    for (int i=1;i>=0;i--)
+        if (!sqlite3_get_autocommit(r->db[i]) &&
+            sqlite3_exec(r->db[i],"ROLLBACK",NULL,NULL,NULL)) rc=DB_ERROR;
+    return rc;
+}
+
+int traffic_review(enum TrafficScope scope,const TrafficSelection *rows,size_t count,
+                   sqlite3_int64 now,TrafficReview **review,TrafficImpact *out)
+{
+    if (!review) return BAD_INPUT;
+    *review=NULL;
+    if (!out || !dhaka(now) || !private_item(".",true) ||
+        (scope==ALL_TRAFFIC ? (rows || count) :
+         (scope!=SELECT_DEVICES || !rows || !count || count>256))) return BAD_INPUT;
+    TrafficReview *r=calloc(1,sizeof *r+count*sizeof *rows);
+    if (!r) return DB_ERROR;
+    r->scope=scope;
+    r->count=count;
+    r->opened=now;
+    if (count) memcpy(r->rows,rows,count*sizeof *rows);
+    for (int i=0;i<2;i++) {
+        if (!standalone(paths[i]) || lstat(paths[i],&r->stamp[i]) ||
+            !reader(paths[i],&r->db[i])) { traffic_close(r); return BAD_INPUT; }
+    }
+    /* Pin the same two generations while the preview uses its own transactions. */
+    sqlite3 *billing=NULL,*usage=NULL;
+    int rc=BAD_INPUT;
+    if (lock_traffic(r,false) && reader(paths[0],&billing) && reader(paths[1],&usage) &&
+        !history_preview(usage,billing,now,scope,count ? r->rows : NULL,count,&r->impact) &&
+        fixed(billing) && fixed(usage) && same_files(r)) rc=OK;
+    if (billing && sqlite3_close(billing)) rc=DB_ERROR;
+    if (usage && sqlite3_close(usage)) rc=DB_ERROR;
+    rc=unlock_traffic(r,rc);
+    if (rc) { traffic_close(r); return rc; }
+    *out=r->impact;
+    *review=r;
+    return OK;
+}
+
+int traffic_stage(TrafficReview *r,sqlite3_int64 now)
+{
+    if (!r || r->used) return BAD_INPUT;
+    r->used=true;
+    if (now<r->opened || now-r->opened>=120 || dhaka(now)!=r->impact.as_of_day)
+        return STALE;
+    HistorySummary affected;
+    int rc=lock_traffic(r,true) ?
+        build(r,NULL,NULL,NULL,"retained-pair",now,&affected) : STALE;
+    return unlock_traffic(r,rc);
+}
+
 /* No activation. Never take a new source or destination name from a client.
  * Retain all four review locks through the no-replace directory rename. */
 int pair_rehearse(PairReview *r,sqlite3_int64 now,HistorySummary *out)
@@ -359,7 +487,7 @@ int pair_rehearse(PairReview *r,sqlite3_int64 now,HistorySummary *out)
     sqlite3 *reference=NULL;
     int rc=validate_review(r,now);
     if (!rc && !reader(r->path[0],&reference)) rc=DB_ERROR;
-    if (!rc) rc=build(r,reference,r->directory,"rehearsal",now,&h);
+    if (!rc) rc=build(NULL,r,reference,r->directory,"rehearsal",now,&h);
     if (reference && sqlite3_close(reference)) rc=DB_ERROR;
     rc=unpin(r,rc);
     r->valid=false;
