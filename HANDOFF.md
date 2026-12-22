@@ -1,7 +1,12 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 paired impact
+## Current checkpoint · Phase 11 paired report in progress
+PR #75 merged at de468a0e631f8b8391df0aa08463fa2c6102b04c after 11 PR checks (50970359829). Inspect push run 50971025304. Resume branch phase-11/paired-report. This unverified checkpoint adds optional report worker commands 30, 31 and 32, host and native read-only comparison routes and Bengali host/paired.js. No live changes. Do not merge this snapshot as it stands.
+
+Next add the missing isolated fixture and regression tests. Build a test-only pair_snapshot("paired-copy",time(NULL),...) helper using backend snapshot and impact plus policy pair/history and the existing report service test dependencies. In tests/policy/report_service.py run the helper in the private state directory after moving the usage fixture to the current Dhaka date and closing its connection. Verify unchanged primary files. Exercise missing and unsafe copies, bad sessions and CSRF, changed saved files, stale handles, cancellation, logout and restart. In tests/policy/report_browser.py drive both HTTPS transports at 360px. Require exact upload big+21, download 70, coverage, locale text and cleared reports after logout. Check no payment listener exposure and no ordinary panel routes. Ensure changed file permissions revoke stale paired reviews. Keep report-only controls behind the opt-in build. Verify compile paths and release, sanitizer, Chrome, ARM64, OpenWrt and SDK checks. Update all trackers before opening the PR. No activation or arbitrary paths.
+
+## History · Phase 11 paired impact
 Inspect phase-11/paired-impact, latest main and CI. Require paired impact, snapshot and zero baseline markers in GCC and Clang, including sanitizers. The next gate is a dedicated authenticated, opt-in paired review adapter separate from the payment-only slot. It must preserve exact byte counts and expose missing or partial coverage, cancellation, stale handles and a bounded lifecycle. Do not grant the payment writer general traffic database access or add activation, network, firmware or upload actions.
 
 ## History · Phase 11 paired snapshot

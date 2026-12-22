@@ -8,6 +8,7 @@ let filterVersion = 0, scanning = false;
 let csrf = "", timer, cursor = "0", generation = 0;
 
 function clearSession(text = "") {
+  if (typeof closePairReport === "function") closePairReport();
   if (typeof closeCollection === "function") closeCollection();
   if (typeof discardPayment === "function") discardPayment();
   generation++;
