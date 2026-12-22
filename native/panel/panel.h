@@ -1,6 +1,9 @@
 #ifndef KAHAF_PANEL_H
 #define KAHAF_PANEL_H
 #include <stdio.h>
+#if defined(PANEL_MODE_LAB) && (!defined(PANEL_LIBRARY) || !defined(PANEL_REPORT_LAB) || defined(PANEL_PAYMENT_LAB) || defined(PAIR_REVIEW_LAB))
+#error "Mode controls require a dedicated isolated listener"
+#endif
 #if defined(PANEL_PAYMENT_LAB) && (!defined(PANEL_REPORT_LAB) || defined(REPORT_GUEST) || !defined(PANEL_LIBRARY))
 #error "Payment lab requires the isolated loopback report listener"
 #endif

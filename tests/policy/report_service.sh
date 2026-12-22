@@ -44,3 +44,6 @@ for mode in release sanitized; do
     fi
     PYTHONPATH=host python3 tests/policy/report_service.py "$tmp/$mode" "$tmp/check" "$tmp/worker" "${1:-}"
 done
+if [[ ${1:-} == --browser ]]; then
+    bash tests/policy/mode_panel.sh
+fi
