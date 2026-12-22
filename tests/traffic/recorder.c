@@ -345,6 +345,38 @@ int main(int argc,char **argv)
     recorder_stop(&r);
     puts("PASS 256 device limit and account closure");
 
+    /* History goes only when the owner set a limit, whole months at a time. */
+    int today=(int)scalar("SELECT max(day) FROM usage_daily"),year=today/10000,month=today/100%100;
+    static const char *const old="INSERT INTO usage_daily SELECT d,1,v,5,5 FROM "
+        "(SELECT %d AS d UNION SELECT %d UNION SELECT %d UNION SELECT %d UNION SELECT %d),(SELECT 0 AS v UNION SELECT 11);"
+        "INSERT INTO usage_gap VALUES(11,%d),(11,%d)";
+    int past=year*12+month-1,days[5];
+    /* Two years ago, first and last day of the month before the limit, the
+     * first day that stays, and last month. */
+    int ages[]={24,4,4,3,1},dates[]={5,1,28,1,9};
+    for (int i=0;i<5;i++) days[i]=(past-ages[i])/12*10000+((past-ages[i])%12+1)*100+dates[i];
+    char sql[600];
+    snprintf(sql,sizeof sql,old,days[0],days[1],days[2],days[3],days[4],days[0],days[3]);
+    sqlite3 *db;
+    assert(!sqlite3_open("usage.db",&db) && !sqlite3_exec(db,sql,NULL,NULL,NULL) && !sqlite3_close(db));
+    snprintf(sql,sizeof sql,"SELECT count(*) FROM usage_daily WHERE day<%d",days[4]+1);
+    sqlite3_int64 kept=scalar(sql);
+    start();
+    advance(120);
+    assert(kept>=10 && scalar(sql)==kept);
+    recorder_stop(&r);
+    start();
+    r.months=3;
+    snprintf(sql,sizeof sql,"SELECT count(*) FROM usage_daily WHERE day<%d",days[3]);
+    advance(120);
+    assert(!scalar(sql) && scalar("SELECT count(*) FROM usage_gap WHERE device=11")>=1);
+    snprintf(sql,sizeof sql,"SELECT count(*) FROM usage_daily WHERE day IN (%d,%d)",days[3],days[4]);
+    assert(scalar(sql)==4);
+    snprintf(sql,sizeof sql,"SELECT count(*) FROM usage_gap WHERE day<%d",days[3]);
+    assert(!scalar(sql) && scalar("SELECT max(day) FROM usage_daily")>=today && r.state.mode==TRAFFIC_RECORDING);
+    recorder_stop(&r);
+    puts("PASS history limit: off by default, whole months, newest days stay");
+
     /* Never replace a file that is not ours. */
     int fd=open("foreign",O_CREAT|O_WRONLY,0600);
     assert(fd>=0 && write(fd,"not a database",14)==14 && !close(fd) && !rename("foreign","usage.db"));

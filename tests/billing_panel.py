@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 
 if sys.argv[1] == "browse":  # Child in the management peer.
     from playwright.sync_api import sync_playwright, expect
@@ -238,7 +239,8 @@ def deletions():
     for frame in (pick + ticket, pick + ticket + one[:-1], pick + ticket + one + one,
                   pick + ticket + b"".join(n(1) + n(i) for i in range(1, 52)), pick + ticket + n(1) + n(2),
                   pick + ticket + bytes([128]) + bytes(15), until + ticket + n(0) + n(today + 1, 4),
-                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + n(7) + n(1),
+                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + one + one[:-1],
+                  close + ticket + one + one, close + ticket + b"".join(n(i) + n(1) for i in range(1, 52)), close + ticket + n(7) + n(1),
                   confirm + ticket + bytes(16), confirm + ticket + bytes(15), bytes([1, 53]) + ticket + bytes(16)):
         assert ask(frame) == b"\x04", frame[1]
     reply = ask(pick + ticket + one)
@@ -583,6 +585,30 @@ def addresses(base, keep, log, ticket):
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
+def histories(option, log):
+    """How long usage stays: only sensible limits, and the collector restarts."""
+    saved, ticket = build / "values/kahaf.main.traffic_keep", login()
+
+    def call(action, new=0, seen=0):
+        return ask(b"\x01\x3a" + ticket + bytes([action, new, seen]))
+    log.unlink()
+    assert call(14) == b"\0\0\0" and call(13) == call(16) == b"\4"
+    for bad in (1, 2, 121, 255):
+        assert call(15, bad)[1] == 1, bad
+    assert call(15, 12, 6)[1] == 2 and not saved.exists() and "traffic reload" not in log.read_text()
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert call(15, 12)[1] == 3
+    (build / "pending").unlink()
+    assert call(15, 12) == b"\0\0\x0c" and saved.read_text() == "12\n" and "traffic reload" in log.read_text()
+    for text, months in (("3", 3), ("120", 120), ("2", 0), ("121", 0), ("-5", 0), ("6x", 0), ("0012", 0)):
+        option("traffic_keep", text)
+        assert call(14)[2] == months, text
+    option("traffic_keep", "0")
+    browse("history")
+    assert saved.read_text() == "24\n"
+    print("PASS usage history limit: sensible values only, stale and waiting edits")
+
+
 def restarts(option, log, helper):
     """The plan runs once, on time, only with a set clock and a rested router."""
     clock, saved, ticket = build / "clock", build / "values/kahaf.main.reboot", login()
@@ -668,6 +694,58 @@ def restarts(option, log, helper):
     browse("restart")
     assert saved.read_text() == "5 05:15\n" and count() == before + 1
     return helper
+
+
+def previews():
+    """The page of one customer in every state, without touching a record."""
+    ticket = login()
+    conn = sqlite3.connect(db, isolation_level=None)
+    saved = conn.execute("SELECT rev,until_day,grace,blocked,credit FROM ledger WHERE id=1 ORDER BY rev DESC LIMIT 1").fetchone()
+
+    def ledger(until, grace, blocked, credit=saved[4]):
+        conn.execute("UPDATE ledger SET until_day=?,grace=?,blocked=?,credit=? WHERE id=1 AND rev=?",
+                     (until, grace, blocked, credit, saved[0]))
+
+    def call(owner=1, offset=0, ticket=ticket, extra=b""):
+        return ask(b"\x01\x39" + ticket + owner.to_bytes(8, "big") + offset.to_bytes(2, "big") + extra)
+
+    def plain(text):  # Bengali has two spellings of one letter in Unicode.
+        return unicodedata.normalize("NFC", text)
+
+    def page():
+        first = call()
+        size = int.from_bytes(first[2:4], "big")
+        assert len(first) == 208 and first[:2] == b"\0\1" and size > 1500
+        text = first[8:]
+        for at in range(200, size, 200):
+            part = call(offset=at)
+            assert part[:8] == first[:8]
+            text += part[8:]
+        assert not text[size:].strip(b"\0") and call(offset=size) == b"\4"
+        return plain(text[:size].decode()), first[4:8]
+    assert call(ticket=bytes(64)) == b"\2" and call(extra=b"0") == b"\4" and call(owner=0) == b"\4"
+    assert call(owner=2**63) == b"\4" and call(owner=77) == b"\4" and call(offset=1) == b"\4"
+    yesterday = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 6 * 3600 - 86400)))
+    try:
+        ledger(20991231, 5, 0)
+        before = db.read_bytes()
+        assert call()[:4] == bytes(4) and db.read_bytes() == before
+        ledger(20991231, 5, 1)
+        assert call()[:4] == b"\0\3\0\0"
+        ledger(yesterday, 5, 0)
+        grace, mark = page()
+        assert plain("শেষ সময়") in grace and "<form" not in grace
+        assert conn.execute("SELECT count(*) FROM portal_ack").fetchone() == (0,)
+        ledger(yesterday, 0, 0)
+        expired, other = page()
+        assert plain("মেয়াদ শেষ") in expired and mark != other
+        ledger(yesterday, 0, 0, 7)
+        assert "৳7<" in page()[0] and page()[1] != other  # Parts of two pages differ in their mark.
+        browse("preview")
+    finally:
+        ledger(*saved[1:])
+        conn.close()
+    print("PASS portal preview: active, blocked, grace and expired page, read only")
 
 
 def services():
@@ -757,6 +835,7 @@ esac
     wireless(option, log, helper)
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
+    histories(option, log)
     helper = restarts(option, log, helper)
     stop(helper, 0)
     assert not socket_path.parent.exists()
@@ -830,6 +909,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    previews()
     services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [

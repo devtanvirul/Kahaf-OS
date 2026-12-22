@@ -34,6 +34,10 @@ enum { DHCP_READ=7, DHCP_SET=8, DHCP_KEEP=9, DHCP_UNDO=10, DHCP_REQUEST=17, DHCP
  * zero, result, saved plan, and whether the clock is set. */
 enum { SCHEDULE_READ=11, SCHEDULE_SET=12, SCHEDULE_NOW=13, SCHEDULE_REQUEST=9, SCHEDULE_REPLY=7 };
 enum { SCHEDULE_OFF, SCHEDULE_DAILY, SCHEDULE_WEEKLY };
+/* Usage history. A request has KEEP_REQUEST bytes: action, full months to keep
+ * (0 for all, or 3 to 120), and the value that the owner saw. A reply: zero,
+ * result, saved months. */
+enum { KEEP_READ=14, KEEP_SET=15, KEEP_REQUEST=3, KEEP_REPLY=3 };
 #ifndef CONTROL_DIR
 #define CONTROL_DIR "/var/run/kahaf-control"
 #endif

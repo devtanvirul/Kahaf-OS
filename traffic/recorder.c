@@ -29,6 +29,7 @@ enum {
     SETTLE=TRAFFIC_SETTLE, /* between batches caused by device changes */
     VERIFY=TRAFFIC_VERIFY, /* between checks that the counters are still ours */
     QUIET=5,               /* leave this much time before midnight */
+    TIDY=21600,            /* between looks for history to remove */
     JUMP=300,              /* larger clock steps need a new synchronization */
     DAY=86400, DHAKA=21600
 };
@@ -386,6 +387,33 @@ static void sample(Recorder *r,int64_t wall,int64_t boot)
     store(r,boot);
 }
 
+/* Removes the oldest month that the owner no longer wants. Whole days go in one
+ * transaction, or reports would find device rows without their account row. */
+static void tidy(Recorder *r,int64_t boot)
+{
+    if (!r->months || boot<r->tidied) return;
+    r->tidied=boot+TIDY;
+    time_t now=(time_t)r->last+DHAKA;
+    struct tm tm;
+    sqlite3_stmt *q=NULL;
+    if (r->last<=0 || !gmtime_r(&now,&tm)) return;
+    int month=(tm.tm_year+1900)*12+tm.tm_mon-r->months,first=0;
+    if (sqlite3_prepare_v2(r->ledger,"SELECT coalesce(min(day),0) FROM usage_daily",-1,&q,NULL)==SQLITE_OK &&
+        sqlite3_step(q)==SQLITE_ROW) first=sqlite3_column_int(q,0);
+    if (sqlite3_finalize(q) || !first) return;
+    int oldest=first/10000*12+first/100%100-1;
+    if (oldest>=month) return;
+    int limit=oldest+1,day=limit/12*10000+(limit%12+1)*100+1;
+    char sql[200];
+    snprintf(sql,sizeof sql,"BEGIN IMMEDIATE;DELETE FROM usage_daily WHERE day<%d;"
+        "DELETE FROM usage_gap WHERE day<%d;COMMIT",day,day);
+    int rc=sqlite3_exec(r->ledger,sql,NULL,NULL,NULL);
+    if (!sqlite3_get_autocommit(r->ledger)) sqlite3_exec(r->ledger,"ROLLBACK",NULL,NULL,NULL);
+    if (rc) { r->tidied=boot+SETTLE; return; }
+    fprintf(stderr,"kahaf-traffic: removed history before %d\n",day);
+    if (limit<month) r->tidied=boot+QUIET; /* More is waiting. */
+}
+
 int64_t recorder_step(Recorder *r)
 {
     int64_t wall,boot;
@@ -445,7 +473,7 @@ int64_t recorder_step(Recorder *r)
         enum MeterResult rc=r->probe.read(r->probe.context,rows,&count);
         r->checked=boot;
         if (rc) lost(r,rc);
-    }
+    } else if (wall<boundary-SETTLE) tidy(r,boot); /* Never near a midnight reading. */
     return due>wall ? due : 0;
 }
 

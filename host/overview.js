@@ -226,6 +226,7 @@ function closeOverview() {
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeSystem === "function") closeSystem();
   if (typeof closeWifi === "function") closeWifi();
+  if (typeof closePreview === "function") closePreview();
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
 }

@@ -111,6 +111,9 @@
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
   - [x] Planned and requested restart (0.11.0).
+  - [x] Portal preview per customer (0.12.0).
+  - [x] Optional limit for usage history (0.12.0).
+  - [x] Deletion of several selected customers (0.12.0).
   - [ ] Check Wi-Fi changes on a real radio. The guest has none.
   - [x] Edit the customer DHCP range and lease time on the same guarded path (0.11.0).
   - [ ] Add WAN and port profiles on the same guarded path. No implementation exists outside v7.3.

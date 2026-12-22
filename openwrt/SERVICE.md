@@ -38,7 +38,7 @@ Deleting a receipt and reversing a payment are different operations.
 
 Select up to 50 receipts, or delete by date for one customer or all, up to 500 at a time. The newest entry of an open account is left out if it can still be corrected or reversed. A deleted correction takes the versions it replaced with it.
 
-"Delete customer" closes the account through the existing retire step: name, phone and device addresses are removed. The number, receipts, speed settings, change log (with earlier device addresses) and traffic totals stay. Numbers are never reused. Removing these rows completely is not offered. It would let a new customer inherit the number and its traffic history.
+"Delete customer" closes the account, and "Select customers" closes up to 50 in one transaction after one backup, through the existing retire step: name, phone and device addresses are removed. The number, receipts, speed settings, change log (with earlier device addresses) and traffic totals stay. Numbers are never reused. Removing these rows completely is not offered. It would let a new customer inherit the number and its traffic history.
 
 Each deletion needs a review and a single-use confirmation within 60 seconds. The writer checks the records and backups again and saves a verified backup, then deletes in one transaction. It skips the new backup if `backup-1` already holds the exact live records. If all three slots are full, the review names the date of the oldest copy that will be removed. If a backup or the change cannot be saved, nothing is deleted. To undo, restore `backup-1`, which also takes back everything recorded later. Backups and downloaded files still contain the deleted details. No table changes, so older backups remain restorable.
 
@@ -169,3 +169,8 @@ dnsmasq serves every network, so a reload interrupts address assignment and loca
 - no network change waits for its answer
 
 A missed time is not made up. "Restart now" ignores the plan, the clock and the uptime, but also waits for a pending network change. procd stops the services in the normal order. With `main.control=0` nothing is planned.
+
+### Usage history
+`main.traffic_keep` is the number of full months of usage history to keep, 3 to 120. The default 0 keeps everything, and so does any value that cannot be read. The current month always stays in addition. The System page writes the option and reloads the collector.
+
+The collector itself deletes, because it owns `usage.db`. It removes one whole month per transaction, never in the last minute before midnight, and logs each removal. Totals of a month disappear together with its device rows, so reports stay consistent and show those days as unrecorded. The file does not shrink, but its pages are used again. Billing backups never contain usage, so deleted usage cannot be restored.
