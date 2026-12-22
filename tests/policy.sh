@@ -9,6 +9,11 @@ trap 'rm -rf "$tmp"' EXIT
 "$tmp/fixture" "$tmp/lab.db" >"$tmp/records"
 echo "PASS registry decisions, final grace day, expiry, payment and reopen"
 if [[ ${1:-} == --records-only ]]; then cat "$tmp/records"; exit 0; fi
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
+  backend/{billing,storage,registry,snapshot,impact}.c policy/{pair,history,usage,rollup,collector,scheduler,usage_store}.c \
+  tests/policy/full.c -Wl,--wrap=renameat2 "${SQLITE_LIB:--lsqlite3}" -o "$tmp/full"
+mkdir -m 700 "$tmp/bounded"
+sudo unshare --mount --propagation private -- bash tests/policy/full.sh "$tmp"
 sudo unshare --net -- bash tests/policy/forward.sh "$tmp/records"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
   backend/{billing,storage,registry}.c policy/{rates,epoch6,shaping,shape_timer,source,leases,ownership6}.c tests/policy/shaping.c \

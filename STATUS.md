@@ -1,3 +1,6 @@
+# Phase 11 · Private storage preflight
+PR #77 main run 51004305316 passed 11/11. PR #78 passed 11 checks in run 51004516136 and merged at caa679caab051263b044fa40ec4984e5f6ab58bb. The capacity gate now checks private source files, destination collisions, available blocks, inode capacity when reported and the process file-size limit. Verify both compiler jobs and both read-only reports. A separate private tmpfs exercise requires hosted customer-policy because unshare is unavailable locally. No physical router, filesystem saturation or firmware evidence.
+
 # Phase 11 · Interrupted paired staging
 PR #76 main run 51003063857 passed 11/11. PR #77 merged at a1737233981dfbca735b59c0c1eb20faf2f8cc62 after all 11 PR checks in 51003629668. Both compilers passed offline staging and rollback twice. The next disposable batch exercises a kernel file-size restriction and process exits at two staging boundaries. Local baseline and SQLite tests passed. Verify latest billing and OpenWrt jobs before acceptance.
 

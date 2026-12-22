@@ -106,7 +106,9 @@
   - [x] Verify paired history, partial-day boundaries and stale candidates (#75).
   - [x] Add authenticated read-only paired comparison to isolated report listeners.
   - [x] Verify offline single-use paired staging and rollback in both compiler jobs (#77).
-  - Verify write-size restriction, two interruption boundaries and abandoned directory isolation on the latest commit.
-  - [ ] Check capacity and path safety before offline staging. Retain separate full-filesystem tests.
+  - [x] Verify child file-size restriction, two interruption boundaries and abandoned directory isolation (#78).
+  - Verify capacity and path checks before staging, including a destination created after preflight.
+  - Verify ENOSPC and retry in a private 4 MiB tmpfs.
+  - [ ] Verify paired recovery across a disposable guest restart.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

@@ -4,6 +4,10 @@
 
 /* Caller supplies trusted private billing.db and usage.db in a private
  * directory, under one coordinator. No browser or live activation API. */
+typedef struct { uint64_t required,available,largest; } PairSpace;
+int pair_space(uint64_t billing,uint64_t usage,uint64_t block,uint64_t available,
+               uint64_t file_limit,PairSpace *out);
+int pair_preflight(const char *saved,const char *name,PairSpace *out);
 int pair_snapshot(const char *name,sqlite3_int64 now,HistorySummary *out);
 int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
                    sqlite3_int64 now,HistorySummary *out);

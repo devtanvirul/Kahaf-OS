@@ -14,12 +14,17 @@
 
 /* Linked only into the disposable history test. Delegate every normal
  * rename to libc, including the inner ledger publication. */
-enum Fault { NORMAL, LIMITED, HALF, INTERRUPTED };
+enum Fault { NORMAL, LIMITED, HALF, INTERRUPTED, COLLIDE };
 static enum Fault fault;
 static int inner;
 int __real_renameat2(int,const char *,int,const char *,unsigned);
 int __wrap_renameat2(int a,const char *from,int b,const char *to,unsigned flags)
 {
+    if (fault==COLLIDE && !strcmp(to,"rehearsal")) {
+        if (!inner || mkdir(to,0700)) _exit(84);
+        int fd=open("rehearsal/existing",O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW,0600);
+        if (fd<0 || write(fd,"ours",4)!=4 || close(fd)) _exit(85);
+    }
     if (fault==INTERRUPTED && !strcmp(to,"rehearsal")) {
         if (!inner || flags!=RENAME_NOREPLACE) _exit(80);
         _exit(77);
@@ -56,6 +61,12 @@ static void fail_stage(enum Fault type,sqlite3_int64 stamp)
     int status;
     assert(waitpid(pid,&status,0)==pid && WIFEXITED(status));
     assert(WEXITSTATUS(status)==(type==INTERRUPTED ? 77 : type==HALF ? 78 : 0));
+    if (type==COLLIDE) {
+        int fd=open("rehearsal/existing",O_RDONLY|O_NOFOLLOW);
+        char data[5]={0};
+        assert(fd>=0 && read(fd,data,sizeof data)==4 && !strcmp(data,"ours") && !close(fd));
+        assert(!renameat2(AT_FDCWD,"rehearsal",AT_FDCWD,"existing-copy",RENAME_NOREPLACE));
+    }
     struct stat st;
     assert(lstat("rehearsal",&st)<0 && errno==ENOENT);
 }
@@ -84,6 +95,39 @@ void stage_loss(sqlite3_int64 stamp)
 {
     char work[30]={0},path[64];
     assert(!abandoned(work,NULL));
+    PairSpace space={0};
+    assert(pair_space(4096,4097,4096,20,UINT64_MAX,&space)==RANGE_ERROR);
+    assert(space.required==21*4096 && space.available==20*4096 && space.largest==4097);
+    assert(!pair_space(4096,4097,4096,21,4097,&space));
+    assert(pair_space(4096,4097,4096,21,4096,&space)==RANGE_ERROR);
+    assert(pair_space(UINT64_MAX,1,1,UINT64_MAX,UINT64_MAX,&space)==RANGE_ERROR);
+    assert(pair_space(1,1,2,UINT64_MAX,UINT64_MAX,&space)==RANGE_ERROR);
+    assert(pair_space(1,1,0,1,1,&space)==BAD_INPUT);
+    assert(!pair_preflight("backup","rehearsal",&space) && space.required<=space.available);
+    assert(!abandoned(work,NULL) && access("rehearsal",F_OK));
+    assert(!symlink("absent","rehearsal"));
+    assert(pair_preflight("backup","rehearsal",&space)==EXISTS);
+    assert(!unlink("rehearsal"));
+    assert(pair_preflight("backup","../outside",&space)==BAD_INPUT);
+    assert(!chmod("backup",0755));
+    assert(pair_preflight("backup","rehearsal",&space)==BAD_INPUT);
+    assert(!chmod("backup",0700));
+    pid_t child=fork();
+    assert(child>=0);
+    if (!child) {
+        struct rlimit limit={512,512};
+        assert(!setrlimit(RLIMIT_FSIZE,&limit));
+        assert(pair_preflight(NULL,"small",&space)==RANGE_ERROR);
+        HistorySummary h={0};
+        assert(pair_snapshot("small",stamp,&h)==RANGE_ERROR);
+        _exit(0);
+    }
+    int status;
+    assert(waitpid(child,&status,0)==child && WIFEXITED(status) && !WEXITSTATUS(status));
+    assert(access("small",F_OK) && !abandoned(work,NULL));
+    fail_stage(COLLIDE,stamp);
+    assert(!abandoned(work,NULL));
+    puts("PASS paired storage preflight, overflow, child file limit and late destination collision");
     fail_stage(LIMITED,stamp);
     assert(!abandoned(work,NULL));
     fail_stage(HALF,stamp);
