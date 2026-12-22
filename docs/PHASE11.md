@@ -1,0 +1,26 @@
+# Phase 11 verification record
+
+The admin panel is English. The customer portal is Bengali. User-entered content and frozen v7.3 remain unchanged. Phase 11 stays open until the target gates in TASKS.md are satisfied.
+
+## Evidence from disposable environments
+
+| Area | Verified result | GitHub Actions |
+| --- | --- | --- |
+| Backup and recovery | Earlier private ledger, paired and scoped recovery through #85. The durability suite still requires all paired, scoped and mode restart markers. | [Guest regression](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51070383276) |
+| Real lease expiry | Three DHCP acquisitions. The second lease expired while dnsmasq remained alive. A fresh IPv6 reply alone could not release the hold. | [#102](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51067374112) |
+| English mode controls | Chromium at 360px, cookie and CSRF rejection, explicit confirmation, stale revision, rollback, restart and sign-out. | [#103](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51068413021) |
+| Supervision | ARM64 OpenWrt procd, separate credentials and TLS origins, three leases, ten IPv6 challenges, authenticated revisions 2 to 4 and billing continuity. Forwarding remained off. | [#105](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51070383276) |
+| Packet handling | A separate Linux namespace exercised the HTTPS worker with actual nftables, HTB, dual-stack forwarding, portal denial and restoration, independent paths and measured rates. | [#106](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51070630323) |
+| Updates and reset boundaries | Pinned stock reference comparison, isolated APK install and upgrade, temporary data mount removal, new TLS identity, enrollment and disabled remote defaults. | [#104](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51072132651) |
+
+Reproduce with the hosted jobs described in docs/TESTING.md, policy/MODES.md, openwrt/INSTALL.md and firmware/README.md. The HTTPS test listener and the privileged namespace harness are separate disposable components. Neither is included as an enabled production controller. The stock file comparison gives no permission to install it.
+
+## Evidence required before release
+
+1. Confirm board ID and revision, bootloader layout, partition map, kernel ABI, available storage and independent management access. Unknown or inconsistent evidence blocks image selection.
+2. Verify a private backup, known-good recovery image and recovery method. Identify a spare target or approved downtime and obtain explicit permission for the exact action. Never include credentials, customer databases or private keys in the repository.
+3. On approved equipment only, verify the supervised production installer against the real interface map. Check hardware offload, dual-stack withdrawal, per-account caps, Bengali portal and management continuity through interruption and reboot.
+4. Confirm private restore, power-loss recovery, keep-settings upgrade and clean reset. Verify installed Kahaf software survives integrated reset and customer records, credentials and TLS identity do not reappear. Record measured memory and overlay use.
+5. Check that remote management stays disabled after boot, upgrade and reset. Any optional remote connection requires its own authorization and isolation test. Keep LAN4 and personal traffic untouched.
+
+Record the target evidence separately from CI. Stop on a failed gate. Do not build a model-specific image or advance to release solely on these guest results.

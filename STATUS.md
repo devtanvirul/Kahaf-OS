@@ -1,3 +1,6 @@
+# Phase 11 · Target verification outstanding
+The isolated checks for #102, #103, #104, #105 and #106 passed. See [evidence and scope](docs/PHASE11.md). #104 merged at 9e2d935d527b31453d77e836c3a5dd56315f39aa. Do not ship the lab listeners. No board approval, live change, flash or hardware result. Verify the most recent main push separately before starting more work.
+
 # Phase 11 · Supervised management controls
 PR #102 passed all 11 checks and both SDK jobs, with three observed two-minute leases and eight unique IPv6 challenges. #103 browser job 157682410090 passed the dedicated English control flow including rollback and restart. The next guest test requires isolated TLS origins and two further evidence exchanges. See #104 for offline release checks. No hardware evidence.
 

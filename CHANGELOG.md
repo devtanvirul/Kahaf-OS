@@ -1,3 +1,6 @@
+## Phase 11 · Isolated verification results
+The authenticated English mode panel now drives both the supervised guest test and separate Linux queue and portal test. Check the pinned stock reference offline, reject mismatches, discard a temporary private data mount and verify disabled remote access. Production services, target partitions and the emulator are unchanged by these lab controls.
+
 ## Phase 11 · Independent management origins
 Wire the native English mode panel to procd in a disposable ARM64 guest. Use distinct TLS credentials, cookie names, IP addresses and service users for reports and policy. Reject old mode credentials across expiry. Require an independent billing session during both authenticated transitions. Keep the existing production listener unchanged.
 
