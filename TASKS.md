@@ -122,6 +122,7 @@
   - [x] Combine mode transitions with established shared-link TCP turnover, fresh ownership and portal isolation.
   - [x] Authenticate and persist mode changes with guarded application and interruption rollback in the lab.
   - [x] Exercise pre-commit and post-commit mode recovery across disconnected ARM64 VM boots.
+  - [x] Add the authenticated private worker protocol with restart and file replacement tests.
   - [ ] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

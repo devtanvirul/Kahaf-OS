@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-WORKER The caller must guarantee an independent customer guard when the worker dies or its driver cannot install a hold. The socket stays unavailable after detected file changes. Verify supervisor ordering before exposing any panel route.
 - MODE-DISK A clean process restart does not prove journal recovery. The disk fixture must see the outstanding mode journal before SQLite opens it. Physical overlay durability and supervisor ordering are still unknown.
 - MODE-RECOVERY A commit error or failed release can leave the durable selection different from the last observed response. Keep the guard, reopen the store and reinstall the committed selection. Never infer success or issue an automatic inverse write.
 - MODE-PORTAL A stopped HTTP service can hide a missing firewall gate. Check refusal with a running listener during suspension and partial restore, then verify account separation. Production ingress and automatic captive detection remain open.

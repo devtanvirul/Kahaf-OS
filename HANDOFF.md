@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Mode recovery on ext4
+## Current checkpoint · Private mode worker
+Check phase-11/private-mode-worker, main and open PRs first. Verify both private mode socket markers per billing compiler and native ARM64. Read policy/MODES.md, docs/TESTING.md and openwrt/SERVICE.md. Next integrate mode_serve into an isolated procd lab. Test same-UID access, worker crash with the customer guard held, automatic restart, retained revision and invalidated session. Keep the driver separate from the reader. Then exercise fresh binding, queue and portal restoration before any Bengali management integration. No production mutation or target work without approval and recovery verification. Continue unfinished TASKS.md items. Preserve all v7.3 behavior.
+
+## History · Mode recovery on ext4
 Check phase-11/mode-disk-recovery, main, open PRs and CI before editing. Read policy/MODES.md and the mode disk section of docs/TESTING.md. Require both mode cut markers and the full seven-cut recovery result. The disk has no NIC. It verifies state and controller ordering only. The namespace driver separately covers real HTB and portal rollback. Next connect the private authenticated controller to a supervised isolated adapter. Rebuild grants from fresh evidence before opening customer forwarding. Verify boot, worker crash, guard retention, independent management and session invalidation before wiring Bengali panel controls. Preserve opt-in gates, v7.3 and target restrictions.
 
 ## History · Authenticated policy mode
