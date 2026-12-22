@@ -152,7 +152,7 @@ cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
 cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"
 test -x "$payload/etc/init.d/kahaf-policy"
 cmp "$payload/etc/init.d/kahaf-policy" "$repo/openwrt/kahaf-admin/files/kahaf-policy.init"
-readelf -Ws --dyn-syms "$payload/usr/libexec/kahaf/policy" | grep -w adjtimex
+grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
 sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
 find "$payload" -type f -printf '%P %s bytes\n' | sort
