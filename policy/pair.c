@@ -151,6 +151,7 @@ int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
 
 struct PairReview {
     sqlite3 *file[4];
+    char directory[49],path[4][80];
     sqlite3_int64 version[4],stamp,last;
     LedgerReview *billing;
     bool valid;
@@ -177,7 +178,10 @@ static int dhaka(sqlite3_int64 now)
  * owner think time. data_version is compared only on the same handle. */
 static int pin(PairReview *r,bool verify)
 {
+    if (!private_item(".",true) || !private_item(r->directory,true) ||
+        !standalone(r->path[1]) || !standalone(r->path[3])) return STALE;
     for (int i=0;i<4;i++) {
+        if (!private_item(r->path[i],false)) return STALE;
         sqlite3 *db=r->file[i];
         sqlite3_stmt *q=NULL;
         const char *query=i<2 ? "BEGIN; SELECT id FROM customer LIMIT 1" :
@@ -247,8 +251,10 @@ int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpac
     if (!r) return DB_ERROR;
     int rc=OK;
     for (int i=0;i<4;i++) {
+        strcpy(r->path[i],path[i]);
         if (!reader(path[i],r->file+i)) { rc=BAD_INPUT; break; }
     }
+    strcpy(r->directory,name);
     if (!rc) rc=pin(r,false);
     if (!rc && !history_only(r->file[3])) rc=BAD_INPUT;
     if (!rc) rc=ledger_review_open(path[0],path[1],&r->billing);

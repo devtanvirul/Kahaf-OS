@@ -1,3 +1,6 @@
+# Phase 11 · Read-only paired reports
+#75 merged at de468a0e631f8b8391df0aa08463fa2c6102b04c. PR run 50970359829 and main run 50971025304 each passed 11 checks. Continued da0034e on phase-11/paired-report. Added the private paired snapshot fixture, permission and sidecar rechecks, worker lifecycle and both browser transport checks. Local baseline and direct snapshot passed with temporary SQLite headers. Socket calls are unavailable locally. Require hosted checks before merge. No activation or installed routes.
+
 # Phase 11 · Paired impact
 PR #73 main run 50968861517 passed all 11 checks after the cancelled customer-policy package download was retried. PR #74 passed all 11 checks in 50969032451 and merged at 5013236f481a8af2ba01d656d5bc605b3695bf74. This lab batch reviews billing and daily traffic under shared read locks. Verify the exact paired impact markers on the latest commit.
 
