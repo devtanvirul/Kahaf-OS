@@ -229,3 +229,17 @@ Run bash tests/policy.sh with the customer-policy dependencies including conntra
 
 ## Dual-stack download ownership
 Run bash tests/check.sh and bash tests/policy.sh in disposable Linux CI. Require TCP download Mbps for both families with old 6 Mbps and new 4 Mbps ceilings. Count verified application bytes after warm-up. Require kernel retirement on both ends of both original streams, a positive IPv6 stale-return drop counter and zero wrong-port packets at both station input hooks. Reject a Python timeout or graceful test closure as proof. Verify the markers PASS established TCP downloads retired and PASS IPv6 reassignment, plus independent paths. Discard the namespace and revert the batch to #65 for rollback.
+
+## Dynamic neighbor turnover
+Run bash tests/check.sh and bash tests/policy.sh using the customer-policy dependencies in an isolated Linux runner. Require all ten checks.
+1. Reject ambiguous IPv6 ownership and stale MACs before output.
+2. Observe both former-owner replies but learn neither address during a successor gap.
+3. Resolve the duplicate IPv4 address dynamically through ARP.
+4. Resolve the duplicate IPv6 address dynamically through NDP.
+5. Delay real previous-station replies by 350 ms, require stale NA counter growth and relearn the same verified pair after eviction.
+6. Reuse both original TCP ports through IPv4 NAT after endpoint retirement. Verify translated port, payload and 4 Mbps ceiling.
+7. Repeat exact TCP tuple reuse on IPv6 and require zero packets to the former owner.
+8. Keep existing unrelated IPv4 NAT and IPv6 TCP sockets usable across both transitions.
+9. Reject a failed two-table update atomically. Verify both prior guards and the forwarding hold while management and personal paths work.
+10. Restore the old generation, dynamically resolve both original neighbors, restore both paths and deny the displaced station.
+Retain #66 distinct-port tests and all previous rate assertions. For rollback destroy the namespace and revert this batch to #66. No live network changes.
