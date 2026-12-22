@@ -146,6 +146,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         reject(tls);
         return;
     }
+#ifdef PANEL_MODE_LAB
+    const char *routes[]={"/api/login","/api/logout","/api/mode","/api/change"};
+    const char *route=NULL;
+#else
     const char *routes[]={"/api/login","/api/logout","/api/customers","/api/devices"};
     const char *route=NULL;
 #ifdef PANEL_REPORT_LAB
@@ -183,6 +187,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/traffic-cancel HTTP/1.1")) route="/api/traffic-cancel";
 #endif
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+#endif
 #endif
 #endif
     for (size_t i=0;i<4;i++) {
@@ -248,7 +253,7 @@ int main(int argc,char **argv)
     int listener=management_socket(argv[1],argv[2],ip,PORT);
 #elif defined(PANEL_REPORT_LAB)
     if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;
-#ifdef PANEL_PAYMENT_LAB
+#if defined(PANEL_PAYMENT_LAB) || defined(PANEL_MODE_LAB)
     /* The preceding report lab can still have loopback connections in
      * TIME_WAIT. Let the kernel allocate a distinct loopback port. */
     int listener=management_socket("lo",NULL,ip,0);
