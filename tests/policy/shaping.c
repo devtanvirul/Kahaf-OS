@@ -100,7 +100,7 @@ int main(int argc,char **argv)
 {
     sqlite3 *db=NULL;
     bool timer=argc==5 && !strcmp(argv[2],"--timer");
-    assert((timer || argc==12) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
+    assert((timer || argc==14) && !store_open(argv[1],true,&db) && !registry_upgrade(db) && !rates_init(db));
     const int day=20261221;
     const sqlite3_int64 big=9007199254740993LL;
     ShapingLease leases[]={{big,1,2,"02AB00000001"},{big,2,3,"02AB00000002"},{1,3,4,"02AB00000003"}};
@@ -176,6 +176,8 @@ int main(int argc,char **argv)
     /* A bounded old-owner download class distinct from the successor. */
     assert(!rates_append(db,1,2,&(Rates){3,day,6,5,2}));
     evidence.pool_up=0;
+    FILE *original=fopen(argv[12],"wx");
+    assert(original && !shaping_neighbor_rules(db,leases+2,&evidence,original) && !fclose(original));
     FILE *prior=fopen(argv[11],"wx");
     assert(prior && !shaping_batch(db,leases,3,&evidence,prior,NULL) && !fclose(prior));
     /* Only the second owner expires at the boundary. IPv6 evidence still
@@ -202,6 +204,10 @@ int main(int argc,char **argv)
     ShapingEvidence conflict={&moved,contested,3,3,102,0,0};
     FILE *check=tmpfile();
     assert(check && shaping_batch(db,next,2,&conflict,check,NULL)==STALE && !ftell(check));
+    FILE *admit=fopen(argv[13],"wx");
+    assert(admit && shaping_neighbor_rules(db,next+1,&conflict,admit)==STALE);
+    assert(shaping_neighbor_rules(db,leases+2,&reuse,admit)==STALE && !ftell(admit));
+    assert(!shaping_neighbor_rules(db,next+1,&reuse,admit) && !fclose(admit));
     contested[2].expires=102;
     assert(!shaping_batch(db,next,2,&conflict,check,NULL) && ftell(check)>0);
     assert(!fclose(check));

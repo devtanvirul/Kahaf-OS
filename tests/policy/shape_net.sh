@@ -56,7 +56,7 @@ link 4 management 192.0.4
 # The first peer is a transparent switch. Put three separately addressed
 # customer stations behind it and retain distinct station MAC addresses.
 peer 1 ip addr flush dev endpoint
-peer 1 ip link add brtest type bridge
+peer 1 ip link add brtest type bridge mcast_snooping 0
 peer 1 ip link set endpoint master brtest
 peer 1 ip link set brtest up
 for i in 2 3 4; do
@@ -341,6 +341,18 @@ echo "PASS active IP reuse, old MAC denial and shared new-owner cap"
 # Dedicated download generation. Both old TCP endpoints remain open while
 # we retire the same dual-stack address pair and move it between stations.
 install_generation "$dir/prior" "$dir/classifier"
+await_continuity() {
+    for _ in {1..150}; do
+        [[ -f $dir/survived$1 ]] && return
+        sleep .03
+    done
+    return 1
+}
+peer 2 python3 tests/policy/shape_continuity.py "$dir" server &
+continuity_server=$!
+peer 5 python3 tests/policy/shape_continuity.py "$dir" client &
+continuity_client=$!
+await_continuity 0
 download=tests/policy/shape_download.py
 declare -a old_tcp=()
 for family in 4 6; do
@@ -360,8 +372,10 @@ hold_customers
 # upstream. Scope deletions to the relinquished address, never the zone.
 retire_address() {
     local af=$1 address=$2 direction file="$dir/ct-$1"
-    conntrack -L -f "$af" -p tcp -s "$address" --sport 45100 --dport 45200 >"$file"
-    grep -q ESTABLISHED "$file"
+    if [[ ${3:-} == established ]]; then
+        conntrack -L -f "$af" -p tcp -s "$address" --sport 45100 --dport 45200 >"$file"
+        grep -q ESTABLISHED "$file"
+    fi
     for direction in -s -d; do
         conntrack -L -f "$af" "$direction" "$address" >"$file"
         if [[ -s $file ]]; then
@@ -371,14 +385,54 @@ retire_address() {
         [[ ! -s $file ]]
     done
 }
-retire_address ipv4 192.0.2.4
-retire_address ipv6 2001:db8:1::4
-# Pin only the two verified bindings while the old station still owns
-# duplicate addresses. Do not infer IPv6 ownership from NDP responses.
-ip neigh replace 192.0.2.4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
-ip -6 neigh replace 2001:db8:1::4 lladdr 02:ab:00:00:00:02 nud permanent dev labcust
+retire_address ipv4 192.0.2.4 established
+retire_address ipv6 2001:db8:1::4 established
+# The namespace owns both tables. Install the pair as one transaction.
+nft -f "$dir/owner-new"
+flush_pair() {
+    ip neigh flush to 192.0.2.4 dev labcust
+    ip -6 neigh flush to 2001:db8:1::4 dev labcust
+}
+learn_pair() {
+    local mac=$1
+    ping -n -I labcust -c 2 -W 2 -i .1 192.0.2.4 >/dev/null
+    ping -6 -n -I labcust -c 2 -W 2 -i .1 2001:db8:1::4 >/dev/null
+    ip neigh show to 192.0.2.4 dev labcust | grep -Ei "lladdr $mac (REACHABLE|STALE|DELAY|PROBE)"
+    ip -6 neigh show to 2001:db8:1::4 dev labcust | grep -Ei "lladdr $mac (REACHABLE|STALE|DELAY|PROBE)"
+}
+flush_pair
+# The previous station still answers, but the new station has no address
+# yet. Neither ARP nor IPv6 discovery may fall back to the former owner.
+for dst in 192.0.2.4 2001:db8:1::4; do
+    status=0
+    ping -n -I labcust -c 1 -W 1 "$dst" >/dev/null || status=$?
+    [[ $status == 1 ]]
+done
+nft list chain arp lab_owner learn | grep -Eq 'counter packets [1-9]'
+nft list chain ip6 lab_owner learn | grep -Eq 'counter packets [1-9]'
+echo "PASS absent successor fails closed with both previous-owner replies observed"
 peer 6 ip addr add 192.0.2.4/32 dev station
 peer 6 ip -6 addr add 2001:db8:1::4/128 dev station nodad
+# Deliberately delay the former station's real kernel replies. Check a
+# fresh drop counter after the correct dynamic entries are established.
+peer 7 tc qdisc add dev station root netem delay 350ms
+drops6() {
+    nft -j list chain ip6 lab_owner learn | python3 -c '
+import json, sys
+rules = [obj["rule"] for obj in json.load(sys.stdin)["nftables"] if "rule" in obj]
+print(next(x["counter"]["packets"] for x in rules[0]["expr"] if "counter" in x))'
+}
+flush_pair
+learn_pair 02:ab:00:00:00:02
+sleep .6
+before=$(drops6)
+flush_pair
+learn_pair 02:ab:00:00:00:02
+sleep .6
+[[ $(drops6) -gt $before ]]
+learn_pair 02:ab:00:00:00:02
+peer 7 tc qdisc del dev station root
+echo "PASS dynamic ARP and NDP, cache eviction, delayed NA rejection and relearning"
 nft -f - <<'RULES'
 table inet lab_download {
     chain returns {
@@ -426,20 +480,70 @@ nft list chain inet lab_download returns >"$dir/return-stats"
 grep -Eq 'tcp sport 45200 counter packets [1-9]' "$dir/return-stats"
 peer 6 nft list chain inet audit_old incoming | grep -q 'counter packets 0 bytes 0'
 peer 7 nft list chain inet audit_new incoming | grep -q 'counter packets 0 bytes 0'
-ip -6 neigh show to 2001:db8:1::4 dev labcust | grep -i '02:ab:00:00:00:02 PERMANENT'
+learn_pair 02:ab:00:00:00:02
 deny 7 198.51.100.2
 deny 7 2001:db8:2::2
 independent
 echo "PASS established TCP downloads retired on both endpoints, dual-stack caps and no cross-owner packets"
 echo "PASS IPv6 reassignment, scoped conntrack retirement and stale return rejection"
-hold_customers
+# Repeat with both original ports immediately after endpoint retirement.
+# The original negative counters above must pass before the tuple is reused.
 peer 6 nft delete table inet audit_old
+peer 7 nft add rule inet audit_new incoming tcp sport 45200 counter
+for family in 4 6; do
+    peer 2 python3 "$download" "$dir" server reuse "$family" &
+    sender=$!
+    peer 6 python3 "$download" "$dir" client reuse "$family"
+    wait "$sender"
+done
+peer 7 nft list chain inet audit_new incoming | grep -Eq 'tcp sport 45200 counter packets 0 bytes 0'
+echo "PASS same IPv4 NAT and IPv6 TCP tuple reuse, fresh payloads and former-owner isolation"
+touch "$dir/continue1"
+await_continuity 1
+hold_customers
 peer 7 nft delete table inet audit_new
+retire_address ipv4 192.0.2.4
+retire_address ipv6 2001:db8:1::4
+# A failed second operation must not publish the first deletion.
+if nft -f - <<'RULES'
+delete table arp lab_owner
+delete table ip6 nonexistent_lab_generation
+RULES
+then
+    exit 1
+fi
+nft list chain arp lab_owner learn | grep -qi '02:ab:00:00:00:02'
+nft list chain ip6 lab_owner learn | grep -qi '02:ab:00:00:00:02'
+deny 5 198.51.100.2
+independent
+echo "PASS failed neighbor policy transaction retained the current pair and forwarding hold"
+{
+    echo 'delete table arp lab_owner'
+    echo 'delete table ip6 lab_owner'
+    cat "$dir/owner-old"
+} | nft -f -
+flush_pair
+learn_pair 02:ab:00:00:00:03
+nft delete table inet lab_download
+install_generation "$dir/prior" "$dir/classifier"
+peer 7 ping -n -c 2 -W 2 -i .1 198.51.100.2 >/dev/null
+peer 7 ping -n -c 2 -W 2 -i .1 2001:db8:2::2 >/dev/null
+for pair in "192.0.2.4 198.51.100.2" "2001:db8:1::4 2001:db8:2::2"; do
+    status=0
+    peer 6 ping -n -I "${pair% *}" -c 1 -W 1 "${pair#* }" >/dev/null || status=$?
+    [[ $status == 1 ]]
+done
+touch "$dir/continue2"
+wait "$continuity_client"
+wait "$continuity_server"
+independent
+echo "PASS reverse ownership, original dual-stack access restored and successor denied"
+hold_customers
 peer 6 ip addr del 192.0.2.4/32 dev station
 peer 6 ip -6 addr del 2001:db8:1::4/128 dev station
-ip neigh del 192.0.2.4 dev labcust
-ip -6 neigh del 2001:db8:1::4 dev labcust
-nft delete table inet lab_download
+flush_pair
+nft delete table arp lab_owner
+nft delete table ip6 lab_owner
 # Stop after the first queue has been installed, then start from the
 # observed partial state. Never republish the obsolete generation.
 reset_queues

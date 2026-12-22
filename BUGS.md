@@ -113,3 +113,6 @@ The timed fixture observed an elapsed six seconds on a seven-second wake with ti
 
 ## Dual-stack download ownership
 A deleted NAT entry alone does not prove that old TCP endpoints stop or that IPv6 packets never reach the replacement station. Run bash tests/policy.sh and inspect both input counters and kernel errors. The new positive flows use different ports. Duplicate addresses use verified temporary neighbor entries. Dynamic IPv6 neighbor learning, same-port TCP reuse and offload remain open.
+
+## Dynamic neighbor turnover
+The previous test pinned two neighbor entries, hiding races during discovery. Reproduce with bash tests/policy.sh. Require observed stale replies during successor absence and delayed advertisements after a cache flush. Neighbor selection assumes trusted per-station attachment and MAC evidence. This does not validate spoof resistance on real access points or packet offload.

@@ -1,3 +1,6 @@
+# Phase 10 · Dynamic neighbor turnover
+PR #66 merged at 3d5c674ca9ac0b17a684625e865a4048ddd83bf7. All 11 main checks passed in run 50893504462. IPv4 and IPv6 TCP delivered 5.822 Mbps before reassignment and 3.923 and 3.849 Mbps after. The next batch replaces temporary static neighbor pins in the isolated lab and verifies ten additional outcomes. Check the current PR and customer-policy logs for acceptance. No installed changes or hardware tests.
+
 # Phase 10 · Established downloads across reassignment
 PR #65 merged at 8832df97899517f52d87326fbc62278fece2c7b6 with all 11 main checks passing. The next lab batch exercises IPv4 NAT and routed IPv6 TCP downloads across a guarded ownership change. Local v7.3 baseline and syntax checks passed. Verify the customer-policy markers and all checks on the actual PR head. The workspace denies netlink and lacks SQLite development headers. No physical tests, deployments or installed policy changes.
 
