@@ -26,6 +26,11 @@ int main(int argc,char **argv)
     Plan plan={20260131,31,5,500,0,false,false};
     assert(!store_create(db,1,plan) && !registry_upgrade(db));
     assert(!note_init(db) && !rates_init(db));
+    sql(db,"CREATE TABLE portal_settings(id INTEGER PRIMARY KEY,revision INTEGER,payload TEXT) STRICT;"
+           "INSERT INTO portal_settings VALUES(1,1,'বার্তা');"
+           "CREATE TABLE portal_ack(owner INTEGER,paid_through INTEGER,seen_day INTEGER,"
+           "PRIMARY KEY(owner,paid_through)) STRICT,WITHOUT ROWID;"
+           "INSERT INTO portal_ack VALUES(1,20260131,20260201)");
     Entry e;
     assert(!store_apply(db,1,0,10,20260131,PAY,1250,AUTO,&e));
     sql(db,"INSERT INTO device VALUES(1,1,'02AB00000001');"
@@ -41,12 +46,16 @@ int main(int argc,char **argv)
     assert(!store_apply(db,1,1,11,20260131,CORRECT,500,AUTO,&e));
     assert(ledger_review_check(r)==STALE && ledger_review_check(r)==BAD_INPUT);
     ledger_review_close(r);
-    sql(db,"UPDATE device SET mac=NULL WHERE id=1;"
+    sql(db,"UPDATE portal_settings SET revision=2,payload='পরিবর্তন';"
+           "UPDATE portal_ack SET seen_day=20260202;"
+           "INSERT INTO portal_ack VALUES(1,20260228,20260301);"
+           "UPDATE device SET mac=NULL WHERE id=1;"
            "INSERT INTO device VALUES(9007199254740993,1,'02AB00000002');"
            "UPDATE customer SET name='পরীক্ষা' WHERE id=1;"
            "UPDATE payment_note SET reference='রসিদ' WHERE id=1;"
            "INSERT INTO customer_rates VALUES(1,2,20260131,9,4,1)");
     assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.settings.changed==1 && v.ack.changed==1 && v.ack.removed==1);
     assert(v.current_taka==500 && v.candidate_taka==1250 && v.ledger.removed==1 &&
            v.receipts.added==1 && v.receipts.removed==1 && v.notes.changed==1 &&
            v.devices.changed==1 && v.devices.removed==1 && v.customers.changed==1 &&

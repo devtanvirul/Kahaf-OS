@@ -1,3 +1,6 @@
+## Phase 11 · Recovery scope
+Compare optional portal settings and acknowledgments. Cancel reviews on the authenticated worker and test restart invalidation. Rehearse offline rollback using disposable directories and a test-only executable.
+
 ## Phase 11 · Authenticated private backup review
 Compare two billing stores using ordered read-only cursors, including effective receipts and corrected amounts. Bind the staged copy to a short-lived single-use review. Add Bengali controls and stale review checks in both isolated payment lab transports. Never overwrite or activate.
 

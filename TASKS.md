@@ -100,6 +100,7 @@
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
   - Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
-  - [ ] Review optional portal and accounting data, cancellation and disposable rollback.
+  - Verify optional settings, acknowledgments, cancellation, restart and disposable rollback in CI.
+  - [ ] Validate independent usage-store snapshots and cold-start behavior before any combined backup.
   - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

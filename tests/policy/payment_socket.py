@@ -99,6 +99,16 @@ def verify(folder, client, secret):
         packet = b"\x01\x17" + ticket + struct.pack(">QHB", 3, 0, 1) + bytes(16) + invalid
         assert client.exchange(packet, 16) == (4, b"")
         pending_settings = review(ticket, 3, initial[1])
+        def action(op, data=b"\x01", size=1):
+            return client.exchange(bytes((1,op))+ticket+data, size)
+        assert action(25)==(0,b"\x01")
+        rc, first = action(26,size=200)
+        assert not rc and action(28,first[:16],48)==(0,bytes(48))
+        assert action(29,bytes(16))==(4,b"")
+        assert action(29,first[:16])==(0,b"\x01")
+        assert action(27,first[:16])==(4,b"")
+        assert action(28,first[:16],48)==(4,b"")
+        assert not (state/"ledger-candidate").exists()
 
         def prepare(rev, op, amount):
             return b"\x01\x09" + ticket + struct.pack(">QQQBB", 1, rev, amount, op, 0)
@@ -126,6 +136,8 @@ def verify(folder, client, secret):
         assert client.exchange(b"\x01\x11" + ticket + device[:-1], 24) == (4, b"")
         rc, binding = client.exchange(b"\x01\x11" + ticket + device, 24)
         assert not rc and binding[:8] == struct.pack(">Q", owner)
+        rc, active_handle = action(26,size=200)
+        assert not rc
     finally:
         process.kill()
         process.wait()
@@ -134,6 +146,12 @@ def verify(folder, client, secret):
         assert client.exchange(lost, 81) == (2, b"")
         ticket = login()
         assert settings(ticket) == (3, payload)
+        assert action(27,active_handle[:16])==(4,b"")
+        assert action(25)==(4,b"")
+        rc, renewed = action(26,size=200)
+        assert not rc and action(27,renewed[:16])==(0,b"\x01")
+        assert action(27,renewed[:16])==(4,b"")
+        print("PASS recovery cancellation, replay rejection, restart and fresh staging")
         assert client.exchange(b"\x01\x18" + ticket + pending_settings, 8) == (4, b"")
         print("PASS portal settings authenticated chunks, CSRF, exact Bengali, replay and restart")
         assert client.exchange(confirm(pending[80:]), 81) == (2, b"")
