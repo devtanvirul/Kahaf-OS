@@ -131,6 +131,8 @@
   - [x] Observe DHCPv4, SLAAC and challenge responses on an isolated client. Test loss of the producer while the lease remains unexpired.
   - [x] Reacquire a lease from a replacement guest producer with an empty store and verify new evidence under closed ingress.
   - [x] Exercise timed DHCP expiry, stale evidence denial and fresh recovery on the same isolated server.
-  - [ ] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
+  - [x] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
+  - [ ] Verify authenticated panel transitions with the isolated packet and queue driver.
+  - [ ] Verify retained settings, integrated software after reset and optional remote isolation on the approved target.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

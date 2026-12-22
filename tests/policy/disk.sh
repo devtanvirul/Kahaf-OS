@@ -57,6 +57,13 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB
 cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DREPORT_GUEST \
     -Inative -DRUNTIME='"/tmp/report-run"' -DTLS_DIR='"/report-tls/"' -DASSETS='"/report-ui/"' \
     native/panel/{adapter,https,enroll}.c native/management.c "${crypto[@]}" -o "$tmp/reports/report-https"
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DPANEL_MODE_LAB -DREPORT_GUEST \
+    -Inative -DRUNTIME='"/tmp/mode-run"' -DTLS_DIR='"/mode-tls/"' -DASSETS='"/mode-ui/"' \
+    native/panel/{adapter,https,enroll}.c native/management.c "${crypto[@]}" -o "$tmp/reports/mode-https"
+mkdir "$tmp/reports/mode-ui" "$tmp/reports/mode-tls"
+cp host/mode.html "$tmp/reports/mode-ui/index.html"
+cp host/mode.css "$tmp/reports/mode-ui/style.css"
+cp host/mode.js "$tmp/reports/mode-ui/app.js"
 mkdir "$tmp/reports/report-ui" "$tmp/reports/report-tls"
 cp host/index.html "$tmp/reports/report-ui/"
 cat native/panel/{transport,usage}.js host/{app,reports}.js > "$tmp/reports/report-ui/app.js"
@@ -68,6 +75,10 @@ openssl rand -hex 16 >reports/report-secret
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=lab -addext 'subjectAltName=IP:10.23.1.1' \
     -keyout reports/report-tls/server.key -out reports/report-tls/server.crt
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj /CN=mode -addext 'subjectAltName=IP:10.23.1.3' \
+    -keyout reports/mode-tls/server.key -out reports/mode-tls/server.crt
+chmod 644 reports/mode-tls/server.crt
 chmod 644 reports/report-tls/server.crt
 mkdir -p reports/etc/init.d
 chmod 755 reports/etc reports/etc/init.d
@@ -92,6 +103,8 @@ grep -q '^PASS procd report recovery ' report.log
 grep -q '^PASS supervised stop ' report.log
 grep -q '^PASS observed dnsmasq lease' report.log
 grep -q '^PASS separate DHCP generation' report.log
+grep -q '^PASS panel switches both' report.log
+grep -q '^PASS dedicated mode panel' report.log
 grep -q '^PASS renewed mode service' report.log
 grep -q '^PASS live dnsmasq deadline' report.log
 grep -q '^PASS same producer reacquisition' report.log
