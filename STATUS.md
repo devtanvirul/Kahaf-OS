@@ -1,4 +1,7 @@
-# Phase 11 · Recovery scope and rollback rehearsal
+# Phase 11 · Separate traffic history
+PR #71 passed 13 PR checks and 11 on main (50963312096). PR #72 passed 13 checks across runs 50967339439 and 50967339575 and merged at a1d0e67a5733cf9dcf281e59ac7805b139760656. The separate usage checkpoint copies committed daily rows only to an empty private store. Verify the billing compiler jobs. No combined backup or live counter installation.
+
+## Recovery scope and rollback rehearsal
 This batch follows PR #71. Check the latest Actions on both PRs. It adds portal-aware review, explicit cancellation, restart rejection of outstanding handles and a test-only directory exchange exercise. The usage database, credentials, permissions and network state remain outside ledger recovery.
 
 ## Authenticated recovery review

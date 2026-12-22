@@ -1,3 +1,6 @@
+## Phase 11 · Separate traffic history
+Copy committed daily traffic into an empty private scheduler database. Validate ownership and totals with bounded memory and retain exact 64-bit bytes. Keep transient source state, queued observations and live counter baselines out of the copy.
+
 ## Phase 11 · Recovery scope
 Compare optional portal settings and acknowledgments. Cancel reviews on the authenticated worker and test restart invalidation. Rehearse offline rollback using disposable directories and a test-only executable.
 
