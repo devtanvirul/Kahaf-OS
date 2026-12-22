@@ -94,7 +94,7 @@ flow() {
     local mode=$1 i j script=tests/policy/shape_stream.py
     local -a src=(5 6) dst=(2 2) children=()
     case "$mode" in
-        down|renewed) src=(2 2); dst=(5 6);;
+        down|renewed|open_down|kahaf_down) src=(2 2); dst=(5 6);;
         unlimited) src=(2 2); dst=(7 7);;
         high|low) src=(5 7);;
     esac
@@ -237,6 +237,77 @@ reset_queues() {
         fi
     done
 }
+# Exercise only the rate-control portion of a mode switch. The shared
+# bridge keeps its independently checked address bindings and source NAT.
+nft -f - <<'RULES'
+table inet mode_isolation {
+    chain protect {
+        type filter hook forward priority -25; policy accept;
+        iifname "labcust" oifname { "personal", "management" } counter drop
+    }
+}
+RULES
+peer 5 nft -f - <<'RULES'
+table inet mode_audit {
+    chain incoming {
+        type filter hook input priority -200; policy accept;
+        ip saddr 198.51.100.2 ip daddr 192.0.2.55 icmp type echo-request counter
+        ip saddr 198.51.100.2 ip daddr 192.0.2.2 icmp type echo-request counter
+    }
+}
+RULES
+mode_paths() {
+    independent
+    deny 5 192.0.3.2
+    deny 6 2001:db8:4::2
+    # Borrow neither an unassigned source nor a return path to that source.
+    peer 5 ip addr add 192.0.2.55/32 dev station
+    local rc=0
+    peer 5 ping -n -I 192.0.2.55 -c 1 -W 1 198.51.100.2 >/dev/null || rc=$?
+    [[ $rc == 1 ]]
+    peer 2 ping -n -c 1 -W 2 192.0.2.2 >/dev/null
+    deny 2 192.0.2.55
+    peer 5 nft list chain inet mode_audit incoming >"$dir/mode-audit"
+    grep -Eq 'daddr 192[.]0[.]2[.]2 .*counter packets [1-9]' "$dir/mode-audit"
+    grep -Eq 'daddr 192[.]0[.]2[.]55 .*counter packets 0 bytes 0' "$dir/mode-audit"
+    peer 5 ip addr del 192.0.2.55/32 dev station
+}
+sha256sum "$dir/shape.db" "$dir/batch" "$dir/classifier" >"$dir/mode-before"
+hold_customers
+reset_queues
+for dev in labwan labcust; do
+    [[ $(tc qdisc show dev "$dev") != *htb* ]]
+done
+nft delete table inet labhold
+mode_paths
+flow open_up
+flow open_down
+
+# Stop halfway through restoring the two queue trees. A second root
+# installation must fail. Neither direction may leak through the guard.
+hold_customers
+awk '/^qdisc add dev labwan root/{wan=1} wan' "$dir/batch" >"$dir/partial-wan"
+tc -batch "$dir/partial-wan"
+if tc -batch "$dir/partial-wan" 2>"$dir/duplicate-root"; then exit 1; fi
+grep -qi 'File exists\|Exclusivity flag' "$dir/duplicate-root"
+tc qdisc show dev labwan | grep -q 'qdisc htb 1: root'
+[[ $(tc qdisc show dev labcust) != *htb* ]]
+deny 5 198.51.100.2
+deny 2 2001:db8:1::3
+independent
+reset_queues
+tc -batch "$dir/batch"
+for dev in labwan labcust; do
+    tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'
+done
+nft delete table inet labhold
+mode_paths
+flow kahaf_up
+flow kahaf_down
+sha256sum --check "$dir/mode-before"
+peer 5 nft delete table inet mode_audit
+nft delete table inet mode_isolation
+echo "PASS shared mode rate suspension, guarded partial restore, exact policy inputs and dual-stack caps"
 # Keep the same two translated flows open while one lease expires.
 turnover=tests/policy/shape_turnover.py
 peer 2 python3 "$turnover" "$dir" receive &
