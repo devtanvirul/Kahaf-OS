@@ -62,6 +62,21 @@ switch_billing() {
     done
     sleep 1
 }
+# Say which hook this kernel refuses, then run the program with its messages here.
+explain_nft() {
+    /etc/init.d/kahaf-traffic stop
+    nft list ruleset
+    ls -l /etc/kahaf/state /dev/stdin
+    for hook in 'inet:hook forward' 'netdev:hook ingress device "eth1"' 'netdev:hook egress device "eth1"'; do
+        echo "Trying ${hook%%:*} ${hook#*:}"
+        nft "table ${hook%%:*} kahaf_try { chain c { type filter ${hook#*:} priority 0; policy accept; }; }" &&
+            nft delete table "${hook%%:*}" kahaf_try && echo accepted
+    done
+    /usr/libexec/kahaf/traffic eth1 /etc/kahaf/state /var/run/kahaf-admin &
+    sleep 5
+    kill $!
+    wait $!
+}
 # The packaged collector on the actual OpenWrt kernel and nft: it must get its
 # counting table, keep no other user, and remove the table when switched off.
 check_traffic() {
@@ -74,7 +89,7 @@ check_traffic() {
     until nft list table netdev kahaf_usage 2>/dev/null >/tmp/table &&
         grep -q 'hook egress device "eth1"' /tmp/table && [ -s /etc/kahaf/state/usage.db ]; do
         count=$((count + 1))
-        [ "$count" -lt 40 ] || { nft list ruleset; logread; fail traffic_table; }
+        [ "$count" -lt 40 ] || { explain_nft; fail traffic_table; }
         sleep 1
     done
     cat /tmp/table
