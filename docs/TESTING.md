@@ -255,3 +255,6 @@ Run bash tests/storage.sh with GCC and Clang and bash tests/check.sh. Exercise r
 
 ## Payment lab backup review
 Run bash tests/storage.sh, bash tests/policy/report_service.sh and its --browser variant in the isolated CI jobs. Require corrected and reversed receipts, exact 64-bit identifiers, schema mismatch, changed source, changed candidate and moved file rejection. Both HTTPS listeners must check CSRF, malformed requests, repeated copy rejection, stale staging, a fresh Bengali review and an independent private candidate at 360px. Compare original and backup bytes after staging. Only disposable writer fixtures may be used. Revert this batch to #70 and remove the fixture to roll back.
+
+## Recovery scope
+Run the storage and payment service suites from the previous checkpoint. Require settings and acknowledgment deltas, cancellation on both transports, stale token rejection after restart and recovery under a fresh review. The rollback executable creates a private temporary directory, prepares two different ledger revisions, exits before and after an atomic directory exchange and verifies both histories after reverting. It has no path arguments or installed entry point. No power-loss inference. Revert this batch and discard fixtures for rollback.

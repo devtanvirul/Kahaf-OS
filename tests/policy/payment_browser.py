@@ -410,7 +410,16 @@ def verify(folder, secret, native):
             expect(box).to_contain_text("নতুন ব্যাকআপ রাখা যায়নি")
             compare.click()
             expect(stage).to_be_visible()
+            expect(box).to_contain_text("পোর্টাল সেটিংস")
+            expect(box).to_contain_text("আলাদা ট্রাফিক ডেটাবেস")
             assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+            box.get_by_text("বন্ধ করুন", exact=True).click()
+            expect(box).to_have_count(0)
+            assert urls.count(origin+"/api/ledger-cancel")==1
+            assert not candidate.exists()
+            page.get_by_role("button", name="ব্যাকআপ", exact=True).click()
+            compare.click()
+            expect(stage).to_be_visible()
             other = sqlite3.connect(db)
             try:
                 with other:

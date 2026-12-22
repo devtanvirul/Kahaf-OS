@@ -23,3 +23,5 @@ The online backup API reads one committed state and may delay a concurrent write
 
 ## Billing impact review
 The review owns two dedicated read-only v2 connections. Hold read transactions during the ordered comparison only. Stream customers, devices, ledger, audit, effective receipts and optional payment notes and rates, comparing exact integers and text. Count from the current store towards the candidate. Effective receipts exclude a payment immediately corrected or undone. Totals cover all dates. Compare data_version on the same handles and verify neither path moved before staging. This requires the single trusted serialized writer and private directory contract. Recheck is not an activation lock. Schema and integrity validation are repeated during staging. Other tables can be included in the single-file copy without being represented in the billing summary.
+
+The optional portal_settings and portal_ack tables are compared only when present on both sides. Reject asymmetric schemas. Never infer accounting coverage from the ledger review. The separate usage store needs its own verified snapshot and restart protocol.

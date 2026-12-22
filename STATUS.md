@@ -1,4 +1,7 @@
-# Phase 11 · Authenticated recovery review
+# Phase 11 · Recovery scope and rollback rehearsal
+This batch follows PR #71. Check the latest Actions on both PRs. It adds portal-aware review, explicit cancellation, restart rejection of outstanding handles and a test-only directory exchange exercise. The usage database, credentials, permissions and network state remain outside ledger recovery.
+
+## Authenticated recovery review
 PR #70 passed 13 checks before merge and 11 checks on main (84484d928d80d3f4177a87ec630415f7c57cdbca, run 50963312096). The current private lab batch adds an impact review, stale-file checks and Bengali backup controls in the isolated payment listeners. Verify both browser transports and the SDK jobs on the latest PR head. No installed backup service or activation.
 
 ## Private ledger recovery

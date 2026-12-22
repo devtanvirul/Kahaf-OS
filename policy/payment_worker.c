@@ -27,6 +27,7 @@ typedef struct {
 } PortalDraft;
 typedef struct {
     ReportService service;
+    ImpactRows extra[2];
     LedgerReview *recovery;
     unsigned char handle[16];
     int64_t opened;
@@ -301,6 +302,7 @@ static void close_recovery(Writer *w)
     ledger_review_close(w->recovery);
     w->recovery=NULL;
     OPENSSL_cleanse(w->handle,sizeof w->handle);
+    memset(w->extra,0,sizeof w->extra);
     w->opened=0;
 }
 
@@ -309,7 +311,7 @@ static void close_recovery(Writer *w)
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
-    if (in[1]==27 ? n!=82 : (n!=67 || in[66]!=1)) return 1;
+    if (in[1]>=27 ? n!=82 : (n!=67 || in[66]!=1)) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     bool allowed=admin_authorized(&w->service.admin,&t,now);
@@ -321,6 +323,26 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
         (in[1]==26 && (lstat(backup,&st) || !S_ISDIR(st.st_mode) ||
             st.st_uid!=geteuid() || (st.st_mode&0077))) ||
         (in[1]==27 && !lstat("ledger-candidate",&st))) return 1;
+    if (in[1]==28 || in[1]==29) {
+        if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
+        if (in[1]==29) {
+            close_recovery(w);
+            out[0]=0;
+            out[1]=1;
+            return 2;
+        }
+        if (ledger_review_check(w->recovery)) {
+            close_recovery(w);
+            return 1;
+        }
+        for (size_t i=0;i<2;i++) {
+            encode(out+1+i*24,8,w->extra[i].added);
+            encode(out+9+i*24,8,w->extra[i].removed);
+            encode(out+17+i*24,8,w->extra[i].changed);
+        }
+        out[0]=0;
+        return 49;
+    }
     if (in[1]==27) {
         if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
         int rc=ledger_review_check(w->recovery);
@@ -340,6 +362,8 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
                 out[0]=5;
                 return 1;
             }
+            w->extra[0]=v.settings;
+            w->extra[1]=v.ack;
             w->opened=now;
             out[0]=0;
             memcpy(out+1,w->handle,16);
@@ -377,7 +401,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     }
     if (w->recovery && (now.tv_sec<w->opened || now.tv_sec-w->opened>=120 ||
         now.tv_sec>=s->admin.expires)) close_recovery(w);
-    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=27) return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
         return preferences(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
