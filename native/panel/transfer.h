@@ -1,24 +1,27 @@
-/* Packaged billing only. Backup parts and the clock check use hex frames of
+/* Packaged billing only. Backup parts, record deletion and the clock check use hex frames of
  * their own size. Every other route keeps the small fixed buffers. */
 static int transfer_request(FILE *out,const char *route,const char *cookie,
                             const char *csrf,char *body,size_t len)
 {
     enum { SEALED=4112 };
     /* Payload bounds after the ticket, and the exact success size or 0. */
-    static const struct { const char *route; size_t least,most; ssize_t reply; } ops[]={
-        {"/api/backup-export",2,257,57}, {"/api/backup-read",20,20,0},
-        {"/api/backup-import",42,297,17}, {"/api/backup-write",21,20+SEALED,2},
-        {"/api/backup-cancel",16,16,2}, {"/api/clock",0,0,10}};
+    static const struct { const char *route; size_t least,most; ssize_t reply; uint8_t op; } ops[]={
+        {"/api/backup-export",2,257,57,36}, {"/api/backup-read",20,20,0,37},
+        {"/api/backup-import",42,297,17,38}, {"/api/backup-write",21,20+SEALED,2,39},
+        {"/api/backup-cancel",16,16,2,40}, {"/api/clock",0,0,10,41},
+        {"/api/record-pick",16,800,70,49}, {"/api/record-until",12,12,70,50},
+        {"/api/record-customer",16,16,54,51}, {"/api/record-delete",16,16,6,52}};
+    const size_t total=sizeof ops/sizeof *ops;
     size_t i=0;
-    while (i<6 && strcmp(route,ops[i].route)) i++;
-    if (i==6 || !len || len>TRANSFER_LIMIT || memchr(body,0,len)) return error_reply(out,400);
+    while (i<total && strcmp(route,ops[i].route)) i++;
+    if (i==total || !len || len>TRANSFER_LIMIT || memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
     size_t bytes=len/2;
-    if (i==5) {
+    if (!ops[i].most) {
         if (strcmp(body,"-")) return error_reply(out,400);
         bytes=0;
     } else if (bytes<ops[i].least || bytes>ops[i].most) return error_reply(out,400);
-    uint8_t packet[66+TRANSFER_LIMIT/2]={1,(uint8_t)(36+i)},reply[SEALED+2];
+    uint8_t packet[66+TRANSFER_LIMIT/2]={1,ops[i].op},reply[SEALED+2];
     if (strncmp(cookie,COOKIE,strlen(COOKIE)) ||
         !unhex(cookie+strlen(COOKIE),packet+2,32) || !unhex(csrf,packet+34,32))
         return error_reply(out,403);

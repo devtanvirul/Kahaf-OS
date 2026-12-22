@@ -4,6 +4,8 @@
 #include "billing.h"
 
 enum Operation { INITIAL, PAY, CORRECT, UNDO, POLICY };
+/* POLICY with basis PAID_END marks a receipt whose details were deleted. The
+ * row keeps its number, date and account snapshot. See policy/records.h. */
 enum StoreError { DB_ERROR = -1, MISSING = -2, EXISTS = -3 };
 typedef struct {
     Account account;

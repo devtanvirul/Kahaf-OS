@@ -281,6 +281,92 @@ def keep(page, origin, password):
     transfer(page, origin, password)
 
 
+def undo_deletion(page, origin, password):
+    box = open_backups(page)
+    box.get_by_role("button", name="Review backup 1").click()
+    box.get_by_role("button", name="Restore this copy").click()
+    expect(page.locator("#message")).to_have_text("Records restored. Sign in again.")
+    sign_in(page, origin, password, 1)
+
+
+def cleanup(page, origin, password):
+    """Delete one receipt and one customer, each reviewed and then restored."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Payment history").click()
+    history = page.locator(".receipts")
+    remove = history.get_by_role("button", name="Delete selected")
+    expect(remove).to_be_disabled()
+    history.get_by_label("Select receipt KH-001 #1").check()
+    expect(history).to_contain_text("1 receipt selected")
+    remove.click()
+    box = page.locator("dialog")
+    expect(box).to_contain_text("It does not take money back")
+    expect(box).to_contain_text("1 receipt from 1 customer")
+    expect(box).to_contain_text("1 reversed or replaced receipt not counted in it")
+    expect(box).to_contain_text("A new backup is saved first.")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    # Going back changes nothing.
+    box.get_by_role("button", name="Back").click()
+    expect(box.get_by_role("button", name="Delete 1 receipt")).to_have_count(0)
+    box.get_by_role("button", name="Close").click()
+    expect(history.locator(".receipt")).to_have_count(1)
+    remove.click()
+    box.get_by_role("button", name="Delete 1 receipt").click()
+    expect(page.locator("#message")).to_have_text("1 receipt deleted. Backup 1 holds the earlier records.")
+    expect(history).to_contain_text("No matching receipts.")
+    expect(remove).to_be_disabled()
+    card = page.locator("article")
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    billing = card.locator(".billing")
+    expect(billing).to_contain_text("Reversal · #2")
+    billing.get_by_role("button", name="Older entry").click()
+    expect(billing).to_contain_text("Receipt deleted · #1")
+    expect(billing).to_contain_text("The payment details were deleted.")
+    expect(billing).not_to_contain_text("৳1000")
+    history.get_by_role("button", name="Delete by date").click()
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("Choose a date up to today.")
+    box.get_by_label("Up to and including").fill(box.get_by_label("Up to and including").get_attribute("max"))
+    box.get_by_label("Customer ID").fill("KH-001")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("There is nothing to delete.")
+    box.get_by_role("button", name="Close").click()
+    undo_deletion(page, origin, password)
+    page.get_by_role("button", name="Payment history").click()
+    expect(history).to_contain_text("bKash · TEST-1")
+    print("PASS receipt deletion with impact, history entry and restore")
+
+    card.get_by_role("button", name="Delete customer").click()
+    expect(box).to_contain_text("Removed: name, phone and 1 registered device.")
+    expect(box).to_contain_text("Stays under the number KH-001: 1 receipt")
+    # The reviewed state changed behind the open dialog.
+    page.route("**/api/record-delete", lambda route: route.fulfill(status=400, content_type="application/json", body="{}"))
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(box).to_contain_text("Nothing was deleted. The records or backups changed.")
+    page.unroute("**/api/record-delete")
+    box.get_by_role("button", name="Review", exact=True).click()
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(page.locator("#message")).to_have_text("Customer deleted. Backup 1 holds the earlier records.")
+    expect(card).to_have_count(0)
+    page.get_by_role("button", name="Payment history").click()
+    expect(history.locator(".receipt strong")).to_have_text("KH-001 · #1")
+    undo_deletion(page, origin, password)
+    expect(card.locator("h2")).to_have_text(NAME)
+    card.get_by_role("button", name="Delete customer").click()
+    # The answer is lost after the writer finished. Never claim a failure.
+    page.evaluate("""() => { const send = window.fetch; window.fetch = async (...args) => {
+        const reply = await send(...args);
+        if (args[0] === '/api/record-delete') throw new TypeError('Lost answer');
+        return reply; }; }""")
+    box.get_by_role("button", name="Delete customer", exact=True).click()
+    expect(page.locator("#message")).to_contain_text("Outcome uncertain.")
+    sign_in(page, origin, password, 0)
+    undo_deletion(page, origin, password)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    print("PASS customer deletion, stale review, lost answer and restore")
+
+
 def overview(page, origin, password):
     """Real link state and totals for the two lab links and a missing WAN."""
     sign_in(page, origin, password, 1)
@@ -326,6 +412,89 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     expect(report).to_contain_text("No records")
     sign_out(page)
     print("PASS packaged reports: exact bytes, incomplete and missing days")
+
+
+CONTRAST = """() => {
+    const parse = text => (text.match(/[\\d.]+/g) || []).map(Number);
+    const light = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const bad = [];
+    const walk = document.createTreeWalker(document.querySelector('dialog') || document.body, NodeFilter.SHOW_TEXT);
+    for (let text; (text = walk.nextNode());) {
+        const el = text.parentElement;
+        if (!text.data.trim() || !el.checkVisibility() || el.closest('button:disabled,option,.logo')) continue;
+        let back = el;
+        while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
+        const style = getComputedStyle(el);
+        const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
+        const b = light(parse(getComputedStyle(back || document.body).backgroundColor));
+        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + text.data.trim().slice(0, 30));
+    }
+    return bad;
+}"""
+
+
+def theme(page, origin, password):
+    """System, light and dark on every screen. The choice stays in the browser."""
+    back = "getComputedStyle(document.body).backgroundColor"
+    light, dark = "rgb(246, 247, 249)", "rgb(16, 21, 28)"
+    page.emulate_media(color_scheme="light")
+    page.goto(origin)
+    choice = page.get_by_label("Theme")
+    expect(choice).to_have_value("system")
+    assert page.evaluate(back) == light
+    page.emulate_media(color_scheme="dark")
+    assert page.evaluate(back) == dark
+    choice.select_option("light")
+    assert page.evaluate(back) == light
+    # The saved theme is in place before the main script has even arrived.
+    page.route("**/app.js", lambda route: route.abort())
+    page.reload()
+    assert page.evaluate(back) == light
+    page.unroute("**/app.js")
+    page.evaluate("localStorage.setItem('kahaf.theme', 'other')")
+    page.reload()
+    expect(choice).to_have_value("system")
+    billing = page.get_by_text("Manage customers, payments").count()
+    for name in ("light", "dark"):
+        page.emulate_media(color_scheme="dark" if name == "light" else "light")
+        choice.select_option(name)
+        assert page.evaluate("Object.entries({...localStorage}).join()") == "kahaf.theme," + name
+
+        def check(place):
+            assert page.evaluate(back) == (light if name == "light" else dark), place
+            assert not (bad := page.evaluate(CONTRAST)), (name, place, bad)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), place
+
+        check("sign in")
+        sign_in(page, origin, password, 1)
+        check("customers")
+        page.get_by_role("button", name="Overview", exact=True).click()
+        check("overview")
+        page.get_by_role("button", name="Customers", exact=True).click()
+        if billing:
+            page.get_by_role("button", name="Payment history").click()
+            expect(page.locator(".receipt")).to_have_count(1)
+            page.get_by_role("button", name="Data usage", exact=True).click()
+            report = page.locator(".usage [aria-live]")
+            report.get_by_role("button", name="View timeline for device #1").click()
+            expect(report.locator("svg")).to_be_visible()
+            check("reports")
+            page.get_by_role("button", name="Billing history", exact=True).click()
+            expect(page.locator(".billing")).to_contain_text("Reversal")
+            check("billing")
+            box = open_backups(page)
+            box.get_by_role("button", name="Review backup 1").click()
+            expect(box).to_contain_text("Restoring replaces the live records")
+            check("backups")
+            box.get_by_role("button", name="Close").click()
+            page.get_by_role("button", name="Delete customer").click()
+            expect(box).to_contain_text("Backup 1")
+            check("deletion")
+            box.get_by_role("button", name="Close").click()
+        sign_out(page)
+    print("PASS light, dark and system themes on every screen")
 
 
 def usage_replaced(page, origin, password):

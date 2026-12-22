@@ -5,6 +5,8 @@
 /* Customer-network decisions only. No router side effects. */
 enum Access { DENY, NOTICE_ONLY, ALLOW_GRACE, ALLOW };
 enum Change { ENROLL=1, EDIT, ATTACH, REPLACE_MAC, DETACH, RETIRE };
+/* Audit rows only. policy/records.c writes it, registry_change refuses it. */
+enum { AUDIT_RECEIPTS=7 };
 enum { DEVICE_LIMIT = -4 };
 typedef struct {
     enum Change change;
