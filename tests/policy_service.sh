@@ -6,7 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# The namespace run leaves files of other users in this directory.
+clean_up() { if [[ $(id -u) == 0 ]]; then rm -rf "$tmp"; else sudo rm -rf "$tmp"; fi; }
+trap clean_up EXIT
 chmod 755 "$tmp"
 sql=${SQLITE_LIB:--lsqlite3}
 flags=(-std=c11 -Wall -Wextra -Werror -pedantic)

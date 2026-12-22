@@ -9,7 +9,7 @@
  * credit another customer, and no mark, conntrack entry or fw4 rule is used.
  *
  * Not included: router-destined and router-originated packets, broadcast,
- * multicast, ARP and frames switched between customers without routing.
+ * multicast, ARP, VLAN-tagged frames of another interface and frames switched between customers without routing.
  * Included although not delivered: uploads that the firewall drops later and
  * downloads dropped by a queue on the customer interface. Merged TCP segments
  * (GRO/GSO) carry one header, so their repeated headers are not counted. */
@@ -57,10 +57,11 @@ size_t meter_create(const MeterTable *next,char *out,size_t size)
         "set self4 { type ipv4_addr; }\nset self6 { type ipv6_addr; }\n"
         "map up { type ether_addr : counter; }\nmap down { type ether_addr : counter; }\n"
         "chain upload {\n type filter hook ingress device \"%s\" priority 0; policy accept;\n"
-        " meta pkttype != host accept\n"
+        " meta pkttype != host accept\n ether type { 8021q, 8021ad } accept\n"
         " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n"
         " meta protocol { ip, ip6 } counter name ether saddr map @up\n}\n"
         "chain download {\n type filter hook egress device \"%s\" priority 0; policy accept;\n"
+        " ether type { 8021q, 8021ad } accept\n"
         " ip saddr @self4 accept\n ip6 saddr @self6 accept\n ip6 saddr fe80::/10 accept\n"
         " meta protocol { ip, ip6 } counter name ether daddr map @down\n}\n}\n",
         next->device,next->device);

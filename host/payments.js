@@ -619,7 +619,7 @@ portalButton.onclick = async () => {
   modal.className = "customer-editor portal-editor";
   modal.setAttribute("aria-label","Billing portal");
   modal.append(node("h2","Billing portal"),node("p",(packaged ?
-    "Saved for the customer portal. This version does not serve the portal yet." : "Lab only.") +
+    "Saved for the customer portal. Customers see it while the portal service is turned on." : "Lab only.") +
     " Messages can include {name}, {bill} and {date}."));
   const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
     "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone"];
@@ -705,7 +705,7 @@ portalButton.onclick = async () => {
 function ledgerImpact(frame, extra) {
   const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
     BigInt("0x"+value).toLocaleString("en-GB"));
-  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"।")];
+  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+".")];
   const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
   names.forEach((name,i) => {
     const line=node("p","");

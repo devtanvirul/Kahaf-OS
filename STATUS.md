@@ -1,3 +1,6 @@
+# Phase 10 · Access enforcement, record deletion and themes
+Package 0.9.0 builds on PR #113, see CHANGELOG. Local results after integration: baseline, init, storage, admin, native, enrollment, HTTPS, report service (with Chrome), billing panel, portal, traffic and policy services passed. The traffic and policy tests skipped IPv6 packets and a live flowtable, because the local kernel lacks both. Require all checks on the PR head, including access-policy, and KAHAF_POLICY_PASS in clean-install. The guest checks the nftables table, procd and crash behaviour, not customer packets. No hardware evidence.
+
 # Phase 10 · Overview, traffic, portal and off-router backups
 PR #112 passed 14/14 at e1067e6aef64c0d6856fcbc653de64b00b6dced8 and merged at aa134a5439ac36436aa5f6af018a8a73d6853c0a. Main run 51149746041 passed 12/12. Package 0.8.0 adds four parts, see CHANGELOG. Local results after integration: baseline, init, storage, admin, native, HTTPS, report service (with Chrome), billing panel, portal service and traffic service passed. The traffic test skipped its IPv6 and live flowtable cases, because the local kernel lacks both. The SDK build, the installed-package guest (KAHAF_BILLING_PASS and KAHAF_TRAFFIC_PASS) and IPv6 run only in Actions. Require all checks on the PR head, including customer-portal and traffic-collector. No hardware evidence.
 

@@ -1,3 +1,6 @@
+## Access enforcement and record deletion
+bash tests/policy_service.sh checks decisions with simulated time, then live connections cut in both directions, payment, crash, clean stop, table loss, restore, unset clock and use beside the collector. IPv6 packets and a live flowtable report SKIP on a kernel without them. A SKIP is not a pass. tests/storage.sh runs tests/records.c, which stops or fails each write, sync and rename of a deletion. tests/billing_panel.sh covers the impact review, a stale review, a lost answer, restore and contrast in both themes. The clean-install SDK job requires KAHAF_POLICY_PASS. Roll back by setting main.policy to 0, which removes the table and opens access for everybody.
+
 ## Overview, traffic, portal and off-router backups
 - bash tests/admin.sh runs tests/status.c with a compile-time fixture root. bash tests/billing_panel.sh compares the overview counters with the kernel and covers download, import, damaged files, clock refusals and the usage reports in Chrome.
 - bash tests/storage.sh runs tests/archive.c: tampering, truncation, storage limits and 48 interruption points.
