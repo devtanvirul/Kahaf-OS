@@ -120,6 +120,7 @@ def verify(folder, secret, native):
             page.on("request", lambda r: urls.append(r.url))
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(origin)
+            expect(page.locator("html")).to_have_attribute("lang","en")
             expect(page.get_by_text("Compare backups",exact=True)).to_have_count(0)
             card = page.locator("article").first
             ledger = card.locator(".billing")
@@ -361,6 +362,7 @@ def verify(folder, secret, native):
             portal = page.locator(".portal-editor")
             phone = portal.get_by_label("Support phone")
             body = portal.get_by_label("Reminder message")
+            expect(body).to_have_attribute("lang","bn")
             draft = "নতুন বার্তা <img>\n{name} · {bill}"
             portal.get_by_label("Network name").fill("সেবা নেট")
             body.fill(draft)
@@ -441,7 +443,7 @@ def verify(folder, secret, native):
             assert db.read_bytes()==before_stage and backup.read_bytes()==saved
             assert candidate.exists() and candidate.stat().st_mode & 0o077 == 0
             box.get_by_text("Close", exact=True).click()
-            print("PASS authenticated Bengali backup, stale review and separate recovery", "native" if native else "host")
+            print("PASS authenticated English backup, stale review and separate recovery", "native" if native else "host")
             assert urls.count(origin+"/api/portal-confirm") == 2
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
@@ -454,10 +456,10 @@ def verify(folder, secret, native):
         print("PASS reviewed rates, custom upload, priority and unlimited", "native" if native else "host")
         print("PASS reviewed plan, block, manual expiry and history", "native" if native else "host")
         print("PASS reviewed device attach, replace and detach", "native" if native else "host")
-        print("PASS Bengali enrollment, review invalidation, profile edit and large owner", "native" if native else "host")
+        print("PASS English enrollment with Bengali customer data, review invalidation, profile edit and large owner", "native" if native else "host")
         print("PASS payment method, reference, legacy receipt and search", "native" if native else "host")
         print("PASS monthly totals, receipt paging, status, exact owner and logout", "native" if native else "host")
-        print("PASS Bengali review, cancel, correction, reversal and lost response", "native" if native else "host")
+        print("PASS English review, cancel, correction, reversal and lost response", "native" if native else "host")
     finally:
         if listener:
             listener.terminate()

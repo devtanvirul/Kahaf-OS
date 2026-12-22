@@ -608,6 +608,7 @@ portalButton.onclick = async () => {
   const fields = labels.map((label,i) => {
     const wrapper = node("label",label);
     const input = document.createElement([2,4,6].includes(i) ? "textarea" : "input");
+    if (i>=2 && i<=6) input.lang = "bn";
     if (i===7) {
       input.type = "checkbox";
       input.checked = settings.values[i]==="1";
