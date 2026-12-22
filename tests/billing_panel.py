@@ -6,6 +6,7 @@ unprivileged caller. All records are synthetic and removed afterwards.
 import os
 from pathlib import Path
 import secrets
+import shutil
 import signal
 import socket
 import sqlite3
@@ -817,3 +818,6 @@ finally:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
+    # Directories of root. The shell script that made the rest is no root in CI.
+    for name in ("values", "init", "uci-root", "keep", "control"):
+        shutil.rmtree(build / name, ignore_errors=True)
