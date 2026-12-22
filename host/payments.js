@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["ledger-copy", "ledger-review", "ledger-stage", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -676,6 +676,83 @@ portalButton.onclick = async () => {
   };
   invalidate();
   modal.append(info,review,preview,save,cancel);
+  document.body.append(modal);
+  modal.showModal();
+};
+
+// These controls exist only in the authenticated, isolated payment lab.
+const ledgerButton = node("button","ব্যাকআপ");
+portalButton.after(ledgerButton);
+ledgerButton.onclick = () => {
+  if (confirming) return;
+  discardPayment();
+  const current = editing;
+  const modal = document.createElement("dialog");
+  editor = modal;
+  modal.className = "customer-editor ledger-editor";
+  modal.setAttribute("aria-label","বিলের ব্যাকআপ");
+  const copy = node("button","ব্যাকআপ রাখুন");
+  const review = node("button","পরিবর্তন দেখুন");
+  const stage = node("button","আলাদা কপি প্রস্তুত করুন");
+  const cancel = node("button","বন্ধ করুন");
+  const summary = node("section","");
+  const info = node("p","");
+  info.setAttribute("role","status");
+  stage.hidden = true;
+  let token="", busy=false;
+  function lock(value) {
+    busy=value;
+    for (const item of [copy,review,stage,cancel]) item.disabled=value;
+  }
+  function show(frame) {
+    const values=frame.slice(32).match(/.{16}/g).map(value =>
+      BigInt("0x"+value).toLocaleString("bn-BD"));
+    summary.append(node("p","কার্যকর রসিদের মোট টাকা এখন ৳"+values[21]+"। কপিতে ৳"+values[22]+"।"));
+    const names=["গ্রাহক","ডিভাইস","হিসাবের এন্ট্রি","কার্যকর রসিদ","পেমেন্টের তথ্য","গতিসীমা","পরিবর্তনের ইতিহাস"];
+    names.forEach((name,i) => {
+      const line=node("p","");
+      line.append(node("strong",name),node("br",""),node("span",
+        "যোগ "+values[3*i]+" · বাদ "+values[3*i+1]+" · বদল "+values[3*i+2]));
+      summary.append(line);
+    });
+    token=frame.slice(0,32);
+    stage.hidden=false;
+  }
+  async function run(action) {
+    if (busy || !csrf || current!==editing || (action==="stage" && !token)) return;
+    const data=action==="stage" ? token : "01";
+    token="";
+    stage.hidden=true;
+    summary.replaceChildren();
+    lock(true);
+    info.textContent="যাচাই চলছে…";
+    try {
+      const {frame}=await post("ledger-"+action,{frame:data});
+      if (current!==editing) return;
+      if (action==="review") {
+        if (typeof frame!=="string" || !/^[0-9a-f]{400}$/.test(frame)) throw new Error();
+        show(frame);
+        info.textContent="ব্যাকআপ ব্যবহার করলে এই হিসাবগুলো বদলাবে। পরবর্তী ধাপে শুধু আলাদা কপি তৈরি হবে।";
+      } else {
+        if (frame!=="01") throw new Error();
+        info.textContent=action==="copy" ? "ব্যাকআপ সংরক্ষিত হয়েছে। এখন পরিবর্তন দেখুন।" :
+          "আলাদা কপি প্রস্তুত। চালু হিসাব অপরিবর্তিত আছে।";
+      }
+    } catch {
+      if (current!==editing) return;
+      info.textContent=action==="stage" ? "কপি প্রস্তুত হয়নি। আবার পরিবর্তন দেখুন।" :
+        action==="copy" ? "নতুন ব্যাকআপ রাখা যায়নি। আগের কপি থাকলে পরিবর্তন দেখুন।" :
+        "যাচাই করা যায়নি। আগে ব্যাকআপ রাখুন।";
+    } finally { lock(false); }
+  }
+  copy.onclick=()=>run("copy");
+  review.onclick=()=>run("review");
+  stage.onclick=()=>run("stage");
+  cancel.onclick=closeEditor;
+  modal.oncancel=e=>{ e.preventDefault(); if (!busy) closeEditor(); };
+  modal.append(node("h2","বিলের ব্যাকআপ"),
+    node("p","ল্যাবে একটি ব্যাকআপ ও একটি আলাদা কপি রাখা যায়। চালু হিসাব বা আগের কপি বদলাবে না।"),
+    copy,review,info,summary,stage,cancel);
   document.body.append(modal);
   modal.showModal();
 };

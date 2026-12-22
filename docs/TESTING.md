@@ -252,3 +252,6 @@ Run bash tests/check.sh and the complete customer-policy job. Interrupt separate
 
 ## Private ledger snapshots
 Run bash tests/storage.sh with GCC and Clang and bash tests/check.sh. Exercise release and ASan/UBSan builds. Require committed data during a second connection's uncommitted update, preserved payment revision, credit, Bengali reference and rates, v1/v2 separation, duplicate output refusal, directory and file link rejection, orphan, trigger, version, identity and truncation failures. Limit the child file size to 512 bytes. Verify no named partial copy, then reopen both original and good backup. These are private host files only. Rollback removes disposable copies and reverts this batch to #69.
+
+## Payment lab backup review
+Run bash tests/storage.sh, bash tests/policy/report_service.sh and its --browser variant in the isolated CI jobs. Require corrected and reversed receipts, exact 64-bit identifiers, schema mismatch, changed source, changed candidate and moved file rejection. Both HTTPS listeners must check CSRF, malformed requests, repeated copy rejection, stale staging, a fresh Bengali review and an independent private candidate at 360px. Compare original and backup bytes after staging. Only disposable writer fixtures may be used. Revert this batch to #70 and remove the fixture to roll back.

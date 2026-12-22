@@ -1,0 +1,74 @@
+#define _GNU_SOURCE
+#include "../backend/impact.h"
+#include "../backend/snapshot.h"
+#include "../backend/registry.h"
+#include "../policy/payment_note.h"
+#include "../policy/rates.h"
+#include <assert.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static void sql(sqlite3 *db,const char *query)
+{
+    assert(!sqlite3_exec(db,query,NULL,NULL,NULL));
+}
+
+int main(int argc,char **argv)
+{
+    assert(argc==2 && !mkdir(argv[1],0700) && !chdir(argv[1]));
+    umask(0077);
+    sqlite3 *db=NULL,*candidate=NULL;
+    LedgerReview *r=NULL;
+    LedgerImpact v;
+    const char *path="restore/ledger.db";
+    assert(!store_open("live.db",true,&db));
+    Plan plan={20260131,31,5,500,0,false,false};
+    assert(!store_create(db,1,plan) && !registry_upgrade(db));
+    assert(!note_init(db) && !rates_init(db));
+    Entry e;
+    assert(!store_apply(db,1,0,10,20260131,PAY,1250,AUTO,&e));
+    sql(db,"INSERT INTO device VALUES(1,1,'02AB00000001');"
+           "INSERT INTO payment_note VALUES(1,1,2,'বাংলা');"
+           "INSERT INTO customer_rates VALUES(1,1,20260131,12,6,1)");
+    assert(!ledger_snapshot(db,"saved") && !ledger_recover(db,"saved","restore"));
+    assert(ledger_review_open("live.db","live.db",&r)==BAD_INPUT && !r);
+    assert(!ledger_review_open("live.db",path,&r));
+    assert(ledger_review_check(r)==BAD_INPUT);
+    assert(!ledger_review_read(r,&v) && !v.ledger.changed && v.current_taka==1250 &&
+           v.current_taka==v.candidate_taka && !v.receipts.added && !v.receipts.removed);
+    assert(!ledger_review_check(r) && ledger_review_read(r,&v)==BAD_INPUT);
+    assert(!store_apply(db,1,1,11,20260131,CORRECT,500,AUTO,&e));
+    assert(ledger_review_check(r)==STALE && ledger_review_check(r)==BAD_INPUT);
+    ledger_review_close(r);
+    sql(db,"UPDATE device SET mac=NULL WHERE id=1;"
+           "INSERT INTO device VALUES(9007199254740993,1,'02AB00000002');"
+           "UPDATE customer SET name='পরীক্ষা' WHERE id=1;"
+           "UPDATE payment_note SET reference='রসিদ' WHERE id=1;"
+           "INSERT INTO customer_rates VALUES(1,2,20260131,9,4,1)");
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.current_taka==500 && v.candidate_taka==1250 && v.ledger.removed==1 &&
+           v.receipts.added==1 && v.receipts.removed==1 && v.notes.changed==1 &&
+           v.devices.changed==1 && v.devices.removed==1 && v.customers.changed==1 &&
+           v.rates.removed==1 && !v.rates.added && !ledger_review_check(r));
+    assert(!store_open(path,false,&candidate));
+    assert(!store_apply(candidate,1,1,11,20260131,UNDO,0,AUTO,&e));
+    assert(ledger_review_check(r)==STALE);
+    ledger_review_close(r);
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.current_taka==500 && !v.candidate_taka && v.ledger.changed==1 &&
+           v.receipts.removed==1 && !v.receipts.added);
+    assert(!sqlite3_close(candidate));
+    assert(!rename(path,"restore/moved"));
+    assert(ledger_review_check(r)==STALE);
+    ledger_review_close(r);
+    assert(!rename("restore/moved",path));
+    assert(!store_open(path,false,&candidate));
+    sql(candidate,"DROP TABLE customer_rates");
+    assert(!sqlite3_close(candidate));
+    assert(!ledger_review_open("live.db",path,&r) && ledger_review_read(r,&v)==BAD_INPUT);
+    assert(ledger_review_check(r)==BAD_INPUT);
+    ledger_review_close(r);
+    assert(!sqlite3_close(db));
+    puts("PASS read-only recovery impact, corrected and reversed receipts, stale files and source changes");
+}
