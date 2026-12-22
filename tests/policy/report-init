@@ -13,6 +13,15 @@ mount -t sysfs sysfs /sys
 /sbin/kmodloader
 ip link set lo up
 ip link set eth0 up
+# No forwarding grants in this lifecycle lab. The worker cannot remove
+# this independent ingress guard, even if it exits during installation.
+guarded() {
+    [ "$(cat /proc/sys/net/ipv4/conf/eth1/forwarding)" = 0 ]
+    [ "$(cat /proc/sys/net/ipv6/conf/eth1/forwarding)" = 0 ]
+}
+echo 0 >/proc/sys/net/ipv4/conf/eth1/forwarding
+echo 0 >/proc/sys/net/ipv6/conf/eth1/forwarding
+guarded
 ip link set eth1 up
 ip addr add 10.23.1.1/24 dev eth0
 ip addr add 10.23.2.1/24 dev eth1
@@ -26,6 +35,13 @@ date -s '2027-01-01 06:00:00'
 mkdir -p /var/run/ubus /var/lock /tmp/.uci
 echo 'reportlab:x:1500:' >>/etc/group
 echo 'reportlab:x:1500:1500:Report lab:/tmp:/bin/false' >>/etc/passwd
+echo 'modelab:x:1501:' >>/etc/group
+echo 'modelab:x:1501:1501:Mode lab:/tmp:/bin/false' >>/etc/passwd
+mkdir -m 700 /tmp/mode-state /tmp/mode-run
+chmod 600 /mode-secret
+chown 1501:1501 /mode-secret /tmp/mode-state /tmp/mode-run
+cat /mode-secret | /mode-probe init
+mode_hash=$(sha256sum /tmp/mode-state/admin.verifier)
 /sbin/ubusd &
 /sbin/procd -S &
 supervisor=$!
@@ -74,6 +90,34 @@ old=$pid
 panel=$(instance panel)
 [ "$panel" -gt 1 ]
 grep -Eq '^Uid:[[:space:]]+1500[[:space:]]+1500' "/proc/$panel/status"
+i=0
+while [ ! -S /tmp/mode-run/control.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 20 ]
+    sleep 1
+done
+first=$(instance mode)
+[ "$first" -gt 1 ]
+grep -Eq '^Uid:[[:space:]]+1501[[:space:]]+1501' "/proc/$first/status"
+/mode-probe deny
+guarded
+/mode-probe "$first" &
+probe=$!
+i=0
+while kill -0 "$first" 2>/dev/null; do
+    i=$((i+1))
+    [ "$i" -lt 40 ]
+    sleep 1
+done
+[ -f /tmp/mode-state/held ]
+guarded
+[ "$(instance reader)" = "$old" ] && [ "$(instance panel)" = "$panel" ] || exit 1
+wait "$probe"
+second=$(instance mode)
+[ "$second" -gt 1 ] && [ "$second" != "$first" ] || exit 1
+guarded
+/mode-probe deny
+echo "PASS isolated mode procd uid, hold and restart old=$first new=$second"
 stage READY
 kill -9 "$old"
 i=0
@@ -94,6 +138,10 @@ kill -0 "$supervisor"
 ubus -t 2 call service list >/dev/null
 if kill -0 "$pid" 2>/dev/null || kill -0 "$panel" 2>/dev/null; then exit 1; fi
 [ ! -S /tmp/report-run/control.sock ]
+if kill -0 "$second" 2>/dev/null; then exit 1; fi
+[ ! -S /tmp/mode-run/control.sock ]
+[ "$mode_hash" = "$(sha256sum /tmp/mode-state/admin.verifier)" ]
+guarded
 [ "$before" = "$(sha256sum /tmp/report-state/usage.db /tmp/report-state/billing.db /tmp/report-state/admin.verifier)" ]
 stage STOPPED
 echo "PASS supervised stop removed socket and preserved stores"

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Private mode worker
+## Current checkpoint · Isolated procd lifecycle
+Verify phase-11/procd-mode, main, open PRs and guest-durability logs. Check both markers in docs/TESTING.md. The disposable procd guest uses a test driver with an independent closed ingress guard. Next require fresh dual-stack evidence before scoped reopening, real queue and portal restoration and customer denial across supervisor failure. Preserve the report reader, management path and frozen UI. Only then connect authenticated Bengali management controls. No target deployment.
+
+## History · Private mode worker
 Check phase-11/private-mode-worker, main and open PRs first. Verify both private mode socket markers per billing compiler and native ARM64. Read policy/MODES.md, docs/TESTING.md and openwrt/SERVICE.md. Next integrate mode_serve into an isolated procd lab. Test same-UID access, worker crash with the customer guard held, automatic restart, retained revision and invalidated session. Keep the driver separate from the reader. Then exercise fresh binding, queue and portal restoration before any Bengali management integration. No production mutation or target work without approval and recovery verification. Continue unfinished TASKS.md items. Preserve all v7.3 behavior.
 
 ## History · Mode recovery on ext4

@@ -321,3 +321,6 @@ Run bash tests/policy/disk.sh on the ARM64 lab. Keep all five existing interrupt
 
 ## Private mode socket
 Run bash tests/admin.sh as non-root. Require PASS private mode socket in release and sanitizer builds. Check exact frame lengths, wrong password, invalid CSRF, stale revisions, duplicate workers, interrupted installation, rollback, old session refusal, logout, privacy loss, inode replacement, verifier change and failed release after commit. Restore file privacy and require a new login after restarting. The host fixture uses a disposable directory and a test driver. It never configures a network. Revert the socket module and test harness to #92 to roll back without changing durable mode data.
+
+## Isolated procd mode lifecycle
+Run bash tests/check.sh and bash tests/policy/disk.sh on the ARM64 runner. Require PASS isolated mode procd and PASS mode respawn. Check independent reader and panel PIDs, denied reader UID, failed apply rollback, interruption with held marker, replacement worker credentials, rejected old session and revision, fresh login, authenticated return and clean stop. The separate guest ingress forwarding switches stay off. No packets are authorized by the file fixture. Revert the lab scripts and probe to #93 for rollback.
