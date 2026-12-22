@@ -306,3 +306,6 @@ Run bash tests/policy.sh on the disposable Ubuntu 24.04 runner with Python 3.12.
 
 ## UDP mode continuity
 Run bash tests/policy.sh on the namespace runner. Exchange datagrams through grace expiry, renewal and rejected restore. Send the server reply first after each successful restore. Require six revoked sockets across both families to deliver no bytes in either direction twice. Require exactly twelve denied uploads and sixteen denied downloads including four unsolicited uplink packets. Prove the same endpoints work for fresh customer-initiated traffic. Preserve TCP, protected-path and database checks. Revert to #87 for rollback.
+
+## Shared rate suspension
+Run bash tests/policy.sh in the guarded customer-policy job. On the isolated bridge remove both HTB trees under the customer forwarding guard, retain NAT and binding checks, and require over 8 Mbps in each direction. Install only the WAN tree and require a duplicate root error while both customer directions remain closed. Restore the original batch under the guard. Measure the existing 2 Mbps upload and 4 Mbps download targets across the two stations with the original tolerances. Require positive delivery to the assigned address and zero incoming echo requests to the unassigned alias, independent personal and management probes and unchanged policy inputs. Revert the lab scripts to #88 for rollback.

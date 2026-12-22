@@ -1,3 +1,6 @@
+# Phase 11 · Shared-interface rate suspension and restore
+PR #87 main passed 11/11 in 51020553880. PR #88 passed 11/11 in 51020756708 and merged at 2d26c5193d8d84c3c3c39ada06dddb74bf9860a3. UDP drop counts and repeated switches passed. Local C generation confirms the original shared 2 Mbps upload and 4 Mbps download queues. Require hosted kernel measurements. No production selector or hardware verification.
+
 # Phase 11 · UDP return path across mode changes
 PR #87 passed 11/11 in 51019708439 and merged at 015bd819feebdd6eba1c05132a86e5678b6d23f8. Both TCP senders received resets for revoked flows. Protected listener and billing checks passed. Require the isolated kernel job for UDP results. No live policy changes.
 
