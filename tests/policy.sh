@@ -44,6 +44,9 @@ common=(-std=c11 -O2 -Wall -Wextra -Werror -pedantic
 "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c \
     policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service,payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/portal_admin_writer"
+"${CC:-cc}" "${common[@]}" policy/mode_control.c tests/policy/mode_driver.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/mode-driver"
+mkdir -m 700 "$tmp/mode-state"
 cp tests/policy/portal_admin.py "$tmp/"
 cp "$tmp/portal/portal_publish" "$tmp/"
 sudo unshare --net -- bash tests/policy/shape_net.sh "$tmp"

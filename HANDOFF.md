@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Shared TCP and portal
+## Current checkpoint · Authenticated policy mode
+Verify phase-11/authenticated-mode-control, main and PR runs before resuming. Read policy/MODES.md. Require both controller markers in docs/TESTING.md. The native API and namespace driver cover authenticated state, rollback and retry. Next integrate a private supervised mode adapter with real session handling and boot reconciliation in an isolated guest. Verify stale, expired and failed operations before exposing Bengali management controls. Keep production disabled, retain independent management and personal access and do not modify the frozen emulator. Hardware, recovery, reset, updates and optional remote access gates remain.
+
+## History · Shared TCP and portal
 Check phase-11/shared-tcp-portal, main and open PRs first. Verify customer-policy markers in docs/TESTING.md. Next connect authenticated, persistent mode intent to guarded transitions. Require real credentials, stale request rejection and rollback on failed apply or interruption. The shared bridge exercises queue changes and a direct IPv4 portal, not a production selector, OS captive detection or hardware. Preserve target gates.
 
 ## History · Phase 11 shared mode rates
