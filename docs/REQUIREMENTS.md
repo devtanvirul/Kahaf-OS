@@ -1,4 +1,5 @@
 # Feature contract
+Owner clarification, 2026-12-22. Use English for administrator controls, navigation, errors and confirmations. Keep the customer portal in Bengali. Preserve entered customer data, Bengali names and the frozen v7.3 reference. This supersedes older plans for Bengali administrator controls.
 Keep v7.3 as the detailed interaction reference. UI version and firmware release are independent.
 1. Setup and overview — DHCP or PPPoE, static option, port roles, Wi-Fi setup, health graphs and clickable counts. Persist light, dark and system themes. Mobile drawer, bottom navigation and developer attribution.
 2. Customers — manual MAC approval, history picker, auto-colons, multiple devices, replace MAC retaining account usage, manual expiry, block, Free plan, device cap, daily totals, portal preview, searchable status and selection. Unknown customer MAC gets no Internet.

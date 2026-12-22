@@ -9,6 +9,7 @@ import ssl
 import subprocess
 import sys
 import time
+import threading
 
 assert os.geteuid() and os.getegid()
 assert {name for _, name in socket.if_nameindex()} == {"lo", "tap1", "tap2"}
@@ -91,6 +92,34 @@ def walk(auth):
 
 
 def test():
+    wait_for("BINDINGS")
+    target = "2001:db8:1:0:ab:ff:fe00:1"
+    for _ in range(150):
+        rows = json.loads(subprocess.check_output(["ip","-j","addr","show","dev","tap2"]))[0]
+        assert rows["address"] == "02:ab:00:00:00:01"
+        addresses = {a["local"]:a for a in rows["addr_info"] if not a.get("tentative") and not a.get("dadfailed")}
+        if "10.23.2.2" in addresses and target in addresses:
+            assert 0 < addresses[target]["valid_life_time"] <= 300
+            break
+        time.sleep(.2)
+    else:
+        raise AssertionError(rows)
+    assert "dev tap2" in subprocess.check_output(["ip","route","get",ip,"from","10.23.2.2"],text=True)
+    link = socket.socket(socket.AF_INET6,socket.SOCK_DGRAM)
+    link.bind((target,49172))
+    seen = set()
+    def answer():
+        with link:
+            while len(seen)<5:
+                token, peer = link.recvfrom(64)
+                assert peer[0]=="2001:db8:1::1", peer
+                assert len(token)==16, len(token)
+                assert token not in seen, len(seen)
+                seen.add(token)
+                link.sendto(token,peer)
+    responder=threading.Thread(target=answer,daemon=True)
+    responder.start()
+    ack("BINDINGS")
     wait_for("BEFORE_MODE")
     for attempt in range(50):
         try:
@@ -116,6 +145,8 @@ def test():
     request("/api/usage", query, status=403)
     ack("MODE_DOWN")
     wait_for("READY")
+    responder.join(timeout=2)
+    assert len(seen)==5 and not responder.is_alive()
     assert request("/api/billing", "1,0", survivor)[0] == bill
     assert request("/api/customers", "0", survivor)[0]["id"] == "1"
     request("/api/logout", "-", survivor)
