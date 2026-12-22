@@ -32,6 +32,10 @@ static bool install(void *ctx,enum PolicyMode mode)
 static bool release(void *ctx)
 {
     (void)ctx;
+#ifdef MODE_GUEST_EVIDENCE
+    extern bool mode_evidence(void);
+    if (!mode_evidence()) return false;
+#endif
     return !unlink("held");
 }
 
