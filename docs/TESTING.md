@@ -285,3 +285,6 @@ Run bash tests/policy/disk.sh on the isolated ARM64 runner. The first networkles
 
 ## Traffic impact
 Run bash tests/check.sh and bash tests/policy/report_service.sh --core. Require PASS scoped traffic preview on GCC, Clang and native-arm64. Check detached and replacement identities, bulk and all scopes, partial and full days, invalid selections, exact counters above 2^53, pending and inconsistent data and unchanged stores. Roll back to #80 without data migration.
+
+## Authenticated traffic preview
+Run bash tests/check.sh and bash tests/policy/report_service.sh --browser as an unprivileged user with Chromium. Check both 360px panels, selecting the detached device and large ID across pages. Require exact totals, explicit all scope, cancel, recheck and inaccessible routes on payment and normal panels. Verify unchanged database hashes before the final external commit test. Reproduce stale state by restoring changed permissions or committing a second connection before checking the old handle. Roll back to #81 without touching any data.

@@ -269,6 +269,9 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/pair-review")) op=30;
     if (op==5 && !strcmp(route,"/api/pair-check")) op=31;
     if (op==5 && !strcmp(route,"/api/pair-cancel")) op=32;
+    if (op==5 && !strcmp(route,"/api/traffic-preview")) op=33;
+    if (op==5 && !strcmp(route,"/api/traffic-check")) op=34;
+    if (op==5 && !strcmp(route,"/api/traffic-cancel")) op=35;
 #endif
     if (op==5 && !strcmp(route,"/api/quote")) op=8;
     if (op==5 && !strcmp(route,"/api/billing")) op=7;
@@ -297,7 +300,8 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if ((op==9 || op==10) && !(bytes=payment_request(body,packet))) return error_reply(out,400);
 #elif defined(PAIR_REVIEW_LAB)
         if (op>=30) {
-            size_t size=op==30 ? 1 : 16;
+            size_t size=op==33 ? len/2 : op==30 ? 1 : 16;
+            if (size>113) return error_reply(out,400);
             if (!unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         }
@@ -319,7 +323,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         }
     }
     ssize_t n=exchange(packet,bytes,reply);
-    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,197,2,2};
+    const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,197,2,2,93,2,2};
     if (n<1 || (reply[0] ? n!=1 : n!=expected[op])) return error_reply(out,503);
 #ifdef PANEL_REPORT_LAB
     if (op==5 && !reply[0]) return usage_reply(out,reply);

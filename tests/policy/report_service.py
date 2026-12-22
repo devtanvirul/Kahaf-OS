@@ -274,3 +274,22 @@ else:
     verify_payments(folder, client, secret)
 assert not endpoint.exists() and before==hashes()
 print("PASS private report socket, exact 64-bit JSON, cursor isolation, logout, restart and unchanged files")
+
+# After the byte-for-byte primary checks, deliberately change the disposable
+# fixture through a separate SQLite connection while a review is outstanding.
+p=launch()
+try:
+    auth=login()
+    rc,preview=client.exchange(bytes([1,33])+auth+b"\x02",92)
+    assert not rc
+    with sqlite3.connect(ledger) as conn:
+        conn.execute("UPDATE usage_daily SET up=up+1 WHERE device IN (0,1)")
+    conn.close()
+    assert client.exchange(bytes([1,34])+auth+preview[:16],1)==(4,b"")
+    rc,updated=client.exchange(bytes([1,33])+auth+b"\x02",92)
+    assert not rc and int.from_bytes(updated[60:68],"big")==big+22
+    assert client.exchange(bytes([1,2])+auth,0)==(0,b"")
+    assert client.exchange(bytes([1,34])+login()+updated[:16],1)==(4,b"")
+    print("PASS stale traffic impact after external SQLite commit and logout")
+finally:
+    stop(p)

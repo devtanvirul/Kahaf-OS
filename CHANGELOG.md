@@ -1,3 +1,6 @@
+## Phase 11 · Bengali traffic impact review
+Choose historical devices across report pages or explicitly review all devices. Display exact all-date totals, partial account days and remaining bytes. A one-use recheck never performs cleanup.
+
 ## Phase 11 · Traffic impact preview
 Calculate affected and retained byte totals across all dates for explicit device and customer pairs or an explicit all-history scope. Separate partially affected account days from days with no remaining devices. No write path or schema change.
 
