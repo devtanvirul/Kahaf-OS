@@ -108,6 +108,26 @@ sys.exit(3)
 """
 
 
+WEB = """
+import socket, sys
+l = socket.create_server((sys.argv[1], int(sys.argv[2])))
+print("ready", flush=True)
+while True:
+    s, peer = l.accept()
+    s.settimeout(5)
+    s.recv(4096)
+    s.sendall((sys.argv[3] + " " + peer[0]).encode())
+    s.close()
+"""
+VISIT = """
+import socket, sys
+try: s = socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=2)
+except socket.timeout: sys.exit(3)
+s.sendall(b"GET / HTTP/1.1\\r\\n\\r\\n")
+print(s.recv(100).decode(), s.getpeername()[0])
+"""
+
+
 def inside(ns):
     return ["nsenter", "-t", str(ns.pid), "-n"] if ns else []
 
@@ -149,6 +169,17 @@ def peer(name, address, gateway, mac=None, six=None):
 def serve(ns, tag):
     return ready(subprocess.Popen([*inside(ns), sys.executable, "-c", SERVE, build / f"seen-{tag}-",
                                    "6" if IPV6 else "4"], stdout=subprocess.PIPE))
+
+
+def web(ns, address, port, name):
+    return ready(subprocess.Popen([*inside(ns), sys.executable, "-c", WEB, address, str(port), name], stdout=subprocess.PIPE))
+
+
+def visit(ns, host, port=80):
+    """Who answers a web request, or None when it gets no answer."""
+    p = subprocess.run([*inside(ns), sys.executable, "-c", VISIT, host, str(port)], capture_output=True, timeout=20)
+    assert p.returncode in (0, 3), p.stderr
+    return None if p.returncode else p.stdout.decode().strip()
 
 
 def reaches(ns, host, tries=3):
@@ -230,9 +261,9 @@ def until(check, what, seconds=8):
         time.sleep(.05)
 
 
-def start(program="policy"):
+def start(program="policy", *notice):
     (runtime / "policy.state").unlink(missing_ok=True)
-    p = subprocess.Popen([build / program, "br-customer", state, runtime],
+    p = subprocess.Popen([build / program, "br-customer", state, runtime, *notice],
                          env={"ASAN_OPTIONS": "detect_leaks=0", "TZ": "UTC"})
     children.append(p)
     return p
@@ -315,7 +346,9 @@ try:
     edit("block", OWNER["blocked"], 1, when=-3)
     access(*names)  # Baseline: without the service everybody is online.
 
-    for args in (["lo", state, runtime], ["br-customer", "state", runtime], ["br-customer", build, runtime]):
+    for args in (["lo", state, runtime], ["br-customer", "state", runtime], ["br-customer", build, runtime],
+                 ["br-customer", state, runtime, GATEWAY], ["br-customer", state, runtime, GATEWAY, "80"],
+                 ["br-customer", state, runtime, "portal", "8080"], ["br-customer", state, runtime, GATEWAY, "8080x"]):
         assert subprocess.run([build / "untouched", *args], capture_output=True, timeout=10).returncode == 1
     assert not listing()
     # The untouched build uses the kernel clock status of this machine.
@@ -600,6 +633,40 @@ try:
             assert process.wait(timeout=15) == 0 and listing("netdev kahaf_usage") and not listing()
             process = start()
             until(lambda: mode()[0] == ACTIVE, "after the collector")
+    # Blocked devices reach the notice page through any plain web address.
+    web(server, "0.0.0.0", 80, "site")
+    web(server, "0.0.0.0", 8080, "other")
+    web(None, GATEWAY, 8080, "notice")
+    assert visit(people["paid"], SERVER) == f"site 10.66.0.11 {SERVER}" and visit(people["blocked"], SERVER) is None
+    assert visit(people["blocked"], GATEWAY, 8080) == f"notice 10.66.0.15 {GATEWAY}"
+    process.terminate()
+    assert process.wait(timeout=15) == 0
+    process = start("policy", GATEWAY, "8080")
+    until(lambda: mode()[0] == ACTIVE and "chain answer" in listing(), "notice rules")
+    before = used().get(50, 0)
+    table = [line for line in listing().splitlines() if "handle" in line]
+    for name in ("blocked", "stranger"):
+        source = "10.66.0.1%d" % OWNER[name]
+        for host in (SERVER, "198.51.100.7"):  # The second one does not exist.
+            assert visit(people[name], host) == f"notice {source} {host}", (name, host, listing())
+        assert visit(people[name], GATEWAY, 8080) == f"notice {source} {GATEWAY}"
+        assert visit(people[name], SERVER, 8080) is None and not reaches(people[name], SERVER, 1)
+    assert visit(people["paid"], SERVER) == f"site 10.66.0.11 {SERVER}"
+    assert visit(people["paid"], SERVER, 8080) == f"other 10.66.0.11 {SERVER}"
+    assert visit(home, SERVER) == f"site 10.77.0.2 {SERVER}"
+    time.sleep(5)  # More than one full comparison and one collector round.
+    assert [line for line in listing().splitlines() if "handle" in line] == table, listing()
+    assert used().get(50, 0) == before, "the notice was counted as usage"
+    # Without its address the router must not send these requests anywhere.
+    ip("addr", "add", "10.66.0.3/24", "dev", "br-customer")
+    process.terminate()
+    assert process.wait(timeout=15) == 0
+    process = start("policy", "10.66.0.3", "8080")
+    until(lambda: mode()[0] == ACTIVE and "chain answer" in listing(), "second notice address")
+    ip("addr", "del", "10.66.0.3/24", "dev", "br-customer")
+    until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone")
+    assert visit(people["blocked"], SERVER) is None
+    print("PASS blocked devices get the notice page for any web address, nothing else opens, nothing is counted")
     meter.terminate()
     assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 4
     print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")

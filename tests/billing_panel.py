@@ -1037,6 +1037,12 @@ esac
     calls = [line for line in log.read_text().splitlines() if " get " not in line and "changes" not in line]
     assert calls == ["-q set kahaf.main.policy=1", "-q commit kahaf", "policy reload"], calls
     assert ask(change + b"\2\0\1") == b"\0\0\0\5\0"
+    # Enforcement leads blocked devices to the notice page, so it follows this switch.
+    option("customer_address", "10.23.2.1")
+    log.unlink()
+    assert ask(change + b"\1\1\0") == b"\0\0\2\7\0" and ask(change + b"\1\0\1") == b"\0\0\0\7\0"
+    assert [line for line in log.read_text().splitlines() if "reload" in line] == ["policy reload", "portal reload"] * 2
+    (values / "kahaf.main.customer_address").unlink()
     option("customer", "management")
     assert ask(read) == b"\0\0\0\0\0"
     option("customer", "customer")

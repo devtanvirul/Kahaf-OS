@@ -85,8 +85,9 @@ static void head(FILE *f,int status,const char *reason,size_t size)
         "Connection: close\r\nCache-Control: no-store\r\n"
         "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
-        "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n%s\r\n",
-        status,reason,size,status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
+        "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n",status,reason,size);
+    if (status==302) fprintf(f,"Location: http://%s/\r\n",portal.host);
+    fprintf(f,"%s\r\n",status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
         status==405 ? "Allow: GET, POST\r\n" : "");
 }
 
@@ -295,6 +296,7 @@ static void answer(Client *c,int status,bool ack)
 {
     if (status==200) status=ack ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c);
     if (status==303) finish(c,303,"See Other","",0);
+    else if (status==302) finish(c,302,"Found","",0);
     else if (status) neutral(c,status);
 }
 

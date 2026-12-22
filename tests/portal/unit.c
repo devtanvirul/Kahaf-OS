@@ -36,8 +36,13 @@ static void requests(void)
         {200,POST SAME FORM SIZE "\r\n"},
         {200,POST SAME FORM SIZE "Sec-Fetch-Site: same-origin\r\n\r\n"},
         {0,"GET / HTTP/1.1\r\nHos"},{0,""},
-        {400,"GET / HTTP/1.1\r\n\r\n"},{400,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
-        {400,"GET / HTTP/1.1\r\nHost: 10.23.2.1\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},
+        {400,"GET / HTTP/1.1\r\n\r\n"},{302,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
+        {302,"GET /generate_204?x=1 HTTP/1.1\r\nHost: example.net\r\n\r\n"},
+        {302,"GET / HTTP/1.1\r\nHost: 10.23.2.1\r\n\r\n"},
+        {400,"GET / HTTP/1.1\r\nHost: \r\n\r\n"},{400,"GET / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
+        {400,"POST /ack HTTP/1.1\r\nHost: example.net\r\n\r\n"},{400,"GET\r\nHost: example.net\r\n\r\n"},
+        {400,"GET / HTTP/1.1\r\nHost: example.net\r\n" SIZE "\r\n"},{400,"GET / HTTP/1.1\r\nHost: example.net\r\n\r\nextra"},
+        {400,"GET / HTTP/1.1\r\nHost: example.net\r\nX-Real-IP: 10.23.2.11\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},
         {400,GET SIZE "\r\n"},{400,GET "\r\nextra"},{400,GET " folded\r\n\r\n"},{400,GET ": x\r\n\r\n"},
         {400,GET "No colon\r\n\r\n"},{400,GET "X-Forwarded-For: 10.23.2.11\r\n\r\n"},
         {400,GET "Forwarded: for=10.23.2.11\r\n\r\n"},{400,GET "X-Real-IP: 10.23.2.11\r\n\r\n"},
@@ -60,6 +65,7 @@ static void requests(void)
         int rc=parse(cases[i].text,n,&ask);
         if (rc!=cases[i].status) fprintf(stderr,"case %zu gave %d\n",i,rc);
         assert(rc==cases[i].status);
+        for (size_t cut=0;rc==302 && cut<n;cut++) assert(!parse(cases[i].text,cut,&ask));
         /* A cut request is incomplete or refused, never accepted. */
         for (size_t cut=0;rc==200 && cut<n;cut++) assert(!parse(cases[i].text,cut,&ask));
     }
