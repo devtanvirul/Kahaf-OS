@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 mode UDP
+## Current checkpoint · Phase 11 shared mode rates
+Compare phase-11/shared-mode-rates, main and open PRs. Require the shared rate suspension marker, measured restored caps and existing turnover tests. Next verify shared-interface mode transitions during active TCP ownership changes. Exercise expiry, refreshed binding evidence and portal isolation with the existing shaping lab. This fixture suspends rates for known stations while retaining address validation. It is not the complete OpenWrt mode selector. Production authentication, persistence, safe reset and board recovery gates remain open. No hardware or live network changes.
+
+## History · Phase 11 mode UDP
 Verify phase-11/mode-udp, main and open PRs. Require the customer-policy dual-stack UDP and TCP markers. Next verify mode transitions with multiple customers sharing one interface using the existing shaping and ownership labs. Never derive identity from a shared interface. Check established return traffic, per-device limits, expiry, notice isolation and independent access before proceeding to portal integration and authenticated mode persistence. Keep all activity off physical networks.
 
 ## History · Phase 11 established mode TCP
