@@ -157,7 +157,7 @@ config wifi-iface
 	option device 'radio9'
 	option network 'shop'
 	option mode 'ap'
-	option ssid 'Rahim'\\''s shop'
+	option ssid 'Rahim'\''s shop'
 	option encryption 'psk2'
 	option key 'old customer key'
 EOF
