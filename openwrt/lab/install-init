@@ -124,9 +124,11 @@ check_control() {
     echo KAHAF_BROWSER_SERVICES
     expect_ack SERVICES
     [ "$(uci -q get kahaf.main.reboot)" = "5 05:15" ] && uci set kahaf.main.reboot=off && uci commit kahaf || fail control_plan
+    [ "$(uci -q get kahaf.main.traffic_keep)" = 24 ] || fail control_keep
     [ "$(uci -q get kahaf.main.traffic)" = 1 ] && [ "$(uci -q get kahaf.main.policy)" = 0 ] &&
         [ -z "$(uci changes kahaf)" ] || fail control_saved
     ubus -t 2 call service list '{"name":"kahaf-traffic"}' | grep -q /usr/libexec/kahaf/traffic || fail control_reload
+    tr '\0' ' ' </proc/"$(pidof traffic | cut -d' ' -f1)"/cmdline | grep -q ' 24 $' || fail control_keep_reload
     # Without a radio only the configuration can be checked here.
     # netifd does not run either, so the wifi command only records its call.
     # The console keeps the original for review.

@@ -1,5 +1,7 @@
 # Phase 10 · Portal preview per customer
-Package 0.12.0 adds a read-only preview of the customer's portal page and an optional limit for usage history, see CHANGELOG. Local results: baseline, init, traffic and the billing panel suite passed. No hardware evidence.
+Package 0.12.0 adds a read-only preview of the customer's portal page and an optional limit for usage history, see CHANGELOG. Local results: baseline, init, storage, traffic, HTTPS and the billing panel suite passed. Several selected customers can be deleted in one step. No hardware evidence.
+
+PR #116 passed 17/17 at 9601ffe01524a21a6ef0fd6b3e76975b3c942a4e and merged at 9988465fa46187f297f428d23307aaba8488ef13. Its first run found a race in tests/panel.py: a late status answer was counted after the clock jump. The test now waits for open requests first.
 
 # Phase 10 · Customer addresses from the browser
 PR #115 passed 17/17 at eec68526f5d2d41ce1676ef3b8ca57ede418cc32 (ipv6-evidence after one rerun: package download had hit the job limit) and merged at 59ea1f360bf857cbc0f1776e9ac573a720427226. Package 0.11.0 adds customer DHCP to the Network page, a planned restart to the System page and moves the way back into control/guard.c, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci. In the guest the real uci is used and the dnsmasq reload is recorded. No device ever got an address from a changed range, and no real restart was made: the tests record the command. No hardware evidence.

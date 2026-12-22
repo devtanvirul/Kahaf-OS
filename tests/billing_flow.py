@@ -662,6 +662,7 @@ def services(page, origin, password):
     expect(section.get_by_role("button", name="Turn on customer notice page")).to_be_disabled()
     switch(page, section, "Turn on data usage collection")
     expect(section.get_by_role("button", name="Turn off data usage collection")).to_be_enabled()
+    keep_history(page)
     plan_restart(page)
     sign_out(page)
     print("PASS a service turned on from the browser")
@@ -793,9 +794,7 @@ def preview(page, origin, password):
     print("PASS portal preview in the panel")
 
 
-def history(page, origin, password):
-    sign_in(page, origin, password, 1)
-    open_system(page)
+def keep_history(page):
     block = page.locator("#keep")
     expect(block.get_by_label("Keep")).to_have_value("0")
     block.get_by_label("Keep").select_option(label="2 years")
@@ -809,6 +808,13 @@ def history(page, origin, password):
     expect(block.get_by_role("status")).to_have_text("Saved.")
     expect(block.get_by_label("Keep")).to_have_value("24")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return block
+
+
+def history(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block = keep_history(page)
     sign_out(page)
     expect(block).to_be_hidden()
     print("PASS usage history: consequence shown before it is saved")
