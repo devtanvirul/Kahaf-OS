@@ -7,11 +7,11 @@ static size_t usage_request(char *body,uint8_t *packet)
         if (!parts[i]) return 0;
     }
     uint64_t period,back;
-    if (body || !field(parts[1],packet+66,1) || !field(parts[2],packet+74,0) ||
+    if (body || !field(parts[1],packet+66,0) || !field(parts[2],packet+74,0) ||
         !number(parts[3],&period) || period>3 || !number(parts[4],&back) || back>30000)
         return 0;
-    if (!strcmp(parts[0],"devices") && !value(packet+74)) packet[1]=5;
-    else if (!strcmp(parts[0],"chart")) packet[1]=6;
+    if (!strcmp(parts[0],"devices") && value(packet+66) && !value(packet+74)) packet[1]=5;
+    else if (!strcmp(parts[0],"chart") && (value(packet+66) || !value(packet+74))) packet[1]=6;
     else return 0;
     packet[82]=(uint8_t)period;
     packet[83]=(uint8_t)(back>>8);

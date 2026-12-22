@@ -27,6 +27,7 @@ on:
       - 'host/overview.js'
       - 'host/nearby.js'
       - 'host/system.js'
+      - 'host/totals.js'
       - 'host/wifi.js'
       - 'host/dhcp.js'
       - 'host/uplink.js'

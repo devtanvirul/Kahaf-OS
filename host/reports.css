@@ -76,3 +76,12 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .portal-page section strong{display:block;font-size:24px}
 .portal-page summary,.portal-page .preview-link{padding:12px;text-align:center;border-radius:12px;background:#be3216;color:#fff}
 .portal-page .preview-link{background:#dff5e7;color:#173626}
+#totals select{min-height:44px;font:inherit;padding:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#totals .panel b{font-size:24px;font-variant-numeric:tabular-nums}
+#totals h3{margin:0 0 8px;font-size:16px}
+#totals>div>h2{margin:20px 0 0}
+#totals meter{display:block;width:100%}
+#totals article p{margin:8px 0;font-size:14px}
+#totals figure{max-width:620px}
+#totals .legend{display:flex;flex-wrap:wrap;gap:6px 18px}
+#totals .legend small{letter-spacing:0;color:var(--soft)}

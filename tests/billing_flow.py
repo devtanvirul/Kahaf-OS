@@ -483,6 +483,44 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     print("PASS packaged reports: exact bytes, incomplete and missing days")
 
 
+def totals(page, origin, password, up=1234567890, down=9876543210):
+    """All customers together, their shares, and a way to the customer."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Usage", exact=True).click()
+    panel = page.locator("#totals")
+    expect(panel.get_by_label("Period")).to_have_value("Monthly")
+    expect(panel.locator("figure svg")).to_be_visible()
+    panel.get_by_label("Period").select_option("Daily")
+    expect(panel).to_contain_text("In progress")
+    expect(panel.get_by_role("button", name="Next period →")).to_be_disabled()
+    panel.get_by_role("button", name="← Previous period").click()
+    text = lambda n: f"{(n + 5000000) // 10000000 / 100:.2f} GB"
+    expect(panel.locator(".panel b")).to_have_text(text(up + down))
+    expect(panel).to_contain_text(f"↓ Download {text(down)}↑ Upload {text(up)}")
+    expect(panel).to_contain_text("Days with records: 1 of 1")
+    row = panel.locator("article")
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text("KH-001")
+    expect(row).to_contain_text("100.0% of all")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # A walk that a new reading ended is read once more.
+    calls = []
+    page.route("**/api/usage", lambda route: (calls.append(1), route.fulfill(status=400, content_type="application/json", body="{}")
+               if len(calls) == 1 else route.continue_()))
+    panel.get_by_role("button", name="← Previous period").click()
+    expect(panel).to_contain_text("No recorded data")
+    expect(panel.locator("article")).to_have_count(0)
+    page.unroute("**/api/usage")
+    panel.get_by_role("button", name="Next period →").click()
+    row.get_by_role("button", name="Show customer").click()
+    expect(page.locator("#find")).to_have_value("KH-001")
+    expect(page.locator("#cards > article:visible")).to_have_count(1)
+    expect(panel).to_be_hidden()
+    sign_out(page)
+    expect(panel.locator("article")).to_have_count(0)
+    print("PASS usage of all customers: exact totals, shares and customer link")
+
+
 CONTRAST = """() => {
     const parse = text => (text.match(/[\\d.]+/g) || []).map(Number);
     const light = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
