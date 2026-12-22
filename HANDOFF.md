@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 paired guest recovery
+## Current checkpoint · Phase 11 traffic impact
+Compare phase-11/traffic-preview and main with current PRs and checks. Require the scoped traffic preview marker on both compilers and ARM64. Next expose a read-only authenticated preview in both Bengali panels with session, CSRF and stale review protections. Use historical device and owner IDs and display all-date scope. Never infer identity from a reused MAC or treat a preview as approval. Preserve billing, scheduler and recovery isolation. Physical verification remains gated.
+
+## History · Phase 11 paired guest recovery
 Check phase-11/paired-guest, main, open PRs and latest checks. Verify guest-durability contains the paired ext4 restart marker and the original payment replay and hot-journal result. #79 confirmed actual ENOSPC and retry. Preserve the separation between browser review and offline recovery. No hardware or firmware activity. The next independent software task is a read-only scoped cleanup impact preview for retained traffic under the database requirement in docs/REQUIREMENTS.md. Preserve billing records, receipt reversals and active scheduler state. No destructive action in the preview. Follow TASKS.md for other open gates.
 
 ## History · Phase 11 storage preflight

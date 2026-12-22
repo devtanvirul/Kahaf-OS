@@ -1,3 +1,6 @@
+## Phase 11 · Traffic impact preview
+Calculate affected and retained byte totals across all dates for explicit device and customer pairs or an explicit all-history scope. Separate partially affected account days from days with no remaining devices. No write path or schema change.
+
 ## Phase 11 · Paired guest restart
 Interrupt the networkless OpenWrt guest on ext4 immediately before paired publication. Require unchanged current and previous histories, rejection of the abandoned directory and a fresh review and retry. Preserve existing dirty-journal checks.
 
