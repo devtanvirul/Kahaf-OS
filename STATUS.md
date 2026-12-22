@@ -1,3 +1,6 @@
+# Phase 11 · Guarded restart on the shared bridge
+PR #94 passed 11/11 in 51036516464. Mode PID 906 restarted as 961. Merge 3cc0c1378c37c9c16e97eb36f0c8e7399750c500, main run 51037384262. Local controller protocol and baseline passed. Require customer-policy kernel checks for the bridge. No physical verification.
+
 # Phase 11 · Isolated procd mode service
 PR #93 merged at 6ca016b911074da65a4347abdca05832b29a1d39. Main 51033518907 passed 11/11. Local baseline, shell syntax and guest probe compilation passed. Require guest-durability evidence. No production service or physical device tests.
 

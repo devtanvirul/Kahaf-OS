@@ -35,7 +35,8 @@ static int64_t now(void)
 
 int main(int argc,char **argv)
 {
-    assert(argc==2 && geteuid()!=0 && state_lock(argv[1])>=0);
+    bool recovery=argc==3 && !strcmp(argv[2],"recover");
+    assert((argc==2 || recovery) && geteuid()!=0 && state_lock(argv[1])>=0);
     Admin admin={0};
     Ticket ticket;
     Verifier verifier;
@@ -48,6 +49,19 @@ int main(int argc,char **argv)
     OPENSSL_cleanse(&verifier,sizeof verifier);
     ModeDriver d={NULL,hold,install,release};
     sqlite3 *db=NULL;
+    if (recovery) {
+        ModeState state;
+        assert(mode_open(false,&db)==OK);
+        assert(mode_read(db,&admin,&ticket,now(),&state)==OK &&
+               state.revision==2 && state.mode==MODE_KAHAF);
+        /* An incomplete binding set must not reach release. */
+        assert(mode_recover(db,&d)==MODE_RECOVERY_REQUIRED);
+        assert(mode_recover(db,&d)==OK);
+        assert(mode_read(db,&admin,&ticket,now(),&state)==OK &&
+               state.revision==2 && state.mode==MODE_KAHAF);
+        assert(!sqlite3_close(db));
+        return 0;
+    }
     assert(mode_open(true,&db)==OK);
     assert(mode_change(db,&admin,&ticket,now(),0,MODE_OPENWRT,&d)==OK);
     assert(mode_change(db,&admin,&ticket,now(),1,MODE_KAHAF,&d)==MODE_ROLLED_BACK);
@@ -57,5 +71,7 @@ int main(int argc,char **argv)
     assert(mode_change(db,&admin,&ticket,now(),1,MODE_KAHAF,&d)==OK);
     assert(!sqlite3_close(db) && mode_open(false,&db)==OK);
     assert(mode_read(db,&admin,&ticket,now(),&state)==OK && state.revision==2 && state.mode==MODE_KAHAF);
-    assert(!sqlite3_close(db));
+    /* The parent terminates this process during guarded reconciliation. */
+    mode_recover(db,&d);
+    return 1;
 }

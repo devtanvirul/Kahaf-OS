@@ -324,3 +324,6 @@ Run bash tests/admin.sh as non-root. Require PASS private mode socket in release
 
 ## Isolated procd mode lifecycle
 Run bash tests/check.sh and bash tests/policy/disk.sh on the ARM64 runner. Require PASS isolated mode procd and PASS mode respawn. Check independent reader and panel PIDs, denied reader UID, failed apply rollback, interruption with held marker, replacement worker credentials, rejected old session and revision, fresh login, authenticated return and clean stop. The separate guest ingress forwarding switches stay off. No packets are authorized by the file fixture. Revert the lab scripts and probe to #93 for rollback.
+
+## Guarded bridge restart
+Run bash tests/check.sh and bash tests/policy.sh on the disposable namespace runner. Require PASS interrupted controller after SIGKILL with only the WAN tree installed. Keep both directions and the portal denied. Omit station 7 IPv6 and require the exact missing address before rejecting recovery. Restore it, flush neighbor caches and challenge all six addresses against expected station MACs and unchanged classifier inputs. Verify both HTB roots, atomic guard removal, correct portal accounts and measured shared caps. These observations supplement the fixed fixture and cannot establish production ownership. Roll back the two fixtures to #94.

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Isolated procd lifecycle
+## Current checkpoint · Guarded shared bridge recovery
+Check phase-11/guarded-bridge-restart, main and open PRs. Require the interrupted controller marker plus dual-stack rate and portal checks. The namespace uses fixed verified lab pairs. The separate procd guest keeps forwarding off. Next integrate authoritative fresh lease and IPv6 evidence with supervised activation in an isolated guest. Verify independent guard persistence, real queue and portal restoration and management continuity together before enabling authenticated Bengali controls. Keep production disabled. Read policy/MODES.md and openwrt/SERVICE.md.
+
+## History · Isolated procd lifecycle
 Verify phase-11/procd-mode, main, open PRs and guest-durability logs. Check both markers in docs/TESTING.md. The disposable procd guest uses a test driver with an independent closed ingress guard. Next require fresh dual-stack evidence before scoped reopening, real queue and portal restoration and customer denial across supervisor failure. Preserve the report reader, management path and frozen UI. Only then connect authenticated Bengali management controls. No target deployment.
 
 ## History · Private mode worker
