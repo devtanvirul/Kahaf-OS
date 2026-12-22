@@ -181,3 +181,6 @@ Only the disposable rollup test enables PAIR_OFFLINE_LAB. The stage operation us
 
 ## Private storage preflight
 Before creating work files the coordinator checks path privacy and write access, a vacant destination and filesystem capacity. Round each source size, the larger source as a journal allowance and 64 KiB for directory and schema activity separately to filesystem fragments. Require at least four available inodes where inode totals are supplied. Reject overflow, read-only mounts and a known process file-size limit smaller than the largest source. This conservative estimate may reject a copy that would compact successfully. Never rely on the estimate for publication, durability or concurrent changes. No storage information is added to the public network surface.
+
+## Traffic impact
+history_preview owns read transactions on two read-only handles. SELECT_DEVICES accepts 1–256 distinct positive device IDs in increasing order with matching historical owners. ALL_TRAFFIC requires a null list and zero count. The validated account residual scan measures selected device rows once and classifies each affected customer day by remaining device presence. A missing owner, pending collection or inconsistent aggregate prevents returning a result. No state is reserved for later execution.

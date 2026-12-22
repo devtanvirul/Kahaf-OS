@@ -1,4 +1,5 @@
 # Open verification items
+- TRAFFIC-SCOPE Daily totals belong to stable device and owner IDs. A reused address cannot identify historical usage. Per-address splits within one device are unavailable. Preview does not authorize deletion.
 - GUEST-PAIR A synchronized work directory may persist across abrupt guest loss before the final rename. The guest must reject it and recover through a fresh review. Emulated ext4 cannot establish flash behavior, wear or physical board recovery.
 - PAIR-CAPACITY Available space may change after preflight. The admission estimate is not a reservation. Keep the no-replace rename, post-write checks and independent retry. File-size limits and exact arithmetic do not prove physical storage behavior.
 - PAIR-INTERRUPT A stopped process can leave a private work_ directory after the first database or immediately before publication. Preserve it for investigation. Never select it for recovery. A file-size limit is not equivalent to full storage or hardware power loss.

@@ -282,3 +282,6 @@ Run bash tests/check.sh and the complete rollup suite. Require exact boundary an
 
 ## Paired guest restart
 Run bash tests/policy/disk.sh on the isolated ARM64 runner. The first networkless boot commits two different private billing and usage histories. After the existing committed and uncommitted cuts, a third cut terminates QEMU at CUT_PAIR_STAGED after syncing the unpublished pair. Require a changed guest boot ID, no final name, exactly one rejected abandoned directory, unaltered billing amounts and exact bytes above 2^53, then a fresh independently verified rehearsal. Preserve the previous SQLite replay and hot-journal assertions. Revert to #79 and discard the generated 48 MiB disk image for rollback. Never run this fixture on a physical disk.
+
+## Traffic impact
+Run bash tests/check.sh and bash tests/policy/report_service.sh --core. Require PASS scoped traffic preview on GCC, Clang and native-arm64. Check detached and replacement identities, bulk and all scopes, partial and full days, invalid selections, exact counters above 2^53, pending and inconsistent data and unchanged stores. Roll back to #80 without data migration.
