@@ -147,6 +147,12 @@ try:
         size = 80 if 27 <= op <= 29 else 65
         assert ask(bytes([1, op]) + bytes(size)) == b"\x02", op
         assert ask(bytes([1, op]) + bytes(size + 1)) == b"\x04", op
+    # Reports and collection status need a session, with or without records.
+    scope = (1).to_bytes(8, "big") + bytes(11)
+    for frame in (b"\x01\x05" + bytes(64) + scope, b"\x01\x06" + bytes(64) + scope,
+                  b"\x01\x2d" + bytes(64) + b"\x01"):
+        assert ask(frame) == b"\x02", frame[1]
+        assert ask(frame + b"\x01") == b"\x04", frame[1]
     panel = listen("httpsd-billing")
     processes.append(panel)
     browse("write")
@@ -165,6 +171,33 @@ try:
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
         ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db"]
+
+    # The same writer follows a usage store that appears, changes and goes.
+    records = state / "usage.db"
+    run(build / "fill", runtime, "1", check=True)
+    run(build / "fill", state, "1234567890", "9876543210", check=True)
+    content = records.read_bytes()
+    browse("usage")
+    run(build / "fill", runtime, "1", check=True)
+    lock = sqlite3.connect(records, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    browse("usage_busy")
+    lock.close()
+    assert records.read_bytes() == content
+    records.rename(home / "old.db")
+    run(build / "fill", runtime, "1", check=True)
+    run(build / "fill", state, "5", "7", check=True)
+    browse("usage_replaced")
+    records.unlink()
+    run(build / "fill", runtime, "3", check=True)
+    browse("usage_absent")
+    records.symlink_to(home / "old.db")
+    browse("usage_absent")
+    records.unlink()
+    run("cp", "-p", db, records, check=True)  # A private file of another kind.
+    browse("usage_absent")
+    records.unlink()
+    assert writer.poll() is None
 
     stop(panel, -signal.SIGTERM)
     stop(writer, 0)

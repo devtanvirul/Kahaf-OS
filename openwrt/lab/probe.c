@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/timex.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -13,6 +14,11 @@
 int main(int argc,char **argv)
 {
     if (argc!=2) return 1;
+    if (!strcmp(argv[1],"clock")) {
+        /* The isolated guest has no time server. Mark its own clock as set. */
+        struct timex t={.modes=ADJ_STATUS|ADJ_MAXERROR|ADJ_ESTERROR,.status=STA_PLL};
+        return adjtimex(&t)==TIME_ERROR;
+    }
     struct passwd *pw=getpwnam("kahaf");
     if (!pw || !pw->pw_uid || !pw->pw_gid || setgid(pw->pw_gid) || setuid(pw->pw_uid))
         return 2;
