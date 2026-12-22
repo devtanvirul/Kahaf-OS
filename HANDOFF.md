@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 paired report
+## Current checkpoint · Phase 11 offline paired rehearsal
+Check main, phase-11/paired-rehearsal and current Actions results. PR #76 passed 13 PR checks. Verify the paired staging and rollback marker in both billing jobs and the unchanged paired report browsers. Next test interrupted staging before publication, exhausted storage and safe identification of orphan work directories on disposable files. Keep the review panel read-only. Never auto-promote abandoned copies. Physical recovery, deployment, firmware and activation require separate authorization.
+
+## History · Phase 11 paired report
 Resume phase-11/paired-report from da0034e and its latest follow-up. Check latest main, open PR and all Actions including SDK. #75 main run 50971025304 passed 11/11. Verify docs/TESTING.md markers for the paired worker and both browsers. Keep this review read-only. Next rehearse offline recovery to a separate private candidate with stale-review rejection and rollback verification. No arbitrary path, upload or live activation. Preserve all physical access and firmware gates.
 
 ## History · Phase 11 paired impact

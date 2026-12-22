@@ -33,7 +33,7 @@ for mode in release sanitized; do
     TZ=UTC "$tmp/scheduler" "$tmp/$mode-schedule-registry.db" "$tmp/$mode-schedule.db"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
         backend/{billing,storage,registry,snapshot,impact}.c policy/{pair,history,usage,rollup,collector,scheduler,usage_store}.c \
-        tests/policy/history.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/history"
+        -DPAIR_OFFLINE_LAB tests/policy/history.c tests/policy/rehearsal.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/history"
     TZ=UTC "$tmp/history" "$tmp/$mode-history"
     "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
         backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler}.c \

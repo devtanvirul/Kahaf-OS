@@ -105,5 +105,7 @@
   - [x] Verify paired snapshot consistency and failure between private stores in the lab.
   - [x] Verify paired history, partial-day boundaries and stale candidates (#75).
   - [x] Add authenticated read-only paired comparison to isolated report listeners.
-  - [ ] Offline recovery rehearsal, rollback and target storage checks.
+  - Verify offline single-use paired staging and rollback in both compiler jobs.
+  - [ ] Exercise failure before publication, insufficient space and abandoned staging directories.
+  - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
