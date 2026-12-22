@@ -7,4 +7,16 @@
 int pair_snapshot(const char *name,sqlite3_int64 now,HistorySummary *out);
 int pair_candidate(sqlite3 *reference,const char *name,const char *candidate,
                    sqlite3_int64 now,HistorySummary *out);
+
+#include "../backend/impact.h"
+typedef struct {
+    LedgerImpact billing;
+    HistorySummary current,saved;
+    ImpactRows accounts,devices;
+    int as_of_day;
+} PairImpact;
+typedef struct PairReview PairReview;
+int pair_review(const char *name,sqlite3_int64 now,PairReview **review,PairImpact *out);
+int pair_recheck(PairReview *review,sqlite3_int64 now);
+void pair_close(PairReview *review);
 #endif

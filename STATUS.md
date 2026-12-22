@@ -1,4 +1,7 @@
-# Phase 11 · Paired snapshot
+# Phase 11 · Paired impact
+PR #73 main run 50968861517 passed all 11 checks after the cancelled customer-policy package download was retried. PR #74 passed all 11 checks in 50969032451 and merged at 5013236f481a8af2ba01d656d5bc605b3695bf74. This lab batch reviews billing and daily traffic under shared read locks. Verify the exact paired impact markers on the latest commit.
+
+## Paired snapshot
 PR #72 passed all 11 main checks (50968143904). PR #73 passed all 11 PR checks (50968282005) and merged at 4a46c6fbb1f7879965dc5c3c8b90bbfb8e53f9fc. The paired lab coordinator guards the billing store while capturing daily traffic and publishes the two files together. Confirm both compiler jobs for the active SHA. This is a private library, separate from the payment-only browser slot.
 
 ## Separate traffic history
