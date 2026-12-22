@@ -26,4 +26,10 @@ typedef struct {
 int history_preview(sqlite3 *src,sqlite3 *registry,sqlite3_int64 now,
                     enum TrafficScope scope,const TrafficSelection *rows,
                     size_t count,TrafficImpact *out);
+#ifdef PAIR_OFFLINE_LAB
+/* Isolated empty daily-history destination only. Never a live scheduler. */
+int history_retain(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,
+                    enum TrafficScope scope,const TrafficSelection *rows,
+                    size_t count,TrafficImpact *out);
+#endif
 #endif

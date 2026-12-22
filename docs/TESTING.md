@@ -288,3 +288,6 @@ Run bash tests/check.sh and bash tests/policy/report_service.sh --core. Require 
 
 ## Authenticated traffic preview
 Run bash tests/check.sh and bash tests/policy/report_service.sh --browser as an unprivileged user with Chromium. Check both 360px panels, selecting the detached device and large ID across pages. Require exact totals, explicit all scope, cancel, recheck and inaccessible routes on payment and normal panels. Verify unchanged database hashes before the final external commit test. Reproduce stale state by restoring changed permissions or committing a second connection before checking the old handle. Roll back to #81 without touching any data.
+
+## Isolated retained traffic
+Run bash tests/check.sh, bash tests/policy/rollup.sh and bash tests/policy/report_service.sh. Verify invalid owners, two dates, pending and inconsistent input, all and selected scope. Exclude the detached device and large ID together and require five devices, one account day, 19 up and 50 down. Require veto rollback and nonempty target refusal. Exit a child from the commit hook, reopen the empty destination, retry and exit after commit. Verify 9007199254741012 upload bytes and 60 download bytes for the single-device exclusion. Keep primary file hashes unchanged. These are Linux process tests. Roll back to #82 and discard only the generated fixture directory.

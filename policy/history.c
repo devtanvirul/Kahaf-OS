@@ -129,7 +129,10 @@ static int transfer(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,int today,HistorySumm
             left-=up;
             right-=down;
         }
-        rc=save ? write_day(save,read) : SQLITE_OK;
+        /* Filter only an offline destination. Rebuild account rows from
+         * retained devices after all original aggregates have balanced. */
+        bool copy=save && (!preview || (dev && !selected(preview,dev,id)));
+        rc=copy ? write_day(save,read) : SQLITE_OK;
     }
     sqlite3_finalize(read);
     sqlite3_finalize(owner);
@@ -203,13 +206,15 @@ int history_copy(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,Histor
     return rc;
 }
 
-int history_preview(sqlite3 *src,sqlite3 *reg,sqlite3_int64 now,
+static int scoped(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,
                     enum TrafficScope scope,const TrafficSelection *rows,
                     size_t count,TrafficImpact *out)
 {
     if (!src || !reg || !out || src==reg || now<1577836800 || now>=4102444800LL ||
         !sqlite3_get_autocommit(src) || !sqlite3_get_autocommit(reg) ||
         sqlite3_db_readonly(src,"main")!=1 || sqlite3_db_readonly(reg,"main")!=1 ||
+        (dst && (dst==src || dst==reg || !sqlite3_get_autocommit(dst) ||
+                 sqlite3_db_readonly(dst,"main")!=0)) ||
         (scope!=ALL_TRAFFIC && scope!=SELECT_DEVICES) ||
         (scope==ALL_TRAFFIC ? (rows || count) : (!rows || !count || count>256)))
         return SQLITE_MISUSE;
@@ -233,9 +238,39 @@ int history_preview(sqlite3 *src,sqlite3 *reg,sqlite3_int64 now,
     if (!rc) rc=exec(src,"BEGIN");
     Preview p={.rows=rows,.count=count};
     HistorySummary totals={0};
-    if (!rc) rc=inspect(src,reg,NULL,now,&totals,&p);
+    if (!rc && dst) rc=exec(dst,"PRAGMA synchronous=FULL;BEGIN IMMEDIATE");
+    if (!rc) rc=inspect(src,reg,dst,now,&totals,&p);
+    if (!rc && dst) {
+        rc=exec(dst,"INSERT INTO usage_daily SELECT day,customer,0,sum(up),sum(down) "
+                    "FROM usage_daily WHERE device>0 GROUP BY day,customer");
+        HistorySummary kept={0};
+        if (!rc) rc=inspect(dst,reg,NULL,now,&kept,NULL);
+        if (!rc && (kept.device_rows!=totals.device_rows-p.result.affected.device_rows ||
+            kept.days_by_customer!=totals.days_by_customer-p.result.removed_days ||
+            kept.up!=p.result.remaining_up || kept.down!=p.result.remaining_down))
+            rc=SQLITE_CONSTRAINT;
+    }
     if (!sqlite3_get_autocommit(src) && exec(src,"ROLLBACK")) rc=SQLITE_ERROR;
     if (!sqlite3_get_autocommit(reg) && exec(reg,"ROLLBACK")) rc=SQLITE_ERROR;
+    if (!rc && dst) rc=exec(dst,"COMMIT");
+    if (dst && !sqlite3_get_autocommit(dst) && exec(dst,"ROLLBACK")) rc=SQLITE_ERROR;
     if (!rc) *out=p.result;
     return rc;
 }
+
+int history_preview(sqlite3 *src,sqlite3 *reg,sqlite3_int64 now,
+                    enum TrafficScope scope,const TrafficSelection *rows,
+                    size_t count,TrafficImpact *out)
+{
+    return scoped(src,reg,NULL,now,scope,rows,count,out);
+}
+
+#ifdef PAIR_OFFLINE_LAB
+int history_retain(sqlite3 *src,sqlite3 *reg,sqlite3 *dst,sqlite3_int64 now,
+                    enum TrafficScope scope,const TrafficSelection *rows,
+                    size_t count,TrafficImpact *out)
+{
+    if (!dst) return SQLITE_MISUSE;
+    return scoped(src,reg,dst,now,scope,rows,count,out);
+}
+#endif
