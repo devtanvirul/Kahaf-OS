@@ -164,6 +164,12 @@ def browser_test():
             page.locator("#password").fill(password)
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("article")).to_have_count(2)
+            # Two cards are rendered before the final empty-page response.
+            # Interrupt only an idle session, never its pending initial read.
+            expect(page.locator("#more")).to_be_hidden()
+            expect(page.locator("#more")).to_be_enabled()
+            expect(button).to_be_visible()
+            expect(page.locator("#message")).to_have_text("")
             expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
             assert not page.locator("img").count() and not page.evaluate("document.cookie")
             cookie, = page.context.cookies()

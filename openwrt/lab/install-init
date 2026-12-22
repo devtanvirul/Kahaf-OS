@@ -64,11 +64,19 @@ pkg() {
         --repository file:///feed/packages.adb "$@"
 }
 check_disabled() {
+    # Disposable guest has only ubus/procd. Installing or upgrading Kahaf
+    # must not add overlay networking or a remotely reachable listener.
+    [ -r /proc/net/udp ] && [ -r /proc/net/udp6 ] || fail udp_visibility
+    [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] || fail tcp_visibility
+    awk '$4=="0A" {exit 1}' /proc/net/tcp /proc/net/tcp6 || fail unsolicited_listener
+    awk 'toupper($2) ~ /:270F$/ {exit 1}' /proc/net/udp /proc/net/udp6 || fail zerotier_port
+    [ ! -e /etc/config/zerotier ] && [ ! -e /etc/init.d/zerotier ] || fail zerotier
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+    echo KAHAF_REMOTE_OFF_PASS
 }
 version=0.6.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
@@ -82,6 +90,7 @@ pkg add "kahaf-admin=$version" || fail install
 pkg info -e libopenssl3 && pkg info -e libsqlite3-0 || fail dependencies
 pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
 check_disabled
+[ ! -e /etc/kahaf/tls ] || fail implicit_tls
 [ ! -e /etc/kahaf/state ] || fail implicit_state
 echo KAHAF_CLEAN_INSTALL
 mkdir -m 700 /etc/kahaf && chown kahaf:kahaf /etc/kahaf || fail private
@@ -91,6 +100,22 @@ fingerprint() {
     sha256sum /etc/kahaf/state/billing.db /etc/kahaf/state/admin.verifier
 }
 action=setup
+if [ "$mode" = fresh ]; then
+    # This PID 1 runs only from the isolated ramdisk. Discard a temporary
+    # data mount, leaving the installed APK and the underlying empty path.
+    programs="$(sha256sum /usr/libexec/kahaf/admin /usr/libexec/kahaf/httpsd /etc/config/kahaf)" || fail programs
+    mount -t tmpfs -o size=4m,mode=0700 tmpfs /etc/kahaf || fail temporary_data
+    chown kahaf:kahaf /etc/kahaf || fail temporary_owner
+    cat /lab-password | /probe bootstrap || fail temporary_bootstrap
+    /probe tls-init || fail temporary_identity
+    fingerprint >/dev/null || fail temporary_state
+    old_identity="$(sha256sum /etc/kahaf/tls/server.key)" || fail temporary_key
+    umount /etc/kahaf || fail discard
+    [ ! -e /etc/kahaf/state ] && [ ! -e /etc/kahaf/tls ] || fail residual_data
+    [ "$programs" = "$(sha256sum /usr/libexec/kahaf/admin /usr/libexec/kahaf/httpsd /etc/config/kahaf)" ] || fail program_change
+    check_disabled
+    echo KAHAF_DATA_DISCARD_PASS
+fi
 if [ "$mode" = upgrade ]; then
     action=recover
     cat /lab-password | /probe bootstrap || fail bootstrap
@@ -101,6 +126,7 @@ if [ "$mode" = upgrade ]; then
     pkg add 'kahaf-admin=0.6.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
+    [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
@@ -108,6 +134,7 @@ awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.6.0-r1" {found=1} END {ex
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
+if [ "$mode" = fresh ]; then [ "$old_identity" != "$first" ] || fail retained_private_key; fi
 if /probe tls-init; then fail replace; fi
 [ "$first" = "$(sha256sum /etc/kahaf/tls/server.key)" ] || fail changed_key
 cat /etc/kahaf/tls/server.crt || fail previous_cert
