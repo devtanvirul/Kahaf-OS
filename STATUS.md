@@ -1,3 +1,6 @@
+# Phase 10 · Packaged billing writer
+Main 0b35b4bafc06ce2dd8533a46c534a1a6b722a076 passed 11/11 in 51131056554. Audit result: up to #110 the APK contained only a read-only customer panel. Every write path was confined to lab builds. This batch packages the reviewed writer as an opt-in service on the existing store. See the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix). Local results: baseline, native, admin, HTTPS, report service (release, sanitizer and Chrome) and the new tests/billing_panel.sh passed. The local machine has no IPv6 or QEMU. Require billing-panel, clean-install (KAHAF_BILLING_PASS) and filogic on the PR head. No hardware evidence.
+
 # Phase 11 · Target verification outstanding
 The isolated checks for #102, #103, #104, #105 and #106 passed. See [evidence and scope](docs/PHASE11.md). #104 merged at 9e2d935d527b31453d77e836c3a5dd56315f39aa. Do not ship the lab listeners. No board approval, live change, flash or hardware result. Verify the most recent main push separately before starting more work.
 

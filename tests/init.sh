@@ -3,12 +3,20 @@
 set -eu
 dir=${1:?package files directory}
 grep -q "option enabled '0'" "$dir/kahaf.config"
+grep -q "option billing '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf.init"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g" "$dir/kahaf.init" > "$tmp/init"
 config_load() { test "$1" = kahaf; }
-config_get_bool() { test "$*" = 'enabled main enabled 0'; enabled=$flag; }
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        *) return 1 ;;
+    esac
+}
+writer=0
 procd_open_instance() { echo open; }
 procd_set_param() { echo "$*"; }
 procd_close_instance() { echo close; }
@@ -26,6 +34,14 @@ grep -Fx "command /usr/libexec/kahaf/admin service $tmp/state $tmp/run" "$tmp/ca
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+writer=1
+start_service > "$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run" "$tmp/calls"
+test "$(grep -c '^command ' "$tmp/calls")" = 1
+grep -Fx 'user kahaf' "$tmp/calls"
+flag=0
+test -z "$(start_service)"
+flag=1
 test "$(service_triggers)" = kahaf
 test "$(tail -1 "$tmp/calls")" = close
 echo 'PASS init contract, opt-in gate, missing state, identity and bounded respawn'
@@ -38,6 +54,7 @@ config_get_bool() {
     case "$1" in
         enabled) enabled=$flag ;;
         https) https=$web ;;
+        billing) billing=$writer ;;
         *) return 1 ;;
     esac
 }
@@ -51,6 +68,7 @@ config_get() {
 }
 . "$tmp/tls-init"
 web=0
+writer=0
 test -z "$(start_service)"
 flag=0
 web=1
@@ -67,4 +85,11 @@ start_service >"$tmp/calls"
 grep -Fx 'command /usr/libexec/kahaf/httpsd mgmt client 10.23.1.1' "$tmp/calls"
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
+writer=1
+start_service >"$tmp/calls"
+grep -Fx 'command /usr/libexec/kahaf/httpsd-billing mgmt client 10.23.1.1' "$tmp/calls"
+grep -Fx 'user kahaf' "$tmp/calls"
+web=0
+test -z "$(start_service)"
+echo 'PASS billing selection needs the service and HTTPS gates'
 echo 'PASS TLS double opt-in, missing credentials, role separation and identity'

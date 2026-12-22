@@ -5,12 +5,16 @@ on:
       - 'openwrt/**'
       - 'backend/**'
       - 'native/**'
+      - 'policy/**'
+      - 'tests/billing_flow.py'
       - 'tests/service.py'
       - 'tests/init.sh'
       - 'tests/host_fixture.c'
       - 'host/app.js'
       - 'host/index.html'
       - 'host/style.css'
+      - 'host/reports.*'
+      - 'host/payments.js'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

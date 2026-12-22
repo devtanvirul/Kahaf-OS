@@ -33,6 +33,19 @@ jobs:
       - run: python3 -m pip install playwright==1.56.0
       - name: Loopback HTTPS and Chrome login
         run: bash tests/https.sh
+  billing-panel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Packaged billing writer on isolated management and customer links
+        run: bash tests/billing_panel.sh
   billing:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
