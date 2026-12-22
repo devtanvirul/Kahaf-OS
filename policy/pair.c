@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 static bool private_item(const char *path,bool directory)
@@ -42,6 +44,52 @@ static bool standalone(const char *path)
         if (!lstat(file,&st) || errno!=ENOENT) return false;
     }
     return true;
+}
+
+/* Account for two database copies, one full-size journal and space for
+ * directory and schema writes. This is a conservative admission estimate,
+ * never a reservation. A later write or sync error remains fatal. */
+int pair_space(uint64_t billing,uint64_t usage,uint64_t block,uint64_t available,
+               uint64_t file_limit,PairSpace *out)
+{
+    if (!out || !billing || !usage || !block) return BAD_INPUT;
+    uint64_t largest=billing>usage ? billing : usage;
+    uint64_t bytes[]={billing,usage,largest,65536};
+    uint64_t need=0;
+    for (size_t i=0;i<4;i++) {
+        uint64_t blocks=bytes[i]/block+(bytes[i]%block!=0);
+        if (blocks>UINT64_MAX-need) return RANGE_ERROR;
+        need+=blocks;
+    }
+    if (need>UINT64_MAX/block || available>UINT64_MAX/block) return RANGE_ERROR;
+    *out=(PairSpace){need*block,available*block,largest};
+    return need<=available && largest<=file_limit ? OK : RANGE_ERROR;
+}
+
+int pair_preflight(const char *saved,const char *name,PairSpace *out)
+{
+    if (!out || !valid_name(name) || !private_item(".",true) ||
+        (saved && (!valid_name(saved) || !private_item(saved,true)))) return BAD_INPUT;
+    char ledger[80]="billing.db",daily[80]="usage.db";
+    if (saved) {
+        snprintf(ledger,sizeof ledger,"%s/ledger.db",saved);
+        snprintf(daily,sizeof daily,"%s/usage.db",saved);
+        if (!standalone(ledger) || !standalone(daily)) return BAD_INPUT;
+    }
+    struct stat a,b,target,root;
+    if (!private_item(ledger,false) || !private_item(daily,false) ||
+        lstat(ledger,&a) || lstat(daily,&b) || a.st_size<=0 || b.st_size<=0 ||
+        lstat(".",&root) || (root.st_mode&0700)!=0700 ||
+        faccessat(AT_FDCWD,".",W_OK|X_OK,AT_EACCESS)) return BAD_INPUT;
+    if (!lstat(name,&target)) return EXISTS;
+    if (errno!=ENOENT) return DB_ERROR;
+    struct statvfs fs;
+    struct rlimit limit;
+    if (statvfs(".",&fs) || (fs.f_flag&ST_RDONLY) || getrlimit(RLIMIT_FSIZE,&limit))
+        return DB_ERROR;
+    if (fs.f_files && fs.f_favail<4) return RANGE_ERROR;
+    return pair_space((uint64_t)a.st_size,(uint64_t)b.st_size,fs.f_frsize,fs.f_bavail,
+                      limit.rlim_cur==RLIM_INFINITY ? UINT64_MAX : limit.rlim_cur,out);
 }
 
 static bool history_only(sqlite3 *db)
@@ -85,6 +133,9 @@ static int build(PairReview *review,sqlite3 *reference,const char *saved,const c
         snprintf(usage,sizeof usage,"%s/usage.db",saved);
         if (!standalone(usage) || !standalone(billing)) return BAD_INPUT;
     }
+    PairSpace space;
+    int capacity=pair_preflight(saved,name,&space);
+    if (capacity) return capacity;
     unsigned char nonce[12];
     sqlite3_randomness(sizeof nonce,nonce);
     char stage[32]="work_";
