@@ -27,11 +27,21 @@ if [[ ${1:-} == unit ]]; then exit 0; fi
 
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
+# OpenWrt has no /dev/stdin and its nft refuses rules from a pipe.
+cat >"$tmp/nft" <<'EOF'
+#!/bin/sh
+if [ "$1" = -f ] && { [ "$2" != /proc/self/fd/0 ] || [ ! -f /proc/self/fd/0 ]; }; then
+    echo 'nft: not a regular file' >&2
+    exit 1
+fi
+exec /usr/sbin/nft "$@"
+EOF
+chmod 755 "$tmp/nft"
 units=("$src"/enforce/*.c "$src"/traffic/{nft,split,follow}.c "$src"/backend/{billing,storage,registry}.c
        "$src"/policy/{clock,traffic_state}.c)
 lock=(-DLOCK="\"$tmp/lock\"")
 "${CC:-cc}" "${flags[@]}" -O2 "${lock[@]}" "${units[@]}" "$sql" -o "$tmp/untouched"
-"${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -Wl,--wrap=split_clock -DCLOCK_FILE="\"$tmp/clock\"" \
+"${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -DNFT="\"$tmp/nft\"" -Wl,--wrap=split_clock -DCLOCK_FILE="\"$tmp/clock\"" \
     -DGATE_VERIFY=2 "${units[@]}" tests/enforce/clock.c "$sql" -o "$tmp/policy"
 "${CC:-cc}" "${flags[@]}" -O2 -DLOCK="\"$tmp/traffic-lock\"" -Wl,--wrap=adjtimex \
     -DTRAFFIC_PERIOD=4 -DTRAFFIC_SETTLE=1 -DTRAFFIC_VERIFY=2 "$src"/traffic/*.c \
