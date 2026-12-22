@@ -251,14 +251,32 @@ int records_until(RecordReview *r,Admin *admin,const Ticket *ticket,sqlite3 *db,
 }
 
 int records_close(RecordReview *r,Admin *admin,const Ticket *ticket,sqlite3 *db,const char *path,
-                  int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version)
+                  int64_t now,int today,const AccountKey *owners,int count)
 {
     int rc=start(r,admin,ticket,db,now);
     if (rc) return rc;
-    if (owner<=0 || version<0) return BAD_INPUT;
-    r->owner=owner;
-    r->version=version;
-    rc=closing(db,owner,version,today,&r->closing);
+    if (!owners || count<1 || count>RECORDS_PICK) return BAD_INPUT;
+    for (int i=0;i<count;i++) {
+        if (owners[i].owner<=0 || owners[i].version<0) return BAD_INPUT;
+        for (int k=0;k<i;k++) if (owners[k].owner==owners[i].owner) return BAD_INPUT;
+    }
+    memcpy(r->owners,owners,(size_t)count*sizeof *owners);
+    r->accounts=count;
+    CloseImpact *sum=&r->closing;
+    for (int i=0;!rc && i<count;i++) {
+        CloseImpact *v=r->parts+i;
+        rc=closing(db,owners[i].owner,owners[i].version,today,v);
+        if (rc) break;
+        if (v->receipts>INT32_MAX-sum->receipts || v->devices>INT32_MAX-sum->devices ||
+            v->credit>INT64_MAX-sum->credit || v->taka>INT64_MAX-sum->taka) rc=RANGE_ERROR;
+        else {
+            sum->devices+=v->devices;
+            sum->receipts+=v->receipts;
+            sum->credit+=v->credit;
+            sum->taka+=v->taka;
+            if (v->end>sum->end) sum->end=v->end;
+        }
+    }
     if (!rc) rc=issue(r,ticket,db,path,now,today,RECORD_CUSTOMER);
     if (rc) records_clear(r);
     return rc;
@@ -277,13 +295,16 @@ static int unchanged(sqlite3 *db,const RecordReview *r)
         int rc=measure(db,r,r->day,&now);
         return rc ? rc : same_receipts(&now,&r->receipts) ? OK : STALE;
     }
-    CloseImpact now;
-    const CloseImpact *old=&r->closing;
-    int rc=closing(db,r->owner,r->version,r->day,&now);
-    if (rc) return rc;
-    return now.devices==old->devices && now.receipts==old->receipts && now.end==old->end &&
-        now.credit==old->credit && now.taka==old->taka && now.revision==old->revision &&
-        now.request==old->request ? OK : STALE;
+    for (int i=0;i<r->accounts;i++) {
+        CloseImpact now;
+        const CloseImpact *old=r->parts+i;
+        int rc=closing(db,r->owners[i].owner,r->owners[i].version,r->day,&now);
+        if (rc) return rc;
+        if (now.devices!=old->devices || now.receipts!=old->receipts || now.end!=old->end ||
+            now.credit!=old->credit || now.taka!=old->taka || now.revision!=old->revision ||
+            now.request!=old->request) return STALE;
+    }
+    return OK;
 }
 
 static int erase(sqlite3 *db,const RecordReview *r)
@@ -320,10 +341,12 @@ static int apply(sqlite3 *db,const RecordReview *r,const char *path)
     int rc;
     if (r->kind==RECORD_RECEIPTS) rc=erase(db,r);
     else {
-        ChangeSet c={.change=RETIRE,.customer=r->owner,.expected=r->version,
-                     .request=r->closing.request+1,.day=r->day};
+        ChangeSet list[RECORDS_PICK]={0};
+        for (int i=0;i<r->accounts;i++)
+            list[i]=(ChangeSet){.change=RETIRE,.customer=r->owners[i].owner,.expected=r->owners[i].version,
+                                .request=r->parts[i].request+1,.day=r->day};
         rc=run(db,"PRAGMA secure_delete=ON");
-        if (!rc) rc=registry_change(db,&c);
+        if (!rc) rc=registry_retire(db,list,r->accounts);
     }
     /* Report a clean failure only after reading the untouched records back. */
     if (rc==DB_ERROR && sqlite3_get_autocommit(db) && !unchanged(db,r)) rc=EXISTS;
@@ -350,7 +373,7 @@ int records_confirm(RecordReview *review,Admin *admin,const Ticket *ticket,sqlit
     if (!rc) rc=apply(db,review,path);
     if (!rc) {
         *kind=review->kind;
-        *count=review->kind==RECORD_RECEIPTS ? review->receipts.count : 1;
+        *count=review->kind==RECORD_RECEIPTS ? review->receipts.count : review->accounts;
     }
     if (guard>=0) close(guard);
     records_clear(review);

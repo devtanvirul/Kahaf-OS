@@ -180,6 +180,21 @@ int registry_change(sqlite3 *db, const ChangeSet *c)
     return finish(db,mutate(db,c,mac));
 }
 
+int registry_retire(sqlite3 *db, const ChangeSet *list, int count)
+{
+    if (!db || !list || count<1) return BAD_INPUT;
+    for (int i=0;i<count;i++) {
+        const ChangeSet *c=list+i;
+        Plan calendar={.end=c->day,.anchor=1};
+        if (c->change!=RETIRE || c->customer<=0 || c->request<=0 || c->expected<0 || c->device ||
+            billing_state(&calendar,c->day)==INVALID) return BAD_INPUT;
+    }
+    if (exec_sql(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    int rc=OK;
+    for (int i=0;!rc && i<count;i++) rc=mutate(db,list+i,NULL);
+    return finish(db,rc);
+}
+
 int registry_access(sqlite3 *db, const char *mac, int day, enum Access *result)
 {
     if (!result) return BAD_INPUT;

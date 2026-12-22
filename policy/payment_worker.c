@@ -602,7 +602,7 @@ static size_t copy_state(const CopyState *copy,unsigned char *out)
 }
 
 /* 49 review picked receipts, 50 review receipts up to a date, 51 review
- * closing a customer, 52 confirm the review. A zero token cannot confirm. */
+ * closing customers, 52 confirm the review. A zero token cannot confirm. */
 static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
 {
     out[0]=4;
@@ -632,8 +632,10 @@ static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *
             size=6;
         }
         if (rc==DB_ERROR) w->disabled=true;
-    } else if (rc!=FORBIDDEN && in[1]==51 && n==16) {
-        rc=records_close(r,&s->admin,&t,s->billing,FILE_NAME,now,today,number(data),number(data+8));
+    } else if (rc!=FORBIDDEN && in[1]==51 && n>=16 && n<=16*RECORDS_PICK && !(n%16)) {
+        AccountKey owners[RECORDS_PICK];
+        for (size_t i=0;i<n/16;i++) owners[i]=(AccountKey){number(data+16*i),number(data+16*i+8)};
+        rc=records_close(r,&s->admin,&t,s->billing,FILE_NAME,now,today,owners,(int)(n/16));
         if (!rc) {
             const CloseImpact *v=&r->closing;
             memcpy(out+1,r->token,16);
