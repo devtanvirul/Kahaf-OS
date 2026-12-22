@@ -25,7 +25,7 @@ ip rule add from 10.23.2.2 table 102
 ip route add 10.23.2.0/24 dev tap2 table 102
 ip route add 10.23.1.1/32 via 10.23.2.1 dev tap2 table 102
 if (( bindings )); then
-    # One anonymous pipe, one fixed renewal request. Never evaluate input.
+    # One anonymous pipe, two ordered renewal requests. Never evaluate input.
     exec 9> >(
         hook=$(mktemp)
         trap 'rm -f "$hook"' EXIT
@@ -43,9 +43,11 @@ HOOK
             sleep .1
         done
         timeout 55 udhcpc -i tap2 -f -n -q -t 25 -T 2 -s "$hook" </dev/null
-        read -r -t 170 action
-        [[ $action == renew ]]
-        timeout 20 udhcpc -i tap2 -f -n -q -t 8 -T 2 -s "$hook"
+        for expected in renew rebind; do
+            read -r -t 180 action
+            [[ $action == "$expected" ]]
+            timeout 20 udhcpc -i tap2 -f -n -q -t 8 -T 2 -s "$hook" </dev/null
+        done
     )
 else
     ip route get 10.23.1.1 from 10.23.2.2 | grep 'dev tap2'

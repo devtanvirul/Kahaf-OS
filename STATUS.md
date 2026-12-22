@@ -1,3 +1,6 @@
+# Phase 11 · Live expiry
+Main #101 at 2eef0e4d56f37f2523053506a103c80806093f21 passed 11/11 in 51065789272. Local baseline and expiry helper compilation passed. Verify the three actual acquisitions and eight replies in guest-durability. Forwarding stays off.
+
 # Phase 11 · Reacquisition under closed ingress
 PR #98 main 51062906770 passed 11/11. PR #99 passed 11/11 in 51063160155, English panel and Bengali delivery checked on both adapters. Main run 51064056758. PR #100 passed 11/11 in 51063381486 and merged at 56cb6f5393d357be26df481357bbfb8fd972b92a, main run 51064252804. Local baseline and native probes passed. Require a second DHCP ACK and new IPv6 exchange in guest-durability. No physical verification.
 

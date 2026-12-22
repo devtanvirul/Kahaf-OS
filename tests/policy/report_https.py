@@ -22,7 +22,7 @@ query = "devices,1,0,0,1,"
 
 
 def wait_for(stage):
-    until = time.monotonic() + 90
+    until = time.monotonic() + (155 if stage=="EXPIRED" else 90)
     while time.monotonic() < until:
         log = Path("report.log").read_text(errors="replace")
         if "REPORT_STAGE_" + stage in log:
@@ -110,7 +110,7 @@ def test():
     seen = set()
     def answer():
         with link:
-            while len(seen)<6:
+            while len(seen)<8:
                 token, peer = link.recvfrom(64)
                 assert peer[0]=="2001:db8:1::1", peer
                 assert len(token)==16, len(token)
@@ -148,11 +148,21 @@ def test():
     assert len(seen)==5
     assert request("/api/billing", "1,0", survivor)[0] == bill
     assert os.write(9,b"renew\n")==6
-    os.close(9)
     ack("RENEW")
+    wait_for("LEASE_ACTIVE")
+    assert len(seen)==6
+    assert request("/api/billing", "1,0", survivor)[0] == bill
+    ack("LEASE_ACTIVE")
+    wait_for("EXPIRED")
+    assert len(seen)==7
+    assert request("/api/billing", "1,0", survivor)[0] == bill
+    isolation()
+    assert os.write(9,b"rebind\n")==7
+    os.close(9)
+    ack("EXPIRED")
     wait_for("READY")
     responder.join(timeout=2)
-    assert len(seen)==6 and not responder.is_alive()
+    assert len(seen)==8 and not responder.is_alive()
     assert request("/api/billing", "1,0", survivor)[0] == bill
     assert request("/api/customers", "0", survivor)[0]["id"] == "1"
     request("/api/logout", "-", survivor)

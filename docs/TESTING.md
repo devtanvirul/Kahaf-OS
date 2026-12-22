@@ -1,3 +1,6 @@
+## Timed guest expiry
+Run bash tests/policy/disk.sh on the isolated ARM64 runner. The two-minute DHCP range allows a real deadline within CI. Require three ACKs and eight unique IPv6 exchanges, PASS live dnsmasq deadline and PASS same producer reacquisition. No clock jumps after startup. Keep management authenticated and customer forwarding off throughout. The extra watchdog time covers the real wait. Restore the five lab files together from #101 to roll back. No production configuration changes.
+
 # Evidence checklist
 For 08a.6 see [browser enrollment](../openwrt/ENROLLMENT.md). Verify trust after rotation, fresh browser setup and recovery after upgrading, expired and exhausted grants, one writer under contention and preserved state.
 For 08a.5 require the [clean-install job](../openwrt/INSTALL.md) with both fresh and upgrade guest boots. Retain the separate target SDK job, host Chrome and sanitizer coverage.
