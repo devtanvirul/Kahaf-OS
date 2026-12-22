@@ -15,6 +15,10 @@ bool backup_path(int slot,char out[64]);
 void backups_list(BackupInfo out[BACKUP_COUNT]);
 /* Structure and content of one stored copy, whatever its table layout. */
 int backup_check(int slot);
+/* Also requires the live layout, so the copy could be restored now. */
+int backup_usable(sqlite3 *live,int slot);
+/* The next backup removes the oldest one. */
+bool backups_full(void);
 int backup_create(sqlite3 *live,const char *path);
 /* Takes ownership of *live and always closes it. The caller must reopen the
  * store after any result. OK means the slot is now the live store. */

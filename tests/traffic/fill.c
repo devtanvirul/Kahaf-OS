@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 #include <unistd.h>
 
 static int older(sqlite3 **db)
@@ -29,7 +30,16 @@ static int older(sqlite3 **db)
 
 int main(int argc,char **argv)
 {
-    if (argc<3 || argc>4 || chdir(argv[1])) return 2;
+    if (argc<3 || argc>7 || chdir(argv[1])) return 2;
+    if (!strcmp(argv[2],"access")) { /* mode installed allowed denied, as the service writes them */
+        struct timespec up;
+        if (argc!=7 || clock_gettime(CLOCK_BOOTTIME,&up)) return 1;
+        AccessState s={.beat=up.tv_sec,.mode=(uint32_t)atoi(argv[3]),.installed=(uint32_t)atoi(argv[4]),
+            .allowed=(uint32_t)atoi(argv[5]),.denied=(uint32_t)atoi(argv[6]),.day=20270114};
+        if (s.mode==ACCESS_SILENT) { s.mode=ACCESS_ACTIVE; s.beat-=ACCESS_STALE+1; }
+        return !access_state_write(".",&s);
+    }
+    if (argc>4) return 2;
     int64_t now=time(NULL);
     if (argc==3) {
         struct timespec boot;

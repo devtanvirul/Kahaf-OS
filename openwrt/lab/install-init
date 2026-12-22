@@ -94,7 +94,7 @@ check_traffic() {
     done
     cat /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'counter u' /tmp/table || fail traffic_rules
-    if grep -qE 'drop|reject|mark|nat|redirect|policy [^a]' /tmp/table; then fail traffic_verdict; fi
+    if grep -qE 'drop|reject|mark|nat|redirect|; policy [^a]' /tmp/table; then fail traffic_verdict; fi
     collector="$(ubus -t 2 call service list '{"name":"kahaf-traffic"}' |
         jsonfilter -e '@["kahaf-traffic"].instances.*.pid')"
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$collector/status" &&
@@ -108,6 +108,66 @@ check_traffic() {
         sleep 1
     done
     echo KAHAF_TRAFFIC_PASS
+}
+policy_pid() {
+    ubus -t 2 call service list '{"name":"kahaf-policy"}' |
+        jsonfilter -e '@["kahaf-policy"].instances.*.pid'
+}
+await_policy() { # until a process other than $1 holds verified rules
+    count=0
+    while :; do
+        enforcer="$(policy_pid)"
+        case "$enforcer" in
+            ''|"$1"|*[!0-9]*) ;;
+            *)
+                if [ -s /var/run/kahaf-admin/policy.state ] &&
+                    [ "$(hexdump -v -s 16 -n 8 -e '8/1 "%02x"' /var/run/kahaf-admin/policy.state)" = 0100000001000000 ]; then
+                    return 0
+                fi
+                ;;
+        esac
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || {
+            nft list ruleset
+            /etc/init.d/kahaf-policy stop
+            /usr/libexec/kahaf/policy eth1 /etc/kahaf/state /var/run/kahaf-admin &
+            sleep 5
+            kill $!
+            fail "$2"
+        }
+        sleep 1
+    done
+}
+# Enforcement on the actual OpenWrt kernel, nft and procd. The clock was set
+# by the collector check. Packets are covered by tests/policy_service.sh.
+check_policy() {
+    if nft list table netdev kahaf_policy 2>/dev/null; then fail policy_early; fi
+    uci set kahaf.main.policy=1 && uci commit kahaf || fail policy_config
+    /etc/init.d/kahaf-policy start || fail policy_start
+    await_policy 0 policy_table
+    nft -a list table netdev kahaf_policy | tee /tmp/table
+    grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
+        [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table &&
+        grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
+    if grep -qE 'reject|mark|nat|redirect|; policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
+    grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&
+        grep -q '^CapEff:.0000000000001000$' "/proc/$enforcer/status" || fail policy_user
+    killed_policy="$enforcer"
+    kill -9 "$enforcer" || fail policy_kill
+    nft -a list table netdev kahaf_policy >/tmp/after || fail policy_open
+    cmp /tmp/table /tmp/after || fail policy_kept
+    rm -f /var/run/kahaf-admin/policy.state
+    await_policy "$killed_policy" policy_respawn
+    nft list table netdev kahaf_policy >/dev/null || fail policy_takeover
+    uci set kahaf.main.policy=0 && uci commit kahaf || fail policy_disable
+    /etc/init.d/kahaf-policy reload || fail policy_reload
+    count=0
+    while nft list table netdev kahaf_policy >/dev/null 2>&1 || [ -e "/proc/$enforcer" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail policy_cleanup
+        sleep 1
+    done
+    echo KAHAF_POLICY_PASS
 }
 expect_ack() {
     read -r ack && [ "$ack" = "$1" ] || fail "browser $1"
@@ -153,13 +213,14 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
     [ "$(uci -q get kahaf.main.portal)" != 1 ] &&
     [ "$(uci -q get kahaf.main.traffic)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.policy)" != 1 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.8.0-r1
+version=0.9.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -204,14 +265,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.8.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.9.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.8.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.9.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -267,6 +328,7 @@ if [ "$mode" = fresh ]; then
     echo KAHAF_BROWSER_RETAINED
     expect_ack RETAINED
     check_traffic
+    check_policy
     before="$(fingerprint)" || fail billing_state
     switch_billing 0 admin httpsd
     echo KAHAF_BROWSER_READONLY
@@ -293,6 +355,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
+    [ ! -e /usr/libexec/kahaf/policy ] && [ ! -e /etc/init.d/kahaf-policy ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] || fail residual

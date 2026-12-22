@@ -50,7 +50,7 @@ int main(int argc,char **argv)
     static MeterTable a,b;
     strcpy(a.device,"br-customer");
     a.count=METER_MAX;
-    a.self.v4=a.self.v6=METER_ADDRESSES;
+    a.self.v4=a.self.v6=NFT_ADDRESSES;
     memset(a.self.a4,255,sizeof a.self.a4);
     memset(a.self.a6,255,sizeof a.self.a6);
     for (int i=0;i<METER_MAX;i++) a.rows[i]=(Station){INT64_MAX-(uint64_t)i,{2,0,0,0,(unsigned char)i,1},{0}};
@@ -85,8 +85,8 @@ int main(int argc,char **argv)
         "counter u7 {\ncounter d7 {\npackets 1 bytes 1\n","counter u7 {\npackets 1"};
     for (size_t i=0;i<sizeof bad/sizeof *bad;i++) assert(!parse(bad[i],&t,row,&again));
     char flow[]="table inet fw4 {\n\tflowtable ft {\n",none[]="table inet flowtable {\n}\n",empty[]="";
-    assert(meter_offload(flow) && !meter_offload(none) && !meter_offload(empty));
-    assert(!meter_interface("lo") && !meter_interface("") && !meter_interface("../x") && !meter_interface("a b"));
+    assert(nft_offload(flow) && !nft_offload(none) && !nft_offload(empty));
+    assert(!nft_interface("lo") && !nft_interface("") && !nft_interface("../x") && !nft_interface("a b"));
     puts("PASS counter listing, change detection and malformed output");
 
     struct timespec now;

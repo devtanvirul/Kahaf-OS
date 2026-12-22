@@ -7,6 +7,7 @@
  * smaller counter, new MAC or missed midnight. What passed in between is not
  * estimated. usage_commit marks the affected days as incomplete. */
 #include "recorder.h"
+#include "follow.h"
 #include "../policy/usage_store.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -18,7 +19,6 @@
 
 #define LEDGER "usage.db"
 #define FRESH "usage-new.db"
-#define REGISTRY "billing.db"
 #ifndef TRAFFIC_PERIOD /* Shorter only in tests/traffic_service.sh. */
 #define TRAFFIC_PERIOD 300
 #define TRAFFIC_SETTLE 30
@@ -47,43 +47,6 @@ static void say(Recorder *r,const char *format,...)
     fprintf(stderr,"kahaf-traffic: %s\n",text);
 }
 
-static bool private_file(const char *name,struct stat *st)
-{
-    return !lstat(name,st) && S_ISREG(st->st_mode) && st->st_uid==geteuid() &&
-        !(st->st_mode&0077) && st->st_nlink==1;
-}
-
-static bool same(const char *name,const struct stat *old)
-{
-    struct stat st;
-    return private_file(name,&st) && st.st_dev==old->st_dev && st.st_ino==old->st_ino;
-}
-
-static int number(sqlite3 *db,const char *sql,sqlite3_int64 *out)
-{
-    sqlite3_stmt *q=NULL;
-    int rc=sqlite3_prepare_v2(db,sql,-1,&q,NULL);
-    if (!rc) rc=sqlite3_step(q);
-    if (rc==SQLITE_ROW) { *out=sqlite3_column_int64(q,0); rc=SQLITE_OK; }
-    sqlite3_finalize(q);
-    return rc;
-}
-
-static void shut(sqlite3 **db)
-{
-    if (*db) sqlite3_close(*db);
-    *db=NULL;
-}
-
-static bool attach(const char *name,int flags,sqlite3 **db)
-{
-    if (!sqlite3_open_v2(name,db,flags|SQLITE_OPEN_NOFOLLOW,NULL) &&
-        !sqlite3_busy_timeout(*db,2000) &&
-        !sqlite3_exec(*db,"PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL",NULL,NULL,NULL)) return true;
-    shut(db);
-    return false;
-}
-
 /* Build under another name, so a reader never sees a half-made store and an
  * interruption leaves nothing that looks like one. Never replaces a file. */
 static bool create(void)
@@ -91,7 +54,7 @@ static bool create(void)
     struct stat st;
     sqlite3 *db=NULL;
     if ((unlink(FRESH "-journal") && errno!=ENOENT) || (unlink(FRESH) && errno!=ENOENT) ||
-        !attach(FRESH,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,&db)) return false;
+        !follow_open(FRESH,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE,&db)) return false;
     bool ok=!schedule_init(db) && usage_upgrade(db) && usage_current(db);
     if (sqlite3_close(db)) ok=false;
     /* Only a trusted, single collector writes here. */
@@ -106,34 +69,19 @@ static bool create(void)
 static bool open_ledger(Recorder *r)
 {
     struct stat st;
-    if (r->ledger && same(LEDGER,&r->ledger_file)) return true;
-    shut(&r->ledger);
+    if (r->ledger && follow_same(LEDGER,&r->ledger_file)) return true;
+    follow_close(&r->ledger);
     r->counting=r->held=false;
     r->count=0;
     if (lstat(LEDGER,&st) && (errno!=ENOENT || !create())) return false;
-    if (!private_file(LEDGER,&r->ledger_file) ||
-        !attach(LEDGER,SQLITE_OPEN_READWRITE,&r->ledger)) return false;
-    if (same(LEDGER,&r->ledger_file) && usage_current(r->ledger) &&
-        !number(r->ledger,"SELECT coalesce(max(stamp),0) FROM usage_source",&r->last)) {
+    if (!follow_private(LEDGER,&r->ledger_file) ||
+        !follow_open(LEDGER,SQLITE_OPEN_READWRITE,&r->ledger)) return false;
+    if (follow_same(LEDGER,&r->ledger_file) && usage_current(r->ledger) &&
+        !follow_number(r->ledger,"SELECT coalesce(max(stamp),0) FROM usage_source",&r->last)) {
         r->state.stamp=r->last;
         return true;
     }
-    shut(&r->ledger);
-    return false;
-}
-
-/* Billing restores replace the file by rename. Follow it by identity. */
-static bool open_registry(Recorder *r)
-{
-    if (r->registry && same(REGISTRY,&r->registry_file)) return true;
-    shut(&r->registry);
-    r->version=-1;
-    sqlite3_int64 ok=0;
-    if (private_file(REGISTRY,&r->registry_file) &&
-        attach(REGISTRY,SQLITE_OPEN_READONLY,&r->registry) && same(REGISTRY,&r->registry_file) &&
-        !number(r->registry,"SELECT (SELECT application_id FROM pragma_application_id)=1262572358 "
-            "AND (SELECT user_version FROM pragma_user_version)=2",&ok) && ok) return true;
-    shut(&r->registry);
+    follow_close(&r->ledger);
     return false;
 }
 
@@ -141,7 +89,7 @@ static bool open_registry(Recorder *r)
 static int bindings(Recorder *r)
 {
     sqlite3_int64 version;
-    int rc=number(r->registry,"PRAGMA data_version",&version);
+    int rc=follow_number(r->registry,"PRAGMA data_version",&version);
     if (rc || version==r->version) return rc;
     sqlite3_stmt *q=NULL;
     uint64_t hash=14695981039346656037ULL;
@@ -463,8 +411,8 @@ int64_t recorder_step(Recorder *r)
         return 0;
     }
     /* The writer may hold the registry for a moment. Counters keep running. */
-    if (!open_registry(r) || bindings(r)) {
-        shut(&r->registry);
+    if (!follow_billing(&r->registry,&r->registry_file,&r->version) || bindings(r)) {
+        follow_close(&r->registry);
         r->state.mode=TRAFFIC_STORAGE;
         r->retry=boot+QUIET;
         say(r,"billing.db cannot be read right now. Will retry");
@@ -512,7 +460,7 @@ void recorder_stop(Recorder *r)
     if (r->counting && !r->held && r->ledger && r->registry &&
         r->probe.clock(r->probe.context,&wall,&boot,&synced) && trusted(r,wall,boot,synced) &&
         wall>r->last && wall<midnight(r->last) &&
-        same(LEDGER,&r->ledger_file) && same(REGISTRY,&r->registry_file)) sample(r,wall,boot);
-    shut(&r->registry);
-    shut(&r->ledger);
+        follow_same(LEDGER,&r->ledger_file) && follow_current(&r->registry_file)) sample(r,wall,boot);
+    follow_close(&r->registry);
+    follow_close(&r->ledger);
 }

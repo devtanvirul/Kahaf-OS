@@ -16,6 +16,9 @@ For v2 see [REGISTRY.md](REGISTRY.md). Use ENROLL instead of store_create after 
 ## Reviewed plan and access changes
 In v2 the reviewed plan writer appends op 4 against the active profile version and ledger revision under BEGIN IMMEDIATE. The snapshot takes credit from SQLite. Changing the end resets the anchor to its calendar day, keeping the end preserves the existing anchor. A policy event has no receipt value and does not reverse payments. Undo and correction cannot cross this event.
 
+## Deleted receipt details
+policy/records.c is the only code that updates a ledger row. It turns op 1 or 2 into op 4 with basis 1, base rev-1 and zero amount and months, and removes the payment note. The account snapshot, revision, request and day stay, so the sequence, base references and later corrections remain valid. No other code writes op 4 with basis 1. A correction is never converted without the rows it replaced, because those would become effective again. One audit row with action 7 per customer records the change without amounts.
+
 ## Private snapshot and recovery
 Use a trusted, process-private working directory on a local Linux filesystem with restricted permissions and one trusted directory owner. The caller supplies a dedicated store connection outside any transaction. ledger_snapshot creates a new named directory containing ledger.db. ledger_recover opens a private snapshot read-only and creates a separate validated candidate with the same schema as the trusted reference. Names accept ASCII letters, digits, underscore and hyphen up to 48 bytes. No overwrite or automatic promotion. No dependency beyond SQLite and Linux renameat2 with RENAME_NOREPLACE.
 

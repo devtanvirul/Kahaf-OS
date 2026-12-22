@@ -220,3 +220,60 @@ if start_service >"$tmp/calls"; then exit 1; fi
 test ! -s "$tmp/calls"
 test "$(service_triggers)" = kahaf
 echo 'PASS traffic collector triple opt-in, separate interfaces and missing store'
+
+# Access enforcement has the same gates. A closed gate also removes rules that
+# a killed service left behind, and nothing else.
+grep -q "option policy '0'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-policy.init"
+touch "$tmp/state/billing.db"
+printf '#!/bin/sh\necho "$*" >>"%s"\n' "$tmp/nft-calls" >"$tmp/nft"
+chmod -x "$tmp/nft"
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/sbin/nft|$tmp/nft|g" \
+    "$dir/kahaf-policy.init" >"$tmp/policy-init"
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        'policy main policy 0') policy=$gate ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/policy-init"
+test "$USE_PROCD" = 1
+own=mgmt
+other=client
+flag=1 writer=1 gate=0
+test -z "$(start_service)" # a closed gate works without nft
+gate=1
+if start_service; then exit 1; fi # nft is not executable yet
+chmod +x "$tmp/nft"
+for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
+    set -- $gates
+    flag=$1 writer=$2 gate=$3
+    rm -f "$tmp/nft-calls"
+    test -z "$(start_service)"
+    test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+done
+flag=1 writer=1 gate=1
+rm "$tmp/nft-calls"
+for pair in 'mgmt mgmt' 'mgmt lo' ' client' 'mgmt '; do
+    own=${pair% *}
+    other=${pair#* }
+    if start_service >"$tmp/calls"; then exit 1; fi
+    test ! -s "$tmp/calls"
+done
+own=mgmt
+other=client
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
+grep -Fx 'respawn 3600 5 0' "$tmp/calls" # never give up
+grep -Fx 'limits core=0 0' "$tmp/calls"
+if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+rm "$tmp/state/billing.db"
+if start_service >"$tmp/calls"; then exit 1; fi
+test ! -s "$tmp/calls"
+test ! -e "$tmp/nft-calls" # an open gate never opens access by itself
+service_stopped
+test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+test "$(service_triggers)" = kahaf
+echo 'PASS access enforcement triple opt-in, separate interfaces, unlimited restarts and cleanup'

@@ -37,7 +37,8 @@ os.chown(lab, uid, gid)
 home = build / "home"
 home.mkdir()
 os.chown(home, uid, gid)
-env = {**os.environ, "HOME": str(home), "TZ": "BDT-6", "ASAN_OPTIONS": "detect_leaks=1"}
+env = {**os.environ, "HOME": str(home), "TZ": "BDT-6", "ASAN_OPTIONS": "detect_leaks=1",
+       "KAHAF_FILL": str(build / "fill"), "KAHAF_RUNTIME": str(lab / "run")}
 user = dict(user=uid, group=gid, extra_groups=[], env=env)
 password = secrets.token_hex(16)
 address = "10.23.1.1"
@@ -156,7 +157,7 @@ def transfers():
     writer = spawn()
     ticket = login()
     assert ask(b"\x01\x29" + ticket)[:2] == b"\x00\x01"
-    for op in (8, 9, 10, 14, 15, 17, 19, 21, 23, 24):
+    for op in (8, 9, 10, 14, 15, 17, 19, 21, 23, 24, 49, 50, 51, 52):
         assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x06", op
         assert ask(bytes([1, op]) + bytes(88)) != b"\x06", op
     for op in (3, 16, 18, 20):
@@ -223,6 +224,36 @@ def transfers():
     print("PASS transfer order, sessions, expiry, crash cleanup and clock refusals")
 
 
+def deletions():
+    """Selection bounds and one-time approval, without changing a record."""
+    def n(value, size=8):
+        return value.to_bytes(size, "big")
+
+    live, copies = db.read_bytes(), sorted(p.name for p in state.iterdir())
+    ticket = login()
+    pick, until, close, confirm = (bytes([1, op]) for op in range(49, 53))
+    one = n(1) + n(1)
+    today = int.from_bytes(ask(b"\x01\x29" + ticket)[2:6], "big")
+    for frame in (pick + ticket, pick + ticket + one[:-1], pick + ticket + one + one,
+                  pick + ticket + b"".join(n(1) + n(i) for i in range(1, 52)), pick + ticket + n(1) + n(2),
+                  pick + ticket + bytes([128]) + bytes(15), until + ticket + n(0) + n(today + 1, 4),
+                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + n(7) + n(1),
+                  confirm + ticket + bytes(16), confirm + ticket + bytes(15), bytes([1, 53]) + ticket + bytes(16)):
+        assert ask(frame) == b"\x04", frame[1]
+    reply = ask(pick + ticket + one)
+    assert len(reply) == 70 and reply[0] == 0 and reply[1:17] != bytes(16)
+    # Count, reversed, kept, added, customers, then a zero effective total.
+    assert [int.from_bytes(reply[i:i+4], "big") for i in range(17, 37, 4)] == [1, 1, 0, 0, 1]
+    assert reply[45:61] == bytes(16) and reply[61] == 1
+    assert ask(confirm + ticket + bytes(16)) == b"\x04"
+    newer = login()
+    assert ask(confirm + ticket + reply[1:17]) == b"\x02"
+    assert ask(confirm + newer + reply[1:17]) == b"\x04"
+    empty = ask(until + newer + n(0) + n(20200101, 4))
+    assert len(empty) == 70 and empty[:21] == bytes(21) and ask(confirm + newer + bytes(16)) == b"\x04"
+    assert db.read_bytes() == live and sorted(p.name for p in state.iterdir()) == copies
+
+
 def link_totals():
     """The packaged worker must report exactly what this namespace's kernel reports."""
     def kernel():
@@ -238,6 +269,50 @@ def link_totals():
     shown = [int.from_bytes(r[k:k+8], "big") for r in rows[:2] for k in (17, 25)]
     assert all(a <= b <= c for a, b, c in zip(before, shown, after)) and shown[0] > 0
     assert rows[2][17:] == b"\xff" * 16
+
+
+def nearby():
+    """Every device on the customer link and nothing from another network."""
+    def add(address, mac, state, dev="customer"):
+        ip("neigh", "replace", address, "lladdr", mac, "nud", state, "dev", dev)
+    station = subprocess.check_output(["nsenter", "-t", str(customer.pid), "-n", "ip", "link", "show", "uplink"])
+    station = station.split(b"link/ether ")[1][:17].decode()
+    for address, mac, state in (("10.23.2.2", station, "reachable"), ("10.23.2.50", "02:ab:00:00:00:21", "reachable"),
+                                ("10.23.2.51", "00:11:22:33:44:51", "stale"), ("10.23.2.52", "00:11:22:33:44:52", "reachable"),
+                                ("10.23.2.53", "00:11:22:33:44:53", "stale"), ("10.23.2.54", "00:11:22:33:44:54", "failed")):
+        add(address, mac, state)
+    add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
+    now = int(time.time())
+    (build / "leases").write_text(f"""{now + 900} 00:11:22:33:44:52 10.23.2.52 Rahim-Phone 01:00
+{now + 900} 00:11:22:33:44:51 10.23.2.51 <img/src=x> *
+{now + 900} 00:11:22:33:44:55 10.23.2.55 {"n" * 60} *
+{now - 5} 00:11:22:33:44:56 10.23.2.56 expired *
+{now + 900} 00:11:22:33:44:57 10.23.9.57 elsewhere *
+{now + 900} 00:11:22:33:44:58 300.1.1.1 broken *
+nonsense
+""")
+    (build / "leases").chmod(0o644)
+    ticket, rows, after = login(), {}, bytes(6)
+    while True:
+        reply = ask(b"\x01\x2f" + ticket + after)
+        assert len(reply) == 207 and reply[:2] == b"\x00\x01" and reply[2] <= 4, reply
+        for i in range(reply[2]):
+            row = reply[3 + 51 * i:54 + 51 * i]
+            assert row[:6] > after
+            after = row[:6]
+            rows[after.hex(":")] = (row[6], socket.inet_ntoa(row[7:11]), int.from_bytes(row[11:19], "big"),
+                                    row[19:].rstrip(b"\0").decode())
+        assert not any(reply[3 + 51 * reply[2]:])
+        if reply[2] < 4:
+            break
+    # Traffic may have moved the live station from reachable to stale.
+    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "")
+    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, ""),
+                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone"), "00:11:22:33:44:53": (2, "10.23.2.53", 0, ""),
+                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31)}, rows
+    assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
+    print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
+    browse("nearby")
 
 
 processes = []
@@ -282,10 +357,12 @@ try:
         assert ask(bytes([1, op]) + bytes(size + 1)) == b"\x04", op
     for op in range(36, 42):
         assert ask(bytes([1, op]) + bytes(4132)) == b"\x02" and ask(bytes([1, op]) + bytes(63)) == b"\x04", op
+    for op, size in ((49, 16), (50, 12), (51, 16), (52, 16)):
+        assert ask(bytes([1, op]) + bytes(64 + size)) == b"\x02", op
     # Reports and collection status need a session, with or without records.
     scope = (1).to_bytes(8, "big") + bytes(11)
     for frame in (b"\x01\x05" + bytes(64) + scope, b"\x01\x06" + bytes(64) + scope,
-                  b"\x01\x2d" + bytes(64) + b"\x01"):
+                  b"\x01\x2d" + bytes(64) + b"\x01", b"\x01\x2e" + bytes(64) + b"\x01"):
         assert ask(frame) == b"\x02", frame[1]
         assert ask(frame + b"\x01") == b"\x04", frame[1]
     panel = listen("httpsd-billing")
@@ -302,7 +379,9 @@ try:
     processes.append(writer)
     browse("keep")
     browse("overview")
+    browse("access")
     link_totals()
+    nearby()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]
@@ -310,6 +389,8 @@ try:
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
         ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
+    deletions()
+    browse("cleanup")
 
     # The same writer follows a usage store that appears, changes and goes.
     records = state / "usage.db"
@@ -317,6 +398,7 @@ try:
     run(build / "fill", state, "1234567890", "9876543210", check=True)
     content = records.read_bytes()
     browse("usage")
+    browse("theme")
     run(build / "fill", runtime, "1", check=True)
     lock = sqlite3.connect(records, isolation_level=None)
     lock.execute("BEGIN EXCLUSIVE")
@@ -344,6 +426,7 @@ try:
     reader, panel = start("admin"), listen("httpsd")
     processes += [reader, panel]
     browse("readonly")
+    browse("theme")
     browse("overview")
     link_totals()
     assert db.read_bytes() == before

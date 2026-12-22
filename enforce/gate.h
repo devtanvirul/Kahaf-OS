@@ -1,0 +1,45 @@
+#ifndef KAHAF_GATE_H
+#define KAHAF_GATE_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "../traffic/nft.h"
+
+/* The only thing the privileged process accepts: devices that may use the
+ * internet. The devices of one group, a customer, share one download and one
+ * upload limit in Mbit/s. Zero means unlimited. */
+enum { GATE_MAX=2048, GATE_RATE=9999 };
+typedef struct {
+    uint64_t key,group;
+    uint16_t down,up;
+    unsigned char mac[6],zero[6];
+} Pass;
+
+/* LOST: the table or the interface is not the one we created. */
+enum GateResult { GATE_OK, GATE_LOST, GATE_FAILED };
+enum GateOp { GATE_SET=1, GATE_CHECK };
+typedef struct { uint32_t op,count; Pass rows[GATE_MAX]; } GateRequest;
+typedef struct { uint32_t result,offload; } GateReply;
+
+typedef struct {
+    char device[16];
+    unsigned index;
+    bool valid,offload;
+    int64_t listed; /* last full comparison, seconds */
+    size_t count;
+    Pass rows[GATE_MAX];
+    Addresses self;
+    uint64_t signature;
+} Gate;
+
+/* Text generation and parsing, separate from the process handling. */
+bool gate_valid(const GateRequest *request,size_t bytes);
+size_t gate_create(const Gate *next,char *out,size_t size);
+bool gate_parse(char *listing,const Gate *gate,uint64_t *signature);
+bool gate_foreign(const char *listing,const char *device);
+
+/* Keeps a table left by a crash, unless it guards another interface. */
+void gate_adopt(const Gate *gate);
+void gate_request(Gate *gate,const GateRequest *request,GateReply *reply);
+bool gate_remove(void);
+#endif

@@ -104,8 +104,11 @@
   - [x] Package persistent traffic collection and reports.
   - [x] Package the customer portal listener.
   - [x] Build the overview screen on real data.
-  - [ ] Package the supervised policy installer for access and speed limits.
-  - [ ] Build the network profile, system and record cleanup screens on real data. No implementation exists outside v7.3.
+  - [x] Package access enforcement, record deletion and themes (0.9.0).
+  - [x] Package speed limits per customer as nftables token buckets (0.9.0).
+  - [x] Show online and unregistered devices on the customer network (0.9.0).
+  - [ ] Package fair queueing and priority. This needs kernel modules in the image.
+  - [ ] Build the network profile and system screens on real data. No implementation exists outside v7.3.
 
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
   - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
