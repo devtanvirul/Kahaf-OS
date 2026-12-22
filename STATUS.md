@@ -1,3 +1,6 @@
+# Phase 11 · Interrupted paired staging
+PR #76 main run 51003063857 passed 11/11. PR #77 merged at a1737233981dfbca735b59c0c1eb20faf2f8cc62 after all 11 PR checks in 51003629668. Both compilers passed offline staging and rollback twice. The next disposable batch exercises a kernel file-size restriction and process exits at two staging boundaries. Local baseline and SQLite tests passed. Verify latest billing and OpenWrt jobs before acceptance.
+
 # Phase 11 · Offline paired recovery rehearsal
 PR #76 merged at 4b64ebdb5a8466398b8c5f8bf45f7ca83620d700 after 13 successful checks in 50972771261 and 50972771160. The isolated report remains read-only. The new offline-only test build stages a single reviewed pair, rejects changed inputs and exercises rollback after process exit. Local baseline and targeted Linux SQLite tests passed. Confirm both compiler jobs on the latest head. Physical storage, power loss and actual installation remain unverified.
 

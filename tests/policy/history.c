@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+void stage_loss(sqlite3_int64 stamp);
 void rehearse(sqlite3 *db,sqlite3 *traffic,sqlite3_int64 stamp);
 
 static void sql(sqlite3 *db,const char *query)
@@ -198,6 +199,9 @@ int main(int argc,char **argv)
     assert(!pair_recheck(review,stamp-181));
     assert(pair_recheck(review,stamp-180)==STALE);
     pair_close(review);
+    assert(!sqlite3_close(db) && !sqlite3_close(traffic));
+    stage_loss(stamp);
+    assert(!store_open("billing.db",false,&db) && !sqlite3_open("usage.db",&traffic));
     rehearse(db,traffic,stamp);
     sql(traffic,"UPDATE usage_daily SET down=0 WHERE device=0");
     assert(pair_review("backup",stamp,&review,&impact)!=OK && !review);
