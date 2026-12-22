@@ -1,3 +1,7 @@
+## Phase 10 · Last seen 0.16.0-r1
+- The Devices page also lists registered devices that are not on the network now, with the time since the router last reached them and the last day with counted data.
+- The time is kept in memory only, so nothing is written to flash. After a restart it is unknown until the device returns.
+
 ## Phase 11 · Kahaf and plain OpenWrt mode 0.15.0-r1
 - The System page can switch to plain OpenWrt mode and back. Plain mode pauses access rules, speed limits and the notice page together. Accounts, payments, usage and every switch stay saved.
 - Going back shows how many devices on the network are not registered.
