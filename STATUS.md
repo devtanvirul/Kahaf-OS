@@ -1,4 +1,7 @@
-# Phase 11 · Private ledger recovery
+# Phase 11 · Authenticated recovery review
+PR #70 passed 13 checks before merge and 11 checks on main (84484d928d80d3f4177a87ec630415f7c57cdbca, run 50963312096). The current private lab batch adds an impact review, stale-file checks and Bengali backup controls in the isolated payment listeners. Verify both browser transports and the SDK jobs on the latest PR head. No installed backup service or activation.
+
+## Private ledger recovery
 PR #69 merged at a3fe6f2897ff6f5b67d71e429dfe4452bfdedb92. PR run 50960958519 and main run 50961577186 passed 11/11. This batch adds separate native snapshots and recovery to a fresh directory for trusted disposable billing stores. Run GCC and Clang in release and sanitizer modes. Browser export, uploaded archives, live replacement and hardware are outside this checkpoint.
 
 ## Phase 10 · Shaping lab

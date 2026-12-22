@@ -98,7 +98,8 @@
   - [x] Verify independent IPv6 expiry, conflict latching, recovery and continued IPv4 (#68).
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
 - [ ] 11 Verify mode switching, backups, updates, reset and optional remote access.
-  - Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
-  - [ ] Review recovery impact and detect stale source or candidate before approval.
+  - [x] Verify private ledger snapshot and separate recovery under concurrent writes, storage limits and incompatible schemas.
+  - Verify authenticated Bengali recovery impact and stale reviews on the isolated payment listeners.
+  - [ ] Review optional portal and accounting data, cancellation and disposable rollback.
   - [ ] Authenticated browser workflow, offline recovery rehearsal, rollback and target storage checks.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

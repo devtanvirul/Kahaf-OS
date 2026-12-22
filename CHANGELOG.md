@@ -1,3 +1,6 @@
+## Phase 11 · Authenticated private backup review
+Compare two billing stores using ordered read-only cursors, including effective receipts and corrected amounts. Bind the staged copy to a short-lived single-use review. Add Bengali controls and stale review checks in both isolated payment lab transports. Never overwrite or activate.
+
 ## Phase 11 · Native ledger snapshots
 Use SQLite online backup to stage private copies. Validate schema, integrity, foreign keys and revision continuity before publishing a new directory. Exercise concurrent writing, isolated recovery, Bengali note and rate preservation, incompatible files, damage and write limits.
 
