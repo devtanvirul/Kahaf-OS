@@ -16,6 +16,15 @@ config_get_bool() {
         *) return 1 ;;
     esac
 }
+links=
+config_get() {
+    case "$*" in
+        'management main management') management=${links%%,*} ;;
+        'customer main customer') customer=${links#*,}; customer=${customer%%,*} ;;
+        'wan main wan') wan=${links##*,} ;;
+        *) return 1 ;;
+    esac
+}
 writer=0
 procd_open_instance() { echo open; }
 procd_set_param() { echo "$*"; }
@@ -38,6 +47,14 @@ writer=1
 start_service > "$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run" "$tmp/calls"
 test "$(grep -c '^command ' "$tmp/calls")" = 1
+# Overview device names are optional, ordered and never gate the service.
+links=br-lan,client,wan
+start_service > "$tmp/named"
+grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run br-lan client wan" "$tmp/named"
+links=,,pppoe-wan
+start_service > "$tmp/named"
+grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run - - pppoe-wan" "$tmp/named"
+links=
 grep -Fx 'user kahaf' "$tmp/calls"
 flag=0
 test -z "$(start_service)"

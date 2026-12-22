@@ -30,6 +30,7 @@ static const char *env(const char *key)
 
 #endif
 
+/* A negative logout value keeps the cookie on a denied automatic request. */
 static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
@@ -45,7 +46,7 @@ static void headers(FILE *out,int status, const uint8_t *session,int logout)
         fprintf(out,"Set-Cookie: " COOKIE);
         for (int i=0;i<32;i++) fprintf(out,"%02x",session[i]);
         fprintf(out,SEAL);
-    } else if (status==403 || status==503 || logout) {
+    } else if (logout>=0 && (status==403 || status==503 || logout)) {
         fprintf(out,"Set-Cookie: " COOKIE "; Max-Age=0" SEAL);
     }
     fprintf(out,"\r\n");
@@ -219,6 +220,10 @@ static int customer_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
 }
 #endif
 
+#ifdef PANEL_STATUS
+#include "overview.h"
+#endif
+
 #ifndef PANEL_LIBRARY
 int main(void)
 {
@@ -247,6 +252,9 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
         memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
+#ifdef PANEL_STATUS
+    if (!strcmp(route,"/api/status")) return status_reply(out,cookie,csrf,body);
+#endif
     const char *routes[]={"","/api/login","/api/logout","/api/customers","/api/devices"};
     int op=1;
     while (op<=4 && strcmp(route,routes[op])) op++;
