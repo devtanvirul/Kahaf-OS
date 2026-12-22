@@ -115,8 +115,14 @@ def query(sql, *args):
 
 def totals():
     """Bytes per device over all days, checked against the account rows."""
-    rows = query("SELECT device,customer,sum(up),sum(down) FROM usage_daily WHERE device>0 GROUP BY device")
-    accounts = query("SELECT customer,sum(up),sum(down) FROM usage_daily WHERE device=0 GROUP BY customer")
+    # One statement, so that a batch stored in between cannot split the answer.
+    every = query("SELECT device,customer,sum(up),sum(down) FROM usage_daily GROUP BY device,customer")
+    rows = {}
+    for device, customer, up, down in every:
+        if device:
+            rows.setdefault(device, []).append((device, customer, up, down))
+    rows = [(d, r[0][1], sum(x[2] for x in r), sum(x[3] for x in r)) for d, r in rows.items()]
+    accounts = [r[1:] for r in every if not r[0]]
     for owner, up, down in accounts:
         assert (up, down) == (sum(r[2] for r in rows if r[1] == owner), sum(r[3] for r in rows if r[1] == owner))
     return {r[0]: (r[2], r[3]) for r in rows}
