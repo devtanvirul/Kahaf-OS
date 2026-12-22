@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -77,52 +78,54 @@ static int64_t elapsed(void)
     return now.tv_sec*1000LL+now.tv_nsec/1000000;
 }
 
-/* Fixed program and arguments, no shell, no inherited environment. Input and
- * output are bounded, and the child is killed at the deadline. */
+/* Fixed program and arguments, no shell, no inherited environment. Output is
+ * bounded, and the child is killed at the deadline. Rules arrive in a memory
+ * file: OpenWrt has no /dev/stdin, and its nft reads regular files only.
+ * With rules, the messages of nft go to our own error output. */
 static bool run(char *const args[],const char *input,size_t length,char *out,size_t size)
 {
-    int in[2]={-1,-1},result[2]={-1,-1};
-    if (pipe2(in,O_CLOEXEC)) return false;
-    if (pipe2(result,O_CLOEXEC)) { close(in[0]); close(in[1]); return false; }
+    int in=input ? memfd_create("nft",MFD_CLOEXEC) : open("/dev/null",O_RDONLY|O_CLOEXEC);
+    int result[2]={-1,-1};
+    bool ok=in>=0;
+    for (size_t sent=0;ok && sent<length;) {
+        ssize_t n=write(in,input+sent,length-sent);
+        if (n>0) sent+=(size_t)n;
+        else ok=n<0 && errno==EINTR;
+    }
+    if (!ok || pipe2(result,O_CLOEXEC)) {
+        if (in>=0) close(in);
+        return false;
+    }
     pid_t pid=fork();
     if (!pid) {
         sigset_t none;
         sigemptyset(&none);
-        int quiet=open("/dev/null",O_WRONLY|O_CLOEXEC);
+        int quiet=input ? 2 : open("/dev/null",O_WRONLY|O_CLOEXEC);
         char *const env[]={"PATH=/usr/sbin:/sbin","LC_ALL=C",NULL};
-        if (quiet<0 || dup2(in[0],0)<0 || dup2(result[1],1)<0 || dup2(quiet,2)<0 ||
+        if (quiet<0 || dup2(in,0)<0 || dup2(result[1],1)<0 || dup2(quiet,2)<0 ||
             signal(SIGPIPE,SIG_DFL)==SIG_ERR || sigprocmask(SIG_SETMASK,&none,NULL)) _exit(126);
         execve(NFT,args,env);
         _exit(127);
     }
-    close(in[0]);
+    close(in);
     close(result[1]);
-    bool ok=pid>0 && !fcntl(in[1],F_SETFL,O_NONBLOCK) && !fcntl(result[0],F_SETFL,O_NONBLOCK);
-    size_t sent=0,used=0;
+    ok=pid>0 && !fcntl(result[0],F_SETFL,O_NONBLOCK);
+    size_t used=0;
     int64_t limit=elapsed()+SECONDS*1000;
     for (bool reading=true;ok && reading;) {
-        if (sent==length && in[1]>=0) { close(in[1]); in[1]=-1; }
-        struct pollfd p[]={{result[0],POLLIN,0},{in[1],POLLOUT,0}};
+        struct pollfd p={result[0],POLLIN,0};
         int64_t left=limit-elapsed();
-        int rc=left>0 ? poll(p,2,(int)left) : 0;
+        int rc=left>0 ? poll(&p,1,(int)left) : 0;
         if (rc<0 && errno==EINTR) continue;
         if (rc<=0) { ok=false; break; }
-        if (p[1].revents) {
-            ssize_t n=write(in[1],input+sent,length-sent);
-            if (n>0) sent+=(size_t)n;
-            else if (errno!=EAGAIN && errno!=EINTR) ok=false;
-        }
-        if (p[0].revents) {
-            char spare[256];
-            ssize_t n=out && used+1<size ? read(result[0],out+used,size-1-used)
-                                         : read(result[0],spare,sizeof spare);
-            if (!n) reading=false;
-            else if (n<0) ok=errno==EAGAIN || errno==EINTR;
-            else if (!out || used+1>=size) ok=false; /* More than one listing can hold. */
-            else used+=(size_t)n;
-        }
+        char spare[256];
+        ssize_t n=out && used+1<size ? read(result[0],out+used,size-1-used)
+                                     : read(result[0],spare,sizeof spare);
+        if (!n) reading=false;
+        else if (n<0) ok=errno==EAGAIN || errno==EINTR;
+        else if (!out || used+1>=size) ok=false; /* More than one listing can hold. */
+        else used+=(size_t)n;
     }
-    if (in[1]>=0) close(in[1]);
     close(result[0]);
     if (pid<=0) return false;
     int status=0;
@@ -138,9 +141,7 @@ static bool run(char *const args[],const char *input,size_t length,char *out,siz
 
 bool nft_apply(const char *text,size_t length)
 {
-    /* "-" means /dev/stdin, which a small system may lack. */
-    char *input=access("/dev/stdin",F_OK) ? "/proc/self/fd/0" : "-";
-    char *const args[]={NFT,"-f",input,NULL};
+    char *const args[]={NFT,"-f","/proc/self/fd/0",NULL};
     return length<NFT_TEXT && run(args,text,length,NULL,0);
 }
 
