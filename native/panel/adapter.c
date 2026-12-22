@@ -297,6 +297,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/restart")) op=56;
     if (op==5 && !strcmp(route,"/api/preview")) op=57;
     if (op==5 && !strcmp(route,"/api/usage-keep")) op=58;
+    if (op==5 && !strcmp(route,"/api/mode")) op=58;
     if (op==5 && !strcmp(route,"/api/uplink")) op=59;
 #else
     if (op==5 && !strcmp(route,"/api/ledger-stage")) op=27;

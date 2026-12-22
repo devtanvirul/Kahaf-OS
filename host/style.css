@@ -68,11 +68,12 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 .nearby-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:14px 0}
 #wifi h2{margin-top:18px}
 #wifi article h2,.wifi-pending h2{margin-top:0}
-#restart,#keep{margin:14px 0;border-radius:18px;border:1px solid var(--line);background:var(--paper);padding:20px}
-#restart h2,#keep h2{margin-top:0}
+#restart,#keep,#console{margin:14px 0;border-radius:18px;border:1px solid var(--line);background:var(--paper);padding:20px}
+#restart h2,#keep h2,#console h2{margin-top:0}
 #restart form{border:0;padding:0;display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 #restart label[hidden]{display:none}
 #restart select,#restart input,#keep select{display:block;min-height:46px;max-width:100%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;border-radius:10px;padding:8px}
-#restart button,#keep button{min-height:44px}
+#restart button,#keep button,#console button{min-height:44px}
+#keep [hidden]{display:none}
 .wifi-pending{margin:14px 0;padding:16px;border:2px solid var(--accent);border-radius:16px;background:var(--paper)}
 .wifi-pending button{min-height:44px}

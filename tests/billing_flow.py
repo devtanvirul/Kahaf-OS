@@ -652,7 +652,7 @@ def switch(page, section, label):
     box = page.locator("#switchReview")
     box.get_by_role("button", name=label.split(" ", 2)[0] + " " + label.split(" ", 2)[1] + " now").click()
     expect(box).to_have_count(0)
-    expect(section.get_by_role("status").first).to_contain_text("Saved.")
+    expect(section.locator("> [role=status]")).to_contain_text("Saved.")
 
 
 def services(page, origin, password):
@@ -792,6 +792,52 @@ def preview(page, origin, password):
     expect(box).to_have_count(0)
     sign_out(page)
     print("PASS portal preview in the panel")
+
+
+def console(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block, box = page.locator("#console"), page.locator("#consoleReview")
+    expect(block.locator("h2")).to_have_text("Kahaf mode")
+    block.get_by_role("button", name="Switch to plain OpenWrt").click()
+    expect(box).to_contain_text("also blocked, expired and unregistered ones")
+    box.get_by_role("button", name="Cancel").click()
+    expect(block.locator("h2")).to_have_text("Kahaf mode")
+    block.get_by_role("button", name="Switch to plain OpenWrt").click()
+    box.get_by_role("button", name="Switch now").click()
+    expect(block.locator("h2")).to_have_text("Plain OpenWrt mode")
+    expect(block).to_contain_text("Customer rules are paused")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    block.get_by_role("button", name="Switch to Kahaf mode").click()
+    expect(box.get_by_role("status")).to_contain_text("5 devices on the network now are not registered")
+    box.get_by_role("button", name="Switch now").click()
+    expect(block.locator("h2")).to_have_text("Kahaf mode")
+    sign_out(page)
+    expect(block).to_be_hidden()
+    print("PASS plain OpenWrt mode and back, each after a review")
+
+
+def usage_cleanup(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block, box = page.locator("#keep"), page.locator("dialog")
+    expect(block.get_by_label("Keep")).to_be_hidden()  # No root helper runs here.
+    block.get_by_role("button", name="Delete by date").click()
+    expect(box).to_contain_text("Deletes daily download and upload totals for good.")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("Choose a date up to")
+    box.get_by_label("Up to and including").fill("2025-01-09")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("There is no data usage to delete in this range.")
+    box.get_by_label("Up to and including").fill("2025-01-12")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("2 days with records from 2 customers · 10/01/2025 – 11/01/2025")
+    expect(box).to_contain_text("This cannot be undone.")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Delete usage of 2 days").click()
+    expect(page.locator("#message")).to_have_text("Data usage of 2 days deleted.")
+    sign_out(page)
+    print("PASS data usage deleted by date after a review")
 
 
 def keep_history(page):
@@ -965,7 +1011,7 @@ def guest_wifi(page, origin, password):
 def system_absent(page, origin, password):
     sign_in(page, origin, password, 1)
     section = open_system(page)
-    expect(section.get_by_role("status").first).to_contain_text("Service control is not available.")
+    expect(section.locator("> [role=status]")).to_contain_text("Service control is not available.")
     expect(section.locator("article")).to_have_count(0)
     sign_out(page)
 

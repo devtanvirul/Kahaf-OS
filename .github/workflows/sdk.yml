@@ -32,6 +32,7 @@ on:
       - 'host/restart.js'
       - 'host/preview.js'
       - 'host/keep.js'
+      - 'host/console.js'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

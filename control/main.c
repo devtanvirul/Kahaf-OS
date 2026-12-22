@@ -7,7 +7,7 @@
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
  * interface and the internet connection with a way back (wifi.c, dhcp.c,
  * uplink.c, guard.c). It can also restart the router, at a planned time or on
- * request (schedule.c), and set how long usage history stays (setting.c). It has no network socket and accepts only the
+ * request (schedule.c), and set how long usage history stays or whether customer rules are paused (setting.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
@@ -125,6 +125,9 @@ static void serve(int fd,uid_t uid)
     } else if (n==KEEP_REQUEST && (in[0]==KEEP_READ || in[0]==KEEP_SET)) {
         length=KEEP_REPLY;
         keep_request(in,out);
+    } else if (n==KEEP_REQUEST && (in[0]==MODE_READ || in[0]==MODE_SET)) {
+        length=KEEP_REPLY;
+        mode_request(in,out);
     } else if (n==4 && in[0]==CONTROL_SET && in[1]<CONTROL_OPTIONS && in[2]<2 && in[3]<2) {
         out[1]=(unsigned char)change(in[1],in[2],in[3]);
         fprintf(stderr,"kahaf-control: %s %s: result %u\n",names[in[1]],in[2] ? "on" : "off",out[1]);
