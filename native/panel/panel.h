@@ -23,6 +23,10 @@
 #ifdef PANEL_PAYMENT_LAB
 #define PANEL_PAYMENTS
 #endif
+/* Router overview for the packaged workers. The lab workers do not answer it. */
+#if defined(PANEL_BILLING) || (!defined(PANEL_REPORTS) && !defined(PANEL_MODE_LAB))
+#define PANEL_STATUS
+#endif
 #ifdef PANEL_PAYMENTS
 #define BODY_LIMIT 288
 #else

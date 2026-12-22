@@ -6,12 +6,13 @@ between steps.
 """
 import base64
 import hashlib
-from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 from playwright.sync_api import expect
 
@@ -37,6 +38,10 @@ def sign_in(page, origin, password, customers):
     page.goto(origin)
     page.locator("#password").fill(password)
     page.get_by_role("button", name="Sign in").click()
+    overview = page.locator("#overview")
+    expect(overview).to_contain_text("Last updated")
+    expect(overview.get_by_role("button", name=f"{customers} All customers", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Customers", exact=True).click()
     expect(page.locator("#directory")).to_be_visible()
     expect(page.locator("article")).to_have_count(customers)
     expect(page.locator("#more")).to_be_hidden()
@@ -264,6 +269,27 @@ def transfer(page, origin, password):
 def keep(page, origin, password):
     reverse(page, origin, password)
     transfer(page, origin, password)
+
+
+def overview(page, origin, password):
+    """Real link state and totals for the two lab links and a missing WAN."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Overview", exact=True).click()
+    panel = page.locator("#overview")
+    panel.get_by_role("button", name="Refresh").click()
+    expect(panel.locator("[role=status]")).to_have_text("Status updated.")
+    row = lambda label: panel.locator("dl > div").filter(has_text=label).locator("dd")
+    expect(row("Management")).to_have_text("Link up · management")
+    expect(row("Customer network")).to_have_text("Link up · customer")
+    expect(row("Internet (WAN)")).to_have_text("Not found on this router · absent0")
+    totals = panel.locator("dl > div").filter(has_text="Received / sent").locator("dd")
+    expect(totals.nth(0)).to_have_text(re.compile(r"^[\d.]+ [KM]?B / [\d.]+ [KM]?B$"))
+    expect(totals.nth(2)).to_have_text("Unavailable")
+    expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
+    expect(panel).to_contain_text("not customer usage")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    print("PASS overview with real links, counters and account totals")
 
 
 def readonly(page, origin, password):
