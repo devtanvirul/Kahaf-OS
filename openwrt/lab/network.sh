@@ -25,7 +25,8 @@ ip rule add from 10.23.2.2 table 102
 ip route add 10.23.2.0/24 dev tap2 table 102
 ip route add 10.23.1.1/32 via 10.23.2.1 dev tap2 table 102
 if (( bindings )); then
-    (
+    # One anonymous pipe, one fixed renewal request. Never evaluate input.
+    exec 9> >(
         hook=$(mktemp)
         trap 'rm -f "$hook"' EXIT
         cat >"$hook" <<'HOOK'
@@ -33,7 +34,7 @@ if (( bindings )); then
 set -eu
 [ "$1" = bound ] || exit 0
 [ "$interface" = tap2 ] && [ "$ip" = 10.23.2.2 ] && [ "$serverid" = 10.23.2.1 ] || exit 1
-ip addr add 10.23.2.2/24 dev tap2
+ip addr replace 10.23.2.2/24 dev tap2
 ip route get 10.23.1.1 from 10.23.2.2 | grep 'dev tap2'
 HOOK
         chmod 700 "$hook"
@@ -41,8 +42,11 @@ HOOK
             if [[ $(cat /sys/class/net/tap2/carrier 2>/dev/null) == 1 ]]; then break; fi
             sleep .1
         done
-        timeout 55 udhcpc -i tap2 -f -n -q -t 25 -T 2 -s "$hook"
-    ) </dev/null &
+        timeout 55 udhcpc -i tap2 -f -n -q -t 25 -T 2 -s "$hook" </dev/null
+        read -r -t 170 action
+        [[ $action == renew ]]
+        timeout 20 udhcpc -i tap2 -f -n -q -t 8 -T 2 -s "$hook"
+    )
 else
     ip route get 10.23.1.1 from 10.23.2.2 | grep 'dev tap2'
 fi

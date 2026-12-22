@@ -1,3 +1,6 @@
+## Phase 11 · New lease generation
+Require a new acquisition from an empty lease file, distinct dnsmasq and worker PIDs, a later expiry, a sixth IPv6 challenge and authenticated reconciliation without changing the committed selection.
+
 ## Phase 11 · Lease producer outage
 Terminate only the isolated guest dnsmasq process, verify the unexpired lease remains on disk and require mode changes to fail closed with the committed store intact.
 
