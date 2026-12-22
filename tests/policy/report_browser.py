@@ -223,7 +223,7 @@ def verify(folder, secret, query, big, native=False):
             picked.click()
             expect(impact).to_contain_text(f"Upload to remove {big+2} bytes")
             expect(impact).to_contain_text("removed 0 · Updated 1")
-            expect(impact).to_contain_text("Remaining upload 19 bytes")
+            expect(impact).to_contain_text("Remaining upload across all customers 19 bytes")
             assert impact.evaluate("el => el.scrollWidth <= el.clientWidth")
             impact.get_by_text("Recheck",exact=True).click()
             expect(impact).to_contain_text("Totals rechecked")
