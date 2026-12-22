@@ -1,3 +1,6 @@
+## Phase 11 · Supervised mode lifecycle
+Exercise the private worker on a dedicated guest UID with independent forwarding denial, interruption, retained mode, fresh login and supervised stop.
+
 ## Phase 11 · Private mode worker
 Add a private Unix socket API with login, read, guarded change and logout. Reconcile before serving. Refuse stale credentials and replaced or exposed state. Test interruption, rollback, restart and lost privacy during install.
 

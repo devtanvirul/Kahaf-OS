@@ -42,6 +42,9 @@ common=(-std=c11 -O2 -Wall -Wextra -Werror -static
         policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service}.c)
 read -ra crypto <<<"$(pkg-config --static --libs openssl)"
 libs=(-lsqlite3 -lm -ldl -pthread "${crypto[@]}")
+cc -std=c11 -O2 -Wall -Wextra -Werror -static "$lab/mode_guest.c" -o "$tmp/reports/mode-probe"
+cc "${common[@]}" native/service.c policy/{mode_control,mode_service}.c "$lab/mode_socket.c" \
+    "${libs[@]}" -o "$tmp/reports/mode-worker"
 cc "${common[@]}" tests/policy/report_service.c "${libs[@]}" -o "$tmp/reports/report-check"
 cc "${common[@]}" native/service.c policy/report_worker.c "${libs[@]}" -o "$tmp/reports/report-worker"
 cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPANEL_LIBRARY -DPANEL_REPORT_LAB \
@@ -55,6 +58,7 @@ cat native/panel/{transport,usage}.js host/{app,reports}.js > "$tmp/reports/repo
 cat host/{style,reports}.css > "$tmp/reports/report-ui/style.css"
 cd "$tmp"
 umask 077
+openssl rand -hex 24 | tr -d '\n' >reports/mode-secret
 openssl rand -hex 16 >reports/report-secret
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=lab -addext 'subjectAltName=IP:10.23.1.1' \
@@ -81,3 +85,5 @@ grep -E '^PASS |^REPORT_GUEST_PASS' report.log
 grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
 grep -q '^PASS procd report recovery ' report.log
 grep -q '^PASS supervised stop ' report.log
+grep -q '^PASS mode respawn,' report.log
+grep -q '^PASS isolated mode procd' report.log
