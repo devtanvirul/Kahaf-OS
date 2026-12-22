@@ -6,7 +6,7 @@
 
 /* Bounded access to /usr/sbin/nft for the two privileged processes, the
  * traffic collector and access enforcement. Each owns one netdev table. */
-enum { NFT_TEXT=160*1024, NFT_ADDRESSES=128 };
+enum { NFT_TEXT=1024*1024, NFT_ADDRESSES=128 };
 
 typedef struct { char *data; size_t size,used; bool full; } Text;
 __attribute__((format(printf,2,3)))

@@ -28,7 +28,7 @@ function describeAccess(mode, installed, allowed, denied, day) {
 
 async function readAccess() {
   const session = generation;
-  let lines, off = false;
+  let lines, off = false, limits = "Speed limits are saved but not enforced.";
   try {
     const {frame} = await post("access-status", {frame:"01"});
     if (typeof frame !== "string" || !/^[0-9a-f]{28}$/.test(frame)) throw new Error("Invalid status");
@@ -36,6 +36,8 @@ async function readAccess() {
     const mode = at(0, 1);
     if (mode > 6 || at(1, 1) > 1 || (mode >= 1 && mode <= 3 && !at(1, 1))) throw new Error("Invalid status");
     off = mode === 0;
+    if (mode === 1 || mode === 2) limits = "Download and upload limits are enforced per customer, shared by all of " +
+      "the customer's devices. Priority is saved but not enforced.";
     lines = describeAccess(mode, at(1, 1) === 1, at(2, 4), at(6, 4), at(10, 4));
   } catch {
     if (session !== generation || !csrf) return;
@@ -43,7 +45,7 @@ async function readAccess() {
   }
   if (session !== generation) return;
   scopeSession = session;
-  lines.push("Speed limits are saved but not enforced. Checked at " + new Date().toLocaleTimeString("en-GB",
+  lines.push(limits + " Checked at " + new Date().toLocaleTimeString("en-GB",
     {timeZone:"Asia/Dhaka", timeStyle:"short"}) + ".");
   const again = node("button", "Check again");
   again.setAttribute("aria-label", "Check internet access status again");
@@ -52,7 +54,7 @@ async function readAccess() {
   if (off) {
     const about = document.createElement("details");
     about.append(node("summary", "Before turning it on"), node("p",
-      "Enforcement starts when main.policy is set to 1 on the router. Every device on the customer network that is not " +
+      "Access and speed limit enforcement starts when main.policy is set to 1 on the router. Every device on the customer network that is not " +
       "registered here then loses internet at once, and so do blocked and expired customers. Register all " +
       "customer devices first, including access points and routers behind this one. Turn off flow offloading. The " +
       "router itself, the customer notice page and other networks stay reachable."));

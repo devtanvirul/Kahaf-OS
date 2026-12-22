@@ -7,6 +7,7 @@
 #include "decide.h"
 #include "../backend/registry.h"
 #include "../policy/clock.h"
+#include "../policy/rates.h"
 #include "../traffic/follow.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -64,6 +65,14 @@ static bool pack(const char *hex,unsigned char out[6])
     return true;
 }
 
+static int limits(sqlite3 *db,sqlite3_int64 owner,Pass *p)
+{
+    Rates r;
+    int rc=rates_latest(db,owner,&r);
+    if (!rc) { p->down=(uint16_t)r.down; p->up=(uint16_t)r.up; }
+    return rc;
+}
+
 /* Walk by key, so that no statement stays open across a decision. */
 static bool evaluate(Decider *d,int day)
 {
@@ -72,7 +81,7 @@ static bool evaluate(Decider *d,int day)
     uint32_t denied=0;
     bool room=true;
     sqlite3_stmt *q=NULL;
-    int rc=sqlite3_prepare_v2(d->registry,"SELECT d.id,d.mac FROM device d JOIN customer c "
+    int rc=sqlite3_prepare_v2(d->registry,"SELECT d.id,d.mac,d.owner FROM device d JOIN customer c "
         "ON c.id=d.owner WHERE d.id>? AND d.mac IS NOT NULL AND c.retired=0 ORDER BY d.id LIMIT 1",
         -1,&q,NULL);
     while (!rc && !(rc=sqlite3_bind_int64(q,1,last)) && (rc=sqlite3_step(q))==SQLITE_ROW) {
@@ -80,10 +89,12 @@ static bool evaluate(Decider *d,int day)
         char mac[13]="";
         if (text && sqlite3_column_bytes(q,1)==12) memcpy(mac,text,13);
         last=sqlite3_column_int64(q,0);
+        sqlite3_int64 owner=sqlite3_column_int64(q,2);
         rc=sqlite3_reset(q);
         enum Access access=DENY;
-        Pass p={.key=(uint64_t)last};
-        if (rc || !pack(mac,p.mac) || access_of(d->registry,mac,day,&access)) { rc=SQLITE_ERROR; break; }
+        Pass p={.key=(uint64_t)last,.group=(uint64_t)owner};
+        if (rc || !pack(mac,p.mac) || access_of(d->registry,mac,day,&access) ||
+            limits(d->registry,owner,&p)) { rc=SQLITE_ERROR; break; }
         /* No single device sends from a group or empty address. */
         bool usable=!(p.mac[0]&1) && strcmp(mac,"000000000000");
         if (!usable || (access!=ALLOW && access!=ALLOW_GRACE)) denied++;

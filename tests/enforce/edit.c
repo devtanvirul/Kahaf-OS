@@ -1,6 +1,7 @@
 /* Changes a synthetic registry the way the billing writer does.
  * edit DB DAY enroll OWNER END GRACE FEE | attach|replace|detach OWNER DEVICE [MAC]
- *            | retire OWNER | pay OWNER AMOUNT | block OWNER 0|1 | expire OWNER 0|1 */
+ *            | retire OWNER | pay OWNER AMOUNT | block OWNER 0|1 | expire OWNER 0|1
+ *            | rate OWNER DOWN UP */
 #include "../../backend/registry.h"
 #include "../../policy/rates.h"
 #include <stdlib.h>
@@ -21,7 +22,12 @@ int main(int argc,char **argv)
     if (!strcmp(op,"pay")) rc=store_apply(db,(uint64_t)owner,rev,request,day,PAY,a,AUTO,&e);
     else if (!strcmp(op,"block")) rc=store_policy(db,(uint64_t)owner,rev,request,day,a,e.account.plan.forced);
     else if (!strcmp(op,"expire")) rc=store_policy(db,(uint64_t)owner,rev,request,day,e.account.plan.blocked,a);
-    else {
+    else if (!strcmp(op,"rate")) {
+        Rates r;
+        if (argc!=7 || rates_latest(db,owner,&r)) return 1;
+        r.day=day; r.down=a; r.up=atoi(argv[6]);
+        rc=rates_append(db,owner,p.version,&r);
+    } else {
         ChangeSet c={.customer=owner,.expected=p.version,.request=p.version+1,.day=day,
                      .name="Lab",.phone="01700",.cap=9};
         if (!strcmp(op,"enroll") && argc==8) {

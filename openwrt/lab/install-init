@@ -140,7 +140,7 @@ check_policy() {
     await_policy 0 policy_table
     nft -a list table netdev kahaf_policy | tee /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
-        [ "$(grep -c ' drop' /tmp/table)" = 2 ] && grep -q '10.23.2.1' /tmp/table &&
+        [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table &&
         grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
     if grep -qE 'reject|mark|nat|redirect|policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&

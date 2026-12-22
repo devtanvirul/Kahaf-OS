@@ -6,10 +6,14 @@
 #include "../traffic/nft.h"
 
 /* The only thing the privileged process accepts: devices that may use the
- * internet, each a number and six bytes. Speed limits can later give a pass
- * a class number in place of the zero bytes. */
-enum { GATE_MAX=2048 };
-typedef struct { uint64_t key; unsigned char mac[6]; unsigned char zero[2]; } Pass;
+ * internet. The devices of one group, a customer, share one download and one
+ * upload limit in Mbit/s. Zero means unlimited. */
+enum { GATE_MAX=2048, GATE_RATE=9999 };
+typedef struct {
+    uint64_t key,group;
+    uint16_t down,up;
+    unsigned char mac[6],zero[6];
+} Pass;
 
 /* LOST: the table or the interface is not the one we created. */
 enum GateResult { GATE_OK, GATE_LOST, GATE_FAILED };
