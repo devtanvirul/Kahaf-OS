@@ -20,8 +20,8 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
 | 1 Setup and overview | Password enrollment, sign-in, overview with router, links and account counts, themes (0.9.0) | | Health graphs, WAN, port and Wi-Fi setup | Guarded network setup |
-| 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0, default off) | | History picker, bulk customer deletion, portal preview per customer | Portal preview |
-| 3 Devices | Registered MAC bindings | Lease and IPv6 observation | Online state, last seen, unassigned list, AP filter | Package the lease observer |
+| 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0, default off) | | Bulk customer deletion, portal preview per customer | Portal preview |
+| 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0) | IPv6 observation | Last seen, AP filter, wired or Wi-Fi | Presence history |
 | 4 Billing | Payment, correction, reversal, credit, grace, history, clock check, access enforcement (0.9.0, default off) | | | Physical test |
 | 5 Traffic | Counters, daily store, reports, charts (0.8.0, default off) | Scoped cleanup | Hourly data, router totals, retention limits | Retention limits |
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off) | HTB and FQ-CoDel, priority | Fair sharing of the line | Queueing on the target image |
