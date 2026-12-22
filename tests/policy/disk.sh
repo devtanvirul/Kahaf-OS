@@ -36,6 +36,7 @@ cd "$lab/../.."
 if ! command -v ping >/dev/null || ! command -v ip >/dev/null || ! pkg-config --exists openssl; then
     bash "$lab/install-lab.sh" iproute2 iputils-ping pkg-config libssl-dev
 fi
+if ! command -v udhcpc >/dev/null; then bash "$lab/install-lab.sh" udhcpc; fi
 mkdir "$tmp/reports"
 common=(-std=c11 -O2 -Wall -Wextra -Werror -static
         backend/{billing,storage,registry,admin}.c native/credentials.c
@@ -44,7 +45,8 @@ read -ra crypto <<<"$(pkg-config --static --libs openssl)"
 libs=(-lsqlite3 -lm -ldl -pthread "${crypto[@]}")
 cc -std=c11 -O2 -Wall -Wextra -Werror -static "$lab/mode_guest.c" -o "$tmp/reports/mode-probe"
 cc -std=c11 -O2 -Wall -Wextra -Werror -static -DMODE_FEED_PRODUCER \
-    "$lab/mode_evidence.c" -o "$tmp/reports/mode-feed"
+    "$lab/mode_evidence.c" "$lab/mode_link.c" policy/{source,leases}.c -o "$tmp/reports/mode-feed"
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DMODE_ADVERTISE "$lab/mode_link.c" -o "$tmp/reports/mode-ra"
 cc "${common[@]}" -DMODE_GUEST_EVIDENCE native/service.c policy/{mode_control,mode_service,leases,ownership6}.c \
     "$lab/mode_evidence.c" "$lab/mode_socket.c" \
     "${libs[@]}" -o "$tmp/reports/mode-worker"
@@ -73,7 +75,7 @@ install -m 755 "$lab/report-procd" reports/etc/init.d/reportlab
 install -m 755 "$lab/report-init" reports/report-init
 gzip -dc rootfs.cpio.gz >reportram
 (cd reports; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>reportram
-sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" timeout 180s \
+sudo unshare --net -- bash "$lab/../../openwrt/lab/network.sh" --mode-bindings timeout 180s \
     /usr/bin/python3 -I -u "$lab/report_https.py" \
     qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 512M \
     -display none -serial stdio -monitor none -no-reboot \
@@ -88,6 +90,7 @@ grep -E '^PASS |^REPORT_GUEST_PASS' report.log
 grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
 grep -q '^PASS procd report recovery ' report.log
 grep -q '^PASS supervised stop ' report.log
+grep -q '^PASS observed dnsmasq lease' report.log
 grep -q '^PASS supervised binding challenges,' report.log
 grep -q '^PASS mode respawn,' report.log
 grep -q '^PASS isolated mode procd' report.log

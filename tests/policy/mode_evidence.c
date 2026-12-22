@@ -1,7 +1,8 @@
-/* Isolated procd lab. Private, same-build records for one fixed test pair.
- * The producer is a disposable fixture, never a live identity source. */
+/* Isolated guest only. A pinned station must hold the DHCP lease and
+ * answer a fresh challenge from its independently observed SLAAC address. */
 #define _GNU_SOURCE
 #include "../../policy/leases.h"
+#include "../../policy/source.h"
 #include "../../policy/ownership6.h"
 #include <assert.h>
 #include <net/if.h>
@@ -18,17 +19,17 @@ static const struct sockaddr_un addr={.sun_family=AF_UNIX,.sun_path="/tmp/mode-f
 typedef struct { unsigned char nonce[16]; } Challenge;
 typedef struct {
     Challenge challenge;
-    char lease[96];
+    char lease[1025];
     Binding6 records[2];
 } Snapshot;
 static const uint8_t station[6]={2,0xab,0,0,0,1};
-static const uint8_t address[16]={0x20,1,0xd,0xb8,0,1,[15]=2};
+static const uint8_t address[16]={0x20,1,0xd,0xb8,0,1,0,0,0,0xab,0,0xff,0xfe,0,0,1};
 
 static unsigned long seconds(void)
 {
     struct timespec t;
-    assert(!clock_gettime(CLOCK_MONOTONIC,&t));
-    return t.tv_sec+1;
+    assert(!clock_gettime(CLOCK_REALTIME,&t));
+    return t.tv_sec;
 }
 
 static struct ucred identity(int fd)
@@ -40,9 +41,38 @@ static struct ucred identity(int fd)
 }
 
 #ifdef MODE_FEED_PRODUCER
-int main(void)
+void confirm_link(const unsigned char address[16],const void *challenge);
+
+static void observe(Snapshot *s,unsigned pid,unsigned long long ticks)
 {
-    assert(getuid()==0);
+    assert(source_process(pid,ticks));
+    LeaseSource src;
+    FILE *file=source_open(&src,1);
+    assert(file);
+    size_t size=fread(s->lease,1,sizeof s->lease,file);
+    assert(size && size<sizeof s->lease && source_finish(&src));
+    FILE *copy=fmemopen(s->lease,size,"r");
+    LeaseTable table={0};
+    unsigned long now=seconds();
+    assert(copy && lease_update(&table,copy,0x0a170201,1,now)==LEASE_OK && !fclose(copy));
+    const Lease *lease=lease_lookup(&table,station,now);
+    assert(lease && lease->address==0x0a170202);
+    confirm_link(address,&s->challenge);
+    assert(source_process(pid,ticks) && seconds()<lease->expires);
+    Binding6 *b=s->records;
+    memcpy(b->address,address,sizeof address);
+    memcpy(b->station,station,sizeof station);
+    b->interface=if_nametoindex("eth1");
+    b->origin=SLAAC_CONFIRMED;
+    b->expires=now+10;
+    b->confirmed=true;
+}
+
+int main(int argc,char **argv)
+{
+    assert(argc==3 && getuid()==0 && !chdir("/tmp/mode-dhcp"));
+    unsigned pid=strtoul(argv[1],NULL,10);
+    unsigned long long ticks=strtoull(argv[2],NULL,10);
     alarm(85);
     int listener=socket(AF_UNIX,SOCK_SEQPACKET,0);
     assert(listener>=0 && !bind(listener,(const void *)&addr,sizeof addr));
@@ -61,20 +91,14 @@ int main(void)
         Challenge current;
         assert(recv(fd,&current,sizeof current,MSG_TRUNC)==sizeof current);
         assert(memcmp(&prior,&current,sizeof prior));
+        Snapshot live={.challenge=current};
+        observe(&live,pid,ticks);
         for (int test=0;test<4;test++) {
-            Snapshot s={.challenge=test==0 ? prior : current};
-            unsigned long now=seconds();
-            snprintf(s.lease,sizeof s.lease,"%lu 02:ab:00:00:00:01 10.23.2.2 * *\n",
-                     test==1 ? now : now+120);
-            Binding6 *b=s.records;
-            memcpy(b->address,address,sizeof address);
-            memcpy(b->station,station,sizeof station);
-            b->confirmed=true;
-            b->interface=if_nametoindex("eth1");
-            b->origin=DHCP6_RESOLVED;
-            b->expires=now+120;
+            Snapshot s=live;
+            if (test==0) s.challenge=prior;
+            if (test==1) snprintf(s.lease,sizeof s.lease,"%lu 02:ab:00:00:00:01 10.23.2.2 * *\n",seconds());
             if (test==2) {
-                s.records[1]=*b;
+                s.records[1]=s.records[0];
                 s.records[1].station[5]=2;
             }
             assert(!access("/tmp/mode-state/held",F_OK));
@@ -86,6 +110,7 @@ int main(void)
         close(fd);
     }
     assert(!unlink(addr.sun_path));
+    puts("PASS observed dnsmasq lease and SLAAC challenges across mode restart");
     puts("PASS supervised binding challenges, replay, expired lease and IPv6 conflict held");
 }
 #else

@@ -29,6 +29,16 @@ chmod 600 /report-tls/server.key /report-secret
 chown 1500:1500 /report-tls/server.key /report-secret
 export TZ=UTC0
 date -s '2027-01-01 06:00:00'
+ip -6 addr add 2001:db8:1::1/64 dev eth1
+mkdir -m 700 /tmp/mode-dhcp
+: >/tmp/mode-dhcp/leases.1
+chmod 600 /tmp/mode-dhcp/leases.1
+dnsmasq --conf-file=/dev/null --port=0 --bind-interfaces --interface=eth1 \
+    --no-ping --dhcp-authoritative --dhcp-range=10.23.2.2,10.23.2.20,10m \
+    --dhcp-host=02:ab:00:00:00:01,10.23.2.2 --dhcp-leasefile=/tmp/mode-dhcp/leases.1 \
+    --pid-file=/tmp/mode-dhcp/pid --log-facility=/tmp/mode-dhcp/log
+dns=$(cat /tmp/mode-dhcp/pid)
+ticks=$(awk '{print $22}' "/proc/$dns/stat")
 /report-probe
 
 # The direct IPC tests have exited. From here only procd owns the processes.
@@ -84,7 +94,9 @@ stage() {
 }
 
 before=$(sha256sum /tmp/report-state/usage.db /tmp/report-state/billing.db /tmp/report-state/admin.verifier)
-/mode-feed &
+/mode-ra
+stage BINDINGS
+/mode-feed "$dns" "$ticks" &
 feed=$!
 i=0
 while [ ! -S /tmp/mode-feed.sock ]; do
