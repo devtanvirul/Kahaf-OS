@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 
 if sys.argv[1] == "browse":  # Child in the management peer.
     from playwright.sync_api import sync_playwright, expect
@@ -670,6 +671,58 @@ def restarts(option, log, helper):
     return helper
 
 
+def previews():
+    """The page of one customer in every state, without touching a record."""
+    ticket = login()
+    conn = sqlite3.connect(db, isolation_level=None)
+    saved = conn.execute("SELECT rev,until_day,grace,blocked,credit FROM ledger WHERE id=1 ORDER BY rev DESC LIMIT 1").fetchone()
+
+    def ledger(until, grace, blocked, credit=saved[4]):
+        conn.execute("UPDATE ledger SET until_day=?,grace=?,blocked=?,credit=? WHERE id=1 AND rev=?",
+                     (until, grace, blocked, credit, saved[0]))
+
+    def call(owner=1, offset=0, ticket=ticket, extra=b""):
+        return ask(b"\x01\x39" + ticket + owner.to_bytes(8, "big") + offset.to_bytes(2, "big") + extra)
+
+    def plain(text):  # Bengali has two spellings of one letter in Unicode.
+        return unicodedata.normalize("NFC", text)
+
+    def page():
+        first = call()
+        size = int.from_bytes(first[2:4], "big")
+        assert len(first) == 208 and first[:2] == b"\0\1" and size > 1500
+        text = first[8:]
+        for at in range(200, size, 200):
+            part = call(offset=at)
+            assert part[:8] == first[:8]
+            text += part[8:]
+        assert not text[size:].strip(b"\0") and call(offset=size) == b"\4"
+        return plain(text[:size].decode()), first[4:8]
+    assert call(ticket=bytes(64)) == b"\2" and call(extra=b"0") == b"\4" and call(owner=0) == b"\4"
+    assert call(owner=2**63) == b"\4" and call(owner=77) == b"\4" and call(offset=1) == b"\4"
+    yesterday = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 6 * 3600 - 86400)))
+    try:
+        ledger(20991231, 5, 0)
+        before = db.read_bytes()
+        assert call()[:4] == bytes(4) and db.read_bytes() == before
+        ledger(20991231, 5, 1)
+        assert call()[:4] == b"\0\3\0\0"
+        ledger(yesterday, 5, 0)
+        grace, mark = page()
+        assert plain("শেষ সময়") in grace and "<form" not in grace
+        assert conn.execute("SELECT count(*) FROM portal_ack").fetchone() == (0,)
+        ledger(yesterday, 0, 0)
+        expired, other = page()
+        assert plain("মেয়াদ শেষ") in expired and mark != other
+        ledger(yesterday, 0, 0, 7)
+        assert "৳7<" in page()[0] and page()[1] != other  # Parts of two pages differ in their mark.
+        browse("preview")
+    finally:
+        ledger(*saved[1:])
+        conn.close()
+    print("PASS portal preview: active, blocked, grace and expired page, read only")
+
+
 def services():
     """The root helper: who may ask, what it may change, and when it refuses."""
     # A stand-in for uci with one file per option. The guest uses the real one.
@@ -830,6 +883,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    previews()
     services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [

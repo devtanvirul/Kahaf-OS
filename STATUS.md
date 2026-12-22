@@ -1,3 +1,6 @@
+# Phase 10 · Portal preview per customer
+Package 0.12.0 adds a read-only preview of the customer's portal page to the billing panel, see CHANGELOG. Local results: baseline, init and the billing panel suite passed. No hardware evidence.
+
 # Phase 10 · Customer addresses from the browser
 PR #115 passed 17/17 at eec68526f5d2d41ce1676ef3b8ca57ede418cc32 (ipv6-evidence after one rerun: package download had hit the job limit) and merged at 59ea1f360bf857cbc0f1776e9ac573a720427226. Package 0.11.0 adds customer DHCP to the Network page, a planned restart to the System page and moves the way back into control/guard.c, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci. In the guest the real uci is used and the dnsmasq reload is recorded. No device ever got an address from a changed range, and no real restart was made: the tests record the command. No hardware evidence.
 
