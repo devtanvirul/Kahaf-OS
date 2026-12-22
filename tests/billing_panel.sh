@@ -15,7 +15,7 @@ flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admin" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DBILLING_WRITER \
-    -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 -DNEARBY_LEASES="\"$tmp/leases\"" \
+    -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 -DCONTROL_DIR="\"$tmp/control\"" -DNEARBY_LEASES="\"$tmp/leases\"" \
     "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
@@ -25,6 +25,10 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
     "${SQLITE_LIB:--lsqlite3}" -o "$tmp/fill" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DASSETS="\"$tmp/assets/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
+"${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
+    -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \
+    -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DWIFI_WINDOW=6 \
+    "$src"/control/{main,tool,wifi}.c -o "$tmp/control-helper" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"

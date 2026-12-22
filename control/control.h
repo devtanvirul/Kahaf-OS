@@ -1,0 +1,28 @@
+#ifndef KAHAF_CONTROL_H
+#define KAHAF_CONTROL_H
+
+/* Private protocol between the billing writer and the root helper. One fixed
+ * request per connection, no text and no path. Read: one byte. Change: four
+ * bytes with option, new value and the value that the owner saw. Every reply
+ * has five bytes: zero, result, options that are on, options that can be
+ * turned on, and whether other changes to the configuration are waiting. */
+enum { CONTROL_READ=1, CONTROL_SET=2, CONTROL_REPLY=5 };
+enum ControlOption { CONTROL_TRAFFIC, CONTROL_PORTAL, CONTROL_POLICY, CONTROL_OPTIONS };
+enum ControlResult { CONTROL_OK, CONTROL_REFUSED, CONTROL_STALE, CONTROL_WAITING,
+                     CONTROL_NOT_READY, CONTROL_FAILED, CONTROL_ABSENT };
+
+/* Wi-Fi of the customer interface. Every request has WIFI_REQUEST bytes:
+ * action, index, revision (8), enabled, security, name length, name (32), key
+ * length, key (63). Only a change uses the fields after the index. An empty
+ * key keeps the saved one. A reply never holds a key. Its bytes: zero,
+ * result, networks, index, seconds left to confirm, revision (8), enabled,
+ * security, flags, band (2, 5, 6 or 0), name length, name (32). */
+enum { WIFI_READ=3, WIFI_SET=4, WIFI_KEEP=5, WIFI_UNDO=6, WIFI_REQUEST=109, WIFI_REPLY=50, WIFI_SECONDS=120 };
+enum WifiSecurity { WIFI_OPEN, WIFI_MIXED, WIFI_WPA3, WIFI_SAME=255 };
+enum WifiResult { WIFI_OK, WIFI_REFUSED, WIFI_STALE, WIFI_WAITING, WIFI_NEEDS_KEY, WIFI_FAILED, WIFI_ABSENT, WIFI_NOTHING };
+enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2 };
+#ifndef CONTROL_DIR
+#define CONTROL_DIR "/var/run/kahaf-control"
+#endif
+#define CONTROL_SOCKET CONTROL_DIR "/control.sock"
+#endif

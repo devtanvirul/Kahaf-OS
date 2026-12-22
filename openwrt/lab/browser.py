@@ -161,7 +161,9 @@ def browser_test():
             ack("INSTALLED")
             if mode == "fresh":
                 for stage, step in (("CLOCK", billing_flow.clock), ("BILLING", billing_flow.write),
-                                    ("RETAINED", billing_flow.keep), ("READONLY", billing_flow.readonly)):
+                                    ("RETAINED", billing_flow.keep),
+                                    ("SERVICES", billing_flow.services),
+                                    ("WIFI", billing_flow.guest_wifi), ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)
                     isolation()

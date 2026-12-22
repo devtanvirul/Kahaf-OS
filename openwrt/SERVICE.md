@@ -131,3 +131,25 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 **Limits.** A copied MAC address passes as the device it imitates. Customers behind their own router share its MAC. Traffic switched between customers without the router is not affected. A blocked or unregistered device on the customer interface cannot be reached from other networks through the router. DNS or web requests that the firewall redirects to the router are blocked, because they are not addressed to it. The limit is 2048 allowed devices. Above that the last rules stay.
 
 Run `bash tests/policy_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither covers physical hardware.
+
+## Service control
+`main.control=1` adds a root helper, `/usr/libexec/kahaf/control`. It needs `main.enabled` and `main.billing`. The System page in the billing panel uses it to change `main.traffic`, `main.portal` and `main.policy`. With `main.network=1` it also edits customer Wi-Fi, see below. Nothing else can be changed through it. In particular it cannot change `enabled`, `https`, `billing`, `control` itself, addresses or interfaces.
+
+The helper listens on `/var/run/kahaf-control/control.sock` (root owner, service group, mode 0660) and checks the peer's user id with SO_PEERCRED. It runs fixed commands without a shell: `uci set`, `uci commit kahaf` and `reload` of the matching init script. The panel service itself stays unprivileged and passes on a request only for a signed-in session.
+
+A request names the old and the new value. The helper refuses a stale old value, incomplete configuration, or uncommitted changes to `kahaf` made elsewhere, because a commit would save those too. "Saved, but the service did not start" is reported as a failure and the saved setting is shown. The page shows settings, not proof that a service works: the Overview reports that.
+
+Rollback: set `main.control` to 0 and reload `kahaf-control`. Options that were already changed stay as they are.
+
+### Customer Wi-Fi
+`main.network=1` opens the Network page. It lists a `wifi-iface` only if it is an access point and its single `network` is an interface whose `device` is `main.customer`. Networks of the management or personal interface, shared networks and client links are neither listed nor changed. Radio options (channel, power, country) stay untouched, because other networks share the radio.
+
+Before a change the helper copies `/etc/config/wireless` to `/etc/kahaf-control/before` (root, 0700 and 0600). It then sets the new values with `uci batch`, reads them back and runs `wifi reload`. The page asks for confirmation. The old file returns and Wi-Fi reloads when
+
+- nobody confirms within 120 seconds, or the owner presses "Go back now"
+- a step fails
+- the helper stops, or starts after a crash or power cut and finds the copy, also with `main.control=0`
+
+If the file was changed by somebody else in the meantime, the helper leaves it alone and drops its copy. The copy holds the old Wi-Fi password until then. The panel never receives a password. A new one travels over HTTPS and reaches `uci` through a pipe, not through the process list.
+
+Names and passwords cannot hold an apostrophe or control characters. A reload can interrupt every network on the same radio for some seconds. `wifi reload` reports only that the request was accepted. Whether devices can connect is what the owner confirms.

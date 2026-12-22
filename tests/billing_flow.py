@@ -600,6 +600,138 @@ def nearby(page, origin, password):
     print("PASS nearby devices: filter, customer link and address picker")
 
 
+def open_system(page):
+    page.get_by_role("button", name="System", exact=True).click()
+    section = page.locator("#system")
+    expect(page.locator("#directory")).to_be_hidden()
+    return section
+
+
+def switch(page, section, label):
+    section.get_by_role("button", name=label).click()
+    box = page.locator("#switchReview")
+    box.get_by_role("button", name=label.split(" ", 2)[0] + " " + label.split(" ", 2)[1] + " now").click()
+    expect(box).to_have_count(0)
+    expect(section.get_by_role("status")).to_contain_text("Saved.")
+
+
+def services(page, origin, password):
+    """In the guest: real configuration and supervisor behind the page."""
+    sign_in(page, origin, password, 1)
+    section = open_system(page)
+    expect(section.get_by_role("button", name="Turn on customer notice page")).to_be_disabled()
+    switch(page, section, "Turn on data usage collection")
+    expect(section.get_by_role("button", name="Turn off data usage collection")).to_be_enabled()
+    sign_out(page)
+    print("PASS a service turned on from the browser")
+
+
+def system(page, origin, password):
+    """Every change is explained first, and enforcement names the devices at risk."""
+    sign_in(page, origin, password, 1)
+    section = open_system(page)
+    expect(section.locator("article")).to_have_count(3)
+    expect(section.get_by_text("Setting: off")).to_have_count(3)
+    expect(section.get_by_role("button", name="Turn on customer notice page")).to_be_disabled()
+    expect(section).to_contain_text("configuration is not complete")
+    label = "Turn on access and speed limit enforcement"
+    section.get_by_role("button", name=label).click()
+    box = page.locator("#switchReview")
+    expect(box.get_by_role("status")).to_contain_text(
+        "5 devices on the network now are not registered and will lose internet at once.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Cancel").click()
+    expect(box).to_have_count(0)
+    expect(section.get_by_text("Setting: off")).to_have_count(3)
+    switch(page, section, label)
+    expect(section.get_by_text("Setting: on")).to_have_count(1)
+    page.get_by_role("button", name="Overview", exact=True).click()
+    expect(section).to_be_hidden()
+    open_system(page)
+    expect(section.get_by_role("button", name="Turn off access and speed limit enforcement")).to_be_enabled()
+    sign_out(page)
+    expect(section.locator("article")).to_have_count(0)
+    print("PASS system page: review, cancel, devices at risk and saved state")
+
+
+def wifi(page, origin, password):
+    """An owner keeps a change, lets one expire and sees what cannot be used."""
+    sign_in(page, origin, password, 1)
+    tab = page.get_by_role("button", name="Network", exact=True)
+    tab.click()
+    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]")
+    cards, pending = section.locator("article"), section.locator(".wifi-pending")
+    expect(cards).to_have_count(2)
+    expect(cards.nth(0)).to_contain_text("Rahim's shop")
+    expect(cards.nth(0)).to_contain_text("2.4 GHz")
+    expect(section).not_to_contain_text("Owner")
+    expect(pending).to_be_hidden()
+
+    def edit(index):
+        cards.nth(index).get_by_role("button").click()
+        return page.locator("#wifiEditor")
+    box = edit(1)
+    expect(box.get_by_label("Password", exact=True)).to_be_hidden()
+    box.get_by_label("Security").select_option("2")
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_contain_text("needs a password")
+    box.get_by_role("button", name="Cancel").click()
+    box = edit(0)
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_contain_text("without an apostrophe")
+    box.get_by_label("Wi-Fi name").fill("Shop Wi-Fi")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_be_visible()
+    expect(pending).to_contain_text("seconds left")
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi")
+    expect(cards.nth(0).get_by_role("button")).to_be_disabled()
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(state).to_have_text("The new settings are kept.")
+    expect(pending).to_be_hidden()
+    box = edit(0)
+    box.get_by_label("Wi-Fi name").fill("Mistake")
+    box.get_by_role("button", name="Apply").click()
+    expect(cards.nth(0)).to_contain_text("Mistake")
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=20000)
+    expect(pending).to_be_hidden()
+    sign_out(page)
+    expect(cards).to_have_count(0)
+    print("PASS network page: confirm, automatic return, missing password and unsafe name")
+
+
+def guest_wifi(page, origin, password):
+    """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    section = page.locator("#wifi")
+    card, pending = section.locator("article"), section.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    for name, security, key in (("গ্রাহক 1", "1", 'new "$(id)" key;'), ("Unconfirmed", "0", "")):
+        card.get_by_role("button").click()
+        box = page.locator("#wifiEditor")
+        box.get_by_label("Wi-Fi name").fill(name)
+        box.get_by_label("Security").select_option(security)
+        if key:
+            box.get_by_label("Password", exact=True).fill(key)
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text(name)
+        if key:
+            pending.get_by_role("button", name="Keep new settings").click()
+            expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS customer Wi-Fi changed from the browser")
+
+
+def system_absent(page, origin, password):
+    sign_in(page, origin, password, 1)
+    section = open_system(page)
+    expect(section.get_by_role("status")).to_contain_text("Service control is not available.")
+    expect(section.locator("article")).to_have_count(0)
+    sign_out(page)
+
+
 def readonly(page, origin, password):
     """The default panel reads the same store and offers no writes."""
     sign_in(page, origin, password, 1)

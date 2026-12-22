@@ -125,7 +125,7 @@ test -x "$payload/etc/init.d/kahaf-https"
 # The clock check reads the kernel only. No test status can replace it.
 # The package build strips section headers, so look for the imported name.
 grep -aqw adjtimex "$payload/usr/libexec/kahaf/billing"
-for program in billing httpsd-billing portal traffic policy; do
+for program in billing httpsd-billing portal traffic policy control; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
@@ -153,6 +153,8 @@ cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-t
 test -x "$payload/etc/init.d/kahaf-policy"
 cmp "$payload/etc/init.d/kahaf-policy" "$repo/openwrt/kahaf-admin/files/kahaf-policy.init"
 grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
+test -x "$payload/etc/init.d/kahaf-control"
+cmp "$payload/etc/init.d/kahaf-control" "$repo/openwrt/kahaf-admin/files/kahaf-control.init"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
 sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
 find "$payload" -type f -printf '%P %s bytes\n' | sort
