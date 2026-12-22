@@ -277,3 +277,35 @@ service_stopped
 test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
 test "$(service_triggers)" = kahaf
 echo 'PASS access enforcement triple opt-in, separate interfaces, unlimited restarts and cleanup'
+
+# Service control has the same gates and no interface to name.
+grep -q "option control '0'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-control.init"
+sed "s|/etc/kahaf/state|$tmp/state|g" "$dir/kahaf-control.init" >"$tmp/control-init"
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        'control main control 0') control=$gate ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/control-init"
+test "$USE_PROCD" = 1
+touch "$tmp/state/billing.db"
+for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
+    set -- $gates
+    flag=$1 writer=$2 gate=$3
+    test -z "$(start_service)"
+done
+flag=1 writer=1 gate=1
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/control $tmp/state" "$tmp/calls"
+grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'limits core=0 0' "$tmp/calls"
+if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+rm "$tmp/state/billing.db"
+if start_service >"$tmp/calls"; then exit 1; fi
+test ! -s "$tmp/calls"
+test "$(service_triggers)" = kahaf
+echo 'PASS service control triple opt-in and missing store'

@@ -224,6 +224,7 @@ function closeOverview() {
   viewNav.hidden = true;
   for (const [, section] of views) if (section !== byId("directory")) section.hidden = true;
   if (typeof closeNearby === "function") closeNearby();
+  if (typeof closeSystem === "function") closeSystem();
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
 }

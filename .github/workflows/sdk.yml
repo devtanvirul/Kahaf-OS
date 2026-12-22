@@ -9,6 +9,7 @@ on:
       - 'portal/**'
       - 'traffic/**'
       - 'enforce/**'
+      - 'control/**'
       - 'tests/billing_flow.py'
       - 'tests/service.py'
       - 'tests/init.sh'
@@ -23,6 +24,8 @@ on:
       - 'host/records.js'
       - 'host/theme.js'
       - 'host/overview.js'
+      - 'host/nearby.js'
+      - 'host/system.js'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

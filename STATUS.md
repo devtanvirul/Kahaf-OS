@@ -1,3 +1,6 @@
+# Phase 10 · Service control from the browser
+Package 0.10.0 builds on PR #114 and adds the System page and its root helper, see CHANGELOG. Local results: init and the billing panel suite passed, with a stand-in for uci and the init scripts. The real uci and procd path runs only in clean-install. Require KAHAF_CONTROL_PASS there. No hardware evidence.
+
 # Phase 10 · Access enforcement, record deletion and themes
 PR #113 passed 16/16 at 80bbf551ec981c6d343d841e458da8037f03f762, including KAHAF_TRAFFIC_PASS on the installed package, and was merged on 2026-12-22. Package 0.9.0 builds on it, see CHANGELOG. Local results after integration: baseline, init, storage, admin, native, enrollment, HTTPS, report service (with Chrome), billing panel, portal, traffic and policy services passed. Speed limits were measured with TCP in namespaces: 20 Mbit/s gave 18.8 to 20.3, 8 Mbit/s gave 7.5 to 8.1. The policy suite also passed with nftables 1.1.6, the version in OpenWrt 25.12. The traffic and policy tests skipped IPv6 packets and a live flowtable, because the local kernel lacks both. Require all checks on the PR head, including access-policy, and KAHAF_POLICY_PASS in clean-install. The guest checks the nftables table, procd and crash behaviour, not customer packets. No hardware evidence.
 
