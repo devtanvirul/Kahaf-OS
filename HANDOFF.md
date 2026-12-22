@@ -1,7 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 lab results and target gates
+## Current checkpoint · Keyboard directory tests and Task 04 hold
+
+Check main, open PRs and the HTTPS job for both keyboard search markers. The owner has one active router. Use existing owner-provided, redacted evidence only. See docs/TARGET-EVIDENCE.md. Model and Ver alone cannot determine the installed layout. No live changes, firmware build or hardware verification. Keep English administration and Bengali customer delivery.
+
+## History · Phase 11 lab results and target gates
 
 Read [Phase 11 evidence](docs/PHASE11.md), firmware/README.md and the top of STATUS.md. Compare main, open PRs and CI first. Keep English administration and Bengali customer delivery. No production mode control is enabled. Keep the frozen emulator, LAN4 and all live networks unchanged. The next target checks depend on independent identification, recovery evidence and owner permission. Do not infer the boot layout from the product name or from the stock image comparison. Phase 12 remains gated.
 

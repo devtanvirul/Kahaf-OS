@@ -72,6 +72,39 @@ def keyboard_sign_in(page):
     print("PASS keyboard-only sign-in, filter focus order and visible outline")
 
 
+def keyboard_directory(page):
+    # Continue from the focus left by keyboard_sign_in, without a mouse or focus().
+    term = page.get_by_label("Find a customer", exact=True)
+    more = page.locator("#more")
+    scan = page.get_by_role("button", name="Search remaining records", exact=True)
+    clear = page.get_by_role("button", name="Clear filters", exact=True)
+    visible = page.locator("article:visible h2")
+    expect(more).to_be_enabled()
+    expect(term).to_be_focused()
+    expect(clear).to_be_disabled()
+    page.keyboard.type("last customer")
+    expect(visible).to_have_count(0)
+    expect(scan).to_be_visible()
+    expect(scan).to_be_enabled()
+    page.keyboard.press("Enter")
+    expect(visible).to_have_text(["Last customer"])
+    expect(more).to_be_hidden()
+    expect(scan).to_be_hidden()
+    expect(term).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#accountState")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(clear).to_be_focused()
+    page.keyboard.press("Space")
+    expect(term).to_be_focused()
+    expect(term).to_have_value("")
+    expect(page.locator("#accountState")).to_have_value("")
+    expect(clear).to_be_disabled()
+    expect(visible).to_have_count(11)
+    expect(page.locator("#matches")).to_have_text("11 of 11 customers")
+    print("PASS keyboard search beyond page one, clear and return focus")
+
+
 def signed_in(page, sign_in=login):
     sign_in(page)
     expect(page.locator("article")).to_have_count(9)
@@ -149,6 +182,7 @@ try:
             runtime.chmod(0o700)
             page.goto(url)
             signed_in(page, keyboard_sign_in)
+            keyboard_directory(page)
             if native:
                 assert page.evaluate("""async () => (await fetch('/api/customers', {
                     method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
