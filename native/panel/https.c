@@ -174,6 +174,9 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/quote HTTP/1.1")) route="/api/quote";
     if (!strcmp(r.line,"POST /api/billing HTTP/1.1")) route="/api/billing";
 #ifndef PANEL_PAYMENT_LAB
+    if (!strcmp(r.line,"POST /api/pair-review HTTP/1.1")) route="/api/pair-review";
+    if (!strcmp(r.line,"POST /api/pair-check HTTP/1.1")) route="/api/pair-check";
+    if (!strcmp(r.line,"POST /api/pair-cancel HTTP/1.1")) route="/api/pair-cancel";
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
 #endif
 #endif
