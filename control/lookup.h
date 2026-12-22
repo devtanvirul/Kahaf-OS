@@ -1,0 +1,16 @@
+#ifndef KAHAF_LOOKUP_H
+#define KAHAF_LOOKUP_H
+#include <stdbool.h>
+#include <stddef.h>
+
+enum { ZONES=8, SECTIONS=32 };
+/* A name that is safe in a uci script. */
+bool word(const char *s);
+/* One option from the output of uci show. False when it is missing, a list or
+ * too long. */
+bool option(const char *text,const char *config,const char *section,const char *name,char *out,size_t size);
+/* Prints section number i of a type and finds its name. */
+bool show(const char *config,const char *type,int i,char *text,size_t size,char section[64]);
+/* The logical interfaces on the customer device. */
+int zones(char out[ZONES][64]);
+#endif

@@ -1,19 +1,19 @@
-// Packaged billing only. Wi-Fi networks of the customer interface. The root
+// Packaged billing only. Network page, Wi-Fi of the customer interface. The root
 // helper keeps the old settings and brings them back unless they are confirmed.
 const wifi = document.createElement("section");
 wifi.id = "wifi";
 wifi.hidden = true;
 wifi.setAttribute("aria-labelledby", "wifiTitle");
 const wifiList = document.createElement("div"), wifiStatus = node("p", ""), wifiPending = document.createElement("div");
-const wifiRefresh = overviewButton("Refresh", () => loadWifi());
-const wifiLeft = node("p", ""), wifiKeep = overviewButton("Keep new settings", () => answerWifi(5));
-const wifiUndo = overviewButton("Go back now", () => answerWifi(6));
-let wifiBusy = false, wifiTimer;
+const wifiRefresh = overviewButton("Refresh", () => loadNetwork());
+const wifiLeft = node("p", ""), wifiKeep = overviewButton("Keep new settings", () => answerNetwork(true));
+const wifiUndo = overviewButton("Go back now", () => answerNetwork(false));
+let wifiBusy = false, wifiTimer, wifiWaits = false;
 const wifiSecurity = {0: "Open, no password", 1: "WPA2 / WPA3", 2: "WPA3", 255: "Other"};
-const wifiResults = ["", "The settings were refused.", "The Wi-Fi settings had already changed. Check them and try again.",
-  "Another Wi-Fi change is waiting on the router. Finish it first.", "This security needs a password.",
+const wifiResults = ["", "The settings were refused.", "The settings had already changed. Check them and try again.",
+  "Another change to these settings is waiting on the router. Finish it first.", "This security needs a password.",
   "The change failed. Check the settings below and the system log.",
-  "Wi-Fi control is not available. Set main.control and main.network to 1 on the router to use it.",
+  "Network control is not available. Set main.control and main.network to 1 on the router to use it.",
   "Nothing was waiting. The time may have run out and the earlier settings are back."];
 
 {
@@ -24,14 +24,14 @@ const wifiResults = ["", "The settings were refused.", "The Wi-Fi settings had a
   wifiStatus.setAttribute("role", "status");
   wifiPending.className = "wifi-pending";
   wifiPending.hidden = true;
-  wifiPending.append(node("h2", "Keep the new Wi-Fi settings?"),
-    node("p", "Check that a device can connect. Without an answer the router goes back to the earlier settings."),
+  wifiPending.append(node("h2", "Keep the new settings?"),
+    node("p", "Check that a customer device can connect. Without an answer the router goes back to the earlier settings."),
     wifiLeft, wifiKeep, " ", wifiUndo);
-  bar.append(node("span", "Wi-Fi of the customer network"), wifiRefresh);
-  wifi.append(node("small", "CUSTOMER WI-FI"), heading, bar, wifiPending, wifiStatus, wifiList,
+  bar.append(node("span", "Customer network"), wifiRefresh);
+  wifi.append(node("small", "WI-FI AND ADDRESSES"), heading, bar, wifiPending, node("h2", "Wi-Fi"), wifiStatus, wifiList,
     node("p", "Personal and management networks are not listed and cannot be changed here."));
   byId("directory").before(wifi);
-  addView("Network", wifi, () => loadWifi());
+  addView("Network", wifi, () => loadNetwork());
 }
 
 function wifiBytes(text) {
@@ -59,6 +59,16 @@ async function askWifi(frame) {
   return row;
 }
 
+// Both parts of the page share the question. The router allows one at a time.
+async function loadNetwork() {
+  await loadWifi();
+  await loadDhcp();
+}
+
+function answerNetwork(keep) {
+  return wifiWaits ? answerWifi(keep ? 5 : 6) : answerDhcp(keep ? 9 : 10);
+}
+
 function wifiCountdown(left) {
   clearInterval(wifiTimer);
   wifiPending.hidden = !left;
@@ -70,7 +80,7 @@ function wifiCountdown(left) {
     if (now) return;
     clearInterval(wifiTimer);
     // The router needs a moment to go back.
-    setTimeout(() => { if (session === generation && !wifi.hidden) loadWifi(); }, 3000);
+    setTimeout(() => { if (session === generation && !wifi.hidden) loadNetwork(); }, 3000);
   };
   show();
   wifiTimer = setInterval(show, 1000);
@@ -105,7 +115,8 @@ async function loadWifi(message = "") {
       if (row.revision !== first.revision || row.count !== first.count) throw new Error("Changed while reading");
     }
     renderWifi(rows);
-    wifiCountdown(first.left);
+    if (first.left || wifiWaits) wifiCountdown(first.left);
+    wifiWaits = first.left > 0;
     wifiStatus.textContent = message || wifiResults[first.result] ||
       (rows.length ? "" : "No Wi-Fi network belongs to the customer interface alone.");
   } catch {
@@ -201,7 +212,8 @@ function editWifi(row) {
 
 function closeWifi() {
   clearInterval(wifiTimer);
-  wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;
+  closeDhcp();
+  wifiWaits = wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;
   wifiPending.hidden = true;
   wifiStatus.textContent = "";
   wifiList.replaceChildren();

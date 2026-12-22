@@ -282,7 +282,7 @@ echo 'PASS access enforcement triple opt-in, separate interfaces, unlimited rest
 grep -q "option control '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-control.init"
 grep -q "option network '0'" "$dir/kahaf.config"
-sed "s|/etc/kahaf/state|$tmp/state|g;s|/etc/kahaf-control/|$tmp/keep/|g;s#|| /usr/libexec/kahaf/control#|| $tmp/recover#" \
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/etc/kahaf-control |$tmp/keep |g;s#|| /usr/libexec/kahaf/control#|| $tmp/recover#" \
     "$dir/kahaf-control.init" >"$tmp/control-init"
 printf '#!/bin/sh\necho "$*" >>"%s"\n' "$tmp/recovered" >"$tmp/recover"
 chmod +x "$tmp/recover"
@@ -303,7 +303,7 @@ for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
     test -z "$(start_service)"
 done
 test ! -e "$tmp/recovered"
-mkdir "$tmp/keep" && touch "$tmp/keep/before"
+mkdir "$tmp/keep"
 test -z "$(start_service)" # a closed gate still brings unconfirmed Wi-Fi back
 test "$(cat "$tmp/recovered")" = recover
 flag=1 writer=1 gate=1

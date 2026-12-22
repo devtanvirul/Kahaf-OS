@@ -29,12 +29,12 @@ cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
 cp policy/traffic_state.c "$target/src/policy/"
 mkdir "$target/src/traffic"
 cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,split,follow}.h "$target/src/traffic/"
-# Root helper for three options and customer Wi-Fi. Nothing else may run as root for the panel.
+# Root helper for three options and customer Wi-Fi and DHCP. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
-cp control/{main,tool,wifi}.c control/{control,tool,wifi}.h "$target/src/control/"
+cp control/{main,tool,lookup,guard,wifi,dhcp}.c control/{control,tool,lookup,guard,wifi,dhcp}.h "$target/src/control/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,decide}.c enforce/{gate,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,nearby,wifi,system}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,overview,nearby,wifi,dhcp,system}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"

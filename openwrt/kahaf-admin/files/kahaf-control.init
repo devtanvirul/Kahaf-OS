@@ -10,8 +10,8 @@ start_service() {
 	config_get_bool billing main billing 0
 	config_get_bool control main control 0
 	if [ "$enabled" != 1 ] || [ "$billing" != 1 ] || [ "$control" != 1 ]; then
-		# An unconfirmed Wi-Fi change goes back even when the gate is closed.
-		[ ! -e /etc/kahaf-control/before ] || /usr/libexec/kahaf/control recover
+		# An unconfirmed network change goes back even when the gate is closed.
+		[ ! -e /etc/kahaf-control ] || /usr/libexec/kahaf/control recover
 		return
 	fi
 	state=/etc/kahaf/state
