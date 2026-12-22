@@ -64,6 +64,8 @@ def verify(folder, secret, native):
 
         raw = "1,4,375,pay,auto" if native else dict(owner="1", revision="4", amount="375",
                                                     op="pay", basis="auto")
+        for route in ("pair-review","pair-check","pair-cancel"):
+            send(route,"01" if native else {"frame":"01"},400 if native else 404)
         send("usage", "1" if native else {}, 400 if native else 404)
         send("review", raw, 403)
         send("device-review", "1,1,0,,020000000001" if native else {}, 403)
@@ -118,6 +120,7 @@ def verify(folder, secret, native):
             page.on("request", lambda r: urls.append(r.url))
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(origin)
+            expect(page.get_by_text("ব্যাকআপ তুলনা",exact=True)).to_have_count(0)
             card = page.locator("article").first
             ledger = card.locator(".billing")
 

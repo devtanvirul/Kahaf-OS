@@ -265,7 +265,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/collection")) op=11;
     if (op==5 && !strcmp(route,"/api/review")) op=9;
     if (op==5 && !strcmp(route,"/api/confirm")) op=10;
-#else
+#elif defined(PAIR_REVIEW_LAB)
     if (op==5 && !strcmp(route,"/api/pair-review")) op=30;
     if (op==5 && !strcmp(route,"/api/pair-check")) op=31;
     if (op==5 && !strcmp(route,"/api/pair-cancel")) op=32;
@@ -295,7 +295,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
         if ((op==9 || op==10) && !(bytes=payment_request(body,packet))) return error_reply(out,400);
-#else
+#elif defined(PAIR_REVIEW_LAB)
         if (op>=30) {
             size_t size=op==30 ? 1 : 16;
             if (!unhex(body,packet+66,size)) return error_reply(out,400);

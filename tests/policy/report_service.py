@@ -73,10 +73,6 @@ ledger.touch(mode=0o600)
 ledger.write_bytes(current)
 print("PASS transactional usage migration, preserved scheduler rows and refused unknown schemas")
 
-if sys.argv[4] == "--core":
-    print("PASS direct handler and adapter input checks only")
-    sys.exit(0)
-
 # Match the real worker clock without exposing a clock override in the protocol.
 zone = datetime.timezone(datetime.timedelta(hours=6))
 today = datetime.datetime.now(zone).date()
@@ -132,6 +128,14 @@ def read(ticket, status=200, **patch):
 
 
 before = hashes()
+subprocess.run([folder.parent / "paired-fixture"], cwd=state, check=True, timeout=15)
+assert before == hashes()
+print("PASS fixed paired snapshot and unchanged primary stores")
+if sys.argv[4] == "--core":
+    print("PASS direct handler and adapter input checks only")
+    sys.exit(0)
+
+
 ledger.chmod(0o644)
 assert subprocess.run(command, timeout=15).returncode==1 and not endpoint.exists()
 ledger.chmod(0o600)
@@ -169,6 +173,14 @@ try:
     assert client.exchange(b"\x01\x01"+secrets.token_hex(24).encode(), 64)==(2,b"")
     read(bytes(64),403)
     ticket = login()
+    from paired_socket import verify as verify_pair
+    ticket, restart_handle = verify_pair(state, client, login, ticket, big, yesterday)
+    stop(p)
+    p = launch()
+    assert client.exchange(bytes([1,31])+ticket+restart_handle,1)==(2,b"")
+    ticket=login()
+    assert client.exchange(bytes([1,31])+ticket+restart_handle,1)==(4,b"")
+    print("PASS paired report worker restart revokes session and handle")
     for pos in (0,32):
         invalid = bytearray(ticket)
         invalid[pos] ^= 1
