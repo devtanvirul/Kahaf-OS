@@ -160,6 +160,7 @@ int main(int argc,char **argv)
         close(peer);
     }
     unlink(CONTROL_SOCKET);
+    rmdir(CONTROL_DIR);
     wifi_stop();
     return stopped ? 0 : 1;
 }

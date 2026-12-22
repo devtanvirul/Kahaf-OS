@@ -579,7 +579,7 @@ esac
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
     stop(helper, 0)
-    assert not socket_path.exists()
+    assert not socket_path.parent.exists()
     browse("system_absent")
 
 
