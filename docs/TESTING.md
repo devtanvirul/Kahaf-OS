@@ -153,6 +153,8 @@ Run the 09w guest suite with bash tests/policy/disk.sh. For the HTTPS walk, the 
 Run bash tests/policy/rollup.sh and bash tests/policy/openwrt.sh turnover on the shared-ipv6 runner. Require four RAW_METER records, the live stream marker and exact totals for both devices in both builds. Map keys 3 and 6 independently of the delta oracle. Reject incomplete, overflowing, stale and wrongly bound batches. The lab uses simulated timestamps to test missed midnight and real forwarded IPv4/IPv6 bytes. Revert 09z and discard the temporary databases to roll back.
 
 ## Phase 10a
+In both disposable adapters use only the keyboard to sign in and reach the filters. Type a name beyond the first nine records and press Enter. Verify the final record, cleared pagination controls and retained focus. Tab to Clear filters and press Space. Require all eleven cards, the result count, a disabled clear button and focus back in the search field. Keep the separate pointer and keyboard sign-in checks. Revert the keyboard_directory addition in tests/panel.py to roll back this test.
+
 Run bash tests/https.sh on the non-root Linux runner. Check 360px login, Bengali name, KH ID, 64-bit ID, phone, MAC, status, empty state, results past nine records and logout reset on both transports. Explicit search uses at most 36 reads per click. Check package build and clean installation. Revert 10a for rollback.
 
 ## Phase 10b
