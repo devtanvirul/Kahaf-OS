@@ -20,3 +20,11 @@ The guest checks the default gate and enables the service once. It matches the u
 Run bash tests/native.sh on an unprivileged Linux machine supporting Unix sockets. It runs tests/service.py in release and sanitizer builds with synthetic state, then a shell test of the init contract using captured procd calls. The SDK job extracts the locally built unsigned package into an empty directory and checks payload files before QEMU execution. No installation or changes to target trust settings occur. Verify results on the latest Actions run.
 
 Before hardware work verify the dedicated account, trusted persistent storage, actual procd status, restart limits, power loss, CPU/RAM and port isolation. Verify a private backup, uninstall and restore on isolated hardware. Stop the service before credential recovery, package removal or rollback. Preserve billing.db and admin.verifier privately. Reverting to 0.1.0 removes service support and retains the existing v2 data format. No device rollback is needed for a CI-only checkout.
+
+## Billing writer · 0.7.0
+
+Set `main.billing` to 1 to replace the read-only worker and listener with `billing` and `httpsd-billing`. `main.enabled` and `main.https` are still required. The option defaults to 0 and an upgrade never sets it. Both workers take the same state lock and socket, so only one can run. The writer refuses a missing or foreign store and never creates one. On first start it adds the rate, note and portal tables to billing.db.
+
+It accepts customer, device, plan, rate, payment and portal text changes. Each change is reviewed, then confirmed with a single-use value tied to the session. If the store fails or is replaced, the writer answers unavailable and exits. procd restarts it within its normal limits. Enrollment and password recovery stay in the read-only listener.
+
+This service writes records only. It does not change firewall rules, queues, DHCP or the customer portal. It has no backup operation yet. Copy the private store while stopped before first use. To roll back, set `main.billing` to 0 and reload both services.

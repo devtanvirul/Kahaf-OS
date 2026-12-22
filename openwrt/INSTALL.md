@@ -31,7 +31,7 @@ admin files, verifier, database or credentials directory should exist.
 
 1. Reject the feed without its test key. Resolve dependencies by package name
    using the isolated signed repository. Confirm both UCI gates are off.
-2. Test a fresh 0.6.0-r1 install and a separate 0.5.0-r1 to 0.6.0-r1 upgrade.
+2. Test a fresh 0.7.0-r1 install and a separate 0.5.0-r1 to 0.7.0-r1 upgrade.
    Bootstrap a private empty database via the existing password pipe. Reject
    short and repeated setup. Preserve the verifier, database and custom
    management setting across the disabled upgrade.
@@ -39,6 +39,8 @@ admin files, verifier, database or credentials directory should exist.
    isolated serial channel. Only then enable the management listener in the VM.
    Run [browser setup or password recovery](ENROLLMENT.md). Verify customer denial, login, the empty
    registry and logout. No password or private key should appear in logs.
+   On the fresh boot, switch the billing gate on, run the writer steps, kill the
+   writer, check retained records and switch back to the read-only panel.
 4. Clear both enable flags and let package removal stop the live processes. Verify program,
    init, listener and socket removal while retaining private data and TLS identity.
    Retention is deliberate. Removing a package is not a secure erase.

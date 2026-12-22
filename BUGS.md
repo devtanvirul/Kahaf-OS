@@ -1,4 +1,9 @@
 # Open verification items
+- BILLING-SCOPE The packaged writer records blocks, expiry, rates and portal text. No packaged component enforces them. The panel says so. Do not remove those notes before the policy installer ships.
+- BILLING-BACKUP The lab backup has one slot and no rotation, so the packaged writer rejects operations 25 to 29. Copy the stopped private store before enabling the writer on real records.
+- BILLING-CLOCK The writer uses the system date in Dhaka time. A router without a battery clock can start with an old date. An account rejects a day before its last entry, but a new account cannot detect it. Require a synchronized clock check before release.
+- BILLING-JOURNAL After a writer crash, the read-only worker cannot roll back a hot journal. Let the writer restart once before switching billing off.
+
 - TARGET-11 Disposable data removal cannot prove button reset, flash retention, durability or rollback on the Cudy. See docs/PHASE11.md for the remaining evidence.
 - LAB-READY In #104 the browser could interrupt the reader after rendering two customers but before the final empty page. Require completed pagination and a visible devices control before interrupting. Keep the later stale-session denial. Check for unexpected TLS only before explicit provisioning, and verify disabled remote access again after provisioning.
 - MODE-ORIGIN HTTP cookies are scoped to hosts, not ports. Keep dedicated lab management addresses, credentials and cookie names. Require customer ingress denial on both hosts and cross-service session rejection. Independent packet enforcement remains outside the lifecycle guest.

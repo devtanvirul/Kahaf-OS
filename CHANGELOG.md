@@ -1,3 +1,6 @@
+## Phase 10 · Packaged billing writer 0.7.0-r1
+The installable package can now create customers, bind devices, change plans and record, correct or reverse payments in the real billing store. New programs `billing` and `httpsd-billing` replace the read-only pair when `kahaf.main.billing` is 1. It defaults to 0 and needs both existing gates. Shared codecs moved from lab macro names to PANEL_REPORTS and PANEL_PAYMENTS. Lab listeners, fixed lab addresses and the single-slot backup are compiled out. The panel states that it does not change internet access, speeds or serve the customer portal yet.
+
 ## Phase 11 · Isolated verification results
 The authenticated English mode panel now drives both the supervised guest test and separate Linux queue and portal test. Check the pinned stock reference offline, reject mismatches, discard a temporary private data mount and verify disabled remote access. Production services, target partitions and the emulator are unchanged by these lab controls.
 

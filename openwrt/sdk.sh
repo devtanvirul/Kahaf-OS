@@ -121,6 +121,16 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
+for program in billing httpsd-billing; do
+  test -x "$payload/usr/libexec/kahaf/$program"
+  readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
+  # Lab stores, drivers and fixed lab addresses must never reach the package.
+  if grep -aqE 'payments-lab|isolated-writer|ledger-(copy|candidate)|10\.23\.' "$payload/usr/libexec/kahaf/$program"; then exit 1; fi
+done
+for asset in app.js style.css; do
+  cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"
+done
+cmp "$payload/usr/share/kahaf/billing/index.html" "$repo/host/index.html"
 test ! -e "$payload/etc/kahaf"
 if find "$payload" -type f \( -name "*.key" -o -name "*.crt" -o -name "*.db" -o -name "*.verifier" \) | grep -q .; then exit 1; fi
 readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"

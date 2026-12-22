@@ -43,6 +43,27 @@ await_ready() {
     done
     fail readiness
 }
+tls_pid() {
+    ubus -t 2 call service list '{"name":"kahaf-https"}' | jsonfilter -e '@["kahaf-https"].instances.*.pid'
+}
+# Change only the billing gate and let procd replace both programs.
+switch_billing() {
+    old_worker="$running"
+    uci set "kahaf.main.billing=$1" && uci commit kahaf || fail billing_config
+    /etc/init.d/kahaf reload && /etc/init.d/kahaf-https reload || fail billing_reload
+    await_ready "$old_worker"
+    [ "$(readlink "/proc/$running/exe")" = "/usr/libexec/kahaf/$2" ] || fail billing_worker
+    count=0
+    until [ "$(readlink "/proc/$(tls_pid)/exe")" = "/usr/libexec/kahaf/$3" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail billing_listener
+        sleep 1
+    done
+    sleep 1
+}
+expect_ack() {
+    read -r ack && [ "$ack" = "$1" ] || fail "browser $1"
+}
 cat /etc/openwrt_release
 ip link set lo up || fail loopback
 ip link set eth0 up && ip addr add 10.23.1.1/24 dev eth0 || fail management
@@ -73,12 +94,13 @@ check_disabled() {
     [ ! -e /etc/config/zerotier ] && [ ! -e /etc/init.d/zerotier ] || fail zerotier
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
+    [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.6.0-r1
+version=0.7.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -103,7 +125,7 @@ action=setup
 if [ "$mode" = fresh ]; then
     # This PID 1 runs only from the isolated ramdisk. Discard a temporary
     # data mount, leaving the installed APK and the underlying empty path.
-    programs="$(sha256sum /usr/libexec/kahaf/admin /usr/libexec/kahaf/httpsd /etc/config/kahaf)" || fail programs
+    programs="$(sha256sum /usr/libexec/kahaf/* /etc/config/kahaf)" || fail programs
     mount -t tmpfs -o size=4m,mode=0700 tmpfs /etc/kahaf || fail temporary_data
     chown kahaf:kahaf /etc/kahaf || fail temporary_owner
     cat /lab-password | /probe bootstrap || fail temporary_bootstrap
@@ -112,7 +134,7 @@ if [ "$mode" = fresh ]; then
     old_identity="$(sha256sum /etc/kahaf/tls/server.key)" || fail temporary_key
     umount /etc/kahaf || fail discard
     [ ! -e /etc/kahaf/state ] && [ ! -e /etc/kahaf/tls ] || fail residual_data
-    [ "$programs" = "$(sha256sum /usr/libexec/kahaf/admin /usr/libexec/kahaf/httpsd /etc/config/kahaf)" ] || fail program_change
+    [ "$programs" = "$(sha256sum /usr/libexec/kahaf/* /etc/config/kahaf)" ] || fail program_change
     check_disabled
     echo KAHAF_DATA_DISCARD_PASS
 fi
@@ -123,14 +145,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.6.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.7.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.6.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.7.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -167,16 +189,35 @@ await_ready 0
 /etc/init.d/kahaf-https start || fail tls_start
 sleep 2
 echo KAHAF_BROWSER_READY
-read -r ack && [ "$ack" = INSTALLED ] || fail browser
+expect_ack INSTALLED
+if [ "$mode" = fresh ]; then
+    empty="$(fingerprint)"
+    switch_billing 1 billing httpsd-billing
+    echo KAHAF_BROWSER_BILLING
+    expect_ack BILLING
+    [ "$empty" != "$(fingerprint)" ] || fail billing_write
+    killed="$running"
+    kill -9 "$killed" || fail billing_kill
+    await_ready "$killed"
+    [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/billing ] || fail billing_respawn
+    echo KAHAF_BROWSER_RETAINED
+    expect_ack RETAINED
+    before="$(fingerprint)" || fail billing_state
+    switch_billing 0 admin httpsd
+    echo KAHAF_BROWSER_READONLY
+    expect_ack READONLY
+    [ "$before" = "$(fingerprint)" ] || fail billing_readonly
+    echo KAHAF_BILLING_PASS
+fi
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
     uci commit kahaf || fail disable
 # Let the real package pre-deinstall hooks stop both live processes once.
-tls_pid="$(ubus call service list | jsonfilter -e '@["kahaf-https"].instances.*.pid')"
-case "$tls_pid" in ''|*[!0-9]*) fail tls_pid ;; esac
-[ "$tls_pid" -gt 1 ] && kill -0 "$tls_pid" && kill -0 "$running" || fail inactive
+listener="$(tls_pid)"
+case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
+[ "$listener" -gt 1 ] && kill -0 "$listener" && kill -0 "$running" || fail inactive
 pkg del kahaf-admin || fail uninstall
 sleep 7
-if kill -0 "$running" 2>/dev/null || kill -0 "$tls_pid" 2>/dev/null; then fail live_process; fi
+if kill -0 "$running" 2>/dev/null || kill -0 "$listener" 2>/dev/null; then fail live_process; fi
 [ -z "$(pid)" ] && kill -0 "$supervisor" || fail supervisor
 [ ! -e /usr/libexec/kahaf/admin ] && [ ! -e /etc/init.d/kahaf-https ] &&
     [ ! -e /var/run/kahaf-admin/control.sock ] || fail leftovers
@@ -185,6 +226,8 @@ if kill -0 "$running" 2>/dev/null || kill -0 "$tls_pid" 2>/dev/null; then fail l
 if pkg info -e kahaf-admin; then fail installed; fi
 if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
 [ ! -e /usr/libexec/kahaf/httpsd ] && [ ! -e /usr/libexec/kahaf/panel.cgi ] &&
+    [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
+    [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"

@@ -1,6 +1,6 @@
 /* Test the lab codec without a socket, listener or worker. */
 #define PANEL_LIBRARY
-#define PANEL_REPORT_LAB
+#define PANEL_REPORTS
 #include "../../native/panel/adapter.c"
 #include <assert.h>
 

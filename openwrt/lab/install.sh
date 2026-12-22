@@ -32,7 +32,7 @@ echo '2b9ce48df5536e993ee691339057828488e4a31be9c2bb5d3f6120f1135fcbb0  generic-
 gzip -dc rootfs.cpio.gz >ramdisk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
-    sudo unshare --net -- bash "$lab/network.sh" timeout 180s "$(command -v python3)" -u \
+    sudo unshare --net -- bash "$lab/network.sh" timeout 300s "$(command -v python3)" -u \
         "$lab/browser.py" --installed qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
         -display none -serial stdio -monitor none -no-reboot \
         -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
@@ -43,7 +43,7 @@ for mode in fresh upgrade; do
         exit 1
     }
     tail -75 console
-    if [[ "$mode" == fresh ]]; then grep -q '^KAHAF_DATA_DISCARD_PASS' console; fi
+    if [[ "$mode" == fresh ]]; then grep -q '^KAHAF_DATA_DISCARD_PASS' console && grep -q '^KAHAF_BILLING_PASS' console; fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console
     grep -q '^KAHAF_IDENTITY_PASS' console
