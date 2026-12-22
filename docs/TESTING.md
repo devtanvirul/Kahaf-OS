@@ -341,3 +341,6 @@ Run bash tests/check.sh and bash tests/policy/disk.sh. Require PASS observed dns
 
 ## Guest lease producer outage
 Run bash tests/check.sh and bash tests/policy/disk.sh. Verify both observed binding markers first. Confirm the dnsmasq PID and start time before terminating it inside the guest. Require PASS source loss invalidates and PASS absent producer prevents switch. Retain the unexpired lease file. Require no mode store changes, the held marker, denial of subsequent reads and login, independent HTTPS continuity and supervised stop. Revert the outage scripts and probes to #98 for rollback.
+
+## Reacquisition under the independent guard
+Run bash tests/check.sh and bash tests/policy/disk.sh. Require two DHCP acknowledgements, PASS separate DHCP generation and PASS renewed mode service. Use only the optional isolated binding TAP path. The unprivileged harness may send one fixed renew signal through a pipe. Require an empty second store, a later expiry, unchanged old lease bytes, a fresh sixth SLAAC exchange, revision 2 after supervised restart and uninterrupted management. No forwarding is enabled. Roll back the guest and TAP changes to #100.

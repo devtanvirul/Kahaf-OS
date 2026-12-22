@@ -1,3 +1,6 @@
+# Phase 11 · Reacquisition under closed ingress
+PR #98 main 51062906770 passed 11/11. PR #99 passed 11/11 in 51063160155, English panel and Bengali delivery checked on both adapters. Main run 51064056758. PR #100 passed 11/11 in 51063381486 and merged at 56cb6f5393d357be26df481357bbfb8fd972b92a, main run 51064252804. Local baseline and native probes passed. Require a second DHCP ACK and new IPv6 exchange in guest-durability. No physical verification.
+
 # Phase 11 · Loss of the DHCP producer
 PR #98 merged at f1e6b597eba884f31b07a8f58603eb328bd72286 after 11/11 in 51061674584 and both SDK jobs in 51061674579. Guest observed a 600 second DHCP lease and five SLAAC exchanges. Explicit IPv6 source binding and independent reply checks passed. Review main 51062906770. The added source loss case requires guest-durability. No live forwarding.
 
