@@ -4,16 +4,48 @@ set -euo pipefail
 [[ $(readlink /proc/self/ns/net) != "$(readlink /proc/1/ns/net)" ]]
 [[ $(ip -o link show | wc -l) == 1 ]]
 ip link set lo up
+bindings=0
+if [[ ${1:-} == --mode-bindings ]]; then
+    bindings=1
+    shift
+fi
 for i in 1 2; do
     ip tuntap add dev "tap$i" mode tap user "$SUDO_UID"
-    ip addr add "10.23.$i.2/24" dev "tap$i"
+    if [[ $bindings == 1 && $i == 2 ]]; then
+        ip link set tap2 address 02:ab:00:00:00:01
+        sysctl -qw net.ipv6.conf.tap2.accept_ra=2 net.ipv6.conf.tap2.autoconf=1 \
+            net.ipv6.conf.tap2.addr_gen_mode=0 net.ipv6.conf.tap2.use_tempaddr=0
+    else
+        ip addr add "10.23.$i.2/24" dev "tap$i"
+    fi
     ip link set "tap$i" up
 done
 # A source-bound customer request targets the actual management IP via eth1.
 ip rule add from 10.23.2.2 table 102
 ip route add 10.23.2.0/24 dev tap2 table 102
 ip route add 10.23.1.1/32 via 10.23.2.1 dev tap2 table 102
+if (( bindings )); then
+    (
+        hook=$(mktemp)
+        trap 'rm -f "$hook"' EXIT
+        cat >"$hook" <<'HOOK'
+#!/bin/sh
+set -eu
+[ "$1" = bound ] || exit 0
+[ "$interface" = tap2 ] && [ "$ip" = 10.23.2.2 ] && [ "$serverid" = 10.23.2.1 ] || exit 1
+ip addr add 10.23.2.2/24 dev tap2
 ip route get 10.23.1.1 from 10.23.2.2 | grep 'dev tap2'
+HOOK
+        chmod 700 "$hook"
+        for _ in {1..100}; do
+            if [[ $(cat /sys/class/net/tap2/carrier 2>/dev/null) == 1 ]]; then break; fi
+            sleep .1
+        done
+        timeout 55 udhcpc -i tap2 -f -n -q -t 25 -T 2 -s "$hook"
+    ) </dev/null &
+else
+    ip route get 10.23.1.1 from 10.23.2.2 | grep 'dev tap2'
+fi
 # Reverse-path filtering must not hide an accidental guest response.
 for dev in all tap1 tap2; do
     echo 0 > "/proc/sys/net/ipv4/conf/$dev/rp_filter"

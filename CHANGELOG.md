@@ -1,3 +1,6 @@
+## Phase 11 · Guest binding observations
+Use dnsmasq lease identity, client-side address checks and per-release IPv6 reachability and MAC checks. Owner confirmed English admin controls and a Bengali customer portal.
+
 ## Phase 11 · Independent management continuity
 Keep an authenticated usage cursor through a mode worker interruption. Recheck billing and directory reads on that session after recovery. Require explicit logout and retain existing report crash checks.
 
