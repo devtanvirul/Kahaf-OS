@@ -266,7 +266,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
                   const char *csrf,char *body,size_t len)
 {
 #ifdef PANEL_BILLING
-    if (!strncmp(route,"/api/backup-",12) || !strcmp(route,"/api/clock"))
+    if (!strncmp(route,"/api/backup-",12) || !strncmp(route,"/api/record-",12) || !strcmp(route,"/api/clock"))
         return transfer_request(out,route,cookie,csrf,body,len);
 #endif
     if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
@@ -288,6 +288,8 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/ledger-restore")) op=27;
     if (op==5 && !strcmp(route,"/api/ledger-list")) op=30;
     if (op==5 && !strcmp(route,"/api/usage-status")) op=45;
+    if (op==5 && !strcmp(route,"/api/access-status")) op=46;
+    if (op==5 && !strcmp(route,"/api/nearby")) op=47;
 #else
     if (op==5 && !strcmp(route,"/api/ledger-stage")) op=27;
 #endif
@@ -334,7 +336,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45) && size!=1) || !unhex(body,packet+66,size)) return error_reply(out,400);
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46) && size!=1) || (op==47 && size!=6) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
@@ -370,7 +372,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : expected[op]))) return error_reply(out,503);
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 15 : op==47 ? 207 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_REPORTS
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op>=22 && !reply[0]) {

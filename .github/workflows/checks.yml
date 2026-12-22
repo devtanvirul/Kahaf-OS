@@ -71,6 +71,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
       - name: Packaged collector with forwarded traffic in namespaces
         run: bash tests/traffic_service.sh
+  access-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
+      - name: Packaged access enforcement on live connections in namespaces
+        run: bash tests/policy_service.sh
   billing:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

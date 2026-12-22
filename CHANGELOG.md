@@ -1,3 +1,11 @@
+## Phase 10 · Access enforcement, record deletion and themes 0.9.0-r1
+- Optional internet access enforcement by plan, block and expiry behind `main.policy`, default off. One nftables table on the customer interface lets registered devices in good standing pass and cuts existing connections in both directions. The panel shows the real state.
+- Download and upload limits per customer behind the same option, shared by all devices of the customer. Saved priority is not enforced yet.
+- Reviewed deletion of receipts and of single customers. Each deletion saves a verified backup first. Deleting a receipt never changes balance, dates or access, unlike a reversal.
+- Light, dark and system themes in both packaged panels.
+- Devices page in the billing panel: what the router sees on the customer network now, which devices are not registered, and a picker that fills the MAC address when a device is added. It reads the kernel neighbour table and the DHCP leases and stores nothing.
+The collector no longer counts VLAN-tagged frames that belong to another interface.
+
 ## Phase 10 · Overview, traffic, portal and off-router backups 0.8.0-r1
 Four parts of the product move from the lab or the emulator into the installable package. Every new service defaults to off.
 - Overview screen with router health, link state and account totals in both packaged panels. Unknown values show as unavailable.

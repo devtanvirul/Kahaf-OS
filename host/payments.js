@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -256,6 +256,7 @@ showReceipts.onclick = () => {
   const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
   const inputs = [owner, query, filter, search];
   receipts.append(summary, ...inputs, list, next);
+  if (typeof receiptTools === "function") receipts.append(receiptTools(() => load()));
   async function load(token = "") {
     next.hidden = true;
     next.onclick = null;
@@ -297,6 +298,7 @@ showReceipts.onclick = () => {
                     node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
         if (row.note.method) item.append(node("div", row.note.method +
           (row.note.reference ? " · " + row.note.reference : "")));
+        if (typeof pickReceipt === "function") pickReceipt(item, row);
         list.append(item);
       }
       if (!page.rows.length) list.append(node("p", "No matching receipts."));
@@ -323,7 +325,8 @@ showReceipts.onclick = () => {
 const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
 if (packaged) {
-  const scope = node("p", "Records only. This version does not change customer internet access.");
+  // native/panel/access.js replaces this text with the real state.
+  const scope = node("div", "Internet access enforcement has not been checked.");
   scope.id = "scope";
   byId("filters").before(scope);
 }
@@ -406,7 +409,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   let mac, name, phone, cap, blocked, forced, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
-      "Saved with the customer. This version does not apply speed limits on the router." :
+      "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority is saved but not enforced." :
       "Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {
@@ -414,7 +417,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   } else if (device) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
     if (detach) modal.append(node("p", "Previous usage history will be retained."));
-    else mac = field("New MAC address", "", "text", 17);
+    else {
+      mac = field("New MAC address", "", "text", 17);
+      // A failed list never gets in the way of typing the address.
+      if (typeof nearbyPicker === "function") nearbyPicker(mac).catch(() => {});
+    }
   } else {
     name = field("Full name", profile.name, "text", 50);
     phone = field("Phone (optional)", profile.phone, "tel", 24);
@@ -616,7 +623,7 @@ portalButton.onclick = async () => {
   modal.className = "customer-editor portal-editor";
   modal.setAttribute("aria-label","Billing portal");
   modal.append(node("h2","Billing portal"),node("p",(packaged ?
-    "Saved for the customer portal. This version does not serve the portal yet." : "Lab only.") +
+    "Saved for the customer portal. Customers see it while the portal service is turned on." : "Lab only.") +
     " Messages can include {name}, {bill} and {date}."));
   const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
     "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone"];
@@ -702,7 +709,7 @@ portalButton.onclick = async () => {
 function ledgerImpact(frame, extra) {
   const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
     BigInt("0x"+value).toLocaleString("en-GB"));
-  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"।")];
+  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+".")];
   const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
   names.forEach((name,i) => {
     const line=node("p","");

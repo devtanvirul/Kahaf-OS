@@ -12,7 +12,8 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .device-link span{font-size:13px;color:var(--accent)}
 .usage small{display:block;margin-top:5px}
 .usage{--red:#ff4325;--upload:#647da2}
-@media(prefers-color-scheme:dark){.usage{--red:#ff6244;--upload:#90b5e8}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .usage{--red:#ff6244;--upload:#90b5e8}}
+:root[data-theme=dark] .usage{--red:#ff6244;--upload:#90b5e8}
 .usage>div:first-child button{flex:1 1 44%;text-align:center;font-size:14px;background:var(--bg);padding:6px}
 .usage figure{margin:12px 0 0}
 .usage svg{display:block;width:100%}
@@ -57,7 +58,13 @@ article button[aria-expanded],.usage button{margin-top:10px;color:var(--accent)}
 .ledger-editor progress{display:block;width:100%;margin:10px 0;accent-color:var(--accent)}
 #clock{padding:4px 14px 14px;border:1px solid var(--accent);border-radius:14px;background:var(--paper);margin-bottom:14px}
 #clock p{color:var(--ink)}
-#traffic{margin:0 0 16px;font-size:14px}
-#traffic p{margin:4px 0}
-#traffic summary{min-height:44px;padding:11px 0;cursor:pointer}
-#traffic button{min-height:44px}
+#traffic,#scope{margin:0 0 16px;font-size:14px}
+#traffic p,#scope p{margin:4px 0}
+#traffic summary,#scope summary{min-height:44px;padding:11px 0;cursor:pointer}
+#traffic button,#scope button{min-height:44px}
+.receipt label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.receipt input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
+.receipt-tools{border-top:1px solid var(--line);padding-top:10px}
+.record-editor section p{margin:6px 0;color:var(--ink)}
+.record-editor button[hidden]{display:none}
+.customer-editor button.danger{background:#b3261e;color:#fff;border-color:#b3261e}

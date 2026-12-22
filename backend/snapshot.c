@@ -150,11 +150,16 @@ int ledger_recover(sqlite3 *reference,const char *snapshot,const char *name)
     return rc;
 }
 
-int ledger_check(const char *snapshot)
+int ledger_usable(sqlite3 *reference,const char *snapshot)
 {
     sqlite3 *source=NULL;
     int rc=open_snapshot(snapshot,&source);
-    if (!rc && !valid(source,source)) rc=DB_ERROR;
+    if (!rc && !valid(source,reference ? reference : source)) rc=DB_ERROR;
     if (source && sqlite3_close(source)) return DB_ERROR;
     return rc;
+}
+
+int ledger_check(const char *snapshot)
+{
+    return ledger_usable(NULL,snapshot);
 }

@@ -1,12 +1,18 @@
 # Open verification items
-- BILLING-SCOPE The packaged writer records blocks, expiry and rates. No packaged component enforces them. The panel says so. Do not remove those notes before the policy installer ships.
+- BILLING-SCOPE Saved speeds are not enforced by any packaged component. Access is enforced only while main.policy is on. The panel shows the real state. Do not remove those notes.
+- POLICY-FIRST Turning enforcement on cuts every unregistered device on the customer interface at once, including access points and routers behind it. Register them first.
+- POLICY-CLOCK After a reboot without time, plans that ended after the newest record stay open. One record with a wrong future date could end plans until the clock is set.
+- POLICY-REACH Blocked devices cannot be reached from other networks through the router. DNS or web traffic that the firewall redirects to the router is blocked for them.
+- POLICY-MAC A copied MAC passes. At most 2048 devices can be allowed. After a kill, the panel can show the old state for 15 seconds.
+- RECORD-COPY Backups and downloaded files keep deleted details. Restoring one also takes back later work. Balance changes in history can still hint at a deleted amount. Old MACs of a deleted customer stay in the change log.
+- RECORD-SLOW A backup that takes longer than the 12 second request limit shows an uncertain outcome.
 - BILLING-BACKUP Stored copies share the flash with the records. The owner must download one to be protected against a lost router, failed flash or factory reset. A backup or import made under a different table layout is refused, including copies from before the portal_ack table. Each 4 KB part is one TLS connection, so large files are slow.
 - BILLING-CLOCK One record with a wrong future date pauses all new records until an older copy is restored. A time set by hand or from LuCI is not accepted. If the clock fails between review and confirmation, the panel says the outcome is uncertain although nothing was saved. The BusyBox ntpd behaviour is taken from its source and needs a check on the target.
 - TRAFFIC-COUNT Uploads blocked later by the firewall and downloads dropped later by a queue are counted. Packets merged by GRO or GSO count one header. A spoofed MAC credits the device it imitates. Unregistered devices and traffic bridged between customers are not counted. Limit 256 devices.
 - TRAFFIC-GAP A restart, device replacement or lost table can lose about five minutes. The day is marked incomplete. After a kill, the status can say collecting for up to 90 seconds.
 - TRAFFIC-RESTORE usage.db is not in billing backups. After an older restore, affected devices stop recording until the later records return or the device is added again. The lab pair and history copies omit usage_gap.
 - PORTAL-HTTP Plain HTTP, IPv4 and one /24 only. A device that copies both the MAC and the IP address of another passes. The portal shares the kahaf account with the writer. No request rate limit per device. A customer zone that rejects input needs the port opened by the owner.
-- PORTAL-TEXT The default expired text says সংযোগ আবার চালু করতে, which implies a cut connection. The portal does not cut anything. Review the wording before release.
+- PORTAL-TEXT The default expired text says সংযোগ আবার চালু করতে, which implies a cut connection. That holds only while enforcement is on. Review the wording before release.
 - PORTAL-ORIGIN host/portal_lab.py sends no-referrer. By browser rules a real acknowledgment would then carry Origin null and fail. Its tests set the header by hand. The packaged portal uses same-origin.
 - STATUS-LINK A link that is up does not prove internet access. Interface counters restart when an interface is recreated, for example after a PPPoE reconnect. Only the hottest of thermal zones 0 to 15 is shown. Changing a device name in UCI restarts the worker and ends the session.
 - BILLING-JOURNAL After a writer crash, the read-only worker cannot roll back a hot journal. Let the writer restart once before switching billing off.

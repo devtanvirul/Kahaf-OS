@@ -15,8 +15,8 @@ const viewNav = document.createElement("nav");
 viewNav.id = "views";
 viewNav.setAttribute("aria-label", "Pages");
 viewNav.hidden = true;
-const overviewTab = overviewButton("Overview", () => showView(true));
-const customersTab = overviewButton("Customers", () => showView(false));
+const overviewTab = overviewButton("Overview", () => showView(overview));
+const customersTab = overviewButton("Customers", () => showView(byId("directory")));
 viewNav.append(overviewTab, customersTab);
 
 const overview = document.createElement("section");
@@ -73,7 +73,7 @@ function overviewPanel(title, note, ...rows) {
       ["grace","Grace","Grace"], ["expired","Expired","Expired"], ["free","Free","Free"],
       ["blocked","Blocked","Blocked"], ["devices","Registered devices"]]) {
     const tile = state === undefined ? document.createElement("div") : overviewButton("", () => {
-      showView(false);
+      showView(byId("directory"));
       find.value = "";
       accountState.value = state;
       changeFilters();
@@ -103,11 +103,18 @@ function overviewPanel(title, note, ...rows) {
   byId("directory").before(viewNav, overview);
 }
 
-function showView(home) {
-  overview.hidden = !home;
-  byId("directory").hidden = home;
-  for (const [tab, current] of [[overviewTab, home], [customersTab, !home]]) {
-    if (current) tab.setAttribute("aria-current", "page");
+const views = [[overviewTab, overview], [customersTab, byId("directory")]];
+
+function addView(name, section, opened) {
+  const tab = overviewButton(name, () => { showView(section); opened(); });
+  viewNav.append(tab);
+  views.push([tab, section]);
+}
+
+function showView(section) {
+  for (const [tab, one] of views) {
+    one.hidden = one !== section;
+    if (one === section) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
   scheduleOverview();
@@ -207,14 +214,16 @@ async function refreshOverview(manual) {
 
 function openOverview() {
   viewNav.hidden = false;
-  showView(true);
+  showView(overview);
 }
 
 function closeOverview() {
   clearTimeout(overviewTimer);
   overviewBusy = overviewRefresh.ariaDisabled = overviewLoaded = false;
   overviewAt = 0;
-  viewNav.hidden = overview.hidden = true;
+  viewNav.hidden = true;
+  for (const [, section] of views) if (section !== byId("directory")) section.hidden = true;
+  if (typeof closeNearby === "function") closeNearby();
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
 }
