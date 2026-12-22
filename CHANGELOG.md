@@ -1,3 +1,6 @@
+## Phase 10 · IPv6 restart protection
+Persist only the trusted producer epoch, revision and time in private lab storage. Revalidate unaffected stations after restart. Reject stale writers and test interruption before and after commit.
+
 ## Phase 10 · Independent IPv6 lifetime
 Add optional IPv4 continuity during IPv6 withdrawal, snapshot ordering and conflict latching, scoped IPv6 retirement and TCP rate checks on both sides of renewal. Preserve strict paired generation.
 

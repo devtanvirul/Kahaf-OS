@@ -570,9 +570,15 @@ done
 [[ -f $dir/withdrawn6 ]]
 cmp "$dir/expired6" "$dir/conflict6"
 cmp "$dir/denied6" "$dir/blocked6"
+# A new process starts with zero IPv6 grants. Separately revalidate the
+# two unaffected stations before releasing the existing scoped guard.
+if grep -Eq 'protocol ipv6|ip6 [sd]addr' "$dir/restart6" "$dir/restart-rules6"; then exit 1; fi
+grep -q '192.0.2.4' "$dir/restart6"
+cmp "$dir/expired6" "$dir/other6"
+cmp "$dir/denied6" "$dir/other-rules6"
 hold_customers
 retire_address ipv6 2001:db8:1::4
-install_generation "$dir/expired6" "$dir/denied6"
+install_generation "$dir/other6" "$dir/other-rules6"
 nft delete table inet expiry6
 for dev in labwan labcust; do
     filters=$(tc filter show dev "$dev" parent 1:)
