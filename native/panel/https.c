@@ -126,6 +126,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html"); return; }
         if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript"); return; }
         if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css"); return; }
+        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript"); return; }
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";
             const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";

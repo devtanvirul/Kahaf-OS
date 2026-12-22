@@ -53,6 +53,9 @@ The writer refuses new records until a time service has set the router clock sin
 - Decision: a later internet outage does not stop the owner. The clock keeps running with a small drift, while refused payments would be a real loss. After a reboot without internet, writes wait for the time service. A time set by hand or from LuCI is not enough.
 - A date earlier than the newest ledger, audit or rate date is refused for every account. If records carry a wrong future date, restore a backup from before that mistake.
 
+## Theme
+Both packaged panels offer System, Light and Dark in the header. The choice is stored only in the browser (`kahaf.theme`), never on the router. `/theme.js` runs before the page is drawn and the Content-Security-Policy is unchanged. Enrollment pages follow the device setting.
+
 ## Customer portal
 
 `/usr/libexec/kahaf/portal` shows Bengali billing notices over plain HTTP. It has its own init script, `kahaf-portal`, and starts only when `main.enabled`, `main.billing` and `main.portal` are all 1. The last one defaults to 0. Set these options in `main`:
