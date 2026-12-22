@@ -1,3 +1,6 @@
+## Phase 11 · Offline scoped history rehearsal
+Stream retained device rows into an empty private usage store. Rebuild account days, independently reconcile remaining bytes and counts before commit, and test veto, retry and process exit. Preserve the original daily rows and scheduler state.
+
 ## Phase 11 · Bengali traffic impact review
 Choose historical devices across report pages or explicitly review all devices. Display exact all-date totals, partial account days and remaining bytes. A one-use recheck never performs cleanup.
 

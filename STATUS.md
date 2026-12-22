@@ -1,3 +1,6 @@
+# Phase 11 · Isolated retained traffic
+PR #82 passed 13/13 (51011149278 and 51011149322) and merged at 8dac2b03b73f2009285c6e109f77c64da5eb20e0. Both Bengali panels, exact totals, stale session and external write rejection passed. The offline retained-history release fixture passed locally, including process interruption and retry. LeakSanitizer under local ptrace remains unavailable. Verify hosted sanitizer and ARM64 results on the branch. No active cleanup or deployment.
+
 # Phase 11 · Authenticated traffic impact
 PR #81 main 52a3e342d0cda468c8cac5f2990bc23a62c61b9b passed 11/11 in run 51009226380. Both report listeners now expose read-only review in the isolated lab. Baseline and release compilation passed locally. The local service could not start its socket. Require hosted socket, browser, native and SDK checks for this head.
 
