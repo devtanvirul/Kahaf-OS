@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 IPv6 restart
+## Current checkpoint · Phase 11 private ledger recovery
+Check phase-11/ledger-recovery, latest main and associated CI. Require the private ledger marker in both compiler jobs under release and sanitizers. PR #69 passed 11 checks before and after merge. Next add a read-only recovery impact review to compare current and staged customer, ledger, payment and device changes with explicit revision checks. Never activate a restore without separate approval. The trusted private-directory contract is in backend/STORAGE.md. Keep untrusted uploads, secrets and network state outside this interface.
+
+## History · Phase 10 IPv6 restart
 Check phase-10/ipv6-restart and latest Actions before continuing. Require both epoch and restarted feed markers in customer-policy. PR #68 main passed all 11 checks. The isolated queue path still needs trusted live inputs and a serialized installer. Next independent work is the Phase 11 offline SQLite snapshot and recovery gate for disposable databases, including consistency under concurrent writes and rejection of damaged or incompatible copies. Do not deploy or touch real data.
 
 ## History · Phase 10 IPv6 lifetime
