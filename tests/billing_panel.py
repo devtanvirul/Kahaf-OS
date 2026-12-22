@@ -271,6 +271,50 @@ def link_totals():
     assert rows[2][17:] == b"\xff" * 16
 
 
+def nearby():
+    """Every device on the customer link and nothing from another network."""
+    def add(address, mac, state, dev="customer"):
+        ip("neigh", "replace", address, "lladdr", mac, "nud", state, "dev", dev)
+    station = subprocess.check_output(["nsenter", "-t", str(customer.pid), "-n", "ip", "link", "show", "uplink"])
+    station = station.split(b"link/ether ")[1][:17].decode()
+    for address, mac, state in (("10.23.2.2", station, "reachable"), ("10.23.2.50", "02:ab:00:00:00:21", "reachable"),
+                                ("10.23.2.51", "00:11:22:33:44:51", "stale"), ("10.23.2.52", "00:11:22:33:44:52", "reachable"),
+                                ("10.23.2.53", "00:11:22:33:44:53", "stale"), ("10.23.2.54", "00:11:22:33:44:54", "failed")):
+        add(address, mac, state)
+    add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
+    now = int(time.time())
+    (build / "leases").write_text(f"""{now + 900} 00:11:22:33:44:52 10.23.2.52 Rahim-Phone 01:00
+{now + 900} 00:11:22:33:44:51 10.23.2.51 <img/src=x> *
+{now + 900} 00:11:22:33:44:55 10.23.2.55 {"n" * 60} *
+{now - 5} 00:11:22:33:44:56 10.23.2.56 expired *
+{now + 900} 00:11:22:33:44:57 10.23.9.57 elsewhere *
+{now + 900} 00:11:22:33:44:58 300.1.1.1 broken *
+nonsense
+""")
+    (build / "leases").chmod(0o644)
+    ticket, rows, after = login(), {}, bytes(6)
+    while True:
+        reply = ask(b"\x01\x2f" + ticket + after)
+        assert len(reply) == 207 and reply[:2] == b"\x00\x01" and reply[2] <= 4, reply
+        for i in range(reply[2]):
+            row = reply[3 + 51 * i:54 + 51 * i]
+            assert row[:6] > after
+            after = row[:6]
+            rows[after.hex(":")] = (row[6], socket.inet_ntoa(row[7:11]), int.from_bytes(row[11:19], "big"),
+                                    row[19:].rstrip(b"\0").decode())
+        assert not any(reply[3 + 51 * reply[2]:])
+        if reply[2] < 4:
+            break
+    # Traffic may have moved the live station from reachable to stale.
+    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "")
+    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, ""),
+                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone"), "00:11:22:33:44:53": (2, "10.23.2.53", 0, ""),
+                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31)}, rows
+    assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
+    print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
+    browse("nearby")
+
+
 processes = []
 try:
     # Show this namespace's links instead of the caller's.
@@ -337,6 +381,7 @@ try:
     browse("overview")
     browse("access")
     link_totals()
+    nearby()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]

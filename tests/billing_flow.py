@@ -566,6 +566,40 @@ def access(page, origin, password):
     print("PASS access status is enforced, waiting, offloaded, failed, silent or off as reported")
 
 
+def nearby(page, origin, password):
+    """Find, filter and register a device that the router sees."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Devices", exact=True).click()
+    section = page.locator("#nearby")
+    status = section.get_by_role("status")
+    expect(status).to_have_text("6 devices, 5 not registered.")
+    expect(page.locator("#directory")).to_be_hidden()
+    expect(section.locator("article")).to_have_count(6)
+    phone = section.locator("article").filter(has_text="Rahim-Phone")
+    expect(phone).to_contain_text("00:11:22:33:44:52")
+    expect(phone).to_contain_text("Online · 10.23.2.52")
+    expect(phone).to_contain_text("Not registered.")
+    expect(section).to_contain_text("Address reserved, not seen now · 10.23.2.55")
+    assert not section.locator("img").count()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    section.locator("select").select_option("known")
+    expect(section.locator("article")).to_have_count(1)
+    section.get_by_role("button", name="Show customer KH-001").click()
+    expect(page.locator("#find")).to_have_value("KH-001")
+    card = page.locator("article:visible")
+    expect(card).to_have_count(1)
+    card.get_by_role("button", name="Add device").click()
+    dialog = page.locator("dialog")
+    dialog.get_by_label("Unregistered devices on the network").select_option("00:11:22:33:44:52")
+    expect(dialog.get_by_label("New MAC address")).to_have_value("00:11:22:33:44:52")
+    dialog.get_by_role("button", name="Review details").click()
+    expect(dialog.get_by_role("button", name="Confirm", exact=True)).to_be_visible()
+    dialog.get_by_role("button", name="Close").click()
+    sign_out(page)
+    expect(section.locator("article")).to_have_count(0)
+    print("PASS nearby devices: filter, customer link and address picker")
+
+
 def readonly(page, origin, password):
     """The default panel reads the same store and offers no writes."""
     sign_in(page, origin, password, 1)

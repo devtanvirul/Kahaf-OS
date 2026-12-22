@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -417,7 +417,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   } else if (device) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
     if (detach) modal.append(node("p", "Previous usage history will be retained."));
-    else mac = field("New MAC address", "", "text", 17);
+    else {
+      mac = field("New MAC address", "", "text", 17);
+      // A failed list never gets in the way of typing the address.
+      if (typeof nearbyPicker === "function") nearbyPicker(mac).catch(() => {});
+    }
   } else {
     name = field("Full name", profile.name, "text", 50);
     phone = field("Phone (optional)", profile.phone, "tel", 24);

@@ -99,6 +99,10 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 
 Run `bash tests/traffic_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither test covers physical hardware, its offload engine or its real throughput.
 
+## Devices on the customer network
+
+The billing panel lists what the router sees on `main.customer`. The billing process reads the kernel neighbour table and `/tmp/dhcp.leases` when the page is opened. It sends nothing to the network, keeps no history and needs no extra privilege. Names come from the devices and prove nothing. Online means confirmed by the kernel within about the last minute. A phone with a private or random MAC address is marked, because the address may change after it is registered. At most 512 devices are listed.
+
 ## Access enforcement
 
 Set `main.policy` to 1 to let only registered customers in good standing use the internet. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-policy`. The same gate enforces speed limits.

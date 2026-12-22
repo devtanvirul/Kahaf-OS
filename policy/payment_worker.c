@@ -25,6 +25,7 @@
 #include "archive.h"
 #include "backups.h"
 #include "clock.h"
+#include "nearby.h"
 #include "records.h"
 #include "../native/status.h"
 #include "traffic_state.h"
@@ -829,6 +830,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return records(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
+    if (n>=2 && in[0]==1 && in[1]==NEARBY)
+        return nearby_request(w->links.role[1].name,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
