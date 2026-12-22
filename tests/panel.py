@@ -42,8 +42,38 @@ def login(page):
     page.get_by_role("button", name="Sign in").click()
 
 
-def signed_in(page):
-    login(page)
+def keyboard_sign_in(page):
+    field = page.get_by_label("Admin password", exact=True)
+    submit = page.get_by_role("button", name="Sign in", exact=True)
+    page.keyboard.press("Tab")
+    expect(field).to_be_focused()
+    page.keyboard.type(password)
+    page.keyboard.press("Tab")
+    expect(submit).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#directory")).to_be_visible()
+
+    # The hidden form leaves either Sign out or the first filter as the next stop.
+    search = page.get_by_label("Find a customer", exact=True)
+    page.keyboard.press("Tab")
+    if page.locator("#exit").evaluate("el => el === document.activeElement"):
+        page.keyboard.press("Tab")
+    expect(search).to_be_focused()
+    page.keyboard.press("Tab")
+    select = page.locator("#accountState")
+    expect(select).to_be_focused()
+    assert select.evaluate("""el => {
+        const style = getComputedStyle(el);
+        return el.matches(":focus-visible") && style.outlineStyle !== "none"
+            && style.outlineStyle !== "hidden" && parseFloat(style.outlineWidth) > 0;
+    }"""), "The keyboard-focused account filter needs a visible outline"
+    page.keyboard.press("Shift+Tab")
+    expect(search).to_be_focused()
+    print("PASS keyboard-only sign-in, filter focus order and visible outline")
+
+
+def signed_in(page, sign_in=login):
+    sign_in(page)
     expect(page.locator("article")).to_have_count(9)
     expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
     assert not page.locator("img").count()
@@ -117,7 +147,8 @@ try:
             expect(page.locator("#password")).to_have_value("")
             assert not page.context.cookies()
             runtime.chmod(0o700)
-            signed_in(page)
+            page.goto(url)
+            signed_in(page, keyboard_sign_in)
             if native:
                 assert page.evaluate("""async () => (await fetch('/api/customers', {
                     method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
