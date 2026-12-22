@@ -26,6 +26,22 @@ function pickReceipt(item, row) {
   item.append(wrapper);
 }
 
+// A last date, at least so many days ago, and one customer or all.
+function recordRange(field, action, back = 0) {
+  const until = field("Up to and including","date"), owner = field("Customer ID · empty for all","text");
+  until.min = "2000-01-01";
+  until.max = new Date(Date.now() - back * 86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"});
+  owner.maxLength = 22;
+  return () => {
+    const day = until.value.replaceAll("-",""), id = owner.value.trim().replace(/^(KH-|#)/i,"");
+    if (!/^\d{8}$/.test(day) || until.value > until.max)
+      throw Object.assign(new Error("Choose a date up to " + (back ? recordDate(until.max.replaceAll("-","")) : "today") + "."),{shown:true});
+    if (owner.value.trim() && (!/^\d{1,19}$/.test(id) || BigInt(id) < 1n || BigInt(id) >= 2n**63n))
+      throw Object.assign(new Error("Enter a valid customer ID."),{shown:true});
+    return [action,recordHex(id || 0,16) + recordHex(day,8)];
+  };
+}
+
 function receiptTools(reload) {
   const tools = node("div",""), info = node("p","");
   const remove = node("button","Delete selected"), clear = node("button","Clear selection");
@@ -48,19 +64,7 @@ function receiptTools(reload) {
   clear.onclick = done;
   remove.onclick = () => recordDialog("Delete selected receipts",{done,
     ask:() => ["pick",[...pickedReceipts].join("")]});
-  older.onclick = () => recordDialog("Delete receipts by date",{done, build:field => {
-    const until = field("Up to and including","date"), owner = field("Customer ID · empty for all","text");
-    until.min = "2000-01-01";
-    until.max = new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"});
-    owner.maxLength = 22;
-    return () => {
-      const day = until.value.replaceAll("-",""), id = owner.value.trim().replace(/^(KH-|#)/i,"");
-      if (!/^\d{8}$/.test(day) || until.value > until.max) throw Object.assign(new Error("Choose a date up to today."),{shown:true});
-      if (owner.value.trim() && (!/^\d{1,19}$/.test(id) || BigInt(id) < 1n || BigInt(id) >= 2n**63n))
-        throw Object.assign(new Error("Enter a valid customer ID."),{shown:true});
-      return ["until",recordHex(id || 0,16) + recordHex(day,8)];
-    };
-  }});
+  older.onclick = () => recordDialog("Delete receipts by date",{done, build:field => recordRange(field,"until")});
   tools.append(info,remove,clear,older);
   return tools;
 }
@@ -116,7 +120,7 @@ function customerImpact(chosen) {
 const receiptRule = "Deleting a receipt only removes the record. It does not take money back: the balance, dates and access stay the same. " +
   "If a payment was entered by mistake, use Correction or Reverse payment in the customer's billing history. That changes the balance and stays in the history.";
 
-function recordDialog(title, {done, build, ask, rule = receiptRule, impact = receiptImpact, size = 69}) {
+function recordDialog(title, {done, build, ask, rule = receiptRule, impact = receiptImpact, size = 69, usage = false}) {
   if (confirming || !csrf) return;
   discardPayment();
   const current = editing, modal = document.createElement("dialog");
@@ -194,16 +198,18 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
     const session = generation;
     confirming = true;
     lock(true);
-    info.textContent = "Saving a backup and deleting…";
+    info.textContent = usage ? "Deleting…" : "Saving a backup and deleting…";
     try {
-      const reply = await frame("delete",token,5);
+      const reply = await frame(usage ? "usage-delete" : "delete",token,5);
       closeEditor();
-      message.textContent = (reply === "0200000001" ? "Customer deleted." :
+      message.textContent = usage ? "Data usage of " + recordCount(parseInt(reply.slice(2),16),"day") + " deleted." :
+        (reply === "0200000001" ? "Customer deleted." :
         recordCount(parseInt(reply.slice(2),16),reply.startsWith("02") ? "customer" : "receipt") + " deleted.") + " Backup 1 holds the earlier records.";
       done();
     } catch (error) {
       const text = {400:"Nothing was deleted. The records or backups changed. Review again.", 409:error.message,
-        507:"Nothing was deleted. The backup or the change could not be saved. Free storage may be too low."}[error.status];
+        507:usage ? "Nothing was deleted. The usage store is busy or free storage is too low. Review again." :
+          "Nothing was deleted. The backup or the change could not be saved. Free storage may be too low."}[error.status];
       if (session === generation && text) {
         lock(false);
         reset(text);

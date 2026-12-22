@@ -1,3 +1,6 @@
+# Phase 9 · Delete data usage by date
+Package 0.14.0 adds scoped deletion of daily usage, see CHANGELOG. Local results: baseline and the billing panel suite passed, with a stale review, a locked store and a repeated confirmation. The lab's paired traffic cleanup (PAIR_OFFLINE_LAB) stays out of the package. No hardware evidence.
+
 # Phase 10 · Internet connection from the browser
 Package 0.13.0 adds the internet connection to the Network page, see CHANGELOG. Local results: baseline, init and the billing panel suite passed with a stand-in for uci and ubus. In the guest the real uci is used and the network reload is recorded. No provider was ever contacted and no live WAN was changed. No hardware evidence.
 

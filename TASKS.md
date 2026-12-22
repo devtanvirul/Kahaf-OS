@@ -111,6 +111,7 @@
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
   - [x] Planned and requested restart (0.11.0).
+  - [x] Delete data usage by date and customer (0.14.0).
   - [x] Internet connection with automatic return (0.13.0). Test with a real provider on isolated hardware.
   - [x] Portal preview per customer (0.12.0).
   - [x] Optional limit for usage history (0.12.0).

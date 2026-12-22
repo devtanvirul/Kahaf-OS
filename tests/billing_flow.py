@@ -794,6 +794,29 @@ def preview(page, origin, password):
     print("PASS portal preview in the panel")
 
 
+def usage_cleanup(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block, box = page.locator("#keep"), page.locator("dialog")
+    expect(block.get_by_label("Keep")).to_be_hidden()  # No root helper runs here.
+    block.get_by_role("button", name="Delete by date").click()
+    expect(box).to_contain_text("Deletes daily download and upload totals for good.")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("Choose a date up to")
+    box.get_by_label("Up to and including").fill("2025-01-09")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("There is no data usage to delete in this range.")
+    box.get_by_label("Up to and including").fill("2025-01-12")
+    box.get_by_role("button", name="Review", exact=True).click()
+    expect(box).to_contain_text("2 days with records from 2 customers · 10/01/2025 – 11/01/2025")
+    expect(box).to_contain_text("This cannot be undone.")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Delete usage of 2 days").click()
+    expect(page.locator("#message")).to_have_text("Data usage of 2 days deleted.")
+    sign_out(page)
+    print("PASS data usage deleted by date after a review")
+
+
 def keep_history(page):
     block = page.locator("#keep")
     expect(block.get_by_label("Keep")).to_have_value("0")
