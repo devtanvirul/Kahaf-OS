@@ -15,9 +15,9 @@ cat native/panel/transport.js host/app.js > "$target/src/panel/app.js"
 # Packaged billing writer. Name each source so no lab driver can slip in.
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
-    payment payment_worker collection payment_note customer_review rates portal_page portal_settings; do
+    payment payment_worker collection payment_note customer_review rates portal_page portal_settings backups; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,backups}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"

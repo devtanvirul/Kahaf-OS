@@ -98,7 +98,9 @@
   - [x] Verify independent IPv6 expiry, conflict latching, recovery and continued IPv4 (#68).
   - [x] Verify producer restart and pre/post commit interruption (#69). Full kernel publication still requires a serialized installer.
   - [x] Package the reviewed writer behind a default-off gate and test it from the installed APK (0.7.0).
-  - [ ] Add rotating backups to the packaged writer.
+  - [x] Add rotating backups and reviewed restore to the packaged writer.
+  - [ ] Add an off-router backup copy with safe import.
+  - [ ] Require a synchronized clock before the packaged writer accepts records.
   - [ ] Package persistent traffic collection and reports.
   - [ ] Package the customer portal listener.
   - [ ] Build the overview, network profile, system and record cleanup screens on real data. No implementation exists outside v7.3.

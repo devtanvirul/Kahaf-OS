@@ -143,12 +143,15 @@ try:
     for program in ("admin", "billing"):
         assert run(build / program, "service", state, runtime).returncode == 1
     assert run(build / "admin", "recover", state, input=password.encode()).returncode == 1
-    for op in range(25, 30):
-        assert ask(bytes([1, op]) + bytes(80)) == b"\x04", op
+    for op in range(25, 31):
+        size = 80 if 27 <= op <= 29 else 65
+        assert ask(bytes([1, op]) + bytes(size)) == b"\x02", op
+        assert ask(bytes([1, op]) + bytes(size + 1)) == b"\x04", op
     panel = listen("httpsd-billing")
     processes.append(panel)
     browse("write")
     assert not (state / "payments-lab.db").exists() and not (state / "ledger-copy").exists()
+    assert (state / "backup-1/ledger.db").stat().st_mode & 0o777 == 0o600
 
     writer.kill()
     writer.wait(timeout=10)
@@ -160,6 +163,8 @@ try:
             (0, 0), (1, 1000), (3, 0)]
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
+    assert sorted(p.name for p in state.iterdir()) == [
+        ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db"]
 
     stop(panel, -signal.SIGTERM)
     stop(writer, 0)

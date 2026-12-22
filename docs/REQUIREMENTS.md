@@ -28,6 +28,6 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | 6 Portal | Saved text only | Bengali HTTP portal, grace notice | Detection, IPv6 listener | Package the listener |
 | 7 Network | | Mode transitions | Wi-Fi, WAN, DHCP and port profiles | Design a guarded UCI apply with rollback |
 | 8 System | Password recovery, sessions | Kahaf and OpenWrt mode switch | Scheduled reboot, optional ZeroTier | Package mode control with the policy installer |
-| 9 Database | | Backup, impact review, separate recovery copy | Rotation, live restore, scoped cleanup | Rotating backups in the packaged writer |
+| 9 Database | Three rotating billing backups, impact review, restore with undo (default off) | Paired traffic backup, scoped traffic cleanup | Off-router copy, record deletion | Off-router copy |
 | 10 Router tests | | Namespace and guest tests | Physical tests | Task 04 |
 | 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |

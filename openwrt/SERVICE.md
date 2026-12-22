@@ -27,4 +27,6 @@ Set `main.billing` to 1 to replace the read-only worker and listener with `billi
 
 It accepts customer, device, plan, rate, payment and portal text changes. Each change is reviewed, then confirmed with a single-use value tied to the session. If the store fails or is replaced, the writer answers unavailable and exits. procd restarts it within its normal limits. Enrollment and password recovery stay in the read-only listener.
 
-This service writes records only. It does not change firewall rules, queues, DHCP or the customer portal. It has no backup operation yet. Copy the private store while stopped before first use. To roll back, set `main.billing` to 0 and reload both services.
+This service writes records only. It does not change firewall rules, queues, DHCP or the customer portal.
+
+Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so keep a separate private copy of the stopped store before first use. To roll back, set `main.billing` to 0 and reload both services.

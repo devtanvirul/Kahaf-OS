@@ -1,9 +1,9 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Packaged billing writer
+## Current checkpoint · Packaged billing writer and backups
 
-Read the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) before choosing work. Prefer rows where a lab component has no packaged equivalent. Package 0.7.0 adds the writer behind kahaf.main.billing. Next: rotating billing backups in the packaged writer, then a packaged traffic collector for reports, then the supervised policy installer. Keep each behind its own default-off gate. The physical gates in Task 04 are unchanged.
+Read the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) before choosing work. Prefer rows where a lab component has no packaged equivalent. Package 0.7.0 adds the writer behind kahaf.main.billing. Backups and restore are in policy/backups.c. Next: a packaged traffic collector for reports, then the supervised policy installer. Keep each behind its own default-off gate. The physical gates in Task 04 are unchanged.
 
 
 ## History · Keyboard directory tests and Task 04 hold
