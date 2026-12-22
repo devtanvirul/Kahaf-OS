@@ -109,6 +109,7 @@ first=$(instance mode)
 grep -Eq '^Uid:[[:space:]]+1501[[:space:]]+1501' "/proc/$first/status"
 /mode-probe deny
 guarded
+stage BEFORE_MODE
 /mode-probe "$first" &
 probe=$!
 i=0
@@ -117,6 +118,15 @@ while kill -0 "$first" 2>/dev/null; do
     [ "$i" -lt 40 ]
     sleep 1
 done
+[ -f /tmp/mode-state/held ]
+guarded
+[ "$(instance reader)" = "$old" ] && [ "$(instance panel)" = "$panel" ] || exit 1
+stage MODE_DOWN
+during=$(instance mode) || during=
+case "$during" in
+    ""|*[!0-9]*) ;;
+    *) if [ "$during" -gt 1 ] && kill -0 "$during" 2>/dev/null; then exit 1; fi ;;
+esac
 [ -f /tmp/mode-state/held ]
 guarded
 [ "$(instance reader)" = "$old" ] && [ "$(instance panel)" = "$panel" ] || exit 1

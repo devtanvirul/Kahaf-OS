@@ -1,3 +1,6 @@
+# Phase 11 · Management continuity during mode failure
+PR #95 main passed 11/11 in 51038349496. PR #96 passed 11/11 in 51038513366, merged at 992f74c9be951183fdfdc4ab4c5b71fb60463fd6. Verify main run 51039378719. Local syntax and baseline passed. Require authenticated HTTPS continuity in guest-durability. No target or deployment changes.
+
 # Phase 11 · Supervised evidence check
 PR #94 main 51037384262 passed 11/11. PR #95 passed 11/11 in 51037518569 and merged at ef1c9e26868905771f30aa4d43a1b07668688bd5. Check main run 51038349496. Local builds and baseline passed. Require the supervised binding marker in guest-durability. No target or live feed changes.
 

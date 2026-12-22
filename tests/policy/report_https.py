@@ -91,7 +91,7 @@ def walk(auth):
 
 
 def test():
-    wait_for("READY")
+    wait_for("BEFORE_MODE")
     for attempt in range(50):
         try:
             page, _ = request("/")
@@ -104,6 +104,24 @@ def test():
     for name in ("app.js", "style.css"):
         assert request("/" + name)[0] == (root / "report-ui" / name).read_bytes()
     isolation()
+    # Keep the same authenticated report cursor across an unrelated worker crash.
+    survivor = login()
+    cursor = query + walk(survivor)
+    ack("BEFORE_MODE")
+    wait_for("MODE_DOWN")
+    result, _ = request("/api/usage", cursor, survivor)
+    assert not result["next"] and result["rows"][0]["id"] == "9007199254740993"
+    bill, _ = request("/api/billing", "1,0", survivor)
+    assert bill["revision"] == "4" and bill["credit"] == "125"
+    request("/api/usage", query, status=403)
+    ack("MODE_DOWN")
+    wait_for("READY")
+    assert request("/api/billing", "1,0", survivor)[0] == bill
+    assert request("/api/customers", "0", survivor)[0]["id"] == "1"
+    request("/api/logout", "-", survivor)
+    request("/api/billing", "1,0", survivor, 403)
+    isolation()
+    print("PASS management cursor and billing session across guarded mode worker crash")
     request("/api/usage", query, status=403)
     auth = login()
     request("/api/usage", query, {**auth, "X-Kahaf-CSRF": "0" * 64}, 403)
