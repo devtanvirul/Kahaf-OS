@@ -28,6 +28,7 @@
 #include "nearby.h"
 #include "records.h"
 #include "cleanup.h"
+#include "seen.h"
 #include "switches.h"
 #include "preview.h"
 #include "../native/status.h"
@@ -63,6 +64,7 @@ typedef struct {
     StatusLinks links;
     RecordReview records;
     CleanupReview cleanup;
+    SeenList seen;
     const char *runtime;
     struct stat usage;
 #endif
@@ -424,6 +426,7 @@ static void idle(void *context)
     Writer *w=context;
     struct timespec now;
     if (w->archive.open && !clock_gettime(CLOCK_MONOTONIC,&now)) expire_transfer(w,now.tv_sec);
+    if (!clock_gettime(CLOCK_BOOTTIME,&now)) seen_poll(&w->seen,w->links.role[1].name,now.tv_sec);
 }
 
 /* Once this process has seen a disciplined clock, a later outage does not
@@ -890,6 +893,12 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==NEARBY)
         return nearby_request(w->links.role[1].name,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==SEEN) {
+        struct timespec boot;
+        if (clock_gettime(CLOCK_BOOTTIME,&boot)) return 1;
+        return seen_request(&w->seen,w->links.role[1].name,&s->admin,s->billing,open_usage(w) ? s->ledger : NULL,
+                            in,n,out,now.tv_sec,boot.tv_sec,report_day(wall.tv_sec));
+    }
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);

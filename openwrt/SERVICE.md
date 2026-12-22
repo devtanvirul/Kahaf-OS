@@ -101,7 +101,9 @@ Run `bash tests/traffic_service.sh` for the unit and namespace tests. The instal
 
 ## Devices on the customer network
 
-The billing panel lists what the router sees on `main.customer`. The billing process reads the kernel neighbour table and `/tmp/dhcp.leases` when the page is opened. It sends nothing to the network, keeps no history and needs no extra privilege. Names come from the devices and prove nothing. Online means confirmed by the kernel within about the last minute. A phone with a private or random MAC address is marked, because the address may change after it is registered. At most 512 devices are listed.
+The billing panel lists what the router sees on `main.customer`. The billing process reads the kernel neighbour table and `/tmp/dhcp.leases` when the page is opened. It sends nothing to the network and needs no extra privilege. Names come from the devices and prove nothing. Online means confirmed by the kernel within about the last minute. A phone with a private or random MAC address is marked, because the address may change after it is registered. At most 512 devices are listed.
+
+The billing process also reads the kernel table once a minute and remembers when each address was last confirmed, for up to 1024 devices. This stays in memory: nothing is written to flash, and a restart forgets it. Registered devices that are away are listed with that time and with the last day of counted data within about three months, if collection runs. A quiet device can look older than it is, because the kernel confirms an address only when it is used.
 
 ## Access enforcement
 
