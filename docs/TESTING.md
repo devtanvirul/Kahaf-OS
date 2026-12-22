@@ -327,3 +327,6 @@ Run bash tests/check.sh and bash tests/policy/disk.sh on the ARM64 runner. Requi
 
 ## Guarded bridge restart
 Run bash tests/check.sh and bash tests/policy.sh on the disposable namespace runner. Require PASS interrupted controller after SIGKILL with only the WAN tree installed. Keep both directions and the portal denied. Omit station 7 IPv6 and require the exact missing address before rejecting recovery. Restore it, flush neighbor caches and challenge all six addresses against expected station MACs and unchanged classifier inputs. Verify both HTB roots, atomic guard removal, correct portal accounts and measured shared caps. These observations supplement the fixed fixture and cannot establish production ownership. Roll back the two fixtures to #94.
+
+## Supervised release evidence
+Run bash tests/check.sh and bash tests/policy/disk.sh. Require PASS supervised binding challenges and both existing procd markers. A root fixture uses a private Unix socket and checks UID, GID and the changed worker PID. At each of five releases require a new challenge, reject a replay, an expired lease and a competing IPv6 station, then accept the matching pair only. Require the file hold through every rejected record. The isolated fixture uses test addresses and does not enable IP forwarding. Roll back the guest additions to #95.

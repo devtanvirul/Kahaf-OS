@@ -1,3 +1,6 @@
+## Phase 11 · Scoped binding checks at guest release
+Require a fresh challenge for every supervised test driver release including rollback and restart. Verify expired and conflicting records cannot clear the hold.
+
 ## Phase 11 · Shared bridge recovery
 Kill the controller with one queue installed. Keep portal and forwarding held across restart and a missing IPv6 pair. Rebuild both trees after fresh challenges and recheck measured caps.
 
