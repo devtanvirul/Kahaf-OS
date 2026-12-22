@@ -43,6 +43,7 @@ password = secrets.token_hex(16)
 address = "10.23.1.1"
 runtime, state, db = lab / "run", lab / "state", lab / "state/billing.db"
 control = runtime / "control.sock"
+links = ("management", "customer", "absent0")
 
 
 def ip(*args, ns=None):
@@ -81,13 +82,13 @@ def run(*args, **kw):
 def ask(frame):
     """Open the private socket as the service user in a child process."""
     code = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(10)\n"
-            "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.stdin.read()))\nprint(s.recv(512).hex())")
+            "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.stdin.read()))\nprint(s.recv(8192).hex())")
     out = run(sys.executable, "-c", code, control, input=frame.hex().encode(), capture_output=True)
     return bytes.fromhex(out.stdout.decode()) if not out.returncode else None
 
 
 def start(program):
-    worker = subprocess.Popen([build / program, "service", state, runtime], stdin=subprocess.DEVNULL, **user)
+    worker = subprocess.Popen([build / program, "service", state, runtime, *links], stdin=subprocess.DEVNULL, **user)
     until = time.monotonic() + 15
     while ask(b"\x01\x03" + bytes(72)) != b"\x02":
         assert worker.poll() is None and time.monotonic() < until, program
@@ -110,13 +111,139 @@ def stop(process, code):
 def browse(step):
     subprocess.run(["nsenter", "-t", str(admin.pid), "-n", "setpriv",
                     f"--reuid={uid}", f"--regid={gid}", "--clear-groups", sys.executable, __file__, "browse", lab,
-                    f"https://{address}:8443", home / "password", step], check=True, timeout=60, env=env)
+                    f"https://{address}:8443", home / "password", step], check=True, timeout=120, env=env)
     # Every step is followed by a fresh proof that the customer link stays closed.
     assert connects(admin, 8443) and not connects(customer, 8443)
 
 
+def login():
+    reply = ask(b"\x01\x01" + password.encode())
+    assert reply[0] == 0 and len(reply) == 65
+    return reply[1:]
+
+
+def transfers():
+    """Private protocol rules that a normal browser never exercises."""
+    phrase = b"synthetic passphrase"
+    imported = (state / "imported/ledger.db").read_bytes()
+    live = db.read_bytes()
+    staging = state / "import-part"
+
+    def n32(value):
+        return value.to_bytes(4, "big")
+
+    def export(ticket):
+        reply = ask(b"\x01\x24" + ticket + b"\x01" + phrase)
+        assert reply[0] == 0 and len(reply) == 57
+        return reply[1:17], reply[17:]
+
+    def begin(ticket, header, replace=1):
+        reply = ask(b"\x01\x26" + ticket + header + bytes([replace]) + phrase)
+        assert reply[0] or (len(reply) == 17 and staging.is_dir())
+        return reply[1:] or reply
+
+    def untouched():
+        assert not staging.exists() and not (state / "import-new").exists()
+        assert (state / "imported/ledger.db").read_bytes() == imported and db.read_bytes() == live
+
+    def spawn():
+        worker = start("billing")
+        processes.append(worker)
+        return worker
+
+    # A lost clock status after a restart pauses changes but not reads.
+    status.write_text(unset)
+    writer = spawn()
+    ticket = login()
+    assert ask(b"\x01\x29" + ticket)[:2] == b"\x00\x01"
+    for op in (8, 9, 10, 14, 15, 17, 19, 21, 23, 24):
+        assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x06", op
+        assert ask(bytes([1, op]) + bytes(88)) != b"\x06", op
+    for op in (3, 16, 18, 20):
+        assert ask(bytes([1, op]) + ticket + (0 if op == 3 else 1).to_bytes(8, "big"))[0] == 0, op
+    status.write_text(disciplined)
+    assert ask(b"\x01\x29" + ticket)[:2] == b"\x00\x00"
+    status.write_text(unset)  # An outage later must not lock the owner out.
+    assert ask(b"\x01\x29" + ticket)[:2] == b"\x00\x00"
+    status.write_text(disciplined)
+
+    handle, header = export(ticket)
+    count = -(-int.from_bytes(header[8:16], "big") // 4096)
+    assert ask(b"\x01\x25" + ticket + bytes(16) + n32(0)) == b"\x04"
+    parts = [ask(b"\x01\x25" + ticket + handle + n32(i)) for i in range(count)]
+    assert all(p[0] == 0 and len(p) == 4113 for p in parts)
+    assert ask(b"\x01\x25" + ticket + handle + n32(count)) == b"\x04"
+    put = b"\x01\x27"
+    # Out of order, repeated and foreign parts each end the whole transfer.
+    handle, _ = export(ticket)
+    assert ask(b"\x01\x25" + ticket + handle + n32(1)) == b"\x04"
+    assert ask(b"\x01\x25" + ticket + handle + n32(0)) == b"\x04"
+    assert begin(ticket, header, 0) == b"\x04"
+    untouched()
+    for sent, number in ((parts[1][1:], 1), (parts[1][1:], 0), (parts[0][1:-1], 0)):
+        handle = begin(ticket, header)
+        assert ask(put + ticket + handle + n32(number) + sent) == b"\x04"
+        assert ask(put + ticket + handle + n32(0) + parts[0][1:]) == b"\x04"
+        untouched()
+    # One transfer at a time. A new start and a new sign-in drop the old one.
+    handle = begin(ticket, header)
+    export(ticket)
+    untouched()
+    assert ask(put + ticket + handle + n32(0) + parts[0][1:]) == b"\x04"
+    handle = begin(ticket, header)
+    assert ask(put + ticket + handle + n32(0) + parts[0][1:]) == b"\x00\x00"
+    old, ticket = ticket, login()
+    untouched()
+    assert ask(put + old + handle + n32(1) + parts[1][1:]) == b"\x02"
+    assert ask(put + ticket + handle + n32(1) + parts[1][1:]) == b"\x04"
+    handle = begin(ticket, header)
+    assert ask(b"\x01\x28" + ticket + handle) == b"\x00\x01"
+    untouched()
+    # An abandoned upload expires without another request.
+    begin(ticket, header)
+    until = time.monotonic() + 30
+    while staging.exists():
+        assert time.monotonic() < until
+        time.sleep(.2)
+    untouched()
+    # A killed writer leaves staging behind. The next start removes it.
+    handle = begin(ticket, header)
+    assert ask(put + ticket + handle + n32(0) + parts[0][1:]) == b"\x00\x00"
+    writer.kill()
+    writer.wait(timeout=10)
+    assert staging.is_dir()
+    writer = spawn()
+    untouched()
+    ticket = login()
+    handle = begin(ticket, header)
+    for i, part in enumerate(parts):
+        assert ask(put + ticket + handle + n32(i) + part[1:]) == bytes([0, i == count - 1])
+    assert not staging.exists() and db.read_bytes() == live
+    stop(writer, 0)
+    print("PASS transfer order, sessions, expiry, crash cleanup and clock refusals")
+
+
+def link_totals():
+    """The packaged worker must report exactly what this namespace's kernel reports."""
+    def kernel():
+        return [int((Path("/sys/class/net") / name / "statistics" / key).read_text())
+                for name in links[:2] for key in ("rx_bytes", "tx_bytes")]
+    reply = ask(b"\x01\x01" + password.encode())
+    before = kernel()
+    data = ask(b"\x01\x2b" + reply[1:])
+    after = kernel()
+    assert len(data) == 100 and data[0] == 0
+    rows = [data[1+i*33:34+i*33] for i in range(3)]
+    assert [(r[:16].rstrip(b"\0").decode(), r[16]) for r in rows] == list(zip(links, (2, 2, 4)))
+    shown = [int.from_bytes(r[k:k+8], "big") for r in rows[:2] for k in (17, 25)]
+    assert all(a <= b <= c for a, b, c in zip(before, shown, after)) and shown[0] > 0
+    assert rows[2][17:] == b"\xff" * 16
+
+
 processes = []
 try:
+    # Show this namespace's links instead of the caller's.
+    subprocess.run(["mount", "-t", "sysfs", "sysfs", "/sys"], check=True, timeout=5)
     ip("link", "set", "lo", "up")
     admin, customer = peer("management", 1), peer("customer", 2)
     # Both links route to this exact address. Only the listener separates them.
@@ -137,18 +264,34 @@ try:
     assert run(build / "httpsd-billing", "management", "customer", address, "setup",
                input=b"0"*32).returncode == 1
 
+    status = lab / "clock-test"
+    unset, disciplined = "64", "65"  # STA_UNSYNC, then with STA_PLL as BusyBox ntpd leaves it.
+    status.write_text(unset)
     writer = start("billing")
     processes.append(writer)
     # One lock covers both programs, so there is never a second writer.
     for program in ("admin", "billing"):
         assert run(build / program, "service", state, runtime).returncode == 1
     assert run(build / "admin", "recover", state, input=password.encode()).returncode == 1
+    for op in range(42, 45):
+        assert ask(bytes([1, op]) + bytes(64)) == b"\x02", op
+        assert ask(bytes([1, op]) + bytes(65)) == b"\x04", op
     for op in range(25, 31):
         size = 80 if 27 <= op <= 29 else 65
         assert ask(bytes([1, op]) + bytes(size)) == b"\x02", op
         assert ask(bytes([1, op]) + bytes(size + 1)) == b"\x04", op
+    for op in range(36, 42):
+        assert ask(bytes([1, op]) + bytes(4132)) == b"\x02" and ask(bytes([1, op]) + bytes(63)) == b"\x04", op
+    # Reports and collection status need a session, with or without records.
+    scope = (1).to_bytes(8, "big") + bytes(11)
+    for frame in (b"\x01\x05" + bytes(64) + scope, b"\x01\x06" + bytes(64) + scope,
+                  b"\x01\x2d" + bytes(64) + b"\x01"):
+        assert ask(frame) == b"\x02", frame[1]
+        assert ask(frame + b"\x01") == b"\x04", frame[1]
     panel = listen("httpsd-billing")
     processes.append(panel)
+    browse("clock")
+    status.write_text(disciplined)
     browse("write")
     assert not (state / "payments-lab.db").exists() and not (state / "ledger-copy").exists()
     assert (state / "backup-1/ledger.db").stat().st_mode & 0o777 == 0o600
@@ -157,14 +300,43 @@ try:
     writer.wait(timeout=10)
     writer = start("billing")
     processes.append(writer)
-    browse("reverse")
+    browse("keep")
+    browse("overview")
+    link_totals()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
-        ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db"]
+        ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
+
+    # The same writer follows a usage store that appears, changes and goes.
+    records = state / "usage.db"
+    run(build / "fill", runtime, "1", check=True)
+    run(build / "fill", state, "1234567890", "9876543210", check=True)
+    content = records.read_bytes()
+    browse("usage")
+    run(build / "fill", runtime, "1", check=True)
+    lock = sqlite3.connect(records, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    browse("usage_busy")
+    lock.close()
+    assert records.read_bytes() == content
+    records.rename(home / "old.db")
+    run(build / "fill", runtime, "1", check=True)
+    run(build / "fill", state, "5", "7", check=True)
+    browse("usage_replaced")
+    records.unlink()
+    run(build / "fill", runtime, "3", check=True)
+    browse("usage_absent")
+    records.symlink_to(home / "old.db")
+    browse("usage_absent")
+    records.unlink()
+    run("cp", "-p", db, records, check=True)  # A private file of another kind.
+    browse("usage_absent")
+    records.unlink()
+    assert writer.poll() is None
 
     stop(panel, -signal.SIGTERM)
     stop(writer, 0)
@@ -172,9 +344,13 @@ try:
     reader, panel = start("admin"), listen("httpsd")
     processes += [reader, panel]
     browse("readonly")
+    browse("overview")
+    link_totals()
     assert db.read_bytes() == before
     stop(panel, -signal.SIGTERM)
     stop(reader, 0)
+
+    transfers()
 
     # A replaced store ends the process, so the supervisor reopens it cleanly.
     writer = start("billing")
@@ -187,6 +363,19 @@ try:
     processes.append(writer)
     stop(writer, 0)
     assert db.read_bytes() == before
+
+    # Records from a later date than the router clock also pause new ones.
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE audit SET day=21000101 WHERE owner=1 AND version=1")
+    conn.close()
+    writer = start("billing")
+    processes.append(writer)
+    ticket = login()
+    state = ask(b"\x01\x29" + ticket)
+    assert state[:2] == b"\x00\x02" and int.from_bytes(state[6:], "big") == 21000101
+    assert ask(b"\x01\x0e" + ticket + bytes(40)) == b"\x06"
+    assert ask(b"\x01\x03" + ticket + bytes(8))[0] == 0
+    stop(writer, 0)
     print("PASS packaged billing: single store lock, crash recovery, customer denial and read-only rollback")
 finally:
     for process in processes:

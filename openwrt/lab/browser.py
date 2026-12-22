@@ -160,8 +160,8 @@ def browser_test():
             print("PASS installed APK, pinned TLS, private login, empty registry and logout")
             ack("INSTALLED")
             if mode == "fresh":
-                for stage, step in (("BILLING", billing_flow.write), ("RETAINED", billing_flow.reverse),
-                                    ("READONLY", billing_flow.readonly)):
+                for stage, step in (("CLOCK", billing_flow.clock), ("BILLING", billing_flow.write),
+                                    ("RETAINED", billing_flow.keep), ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)
                     isolation()
@@ -178,6 +178,7 @@ def browser_test():
             # Interrupt only an idle session, never its pending initial read.
             expect(page.locator("#more")).to_be_hidden()
             expect(page.locator("#more")).to_be_enabled()
+            page.get_by_role("button", name="Customers", exact=True).click()
             expect(button).to_be_visible()
             expect(page.locator("#message")).to_have_text("")
             expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")

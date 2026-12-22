@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "credentials.h"
 #include "service.h"
+#include "status.h"
 #include <errno.h>
 #include <openssl/crypto.h>
 #include <string.h>
@@ -18,6 +19,7 @@ typedef struct {
     Admin admin;
     Verifier verifier;
     sqlite3 *db;
+    StatusLinks links;
 } Worker;
 
 static bool open_store(Worker *w)
@@ -72,6 +74,8 @@ static size_t dispatch(void *ctx, unsigned char *in, size_t n, unsigned char *ou
         out[0]=UNAVAILABLE;
         return 1;
     }
+    if (in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
+        return status_request(&w->links,&w->admin,w->db,in,n,out,ts.tv_sec,business_day());
     int rc;
     size_t len=1;
     Ticket ticket={0};
@@ -169,7 +173,9 @@ int main(int argc,char **argv)
 {
     bool daemon=argc>=2 && !strcmp(argv[1],"service");
     bool tls=argc>=2 && (!strcmp(argv[1],"tls-init") || !strcmp(argv[1],"tls-rotate"));
-    if (argc!=((daemon || tls) ? 4 : 3)) return 2;
+    /* Optional management, customer and WAN device names for the overview. */
+    bool named=daemon && argc==7;
+    if (!named && argc!=((daemon || tls) ? 4 : 3)) return 2;
     if (daemon && (!geteuid() || !getegid() || argv[2][0]!='/')) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
@@ -177,6 +183,7 @@ int main(int argc,char **argv)
     bool ok;
     if (daemon || !strcmp(argv[1],"serve")) {
         Worker w={0};
+        if (named) status_links(&w.links,argv+4);
         ok=daemon ? (open_store(&w) && service_loop(argv[3],dispatch,&w)) : serve(&w);
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);

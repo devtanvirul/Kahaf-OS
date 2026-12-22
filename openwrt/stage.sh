@@ -7,17 +7,25 @@ mkdir "$target"
 mkdir -p "$target"/src/{backend,native}
 cp openwrt/kahaf-admin/Makefile "$target/"
 cp backend/*.{c,h} "$target/src/backend/"
-cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,service.c,service.h,worker.c} "$target/src/native/"
+cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,service.c,service.h,status.c,status.h,worker.c} "$target/src/native/"
 cp -R openwrt/kahaf-admin/files "$target/"
 mkdir -p "$target/src/panel"
-cp native/management.{c,h} native/panel/{adapter.c,panel.h,usage.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/index.html host/style.css "$target/src/panel/"
-cat native/panel/transport.js host/app.js > "$target/src/panel/app.js"
+cp native/management.{c,h} native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/index.html host/style.css "$target/src/panel/"
+cat native/panel/transport.js host/{app,overview}.js > "$target/src/panel/app.js"
 # Packaged billing writer. Name each source so no lab driver can slip in.
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
-    payment payment_worker collection payment_note customer_review rates portal_page portal_settings backups; do
+    payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
+    backups archive clock guard portal leases; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,backups}.js > "$target/src/billing/app.js"
+# Customer portal. No panel, session or credential source belongs here.
+mkdir -p "$target/src/portal"
+cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
+# Traffic collector. A separate program, so it stays out of the billing build.
+cp policy/traffic_state.c "$target/src/policy/"
+mkdir "$target/src/traffic"
+cp traffic/{main,meter,recorder}.c traffic/{meter,recorder}.h "$target/src/traffic/"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,overview}.js native/panel/traffic.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"

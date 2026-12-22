@@ -32,6 +32,8 @@ int ledger_review_open(const char *live,const char *candidate,LedgerReview **out
             st[i].st_uid!=geteuid() || (st[i].st_mode&0077) ||
             (i && st[0].st_dev==st[1].st_dev && st[0].st_ino==st[1].st_ino) ||
             sqlite3_open_v2(path[i],r->db+i,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) ||
+            /* The customer portal can briefly hold the live store. */
+            sqlite3_busy_timeout(r->db[i],2000) ||
             sqlite3_exec(r->db[i],"PRAGMA trusted_schema=OFF;PRAGMA query_only=ON",NULL,NULL,NULL)) {
             ledger_review_close(r);
             return BAD_INPUT;

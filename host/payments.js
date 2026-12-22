@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -98,8 +98,9 @@ function paymentActions(owner, entry) {
         if (quote.revision !== entry.revision) throw new Error("Changed revision");
         money.value = quote.amount;
         details.textContent = months + (months === 1 ? " month · ৳" : " months · ৳") + quote.amount;
-      } catch {
-        if (serial === current) details.textContent = "Review the latest balance again.";
+      } catch (error) {
+        if (serial === current) details.textContent = error.status === 409 ? error.message :
+          "Review the latest balance again.";
       } finally {
         if (serial === current) review.disabled = false;
       }
@@ -206,10 +207,11 @@ function paymentActions(owner, entry) {
         }
       }, 60000);
       cancel.focus();
-    } catch {
+    } catch (error) {
       if (current === serial) {
         reset();
-        details.textContent = "Could not verify payment. Check the latest details.";
+        details.textContent = error.status === 409 ? error.message :
+          "Could not verify payment. Check the latest details.";
       }
     }
   };
@@ -321,7 +323,7 @@ showReceipts.onclick = () => {
 const addCustomer = node("button", "Add customer");
 byId("directory").prepend(addCustomer);
 if (packaged) {
-  const scope = node("p", "Billing records only. This version does not change customer internet access.");
+  const scope = node("p", "Records only. This version does not change customer internet access.");
   scope.id = "scope";
   byId("filters").before(scope);
 }
@@ -508,8 +510,8 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
           (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace : "");
         save.textContent = "Confirm";
         back.hidden = false;
-      } catch {
-        if (attempt===serial) info.textContent = speed ?
+      } catch (error) {
+        if (attempt===serial) info.textContent = error.status===409 ? error.message : speed ?
           "Change the speed limits or reopen the latest details." : terms ?
           "Check the changes, fee and date. Reopen if outdated." : device ?
           "Check the MAC address, device limit and current binding." : "Check name, phone, limit and date. Reopen if outdated.";
@@ -673,8 +675,9 @@ portalButton.onclick = async () => {
         node("p",data[1] || "No support phone"),node("p",data[7]==="1" ? "Customer phone visible" : "Customer phone hidden"));
       save.hidden = false;
       preview.scrollIntoView({block:"start"});
-    } catch {
-      info.textContent = "Check text and phone. Reopen if another user saved changes.";
+    } catch (error) {
+      info.textContent = error.status===409 ? error.message :
+        "Check text and phone. Reopen if another user saved changes.";
     } finally { lock(false); }
   };
   save.onclick = async () => {

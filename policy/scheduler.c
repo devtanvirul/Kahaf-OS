@@ -23,7 +23,10 @@ int schedule_init(sqlite3 *db)
         "CREATE TABLE IF NOT EXISTS usage_pending("
         "device INTEGER PRIMARY KEY,binding INTEGER NOT NULL,mac TEXT NOT NULL,"
         "epoch INTEGER NOT NULL,seq INTEGER NOT NULL,up INTEGER NOT NULL,"
-        "down INTEGER NOT NULL,stamp INTEGER NOT NULL,total INTEGER NOT NULL) STRICT;");
+        "down INTEGER NOT NULL,stamp INTEGER NOT NULL,total INTEGER NOT NULL) STRICT;"
+        /* A Dhaka day on which part of a device's traffic was not observed. */
+        "CREATE TABLE IF NOT EXISTS usage_gap(device INTEGER NOT NULL,day INTEGER NOT NULL,"
+        "PRIMARY KEY(device,day)) STRICT, WITHOUT ROWID;");
 }
 
 static int begin(sqlite3 *db,sqlite3 *r)
@@ -193,6 +196,99 @@ static int capture(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
     }
     *behind=wanted<now;
     return rc;
+}
+
+static int local_day(sqlite3_int64 utc)
+{
+    time_t local=utc+21600;
+    struct tm t;
+    if ((sqlite3_int64)local!=utc+21600 || !gmtime_r(&local,&t)) return 0;
+    return (t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
+}
+
+/* A new epoch starts at zero, so everything since the last reading is lost.
+ * Mark the first and last affected days. Days in between have no row at all. */
+static int gaps(sqlite3 *db,const Snapshot *s)
+{
+    sqlite3_stmt *last=NULL,*save=NULL;
+    int rc=sqlite3_prepare_v2(db,"SELECT stamp FROM usage_source WHERE device=?",-1,&last,NULL);
+    if (!rc) rc=sqlite3_prepare_v2(db,"INSERT INTO usage_gap VALUES(?,?) ON CONFLICT DO NOTHING",
+                                   -1,&save,NULL);
+    for (size_t i=0;!rc && i<s->count;i++) {
+        if (s->rows[i].sequence!=1) continue;
+        int days[]={0,local_day(s->stamp-1)};
+        rc=sqlite3_bind_int64(last,1,s->rows[i].device);
+        if (!rc) {
+            rc=sqlite3_step(last);
+            if (rc==SQLITE_ROW) {
+                sqlite3_int64 prior=sqlite3_column_int64(last,0);
+                /* An exact retry of a stored baseline adds no new gap. */
+                days[0]=prior==s->stamp ? days[1] : local_day(prior);
+            }
+            if (rc==SQLITE_ROW || rc==SQLITE_DONE) rc=sqlite3_reset(last);
+        }
+        for (int k=0;!rc && k<2;k++) {
+            if (!days[k]) continue;
+            rc=sqlite3_bind_int64(save,1,s->rows[i].device);
+            if (!rc) rc=sqlite3_bind_int(save,2,days[k]);
+            if (!rc) rc=sqlite3_step(save);
+            if (rc==SQLITE_DONE) rc=sqlite3_reset(save);
+        }
+    }
+    sqlite3_finalize(last);
+    sqlite3_finalize(save);
+    return rc;
+}
+
+/* Only a stream that the registry can no longer support may be left out.
+ * Its cursor and history stay as they are and later show as overdue. */
+static int omitted(sqlite3 *db,sqlite3 *r,const Snapshot *s)
+{
+    sqlite3_stmt *active=NULL,*bound=NULL;
+    int rc=sqlite3_prepare_v2(db,"SELECT device,customer,binding FROM usage_cursor "
+        "JOIN usage_source USING(device) WHERE device NOT IN (SELECT device FROM usage_retired)",
+        -1,&active,NULL);
+    if (!rc) rc=sqlite3_prepare_v2(r,
+        "SELECT 1 FROM device d JOIN customer c ON c.id=d.owner JOIN audit a ON a.owner=d.owner "
+        "AND a.version=(SELECT max(version) FROM audit WHERE owner=d.owner AND device_id=d.id) "
+        "WHERE d.id=?1 AND d.owner=?2 AND a.version>=?3 AND a.day<=?4 "
+        "AND a.new_mac=d.mac AND c.retired=0",-1,&bound,NULL);
+    if (!rc) rc=sqlite3_bind_int(bound,4,local_day(s->stamp-1));
+    while (!rc && (rc=sqlite3_step(active))==SQLITE_ROW) {
+        sqlite3_int64 id=sqlite3_column_int64(active,0);
+        size_t i=0;
+        while (i<s->count && s->rows[i].device!=id) i++;
+        rc=SQLITE_OK;
+        if (i<s->count) continue;
+        for (int k=0;!rc && k<3;k++) rc=sqlite3_bind_int64(bound,k+1,sqlite3_column_int64(active,k));
+        if (!rc) rc=sqlite3_step(bound);
+        if (rc==SQLITE_ROW) rc=SQLITE_CONSTRAINT;
+        else if (rc==SQLITE_DONE) rc=sqlite3_reset(bound);
+    }
+    sqlite3_finalize(active);
+    sqlite3_finalize(bound);
+    return rc==SQLITE_DONE ? SQLITE_OK : rc;
+}
+
+int usage_commit(sqlite3 *db,sqlite3 *r,const Snapshot *s)
+{
+    if (!s || s->stamp<1577836801 || s->stamp>=4102444800LL) return SQLITE_RANGE;
+    int rc=begin(db,r);
+    if (rc) return rc;
+    sqlite3_stmt *q=NULL;
+    rc=sqlite3_prepare_v2(db,"SELECT device FROM usage_pending UNION ALL "
+        "SELECT device FROM usage_retired WHERE device=?",-1,&q,NULL);
+    for (size_t i=0;!rc && i<s->count;i++) {
+        rc=sqlite3_bind_int64(q,1,s->rows[i].device);
+        if (!rc) rc=sqlite3_step(q);
+        if (rc==SQLITE_ROW) rc=SQLITE_CONSTRAINT;
+        else if (rc==SQLITE_DONE) rc=sqlite3_reset(q);
+    }
+    sqlite3_finalize(q);
+    if (!rc) rc=gaps(db,s);
+    if (!rc) rc=collector_write(db,r,s->stamp,s->rows,s->count,CURRENT_BINDING);
+    if (!rc) rc=omitted(db,r,s);
+    return finish(db,r,rc);
 }
 
 static int tick(sqlite3 *db,sqlite3 *r,sqlite3_int64 now,bool force,
