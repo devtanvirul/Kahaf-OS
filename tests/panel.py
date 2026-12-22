@@ -105,7 +105,7 @@ try:
         page = browser.new_page(ignore_https_errors=True, viewport={"width":360,"height":780})
         page.goto(url)
         expect(page.get_by_text("ব্যাকআপ তুলনা",exact=True)).to_have_count(0)
-        for route in ("pair-review","pair-check","pair-cancel"):
+        for route in ("pair-review","pair-check","pair-cancel","traffic-preview","traffic-check","traffic-cancel"):
             response = page.request.post(url+"/api/"+route, data="01" if native else '{"frame":"01"}',
                 headers={"Origin":url,"Content-Type":"application/octet-stream" if native else "application/json"})
             assert response.status == (400 if native else 404), (route,response.status)

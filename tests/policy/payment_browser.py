@@ -64,7 +64,7 @@ def verify(folder, secret, native):
 
         raw = "1,4,375,pay,auto" if native else dict(owner="1", revision="4", amount="375",
                                                     op="pay", basis="auto")
-        for route in ("pair-review","pair-check","pair-cancel"):
+        for route in ("pair-review","pair-check","pair-cancel","traffic-preview","traffic-check","traffic-cancel"):
             send(route,"01" if native else {"frame":"01"},400 if native else 404)
         send("usage", "1" if native else {}, 400 if native else 404)
         send("review", raw, 403)

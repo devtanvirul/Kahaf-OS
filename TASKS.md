@@ -110,7 +110,8 @@
   - [x] Verify capacity, path checks and late destination collision (#79).
   - [x] Verify ENOSPC and retry in a private 4 MiB tmpfs (#79).
   - [x] Verify paired recovery across a disposable guest restart (#80).
-  - Verify scoped traffic impact, exact totals and no mutations in compiler and ARM64 jobs.
-  - [ ] Integrate authenticated read-only traffic impact in both Bengali panels.
+  - [x] Verify scoped traffic impact, exact totals and no mutations (#81).
+  - Verify authenticated read-only traffic impact in both Bengali panels.
+  - [ ] Rehearse scoped cleanup in an isolated copy with exact retained aggregates and rollback.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
