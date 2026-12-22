@@ -1,3 +1,6 @@
+## Phase 11 · Recovery interruption
+Test a real child file-size limit, exit after the ledger copy and exit immediately before publication of the pair. Preserve abandoned copies without exposing them as valid archives and verify fresh independent retry.
+
 ## Phase 11 · Paired recovery rehearsal
 Hold all four reviewed files through no-replace staging. Recheck paths before publication. Exercise stale reviews, altered privacy, day rollover, handle reuse, destination collisions and two-store rollback after process exit on private generated data.
 
