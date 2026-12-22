@@ -178,6 +178,12 @@ class Flow:
             time.sleep(.05)
         return True
 
+    def resumes(self):
+        """A TCP sender doubles its wait after every loss. After a silence of n
+        seconds the next packet can be n seconds away, whatever the rules say."""
+        heard = max(p.stat().st_mtime for p in self.ends if p.exists())
+        return self.moves(time.time() - heard + 10)
+
     def silent(self, limit):
         """Neither end receives anything for a second, soon after the change."""
         end = time.monotonic() + limit
@@ -366,8 +372,10 @@ try:
 
     def back(change, source=0):
         change()
+        # New connections show how fast the service acts.
+        until(lambda: reaches(people["blocked" if source else "paid"], SERVER, 1), "access returns")
         for f in flows[source::2]:
-            assert f.moves(20), (f.counts(), listing())
+            assert f.resumes(), (f.counts(), listing())
     cut(lambda: edit("block", 1, 1))
     access("grace", "free")
     back(lambda: edit("block", 1, 0))
@@ -524,7 +532,7 @@ try:
     db = sqlite3.connect(state / "billing.db", isolation_level=None)
     db.execute("BEGIN EXCLUSIVE")
     time.sleep(3)
-    assert flows[0].moves(20) and process.poll() is None
+    assert flows[0].resumes() and process.poll() is None
     db.execute("ROLLBACK")
     db.close()
     until(lambda: mode()[:4] == (ACTIVE, 1, 4, 1), "lock released")
