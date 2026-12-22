@@ -333,3 +333,5 @@ Run bash tests/check.sh and bash tests/policy/disk.sh. Require PASS supervised b
 
 ## Management during a mode outage
 Run bash tests/check.sh and bash tests/policy/disk.sh. Require PASS management cursor and billing session across guarded mode worker crash in guest-durability. The original report session must finish its cursor and fetch revision 4 with credit 125 during MODE_DOWN. Check that the worker is still absent and both ingress guards remain closed. Compare the same bill after recovery, verify customer reads and logout, and retain the existing report outage and stop tests. Roll back the two guest scripts to #96.
+
+Reproduce early reconnect by interrupting the guest during install with the report cursor pending. Require confirmed old process removal before connecting to the replacement. Preserve the original peer UID, GID and different PID assertions.

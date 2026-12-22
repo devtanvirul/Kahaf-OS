@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,6 +94,10 @@ int main(int argc,char **argv)
     assert(exchange(3,1,0,reply)==0 && !access("held",F_OK));
     assert(!unlink("interrupt"));
     assert(puts("MODE_WORKER_DOWN")>=0 && !fflush(stdout));
+    /* EOF on the request can precede teardown of the listening socket.
+     * Wait for procd to reap the exact old process before probing its successor. */
+    for (int i=0;i<100 && !kill(old,0);i++) usleep(50000);
+    assert(kill(old,0)==-1 && errno==ESRCH);
     for (int i=0;i<300;i++) {
         int fd=dial();
         if (fd>=0) {
