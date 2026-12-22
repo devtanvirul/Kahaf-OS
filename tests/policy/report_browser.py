@@ -141,6 +141,7 @@ def verify(folder, secret, query, big, native=False):
             page.on("request", lambda r: requests.append(r.url))
             page.on("pageerror", lambda err: errors.append(str(err)))
             page.goto(origin)
+            expect(page.locator("html")).to_have_attribute("lang","en")
             page.locator("#password").fill(secret.decode())
             page.get_by_role("button", name="Sign in").click()
             expect(page.locator("article")).to_have_count(2)
@@ -230,7 +231,7 @@ def verify(folder, secret, query, big, native=False):
             impact.get_by_text("Close",exact=True).click()
             page.get_by_text("Clear selection",exact=True).click()
             expect(picked).to_be_disabled()
-            print("PASS Bengali traffic impact across pages, exact counters and recheck", "native" if native else "host")
+            print("PASS English traffic impact across pages, exact counters and recheck", "native" if native else "host")
             details = panel.get_by_role("button", name=f"View timeline for device #{big}")
             expect(panel).to_contain_text("Current MAC · 02:AB:00:00:00:AA")
             expect(panel).not_to_contain_text("02:AB:00:00:00:07")
@@ -327,7 +328,7 @@ def verify(folder, secret, query, big, native=False):
             assert not page.locator("article").count() and not page.context.cookies() and not errors
             assert requests.count(origin+"/api/pair-cancel") == 1
             assert requests.count(origin+"/api/pair-check") == 1
-            print("PASS paired Bengali 360px, exact totals, cancel, recheck and logout", "native" if native else "host")
+            print("PASS paired English 360px, exact totals, cancel, recheck and logout", "native" if native else "host")
             browser.close()
         print("PASS non-mutating payment previews and credit", "native" if native else "host")
         print("PASS billing history, credit, correction, reversal and session checks", "native" if native else "host")
