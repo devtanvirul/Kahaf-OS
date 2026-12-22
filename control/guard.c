@@ -27,6 +27,9 @@
 #ifndef DHCP_TOOL
 #define DHCP_TOOL "/etc/init.d/dnsmasq"
 #endif
+#ifndef NETWORK_TOOL
+#define NETWORK_TOOL "/etc/init.d/network"
+#endif
 #ifndef GUARD_WINDOW
 #define GUARD_WINDOW 120
 #endif
@@ -35,7 +38,8 @@ enum { FILE_LIMIT=65536 };
 
 static const struct { const char *name,*live,*before,*tool; } files[GUARD_FILES]={
     {"wireless",CONFIG_DIR "/wireless",KEEP_DIR "/wireless",WIFI_TOOL},
-    {"dhcp",CONFIG_DIR "/dhcp",KEEP_DIR "/dhcp",DHCP_TOOL}};
+    {"dhcp",CONFIG_DIR "/dhcp",KEEP_DIR "/dhcp",DHCP_TOOL},
+    {"network",CONFIG_DIR "/network",KEEP_DIR "/network",NETWORK_TOOL}};
 static int pending=-1;
 static time_t deadline;
 static unsigned char file[FILE_LIMIT+1];

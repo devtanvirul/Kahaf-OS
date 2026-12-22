@@ -2,7 +2,7 @@
 #define KAHAF_GUARD_H
 #include <stdbool.h>
 
-enum GuardFile { GUARD_WIRELESS, GUARD_DHCP, GUARD_FILES };
+enum GuardFile { GUARD_WIRELESS, GUARD_DHCP, GUARD_NETWORK, GUARD_FILES };
 /* A change that nobody confirmed goes back: at start, at stop and in time. */
 bool guard_start(void);
 void guard_stop(void);

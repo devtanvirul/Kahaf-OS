@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.12.0
+PKG_VERSION:=0.13.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -72,7 +72,7 @@ define Build/Compile
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
-		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c dhcp.c schedule.c setting.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
+		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c dhcp.c uplink.c schedule.c setting.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
 endef
 
 define Package/kahaf-admin/install
