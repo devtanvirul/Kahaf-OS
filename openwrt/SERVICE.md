@@ -160,3 +160,12 @@ The same page changes `start`, `limit`, `leasetime` and `ignore` of a `dhcp` sec
 The subnet comes from the interface's `ipaddr` (with prefix or with `netmask`), prefix 16 to 29. A pool with another form is not listed. The range must fit the subnet without its first and last address. Lease times are 5 minutes to 7 days. Another form, such as `infinite`, can be kept. The router address cannot be changed here.
 
 dnsmasq serves every network, so a reload interrupts address assignment and local DNS everywhere for a moment. Connected devices keep their address until renewal.
+
+### Restart
+`main.reboot` holds the plan in Dhaka time (UTC+6): `off`, `daily 04:30` or `5 04:30` with Sunday as 0. The System page writes it. The helper runs `/sbin/reboot` when
+
+- a time service has set the clock (`policy/clock_rule.h`), and the planned time passed less than five minutes ago
+- the router has been up for at least an hour, so a wrong clock cannot cause a restart loop
+- no network change waits for its answer
+
+A missed time is not made up. "Restart now" ignores the plan, the clock and the uptime, but also waits for a pending network change. procd stops the services in the normal order. With `main.control=0` nothing is planned.

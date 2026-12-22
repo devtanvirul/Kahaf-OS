@@ -316,6 +316,14 @@ nonsense
     browse("nearby")
 
 
+# Moves the boot clock of the program that it becomes, in a time namespace.
+OFFSET = """
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.unshare(0x80): raise OSError(ctypes.get_errno(), "time namespace")
+open("/proc/self/timens_offsets", "w").write("boottime " + sys.argv[1] + " 0")
+os.execv(sys.argv[2], sys.argv[2:])
+"""
 WIRELESS = """config wifi-device 'radio0'
 \toption type 'mac80211'
 \toption band '2g'
@@ -575,6 +583,93 @@ def addresses(base, keep, log, ticket):
     print("PASS customer DHCP: own pool only, subnet limits, confirmed, late, failed and unusual settings")
 
 
+def restarts(option, log, helper):
+    """The plan runs once, on time, only with a set clock and a rested router."""
+    clock, saved, ticket = build / "clock", build / "values/kahaf.main.reboot", login()
+    (build / "reboot").write_text(f"#!/bin/sh\necho reboot >>{log}\n")
+    (build / "reboot").chmod(0o755)
+    off, daily, friday = bytes(4), bytes([1, 0, 4, 30]), bytes([2, 5, 4, 30])
+
+    def call(action, new=off, seen=off):
+        return ask(b"\x01\x38" + ticket + bytes([action]) + new + seen)
+
+    def count():
+        return log.read_text().splitlines().count("reboot") if log.exists() else 0
+
+    def again(seconds):
+        """A fresh helper that believes the router has been up this much longer."""
+        nonlocal helper
+        stop(helper, 0)
+        helper = subprocess.Popen([sys.executable, "-c", OFFSET, str(seconds), build / "control-helper", state], env=env)
+        processes.append(helper)
+        end = time.monotonic() + 10
+        while call(11)[1] != 0:
+            assert helper.poll() is None and time.monotonic() < end
+            time.sleep(.05)
+    clock.unlink(missing_ok=True)
+    assert call(11) == bytes(7) and call(10) == call(14) == b"\4"
+    for bad in (bytes([3, 0, 0, 0]), bytes([1, 7, 0, 0]), bytes([1, 0, 24, 0]), bytes([1, 0, 0, 60])):
+        assert call(12, bad)[1] == 1, bad
+    assert call(12, daily, friday)[1] == 2 and not saved.exists()
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert call(12, daily)[1] == 3
+    (build / "pending").unlink()
+    (build / "broken").touch()
+    assert call(12, daily)[1] == 5
+    (build / "broken").unlink()
+    assert call(12, daily) == b"\0\0" + daily + b"\0" and saved.read_text() == "daily 04:30\n"
+    assert call(12, friday, daily) == b"\0\0" + friday + b"\0" and saved.read_text() == "5 04:30\n"
+
+    due = 1798151400  # Friday 2026-12-25 04:30 in Dhaka.
+    assert time.gmtime(due + 6 * 3600)[:7] == (2026, 12, 25, 4, 30, 0, 4)
+    rested, fresh = 86400, 60 - int(time.clock_gettime(time.CLOCK_BOOTTIME))
+    assert count() == 0
+    for now, up, runs in ((due - 2, rested, 0), (due + 301, rested, 0), (due + 86400, rested, 0),
+                          (due, fresh, 0), (due + 299, rested, 1), (due, rested, 1)):
+        clock.write_text(str(now))
+        before = count()
+        again(up)
+        time.sleep(.3)
+        assert call(11)[6] == 1 and count() - before == runs, (now - due, up, runs)
+    assert call(11)[1] == 0 and count() == 2  # Not a second time in the same window.
+    option("reboot", "daily 04:30")
+    for now, runs in ((due + 86400, 1), (due + 3600, 0)):
+        clock.write_text(str(now))
+        before = count()
+        again(rested)
+        time.sleep(.3)
+        assert count() - before == runs
+    # It wakes up by itself.
+    clock.write_text(str(due - 1))
+    before = count()
+    again(rested)
+    clock.write_text(str(due))
+    end = time.monotonic() + 5
+    while count() == before:
+        assert time.monotonic() < end
+        time.sleep(.05)
+    clock.write_text(str(due + 7200))
+    for text in ("daily 4:30", "daily 24:00", "7 04:30", "daily 04:30x", "5", ""):
+        option("reboot", text)
+        assert call(11)[2] == 0, text
+    before = count()
+    again(fresh)  # The owner may restart at any time.
+    assert call(13)[1] == 0
+    end = time.monotonic() + 5
+    while count() == before:
+        assert time.monotonic() < end
+        time.sleep(.05)
+    time.sleep(.3)
+    assert count() == before + 1
+    print("PASS planned restart: on time, once, not without a clock, not soon after a start, and on request")
+    option("reboot", "off")
+    before = count()
+    again(rested)
+    browse("restart")
+    assert saved.read_text() == "5 05:15\n" and count() == before + 1
+    return helper
+
+
 def services():
     """The root helper: who may ask, what it may change, and when it refuses."""
     # A stand-in for uci with one file per option. The guest uses the real one.
@@ -662,6 +757,7 @@ esac
     wireless(option, log, helper)
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
+    helper = restarts(option, log, helper)
     stop(helper, 0)
     assert not socket_path.parent.exists()
     browse("system_absent")

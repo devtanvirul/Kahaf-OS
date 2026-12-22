@@ -612,7 +612,7 @@ def switch(page, section, label):
     box = page.locator("#switchReview")
     box.get_by_role("button", name=label.split(" ", 2)[0] + " " + label.split(" ", 2)[1] + " now").click()
     expect(box).to_have_count(0)
-    expect(section.get_by_role("status")).to_contain_text("Saved.")
+    expect(section.get_by_role("status").first).to_contain_text("Saved.")
 
 
 def services(page, origin, password):
@@ -622,6 +622,7 @@ def services(page, origin, password):
     expect(section.get_by_role("button", name="Turn on customer notice page")).to_be_disabled()
     switch(page, section, "Turn on data usage collection")
     expect(section.get_by_role("button", name="Turn off data usage collection")).to_be_enabled()
+    plan_restart(page)
     sign_out(page)
     print("PASS a service turned on from the browser")
 
@@ -698,6 +699,40 @@ def wifi(page, origin, password):
     sign_out(page)
     expect(cards).to_have_count(0)
     print("PASS network page: confirm, automatic return, missing password and unsafe name")
+
+
+def plan_restart(page):
+    block, status = page.locator("#restart"), page.locator("#restartStatus")
+    expect(block).to_be_visible()
+    expect(block.get_by_label("Dhaka time")).to_be_hidden()
+    block.get_by_label("Schedule").select_option(label="Weekly")
+    block.get_by_label("Day", exact=True).select_option(label="Friday")
+    block.get_by_label("Dhaka time").fill("05:15")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    block.get_by_role("button", name="Save plan").click()
+    expect(status).to_have_text("The plan is saved.")
+    return block, status
+
+
+def restart(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block, status = plan_restart(page)
+    sign_out(page)
+    expect(block).to_be_hidden()
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    expect(block.get_by_label("Day", exact=True)).to_have_value("5")
+    expect(block.get_by_label("Dhaka time")).to_have_value("05:15")
+    block.get_by_role("button", name="Restart now").click()
+    box = page.locator("#restartReview")
+    box.get_by_role("button", name="Cancel").click()
+    expect(box).to_have_count(0)
+    block.get_by_role("button", name="Restart now").click()
+    box.get_by_role("button", name="Restart", exact=True).click()
+    expect(status).to_have_text("The router is restarting.")
+    sign_out(page)
+    print("PASS restart plan and reviewed restart")
 
 
 def dhcp(page, origin, password):
@@ -778,7 +813,7 @@ def guest_wifi(page, origin, password):
 def system_absent(page, origin, password):
     sign_in(page, origin, password, 1)
     section = open_system(page)
-    expect(section.get_by_role("status")).to_contain_text("Service control is not available.")
+    expect(section.get_by_role("status").first).to_contain_text("Service control is not available.")
     expect(section.locator("article")).to_have_count(0)
     sign_out(page)
 

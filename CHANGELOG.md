@@ -1,4 +1,5 @@
-## Phase 10 · Customer addresses from the browser 0.11.0-r1
+## Phase 10 · Customer addresses and planned restarts from the browser 0.11.0-r1
+- The System page restarts the router daily or weekly at a Dhaka time, or on request after a review. Off by default. The plan waits for a set clock, runs once, skips a router that started less than an hour ago and lets a pending network change finish first.
 - The Network page also changes the DHCP range, the lease time and whether addresses are handed out on the customer interface. Ranges that do not fit the subnet are refused. The old settings return after two minutes without confirmation, as for Wi-Fi. The router address and all other pools stay untouched.
 
 ## Phase 10 · Service control from the browser 0.10.0-r1

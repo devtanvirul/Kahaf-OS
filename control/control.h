@@ -28,6 +28,12 @@ enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2 };
  * pools, index, seconds left, revision (8), enabled, first, number, lease,
  * router address (4), prefix length. */
 enum { DHCP_READ=7, DHCP_SET=8, DHCP_KEEP=9, DHCP_UNDO=10, DHCP_REQUEST=17, DHCP_REPLY=25 };
+/* Restart of the router, with ControlResult. A request has SCHEDULE_REQUEST
+ * bytes: action, new plan, plan that the owner saw. A plan has four bytes:
+ * mode, day of the week from Sunday, hour, minute, in Dhaka time. A reply:
+ * zero, result, saved plan, and whether the clock is set. */
+enum { SCHEDULE_READ=11, SCHEDULE_SET=12, SCHEDULE_NOW=13, SCHEDULE_REQUEST=9, SCHEDULE_REPLY=7 };
+enum { SCHEDULE_OFF, SCHEDULE_DAILY, SCHEDULE_WEEKLY };
 #ifndef CONTROL_DIR
 #define CONTROL_DIR "/var/run/kahaf-control"
 #endif

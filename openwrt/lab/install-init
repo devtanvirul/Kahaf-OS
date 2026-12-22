@@ -123,6 +123,7 @@ check_control() {
     ls -l /var/run/kahaf-control/control.sock | grep -Eq '^srw-rw---- +[0-9]+ root +kahaf ' || fail control_mode
     echo KAHAF_BROWSER_SERVICES
     expect_ack SERVICES
+    [ "$(uci -q get kahaf.main.reboot)" = "5 05:15" ] && uci set kahaf.main.reboot=off && uci commit kahaf || fail control_plan
     [ "$(uci -q get kahaf.main.traffic)" = 1 ] && [ "$(uci -q get kahaf.main.policy)" = 0 ] &&
         [ -z "$(uci changes kahaf)" ] || fail control_saved
     ubus -t 2 call service list '{"name":"kahaf-traffic"}' | grep -q /usr/libexec/kahaf/traffic || fail control_reload
@@ -158,7 +159,7 @@ config wifi-iface
 	option device 'radio9'
 	option network 'shop'
 	option mode 'ap'
-	option ssid 'Rahim'\\''s shop'
+	option ssid 'Rahim'\''s shop'
 	option encryption 'psk2'
 	option key 'old customer key'
 EOF
