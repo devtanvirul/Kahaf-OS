@@ -303,6 +303,8 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.portal)" != 1 ] &&
     [ "$(uci -q get kahaf.main.traffic)" != 1 ] &&
     [ "$(uci -q get kahaf.main.policy)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.control)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.network)" != 1 ] && [ ! -e /var/run/kahaf-control ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
