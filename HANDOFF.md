@@ -1,9 +1,9 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.8.0
+## Current checkpoint · Package 0.9.0
 
-Read the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) before choosing work. Prefer rows where a lab component has no packaged equivalent. Package 0.8.0 contains the billing writer (main.billing), overview, traffic collector (main.traffic, source in traffic/), customer portal (main.portal, source in portal/), rotating backups and off-router copies (policy/backups.c, policy/archive.c). Code that replaces billing.db must hold store_guard(). A new operation that saves a dated record must be listed in dated() in policy/payment_worker.c. Use policy/clock_rule.h for any clock check. Next: the supervised policy installer that enforces access and speed, then network profile, system and record cleanup screens. Keep each behind its own default-off gate. The physical gates in Task 04 are unchanged.
+Read the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) before choosing work. Prefer rows where a lab component has no packaged equivalent. Package 0.8.0 contains the billing writer (main.billing), overview, traffic collector (main.traffic, source in traffic/), customer portal (main.portal, source in portal/), rotating backups and off-router copies (policy/backups.c, policy/archive.c). Code that replaces billing.db must hold store_guard(). A new operation that saves a dated record must be listed in dated() in policy/payment_worker.c. Use policy/clock_rule.h for any clock check. Access enforcement (main.policy, source in enforce/) and record deletion (policy/records.c) follow in 0.9.0. Pass.zero in enforce/gate.h is reserved for a speed class. Next: speed limits, then network profile and system screens. Keep each behind its own default-off gate. The physical gates in Task 04 are unchanged.
 
 
 ## History · Keyboard directory tests and Task 04 hold
