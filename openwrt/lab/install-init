@@ -127,7 +127,14 @@ await_policy() { # until a process other than $1 holds verified rules
                 ;;
         esac
         count=$((count + 1))
-        [ "$count" -lt 40 ] || { nft list ruleset; logread; fail "$2"; }
+        [ "$count" -lt 40 ] || {
+            nft list ruleset
+            /etc/init.d/kahaf-policy stop
+            /usr/libexec/kahaf/policy eth1 /etc/kahaf/state /var/run/kahaf-admin &
+            sleep 5
+            kill $!
+            fail "$2"
+        }
         sleep 1
     done
 }
