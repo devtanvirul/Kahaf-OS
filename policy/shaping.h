@@ -22,6 +22,7 @@ typedef struct {
     unsigned pool_up,pool_down; /* Mbps for capped accounts, 0 for independent ceilings. */
 } ShapingEvidence;
 
+int shaping_neighbor_rules(sqlite3 *db,const ShapingLease *lease,const ShapingEvidence *e,FILE *out);
 int shaping_batch(sqlite3 *db,const ShapingLease *leases,size_t count,
                   const ShapingEvidence *evidence,FILE *out,FILE *classifier);
 int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,

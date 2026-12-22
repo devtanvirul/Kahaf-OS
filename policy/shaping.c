@@ -176,3 +176,30 @@ int shaping_refresh(sqlite3 *db,const ShapingLease *candidates,size_t count,
     }
     return shaping_batch(db,active,used,evidence,out,classifier);
 }
+
+/* Temporary ingress policy for one duplicate address pair in the lab.
+ * Enforce ownership before the local ARP and NDP handlers learn a peer.
+ * The NA target is independent of the IPv6 source (often link-local). */
+int shaping_neighbor_rules(sqlite3 *db,const ShapingLease *l,const ShapingEvidence *e,FILE *out)
+{
+    if (!db || !l || !out || l->device<=0 || l->owner<=0 || l->mac[12] ||
+        l->host<2 || l->host>254) return BAD_INPUT;
+    Binding b;
+    int rc=registry_next_device(db,l->owner,l->device-1,&b);
+    if (rc) return rc;
+    if (b.id!=l->device || strcmp(b.mac,l->mac) || !confirmed(l,e)) return STALE;
+    const char *m=l->mac;
+    char mac[18];
+    if (snprintf(mac,sizeof mac,"%.2s:%.2s:%.2s:%.2s:%.2s:%.2s",
+        m,m+2,m+4,m+6,m+8,m+10)!=17) return BAD_INPUT;
+    unsigned h=l->host;
+    int n=fprintf(out,
+        "table arp lab_owner {\n chain learn {\n type filter hook input priority -20; policy accept;\n"
+        " iifname \"labcust\" arp saddr ip 192.0.2.%u ether saddr != %s counter drop\n"
+        " iifname \"labcust\" arp saddr ip 192.0.2.%u arp saddr ether != %s counter drop\n }\n}\n"
+        "table ip6 lab_owner {\n chain learn {\n type filter hook input priority -20; policy accept;\n"
+        " iifname \"labcust\" icmpv6 type nd-neighbor-advert @th,64,128 0x20010db80001000000000000000000%02x ether saddr != %s counter drop\n"
+        " iifname \"labcust\" ip6 saddr 2001:db8:1::%x ether saddr != %s counter drop\n }\n}\n",
+        h,mac,h,mac,h,mac,h,mac);
+    return n<0 || fflush(out) ? DB_ERROR : OK;
+}
