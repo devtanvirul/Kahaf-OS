@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 paired snapshot
+## Current checkpoint · Phase 11 paired impact
+Inspect phase-11/paired-impact, latest main and CI. Require paired impact, snapshot and zero baseline markers in GCC and Clang, including sanitizers. The next gate is a dedicated authenticated, opt-in paired review adapter separate from the payment-only slot. It must preserve exact byte counts and expose missing or partial coverage, cancellation, stale handles and a bounded lifecycle. Do not grant the payment writer general traffic database access or add activation, network, firmware or upload actions.
+
+## History · Phase 11 paired snapshot
 Check phase-11/paired-backup and latest main and Actions. Require paired publication, stale path rejection and independent cold-start markers under both compilers. Continue with a separate read-only paired impact report, showing traffic totals, changed device-days and the partial-day boundary. Do not treat payment-only review as review of a paired archive. Do not install or deploy.
 
 ## History · Phase 11 separate traffic history

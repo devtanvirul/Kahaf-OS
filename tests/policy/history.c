@@ -151,7 +151,55 @@ int main(int argc,char **argv)
     assert(scalar(traffic,"SELECT down FROM usage_daily WHERE device=11")==77);
     assert(!scalar(daily,"SELECT count(*) FROM usage_cursor"));
     assert(!sqlite3_close(billing) && !sqlite3_close(daily));
+    PairReview *review=NULL;
+    PairImpact impact;
+    assert(!pair_review("backup",stamp,&review,&impact));
+    assert(impact.as_of_day==20261231 && impact.billing.customers.changed==1 &&
+           impact.current.up==9007199254740993ULL && impact.current.down==77 &&
+           impact.saved.down==55 && impact.devices.changed==1 && impact.accounts.changed==1);
+    assert(!pair_recheck(review,stamp+1));
+    assert(pair_recheck(review,stamp+100)==STALE); /* Dhaka midnight */
+    assert(pair_recheck(review,stamp)==BAD_INPUT);
+    pair_close(review);
+    sqlite3 *saved_usage=NULL;
+    assert(!sqlite3_open("backup/usage.db",&saved_usage));
+    sql(saved_usage,"INSERT INTO usage_cursor VALUES(11,1,20261231,1,1,0,0)");
+    assert(pair_review("backup",stamp,&review,&impact)==BAD_INPUT && !review);
+    assert(pair_candidate(db,"backup","tainted",stamp,&h)!=OK && access("tainted",F_OK));
+    sql(saved_usage,"DELETE FROM usage_cursor");
+    assert(!pair_review("backup",stamp,&review,&impact));
+    sql(saved_usage,"UPDATE usage_daily SET down=54");
+    assert(pair_recheck(review,stamp)==STALE);
+    pair_close(review);
+    sql(saved_usage,"UPDATE usage_daily SET down=55");
+    assert(!sqlite3_close(saved_usage));
+    assert(!pair_review("backup",stamp,&review,&impact));
+    sql(traffic,"UPDATE usage_daily SET down=78");
+    assert(pair_recheck(review,stamp)==STALE);
+    pair_close(review);
+    assert(!pair_review("backup",stamp,&review,&impact));
+    sql(db,"UPDATE customer SET name='another'");
+    assert(pair_recheck(review,stamp)==STALE);
+    pair_close(review);
+    assert(!pair_review("backup",stamp,&review,&impact));
+    assert(!rename("backup/usage.db","backup/moved"));
+    assert(pair_recheck(review,stamp)==STALE);
+    pair_close(review);
+    assert(!rename("backup/moved","backup/usage.db"));
+    sql(traffic,"INSERT INTO usage_daily VALUES(20261230,1,0,4,6),(20261230,1,11,4,6)");
+    assert(!pair_review("backup",stamp,&review,&impact));
+    assert(impact.accounts.removed==1 && impact.devices.removed==1 && impact.current.first==20261230);
+    assert(pair_recheck(review,stamp-1)==STALE);
+    pair_close(review);
+    sql(traffic,"UPDATE usage_source SET stamp=stamp-300");
+    assert(!pair_review("backup",stamp-300,&review,&impact));
+    assert(!pair_recheck(review,stamp-181));
+    assert(pair_recheck(review,stamp-180)==STALE);
+    pair_close(review);
+    sql(traffic,"UPDATE usage_daily SET down=0 WHERE device=0");
+    assert(pair_review("backup",stamp,&review,&impact)!=OK && !review);
     assert(!sqlite3_close(db) && !sqlite3_close(traffic));
+    puts("PASS paired impact, exact device-day differences, midnight and cross-store invalidation");
     puts("PASS paired private publication, rejected partial history and isolated recovery");
     puts("PASS independent daily history, owner and total reconciliation, interrupted copy and cold zero baseline");
 }
