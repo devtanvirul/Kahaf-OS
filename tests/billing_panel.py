@@ -332,7 +332,7 @@ config wifi-iface 'home'
 \toption encryption 'sae'
 \toption key 'private owner key'
 
-config wifi-iface 'shop'
+config wifi-iface
 \toption device 'radio0'
 \toption network 'clients'
 \toption mode 'ap'

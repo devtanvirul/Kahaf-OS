@@ -293,8 +293,9 @@ static enum WifiResult change(const unsigned char *in)
     char *const batch[]={UCI,"-q","batch",NULL},*const undo[]={UCI,"-q","revert","wireless",NULL};
     ok=run(batch,script,NULL,0);
     explicit_bzero(script,sizeof script);
-    /* Batch can report success for a line that it skipped. Read it back. */
-    ok=ok && networks(check)==count && !strcmp(check[i].section,w->section) && strlen(check[i].name)==nameSize &&
+    /* Batch can report success for a line that it skipped. Read it back. The
+     * name of an anonymous section is no use here, it follows the options. */
+    ok=ok && networks(check)==count && strlen(check[i].name)==nameSize &&
         !memcmp(check[i].name,name,nameSize) && check[i].enabled==(in[10]==1) &&
         !strcmp(check[i].encryption,in[11]==WIFI_SAME ? w->encryption : modes[in[11]]) && !editing() &&
         revision(now) && save(KEEP_DIR,AFTER,now,8) && reload();
