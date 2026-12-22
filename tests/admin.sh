@@ -13,6 +13,11 @@ for mode in release sanitized; do
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/mode-control"
   "$tmp/mode-control" "$tmp/$mode-control"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,admin}.c native/{credentials,service}.c \
+    policy/{mode_control,mode_service}.c tests/policy/mode_socket.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/mode-socket"
+  python3 -I tests/policy/mode_socket.py "$tmp/mode-socket"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
     backend/{billing,storage,registry,admin}.c tests/admin.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admincheck"
   "$tmp/admincheck" "$tmp/$mode-admincheck.db"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
