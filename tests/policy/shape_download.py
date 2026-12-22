@@ -35,6 +35,15 @@ def wait_for(path):
 def retired(stream):
     # Neither endpoint closes first. Force outstanding bytes on each side.
     # A Python deadline or a successful read is NOT kernel retirement.
+    wait_for(root / "unshaped")
+    marker = tag
+    if role == "client":
+        stream.sendall(marker)
+    assert stream.recv(1) == marker
+    if role == "server":
+        stream.sendall(marker)
+    else:
+        prefix.with_suffix(".exchanged").touch()
     wait_for(root / "moved")
     stream.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, 5000)
     stream.settimeout(12)

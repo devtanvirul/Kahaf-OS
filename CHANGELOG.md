@@ -1,3 +1,6 @@
+## Phase 11 · Shared TCP and portal transitions
+Test shared dual-stack TCP during rate suspension and transfer. Keep the portal listener alive behind a closed gate through incomplete restoration. Recheck withdrawn IPv6 before refreshing evidence.
+
 ## Phase 11 · Shared shaping mode lab
 Measure both directions during rate suspension and restoration on a shared customer bridge. Keep source checks, translated IPv4, destination isolation and independent paths. Reject an incomplete queue installation while the customer guard is active.
 
