@@ -170,6 +170,13 @@ def status(pid):
     return dict(line.split(":\t", 1) for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ":\t" in line)
 
 
+def running(pid):
+    try:
+        return "Z" not in status(pid)["State"]
+    except (FileNotFoundError, ProcessLookupError):  # It can end between open and read.
+        return False
+
+
 def expect(device, up, down):
     """The stored totals reach the exact value and do not go past it."""
     until(lambda: totals().get(device, (0, 0)) >= (up, down), f"device {device} {up} {down}")
@@ -299,7 +306,7 @@ try:
     process.kill()
     process.wait(timeout=10)
     until_gone = time.monotonic() + 10
-    while Path(f"/proc/{worker}").exists() and "Z" not in status(worker)["State"]:
+    while running(worker):
         assert time.monotonic() < until_gone
         time.sleep(.05)
     assert listing("netdev kahaf_usage")
