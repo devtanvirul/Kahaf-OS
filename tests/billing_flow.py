@@ -654,6 +654,76 @@ def system(page, origin, password):
     print("PASS system page: review, cancel, devices at risk and saved state")
 
 
+def wifi(page, origin, password):
+    """An owner keeps a change, lets one expire and sees what cannot be used."""
+    sign_in(page, origin, password, 1)
+    tab = page.get_by_role("button", name="Network", exact=True)
+    tab.click()
+    section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]")
+    cards, pending = section.locator("article"), section.locator(".wifi-pending")
+    expect(cards).to_have_count(2)
+    expect(cards.nth(0)).to_contain_text("Rahim's shop")
+    expect(cards.nth(0)).to_contain_text("2.4 GHz")
+    expect(section).not_to_contain_text("Owner")
+    expect(pending).to_be_hidden()
+
+    def edit(index):
+        cards.nth(index).get_by_role("button").click()
+        return page.locator("#wifiEditor")
+    box = edit(1)
+    expect(box.get_by_label("Password", exact=True)).to_be_hidden()
+    box.get_by_label("Security").select_option("2")
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_contain_text("needs a password")
+    box.get_by_role("button", name="Cancel").click()
+    box = edit(0)
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_contain_text("without an apostrophe")
+    box.get_by_label("Wi-Fi name").fill("Shop Wi-Fi")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_be_visible()
+    expect(pending).to_contain_text("seconds left")
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi")
+    expect(cards.nth(0).get_by_role("button")).to_be_disabled()
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(state).to_have_text("The new settings are kept.")
+    expect(pending).to_be_hidden()
+    box = edit(0)
+    box.get_by_label("Wi-Fi name").fill("Mistake")
+    box.get_by_role("button", name="Apply").click()
+    expect(cards.nth(0)).to_contain_text("Mistake")
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=20000)
+    expect(pending).to_be_hidden()
+    sign_out(page)
+    expect(cards).to_have_count(0)
+    print("PASS network page: confirm, automatic return, missing password and unsafe name")
+
+
+def guest_wifi(page, origin, password):
+    """In the guest: the real uci and wifi commands, without a radio."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    section = page.locator("#wifi")
+    card, pending = section.locator("article"), section.locator(".wifi-pending")
+    expect(card).to_have_count(1)
+    for name, security, key in (("গ্রাহক 1", "1", 'new "$(id)" key;'), ("Unconfirmed", "0", "")):
+        card.get_by_role("button").click()
+        box = page.locator("#wifiEditor")
+        box.get_by_label("Wi-Fi name").fill(name)
+        box.get_by_label("Security").select_option(security)
+        if key:
+            box.get_by_label("Password", exact=True).fill(key)
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text(name)
+        if key:
+            pending.get_by_role("button", name="Keep new settings").click()
+            expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS customer Wi-Fi changed from the browser")
+
+
 def system_absent(page, origin, password):
     sign_in(page, origin, password, 1)
     section = open_system(page)

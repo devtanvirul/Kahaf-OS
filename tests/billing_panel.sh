@@ -26,7 +26,9 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DASSETS="\"$tmp/assets/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
-    -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" "$src/control/main.c" -o "$tmp/control-helper" &
+    -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \
+    -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DWIFI_WINDOW=6 \
+    "$src"/control/{main,tool,wifi}.c -o "$tmp/control-helper" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"
