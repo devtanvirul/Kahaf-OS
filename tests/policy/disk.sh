@@ -6,6 +6,12 @@ lab=$PWD/tests/policy
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/extra"
+if ! command -v pkg-config >/dev/null || ! pkg-config --exists openssl; then
+    bash "$lab/install-lab.sh" pkg-config libssl-dev
+fi
+read -ra crypto <<<"$(pkg-config --static --libs openssl)"
+cc -std=c11 -O2 -Wall -Wextra -Werror -static backend/{billing,storage,registry,admin}.c \
+    native/credentials.c policy/mode_control.c "$lab/mode_disk.c" -lsqlite3 -lm -ldl -pthread "${crypto[@]}" -o "$tmp/extra/mode-disk"
 for src in snapshot disk; do
     cc -std=c11 -O2 -Wall -Wextra -Werror -static backend/{billing,storage,registry}.c \
         "$lab/$src.c" -lsqlite3 -lm -ldl -pthread -o "$tmp/extra/$src"
