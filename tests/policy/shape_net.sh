@@ -288,10 +288,12 @@ sha256sum "$dir/shape.db" "$dir/batch" "$dir/classifier" >"$dir/mode-before"
 # accepts only the next expected step and never executes received text.
 mode_password=$(openssl rand -hex 24)
 printf '%s' "$mode_password" | as_customer "$dir/portal_admin_init" "$dir/mode-state"
-coproc DRIVER { exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs "$dir/mode-driver" "$dir/mode-state"; }
-driver_pid=$DRIVER_PID
-printf '%s\n' "$mode_password" >&"${DRIVER[1]}"
-unset mode_password
+start_driver() {
+    coproc DRIVER { exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups --no-new-privs "$dir/mode-driver" "$dir/mode-state" "$@"; }
+    driver_pid=$DRIVER_PID
+    printf '%s\n' "$mode_password" >&"${DRIVER[1]}"
+}
+start_driver
 expect_step() {
     local step
     read -r -t 10 step <&"${DRIVER[0]}"
@@ -304,6 +306,7 @@ expect_step hold
 hold_customers
 complete_step
 expect_step open
+pause_portal() {
 nft -f - <<'RULES'
 table inet portal_pause {
     chain gate {
@@ -312,6 +315,8 @@ table inet portal_pause {
     }
 }
 RULES
+}
+pause_portal
 remove_rates() {
     local dev
     reset_queues
@@ -375,9 +380,81 @@ delete table inet portal_pause
 delete table inet labhold
 RULES
 complete_step
+expect_step hold
+portal_active
+echo "PASS authenticated SQLite mode rollback and retry with real namespace queues"
+hold_customers
+pause_portal
+complete_step
+expect_step kahaf
+reset_queues
+tc -batch "$dir/partial-wan"
+kill -KILL "$driver_pid"
+rc=0
+wait "$driver_pid" || rc=$?
+[[ $rc == 137 ]]
+driver_pid=
+deny 5 198.51.100.2
+deny 2 2001:db8:1::3
+portal_closed
+independent
+
+# Keep the validated classifier. A neighbor observation alone must never
+# authorize a new station. Challenge the exact lab pairs after cache eviction.
+confirm_pairs() {
+    local i mac address family
+    sha256sum --check "$dir/mode-before" || return 1
+    for i in 2 3 4; do
+        mac="02:ab:00:00:00:0$((i-1))"
+        for address in "192.0.2.$i" "2001:db8:1::$i"; do
+            family=-4
+            if [[ $address == *:* ]]; then family=-6; fi
+            ip "$family" neigh flush to "$address" dev labcust || return 1
+            if ! ping "$family" -n -I labcust -c 2 -W 1 -i .1 "$address" >/dev/null; then
+                missing=$address
+                return 1
+            fi
+            ip "$family" neigh show to "$address" dev labcust |
+                grep -Eiq "lladdr $mac (REACHABLE|DELAY|STALE|PROBE)" || return 1
+        done
+    done
+}
+peer 7 ip -6 addr del 2001:db8:1::4/64 dev station
+start_driver recover
+unset mode_password
+expect_step hold
+nft list table inet labhold >/dev/null
+complete_step
+expect_step kahaf
+missing=
+if confirm_pairs; then exit 1; fi
+[[ $missing == 2001:db8:1::4 ]]
+complete_step 0
+expect_step hold
+deny 5 198.51.100.2
+deny 2 2001:db8:1::3
+portal_closed
+independent
+peer 7 ip -6 addr add 2001:db8:1::4/64 dev station nodad
+peer 7 ip -6 route replace default via 2001:db8:1::1
+complete_step
+expect_step kahaf
+confirm_pairs
+reset_queues
+tc -batch "$dir/batch"
+for dev in labwan labcust; do
+    tc qdisc show dev "$dev" | grep -q 'qdisc htb 1: root'
+done
+complete_step
+expect_step release
+nft -f - <<'RULES'
+delete table inet portal_pause
+delete table inet labhold
+RULES
+complete_step
 wait "$driver_pid"
 driver_pid=
-echo "PASS authenticated SQLite mode rollback and retry with real namespace queues"
+echo "PASS interrupted controller, missing IPv6 held, refreshed pairs and guarded queue recovery"
 portal_active
 stop_portal
 nft delete table inet labportal
