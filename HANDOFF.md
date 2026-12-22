@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 11 policy mode lab
+## Current checkpoint · Phase 11 established mode TCP
+Check phase-11/mode-tcp, latest main and open PRs. Require the customer-policy established dual-stack marker and unchanged database checks. Next verify mode transitions for established UDP and return traffic, including prevention of stale replies and fresh policy after a rejected switch. Reuse the guarded namespace. Then address shared customer links, shaping, portal and authenticated persistence separately. No live network or router access.
+
+## History · Phase 11 policy mode lab
 Compare main, phase-11/mode-lab and open PRs with CI. Check customer-policy for dual-stack switch, rollback and file preservation. The isolated nft forwarding test follows emulator/v7.3/js/16-console.js. Next test established TCP flows across mode changes, renewed and expired customer decisions while in OpenWrt mode, and management and recovery continuity. Inspect the existing shaping, portal and OpenWrt reload fixtures first. Persistent authenticated mode controls, real deployment, recovery and hardware checks remain open. Never touch physical networks or enable remote access.
 
 ## History · Phase 11 scoped restart
