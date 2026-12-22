@@ -5,6 +5,7 @@ export LC_ALL=C
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+trap 'echo "sdk.sh: line $LINENO failed: $BASH_COMMAND" >&2' ERR
 cd "$work"
 url=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
 sdk=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
@@ -122,7 +123,8 @@ test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
 # The clock check reads the kernel only. No test status can replace it.
-readelf -Ws --dyn-syms "$payload/usr/libexec/kahaf/billing" | grep -w adjtimex
+# The package build strips section headers, so look for the imported name.
+grep -aqw adjtimex "$payload/usr/libexec/kahaf/billing"
 for program in billing httpsd-billing portal traffic; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
