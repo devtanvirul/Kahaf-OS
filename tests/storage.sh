@@ -18,4 +18,8 @@ for mode in release sanitized; do
     backend/{billing,storage,registry,snapshot}.c policy/{payment_note,rates}.c \
     tests/snapshot.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/snapshot"
   "$tmp/snapshot" "$tmp/$mode-snapshots"
+  "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
+    backend/{billing,storage,registry,snapshot,impact}.c policy/{payment_note,rates}.c \
+    tests/impact.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/impact"
+  "$tmp/impact" "$tmp/$mode-impact"
 done

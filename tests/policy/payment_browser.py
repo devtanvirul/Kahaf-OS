@@ -69,6 +69,12 @@ def verify(folder, secret, native):
         send("device-review", "1,1,0,,020000000001" if native else {}, 403)
         login, cookie = send("login", secret if native else {"password":secret.decode()}, 200)
         auth = {"Cookie":cookie.split(";")[0], "X-Kahaf-CSRF":login["csrf"]}
+        one = "01" if native else {"frame":"01"}
+        send("ledger-copy", one, 403, {"Cookie":auth["Cookie"]})
+        send("ledger-copy", "00" if native else {"frame":"00"}, 400, auth)
+        send("ledger-review", one, 400, auth)
+        send("ledger-stage", "00"*16 if native else {"frame":"00"*16}, 400, auth)
+        assert not (state/"ledger-copy").exists()
         start = "00"*10 if native else {"frame":"00"*10}
         send("portal-read", start, 403, {"Cookie":auth["Cookie"]})
         send("portal-read", "zz"*10 if native else dict(start,owner="1"), 400, auth)
@@ -389,6 +395,41 @@ def verify(folder, secret, native):
             expect(portal).to_contain_text("সেভ নিশ্চিত হয়নি")
             expect(save).to_be_hidden()
             portal.get_by_text("বন্ধ করুন", exact=True).click()
+            page.get_by_role("button", name="ব্যাকআপ", exact=True).click()
+            box = page.locator(".ledger-editor")
+            keep = box.get_by_text("ব্যাকআপ রাখুন", exact=True)
+            compare = box.get_by_text("পরিবর্তন দেখুন", exact=True)
+            stage = box.get_by_text("আলাদা কপি প্রস্তুত করুন", exact=True)
+            expect(stage).to_be_hidden()
+            keep.click()
+            expect(box).to_contain_text("ব্যাকআপ সংরক্ষিত হয়েছে")
+            backup = state/"ledger-copy"/"ledger.db"
+            candidate = state/"ledger-candidate"/"ledger.db"
+            saved = backup.read_bytes()
+            keep.click()
+            expect(box).to_contain_text("নতুন ব্যাকআপ রাখা যায়নি")
+            compare.click()
+            expect(stage).to_be_visible()
+            assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+            other = sqlite3.connect(db)
+            try:
+                with other:
+                    other.execute("UPDATE customer SET name='পরিবর্তন' WHERE id=1")
+            finally:
+                other.close()
+            stage.click()
+            expect(box).to_contain_text("কপি প্রস্তুত হয়নি")
+            assert not candidate.exists()
+            compare.click()
+            expect(stage).to_be_visible()
+            expect(box.locator("section p").nth(1)).to_contain_text("বদল ১")
+            before_stage = db.read_bytes()
+            stage.click()
+            expect(box).to_contain_text("আলাদা কপি প্রস্তুত।")
+            assert db.read_bytes()==before_stage and backup.read_bytes()==saved
+            assert candidate.exists() and candidate.stat().st_mode & 0o077 == 0
+            box.get_by_text("বন্ধ করুন", exact=True).click()
+            print("PASS authenticated Bengali backup, stale review and separate recovery", "native" if native else "host")
             assert urls.count(origin+"/api/portal-confirm") == 2
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
@@ -416,6 +457,8 @@ def verify(folder, secret, native):
     lab = folder / ("delivery-native" if native else "delivery-host")
     lab.mkdir(mode=0o700)
     assert not any(state.glob("payments-lab.db-*"))
+    for label in ("ledger-copy","ledger-candidate"):
+        (state/label).rename(folder / (label+("-native" if native else "-host")))
     db.rename(lab / "portal-lab.db")
     subprocess.run([folder / "portal_fixture"], cwd=lab, check=True, timeout=10)
     for station in (1, 2, 3):

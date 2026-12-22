@@ -31,7 +31,7 @@ done
 common=(-std=c11 -O2 -Wall -Wextra -Werror -pedantic
         backend/{billing,storage,registry,admin}.c native/credentials.c)
 "${CC:-cc}" "${common[@]}" tests/policy/portal_admin.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/portal_admin_init"
-"${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c \
+"${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c \
     policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service,payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/portal_admin_writer"
 cp tests/policy/portal_admin.py "$tmp/"

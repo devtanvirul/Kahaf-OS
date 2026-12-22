@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "payment.h"
+#include "../backend/impact.h"
+#include "../backend/snapshot.h"
 #include "portal_settings.h"
 #include <openssl/rand.h>
 #include "customer_review.h"
@@ -25,6 +27,9 @@ typedef struct {
 } PortalDraft;
 typedef struct {
     ReportService service;
+    LedgerReview *recovery;
+    unsigned char handle[16];
+    int64_t opened;
     PortalDraft portal;
     PaymentReview review;
     CustomerReview customer;
@@ -291,6 +296,69 @@ static size_t customer(Writer *w,const unsigned char *in,size_t n,unsigned char 
     return size;
 }
 
+static void close_recovery(Writer *w)
+{
+    ledger_review_close(w->recovery);
+    w->recovery=NULL;
+    OPENSSL_cleanse(w->handle,sizeof w->handle);
+    w->opened=0;
+}
+
+/* Private lab only. Fixed names bound disk use. No download, upload,
+ * live activation, caller filenames or overwrite operation. */
+static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (in[1]==27 ? n!=82 : (n!=67 || in[66]!=1)) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    const char *backup="ledger-copy";
+    struct stat st;
+    if ((in[1]==25 && !lstat(backup,&st)) ||
+        (in[1]==26 && (lstat(backup,&st) || !S_ISDIR(st.st_mode) ||
+            st.st_uid!=geteuid() || (st.st_mode&0077))) ||
+        (in[1]==27 && !lstat("ledger-candidate",&st))) return 1;
+    if (in[1]==27) {
+        if (!w->recovery || CRYPTO_memcmp(in+66,w->handle,16)) return 1;
+        int rc=ledger_review_check(w->recovery);
+        close_recovery(w);
+        if (rc) return 1;
+        rc=ledger_recover(w->service.billing,backup,"ledger-candidate");
+        if (rc) { out[0]=5; return 1; }
+    } else {
+        close_recovery(w);
+        if (in[1]==25) {
+            if (ledger_snapshot(w->service.billing,backup)) { out[0]=5; return 1; }
+        } else {
+            LedgerImpact v;
+            if (ledger_review_open(FILE_NAME,"ledger-copy/ledger.db",&w->recovery) ||
+                ledger_review_read(w->recovery,&v) || RAND_bytes(w->handle,16)!=1) {
+                close_recovery(w);
+                out[0]=5;
+                return 1;
+            }
+            w->opened=now;
+            out[0]=0;
+            memcpy(out+1,w->handle,16);
+            const ImpactRows rows[]={v.customers,v.devices,v.ledger,v.receipts,v.notes,v.rates,v.audit};
+            for (size_t i=0;i<7;i++) {
+                encode(out+17+i*24,8,rows[i].added);
+                encode(out+25+i*24,8,rows[i].removed);
+                encode(out+33+i*24,8,rows[i].changed);
+            }
+            encode(out+185,8,v.current_taka);
+            encode(out+193,8,v.candidate_taka);
+            return 201;
+        }
+    }
+    out[0]=0;
+    out[1]=1;
+    return 2;
+}
+
 static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
 {
     Writer *w=context;
@@ -300,12 +368,16 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     if (w->disabled || !verified(w) || clock_gettime(CLOCK_MONOTONIC,&now) ||
         clock_gettime(CLOCK_REALTIME,&wall) || !report_day(wall.tv_sec)) {
         w->disabled=true;
+        close_recovery(w);
         payment_clear(&w->review);
         customer_clear(&w->customer);
         OPENSSL_cleanse(&w->walk,sizeof w->walk);
         OPENSSL_cleanse(&s->admin,sizeof s->admin);
         return 1;
     }
+    if (w->recovery && (now.tv_sec<w->opened || now.tv_sec-w->opened>=120 ||
+        now.tv_sec>=s->admin.expires)) close_recovery(w);
+    if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=27) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
         return preferences(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=14 && in[1]<=21)
@@ -333,6 +405,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
     if (n<2 || in[0]!=1 || (in[1]!=PREPARE && in[1]!=CONFIRM)) {
         size_t size=report_request(s,in,n,out,now.tv_sec,wall.tv_sec);
         if (n>=2 && !out[0] && (in[1]==1 || in[1]==2)) {
+            close_recovery(w);
             OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);
             customer_clear(&w->customer);
@@ -396,6 +469,7 @@ int main(int argc,char **argv)
         !store_open(FILE_NAME,false,&s->billing) && verified(&w) && !collection_index(s->billing) &&
         !rates_init(s->billing) && !portal_settings_init(s->billing) &&
         service_loop(argv[3],dispatch,&w);
+    close_recovery(&w);
     if (s->billing) sqlite3_close(s->billing);
     OPENSSL_cleanse(&w,sizeof w);
     close(dir);
