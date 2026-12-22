@@ -1,4 +1,5 @@
 # Open verification items
+- MODE-RECOVERY A commit error or failed release can leave the durable selection different from the last observed response. Keep the guard, reopen the store and reinstall the committed selection. Never infer success or issue an automatic inverse write.
 - MODE-PORTAL A stopped HTTP service can hide a missing firewall gate. Check refusal with a running listener during suspension and partial restore, then verify account separation. Production ingress and automatic captive detection remain open.
 - MODE-RATES Traffic control updates are not transactional across devices. Keep both customer directions guarded until both trees are restored. The generated batch emits the customer tree before the uplink tree. Select the intended tree by device when reproducing a partial install. Shared account rates must not multiply per station.
 - MODE-UDP A silent UDP socket alone cannot prove filtering. Require active probes, exact kernel drops and fresh exchanges on the same endpoints. The fixture checks delivery and does not claim conntrack state deletion or shared-link ownership.

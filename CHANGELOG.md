@@ -1,3 +1,6 @@
+## Phase 11 · Authenticated mode controller
+Persist the selected mode and revision in a separate private SQLite store. Require session and CSRF authorization and reconcile interrupted transitions behind a customer guard. Connect the controller to real queue rollback and portal gates in the disposable lab only.
+
 ## Phase 11 · Shared TCP and portal transitions
 Test shared dual-stack TCP during rate suspension and transfer. Keep the portal listener alive behind a closed gate through incomplete restoration. Recheck withdrawn IPv6 before refreshing evidence.
 
