@@ -94,7 +94,7 @@ check_traffic() {
     done
     cat /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'counter u' /tmp/table || fail traffic_rules
-    if grep -qE 'drop|reject|mark|nat|redirect|policy [^a]' /tmp/table; then fail traffic_verdict; fi
+    if grep -qE 'drop|reject|mark|nat|redirect|; policy [^a]' /tmp/table; then fail traffic_verdict; fi
     collector="$(ubus -t 2 call service list '{"name":"kahaf-traffic"}' |
         jsonfilter -e '@["kahaf-traffic"].instances.*.pid')"
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$collector/status" &&
@@ -149,7 +149,7 @@ check_policy() {
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
         [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table &&
         grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
-    if grep -qE 'reject|mark|nat|redirect|policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
+    if grep -qE 'reject|mark|nat|redirect|; policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&
         grep -q '^CapEff:.0000000000001000$' "/proc/$enforcer/status" || fail policy_user
     killed_policy="$enforcer"
