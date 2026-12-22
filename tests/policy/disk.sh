@@ -43,7 +43,10 @@ common=(-std=c11 -O2 -Wall -Wextra -Werror -static
 read -ra crypto <<<"$(pkg-config --static --libs openssl)"
 libs=(-lsqlite3 -lm -ldl -pthread "${crypto[@]}")
 cc -std=c11 -O2 -Wall -Wextra -Werror -static "$lab/mode_guest.c" -o "$tmp/reports/mode-probe"
-cc "${common[@]}" native/service.c policy/{mode_control,mode_service}.c "$lab/mode_socket.c" \
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DMODE_FEED_PRODUCER \
+    "$lab/mode_evidence.c" -o "$tmp/reports/mode-feed"
+cc "${common[@]}" -DMODE_GUEST_EVIDENCE native/service.c policy/{mode_control,mode_service,leases,ownership6}.c \
+    "$lab/mode_evidence.c" "$lab/mode_socket.c" \
     "${libs[@]}" -o "$tmp/reports/mode-worker"
 cc "${common[@]}" tests/policy/report_service.c "${libs[@]}" -o "$tmp/reports/report-check"
 cc "${common[@]}" native/service.c policy/report_worker.c "${libs[@]}" -o "$tmp/reports/report-worker"
@@ -85,5 +88,6 @@ grep -E '^PASS |^REPORT_GUEST_PASS' report.log
 grep -qx 'REPORT_GUEST_PASS' <(tr -d '\r' <report.log)
 grep -q '^PASS procd report recovery ' report.log
 grep -q '^PASS supervised stop ' report.log
+grep -q '^PASS supervised binding challenges,' report.log
 grep -q '^PASS mode respawn,' report.log
 grep -q '^PASS isolated mode procd' report.log

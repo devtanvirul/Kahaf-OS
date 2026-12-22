@@ -1,3 +1,6 @@
+# Phase 11 · Supervised evidence check
+PR #94 main 51037384262 passed 11/11. PR #95 passed 11/11 in 51037518569 and merged at ef1c9e26868905771f30aa4d43a1b07668688bd5. Check main run 51038349496. Local builds and baseline passed. Require the supervised binding marker in guest-durability. No target or live feed changes.
+
 # Phase 11 · Guarded restart on the shared bridge
 PR #94 passed 11/11 in 51036516464. Mode PID 906 restarted as 961. Merge 3cc0c1378c37c9c16e97eb36f0c8e7399750c500, main run 51037384262. Local controller protocol and baseline passed. Require customer-policy kernel checks for the bridge. No physical verification.
 

@@ -84,6 +84,14 @@ stage() {
 }
 
 before=$(sha256sum /tmp/report-state/usage.db /tmp/report-state/billing.db /tmp/report-state/admin.verifier)
+/mode-feed &
+feed=$!
+i=0
+while [ ! -S /tmp/mode-feed.sock ]; do
+    i=$((i+1))
+    [ "$i" -lt 10 ]
+    sleep 1
+done
 /etc/init.d/reportlab start
 await_reader 0
 old=$pid
@@ -113,6 +121,8 @@ done
 guarded
 [ "$(instance reader)" = "$old" ] && [ "$(instance panel)" = "$panel" ] || exit 1
 wait "$probe"
+wait "$feed"
+[ ! -S /tmp/mode-feed.sock ]
 second=$(instance mode)
 [ "$second" -gt 1 ] && [ "$second" != "$first" ] || exit 1
 guarded
