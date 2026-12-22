@@ -40,7 +40,7 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 #scan{color:var(--accent)}
 #directory :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:720px){#filters{grid-template-columns:minmax(0,1fr)}#filters button{justify-self:start}#filters select{font-weight:400}}
-#views:not([hidden]){display:flex;gap:8px;margin-bottom:20px}
+#views:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 #views button{min-height:44px}
 #views [aria-current]{border-color:var(--accent);color:var(--accent)}
 :is(#views,#overview) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
