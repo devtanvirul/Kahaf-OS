@@ -281,6 +281,22 @@ def usage_cleanup(records):
     review, confirm = b"\x01\x3c", b"\x01\x3d"
     ticket = login()
     today = int.from_bytes(ask(b"\x01\x29" + ticket)[2:6], "big")
+    # All customers of a period, highest first, against the rows themselves.
+    ranking, back = b"\x01\x3f" + ticket, n(today // 10000 - 2025, 2)
+    r = ask(ranking + b"\3" + back + n(0, 2))
+    assert len(r) == 203 and r[:11] == b"\0\3\0" + n(20250101, 4) + n(20251231, 4), r
+    assert [tuple(int.from_bytes(r[k + 8 * i:k + 8 * i + 8], "big") for i in range(3)) for k in (11, 35, 59)] == [
+        (3, 63, 27), (2, 42, 27), (1, 21, 27)] and not any(r[83:]), r
+    r = ask(ranking + b"\3" + back + n(2, 2))
+    assert r[1:3] == b"\1\0" and int.from_bytes(r[11:19], "big") == 1 and not any(r[35:])
+    for frame in (ranking, ranking + b"\4" + bytes(4), ranking + b"\0" + n(30001, 2) + bytes(2), ranking + bytes(6)):
+        assert ask(frame) == b"\4", frame[66:]
+    assert ask(b"\x01\x3f" + bytes(64) + bytes(5)) == b"\2"
+    chart = b"\x01\x06" + ticket + bytes(16) + b"\3" + back
+    r = ask(chart)
+    assert len(r) == 191 and r[1:3] == b"\3\1" and int.from_bytes(r[32:40], "big") == 126 and int.from_bytes(r[40:48], "big") == 81, r
+    assert ask(b"\x01\x05" + chart[2:]) == b"\4" and ask(chart[:81] + b"\1" + chart[82:]) == b"\4"
+    assert ask(b"\x01\x06" + bytes(64) + chart[66:]) == b"\2"
     late = date.fromisoformat(str(today)) - timedelta(days=1)
     for frame in (review + ticket + n(1), review + ticket + n(2**63) + n(20250110, 4), review + ticket + n(1) + n(int(late.strftime("%Y%m%d")), 4),
                   review + ticket + n(0) + n(19991231, 4), confirm + ticket + bytes(16), confirm + ticket + bytes(15)):
@@ -1126,6 +1142,7 @@ try:
     run(build / "fill", state, "1234567890", "9876543210", check=True)
     content = records.read_bytes()
     browse("usage")
+    browse("totals")
     browse("theme")
     run(build / "fill", runtime, "1", check=True)
     lock = sqlite3.connect(records, isolation_level=None)

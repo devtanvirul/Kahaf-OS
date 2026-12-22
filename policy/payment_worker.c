@@ -30,6 +30,7 @@
 #include "cleanup.h"
 #include "seen.h"
 #include "switches.h"
+#include "totals.h"
 #include "preview.h"
 #include "../native/status.h"
 #include "traffic_state.h"
@@ -899,6 +900,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return seen_request(&w->seen,w->links.role[1].name,&s->admin,s->billing,open_usage(w) ? s->ledger : NULL,
                             in,n,out,now.tv_sec,boot.tv_sec,report_day(wall.tv_sec));
     }
+    if (n>=2 && in[0]==1 && in[1]==TOTALS)
+        return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);

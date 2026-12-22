@@ -1,5 +1,5 @@
-# Phase 10 · Router health lines
-Package 0.17.0 adds health lines to the Overview, see CHANGELOG. Local results: baseline and the billing panel suite passed with real memory, storage and interface counters in a namespace. No hardware evidence.
+# Phase 10 · Router health and usage of all customers
+Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG. Local results: baseline and the billing panel suite passed with real memory, storage and interface counters in a namespace, and synthetic usage records. No hardware evidence.
 
 # Phase 10 · Last seen
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.

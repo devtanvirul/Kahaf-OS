@@ -32,6 +32,24 @@ static void retirement(const char *path)
     r=get(2,0,midnight+40,REPORT_DAY,0);
     assert(r.period.up==17 && r.period.down==15 && r.period.flags==REPORT_IN_PROGRESS);
     assert(!(get(1,0,midnight+40,REPORT_YEAR,-1).period.flags&REPORT_INCOMPLETE));
+    /* Everyone is the exact sum of the accounts, in every interval. */
+    const enum ReportPeriod modes[]={REPORT_DAY,REPORT_WEEK,REPORT_MONTH,REPORT_YEAR};
+    for (int m=0;m<4;m++) for (int back=-1;back<=0;back++) {
+        UsageReport all=get(REPORT_EVERYONE,0,midnight+40,modes[m],back);
+        UsageReport one=get(1,0,midnight+40,modes[m],back),two=get(2,0,midnight+40,modes[m],back);
+        assert(all.count==one.count && all.period.first==one.period.first && all.period.last==one.period.last);
+        assert(all.period.up==one.period.up+two.period.up && all.period.down==one.period.down+two.period.down);
+        assert(all.period.recorded<=one.period.recorded+two.period.recorded);
+        for (int i=0;i<all.count;i++) {
+            assert(all.buckets[i].total==one.buckets[i].total+two.buckets[i].total);
+            assert(!(all.buckets[i].recorded)==!(one.buckets[i].recorded+two.buckets[i].recorded));
+            unsigned kept=REPORT_INCOMPLETE|REPORT_PENDING|REPORT_OVERDUE;
+            assert((all.buckets[i].flags&kept)==((one.buckets[i].flags|two.buckets[i].flags)&kept));
+        }
+        int first,last;
+        assert(!usage_range(reader,midnight+40,modes[m],back,&first,&last));
+        assert(first==all.period.first && last==all.period.last);
+    }
     assert(!sqlite3_close(reader));
     puts("PASS read-only account and device totals after transfer, retirement and incomplete closure");
 }
@@ -51,6 +69,8 @@ int main(int argc,char **argv)
     UsageReport out={.count=99};
     assert(usage_report(w,1,0,midnight,REPORT_DAY,0,&out)==SQLITE_MISUSE);
     assert(usage_report(reader,0,0,midnight,REPORT_DAY,0,&out)==SQLITE_RANGE);
+    assert(usage_report(reader,REPORT_EVERYONE,1,midnight,REPORT_DAY,0,&out)==SQLITE_RANGE);
+    assert(usage_report(reader,-2,0,midnight,REPORT_DAY,0,&out)==SQLITE_RANGE);
     assert(usage_report(reader,1,-1,midnight,REPORT_DAY,0,&out)==SQLITE_RANGE);
     assert(usage_report(reader,1,0,midnight,REPORT_DAY,1,&out)==SQLITE_RANGE);
     assert(usage_report(reader,1,0,midnight,REPORT_YEAR,INT_MIN,&out)==SQLITE_RANGE);

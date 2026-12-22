@@ -1,4 +1,5 @@
-## Phase 10 · Router health lines 0.17.0-r1
+## Phase 10 · Router health and usage of all customers 0.17.0-r1
+- The new Usage page shows the counted data of all customers together per day, week, month or year, and each customer's share, highest first. Records of deleted customers are named as such.
 - The Overview shows memory, record storage, internet and customer network speed as lines of up to the last 30 minutes, from the same readings as before. No extra requests.
 - The lines exist only in the open page. They start empty at each sign-in, and a missing reading leaves a break instead of a zero.
 

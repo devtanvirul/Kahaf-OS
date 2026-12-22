@@ -225,6 +225,7 @@ function closeOverview() {
   viewNav.hidden = true;
   for (const [, section] of views) if (section !== byId("directory")) section.hidden = true;
   if (typeof closeNearby === "function") closeNearby();
+  if (typeof closeTotals === "function") closeTotals();
   if (typeof closeSystem === "function") closeSystem();
   if (typeof closeWifi === "function") closeWifi();
   if (typeof closePreview === "function") closePreview();

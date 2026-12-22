@@ -59,7 +59,7 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 .panel meter{display:block;width:100%}
 .panel meter[hidden]{display:none}
 #health{margin-top:14px}
-.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:18px}
 .meters>div{min-width:0}
 .meters h3{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
 .meters b{font-size:22px;font-variant-numeric:tabular-nums}
