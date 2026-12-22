@@ -124,6 +124,7 @@
   - [x] Exercise pre-commit and post-commit mode recovery across disconnected ARM64 VM boots.
   - [x] Add the authenticated private worker protocol with restart and file replacement tests.
   - [x] Exercise mode_serve lifecycle, UID separation, interrupted apply, procd restart and stale session denial in the guarded guest.
+  - [x] Reopen the shared bridge after interrupted reconciliation only with complete dual-stack pair checks and restored queues in the namespace.
   - [ ] Integrate supervised boot reconciliation and authenticated panel controls in isolation before deployment.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
