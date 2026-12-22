@@ -81,7 +81,7 @@ static int billing_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
         v[i]=value(data+8*i);
         if (v[i]>INT64_MAX) return error_reply(out,503);
     }
-    if (v[0]!=value(packet+66) || (before && v[1]!=before-1) || v[2]>4 || v[5]>120 ||
+    if (v[0]!=value(packet+66) || (before && v[1]!=before-1) || v[2]>5 || v[5]>120 ||
         v[8]<10000101 || v[8]>99991231 ||
         (v[1] && (!v[2] || v[9]>=v[1] || v[3]<10000101 || v[3]>99991231)) ||
         (!v[1] && (v[2] || v[9] || v[3]))) return error_reply(out,503);

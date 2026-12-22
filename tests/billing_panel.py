@@ -156,7 +156,7 @@ def transfers():
     writer = spawn()
     ticket = login()
     assert ask(b"\x01\x29" + ticket)[:2] == b"\x00\x01"
-    for op in (8, 9, 10, 14, 15, 17, 19, 21, 23, 24):
+    for op in (8, 9, 10, 14, 15, 17, 19, 21, 23, 24, 49, 50, 51, 52):
         assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x06", op
         assert ask(bytes([1, op]) + bytes(88)) != b"\x06", op
     for op in (3, 16, 18, 20):
@@ -223,6 +223,36 @@ def transfers():
     print("PASS transfer order, sessions, expiry, crash cleanup and clock refusals")
 
 
+def deletions():
+    """Selection bounds and one-time approval, without changing a record."""
+    def n(value, size=8):
+        return value.to_bytes(size, "big")
+
+    live, copies = db.read_bytes(), sorted(p.name for p in state.iterdir())
+    ticket = login()
+    pick, until, close, confirm = (bytes([1, op]) for op in range(49, 53))
+    one = n(1) + n(1)
+    today = int.from_bytes(ask(b"\x01\x29" + ticket)[2:6], "big")
+    for frame in (pick + ticket, pick + ticket + one[:-1], pick + ticket + one + one,
+                  pick + ticket + b"".join(n(1) + n(i) for i in range(1, 52)), pick + ticket + n(1) + n(2),
+                  pick + ticket + bytes([128]) + bytes(15), until + ticket + n(0) + n(today + 1, 4),
+                  until + ticket + n(0) + b"\xff" * 4, close + ticket + n(1) + n(99), close + ticket + n(7) + n(1),
+                  confirm + ticket + bytes(16), confirm + ticket + bytes(15), bytes([1, 53]) + ticket + bytes(16)):
+        assert ask(frame) == b"\x04", frame[1]
+    reply = ask(pick + ticket + one)
+    assert len(reply) == 70 and reply[0] == 0 and reply[1:17] != bytes(16)
+    # Count, reversed, kept, added, customers, then a zero effective total.
+    assert [int.from_bytes(reply[i:i+4], "big") for i in range(17, 37, 4)] == [1, 1, 0, 0, 1]
+    assert reply[45:61] == bytes(16) and reply[61] == 1
+    assert ask(confirm + ticket + bytes(16)) == b"\x04"
+    newer = login()
+    assert ask(confirm + ticket + reply[1:17]) == b"\x02"
+    assert ask(confirm + newer + reply[1:17]) == b"\x04"
+    empty = ask(until + newer + n(0) + n(20200101, 4))
+    assert len(empty) == 70 and empty[:21] == bytes(21) and ask(confirm + newer + bytes(16)) == b"\x04"
+    assert db.read_bytes() == live and sorted(p.name for p in state.iterdir()) == copies
+
+
 def link_totals():
     """The packaged worker must report exactly what this namespace's kernel reports."""
     def kernel():
@@ -282,6 +312,8 @@ try:
         assert ask(bytes([1, op]) + bytes(size + 1)) == b"\x04", op
     for op in range(36, 42):
         assert ask(bytes([1, op]) + bytes(4132)) == b"\x02" and ask(bytes([1, op]) + bytes(63)) == b"\x04", op
+    for op, size in ((49, 16), (50, 12), (51, 16), (52, 16)):
+        assert ask(bytes([1, op]) + bytes(64 + size)) == b"\x02", op
     # Reports and collection status need a session, with or without records.
     scope = (1).to_bytes(8, "big") + bytes(11)
     for frame in (b"\x01\x05" + bytes(64) + scope, b"\x01\x06" + bytes(64) + scope,
@@ -310,6 +342,8 @@ try:
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
         ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
+    deletions()
+    browse("cleanup")
 
     # The same writer follows a usage store that appears, changes and goes.
     records = state / "usage.db"

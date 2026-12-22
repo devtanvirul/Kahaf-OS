@@ -31,6 +31,17 @@ The writer changes records only. It does not change firewall rules, queues, DHCP
 
 Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
 
+### Deleting records
+Deleting a receipt and reversing a payment are different operations.
+- **Reversal** (billing history) takes the payment back. It changes the balance and dates and adds a new history entry.
+- **Deletion** (payment history) removes the amount, months, method and reference of a receipt. Balance, dates and access stay. The ledger row remains as "Receipt deleted" with its number and date, because revisions, corrections and restore need an unbroken sequence. Collected totals fall by the deleted amount.
+
+Select up to 50 receipts, or delete by date for one customer or all, up to 500 at a time. The newest entry of an open account is left out if it can still be corrected or reversed. A deleted correction takes the versions it replaced with it.
+
+"Delete customer" closes the account through the existing retire step: name, phone and device addresses are removed. The number, receipts, speed settings, change log (with earlier device addresses) and traffic totals stay. Numbers are never reused. Removing these rows completely is not offered. It would let a new customer inherit the number and its traffic history.
+
+Each deletion needs a review and a single-use confirmation within 60 seconds. The writer checks the records and backups again and saves a verified backup, then deletes in one transaction. It skips the new backup if `backup-1` already holds the exact live records. If all three slots are full, the review names the date of the oldest copy that will be removed. If a backup or the change cannot be saved, nothing is deleted. To undo, restore `backup-1`, which also takes back everything recorded later. Backups and downloaded files still contain the deleted details. No table changes, so older backups remain restorable.
+
 ### Off-router copy
 A signed-in admin can download any stored copy as one file, protected by a passphrase of 12 or more characters. The file holds billing.db only, never the admin verifier, TLS keys or settings. policy/archive.h documents the format: scrypt (N=32768, r=8, p=3, 32 MB while deriving) and AES-256-GCM over numbered 4 KB parts. The router never stores or logs the passphrase and cannot recover it. The limit is 16 MB of records.
 

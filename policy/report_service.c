@@ -39,7 +39,9 @@ int report_day(int64_t utc)
 void report_entry(unsigned char *out,const Entry *e)
 {
     const Account *a=&e->account;
-    uint64_t fields[]={a->id,a->revision,e->op,a->last_day,e->amount,e->months,
+    /* 5 only in replies: the details of this receipt were deleted. */
+    bool deleted=e->op==POLICY && e->basis==PAID_END;
+    uint64_t fields[]={a->id,a->revision,deleted ? 5 : e->op,a->last_day,e->amount,e->months,
                        a->plan.fee,a->plan.credit,a->plan.end,e->base_revision};
     for (size_t i=0;i<10;i++) put(out+8*i,8,fields[i]);
 }

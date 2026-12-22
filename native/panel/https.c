@@ -137,7 +137,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     }
     size_t limit=BODY_LIMIT;
 #ifdef PANEL_BILLING
-    if (!strncmp(r.line,"POST /api/backup-",17)) limit=TRANSFER_LIMIT;
+    if (!strncmp(r.line,"POST /api/backup-",17) || !strncmp(r.line,"POST /api/record-",17)) limit=TRANSFER_LIMIT;
 #endif
     if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>(limit>999 ? 4 : 3) ||
         strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
@@ -175,6 +175,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/backup-write HTTP/1.1")) route="/api/backup-write";
     if (!strcmp(r.line,"POST /api/backup-cancel HTTP/1.1")) route="/api/backup-cancel";
     if (!strcmp(r.line,"POST /api/clock HTTP/1.1")) route="/api/clock";
+    if (!strcmp(r.line,"POST /api/record-pick HTTP/1.1")) route="/api/record-pick";
+    if (!strcmp(r.line,"POST /api/record-until HTTP/1.1")) route="/api/record-until";
+    if (!strcmp(r.line,"POST /api/record-customer HTTP/1.1")) route="/api/record-customer";
+    if (!strcmp(r.line,"POST /api/record-delete HTTP/1.1")) route="/api/record-delete";
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
     if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
 #else
