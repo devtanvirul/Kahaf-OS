@@ -178,6 +178,7 @@ def browser_test():
             # Interrupt only an idle session, never its pending initial read.
             expect(page.locator("#more")).to_be_hidden()
             expect(page.locator("#more")).to_be_enabled()
+            page.get_by_role("button", name="Customers", exact=True).click()
             expect(button).to_be_visible()
             expect(page.locator("#message")).to_have_text("")
             expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")

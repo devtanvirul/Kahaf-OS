@@ -195,6 +195,9 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #endif
 #endif
 #endif
+#ifdef PANEL_STATUS
+    if (!strcmp(r.line,"POST /api/status HTTP/1.1")) route="/api/status";
+#endif
     for (size_t i=0;i<4;i++) {
         char line[64];
         snprintf(line,sizeof line,"POST %s HTTP/1.1",routes[i]);

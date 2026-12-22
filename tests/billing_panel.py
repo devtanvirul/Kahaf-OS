@@ -43,6 +43,7 @@ password = secrets.token_hex(16)
 address = "10.23.1.1"
 runtime, state, db = lab / "run", lab / "state", lab / "state/billing.db"
 control = runtime / "control.sock"
+links = ("management", "customer", "absent0")
 
 
 def ip(*args, ns=None):
@@ -87,7 +88,7 @@ def ask(frame):
 
 
 def start(program):
-    worker = subprocess.Popen([build / program, "service", state, runtime], stdin=subprocess.DEVNULL, **user)
+    worker = subprocess.Popen([build / program, "service", state, runtime, *links], stdin=subprocess.DEVNULL, **user)
     until = time.monotonic() + 15
     while ask(b"\x01\x03" + bytes(72)) != b"\x02":
         assert worker.poll() is None and time.monotonic() < until, program
@@ -115,8 +116,27 @@ def browse(step):
     assert connects(admin, 8443) and not connects(customer, 8443)
 
 
+def link_totals():
+    """The packaged worker must report exactly what this namespace's kernel reports."""
+    def kernel():
+        return [int((Path("/sys/class/net") / name / "statistics" / key).read_text())
+                for name in links[:2] for key in ("rx_bytes", "tx_bytes")]
+    reply = ask(b"\x01\x01" + password.encode())
+    before = kernel()
+    data = ask(b"\x01\x2b" + reply[1:])
+    after = kernel()
+    assert len(data) == 100 and data[0] == 0
+    rows = [data[1+i*33:34+i*33] for i in range(3)]
+    assert [(r[:16].rstrip(b"\0").decode(), r[16]) for r in rows] == list(zip(links, (2, 2, 4)))
+    shown = [int.from_bytes(r[k:k+8], "big") for r in rows[:2] for k in (17, 25)]
+    assert all(a <= b <= c for a, b, c in zip(before, shown, after)) and shown[0] > 0
+    assert rows[2][17:] == b"\xff" * 16
+
+
 processes = []
 try:
+    # Show this namespace's links instead of the caller's.
+    subprocess.run(["mount", "-t", "sysfs", "sysfs", "/sys"], check=True, timeout=5)
     ip("link", "set", "lo", "up")
     admin, customer = peer("management", 1), peer("customer", 2)
     # Both links route to this exact address. Only the listener separates them.
@@ -143,6 +163,9 @@ try:
     for program in ("admin", "billing"):
         assert run(build / program, "service", state, runtime).returncode == 1
     assert run(build / "admin", "recover", state, input=password.encode()).returncode == 1
+    for op in range(42, 45):
+        assert ask(bytes([1, op]) + bytes(64)) == b"\x02", op
+        assert ask(bytes([1, op]) + bytes(65)) == b"\x04", op
     for op in range(25, 31):
         size = 80 if 27 <= op <= 29 else 65
         assert ask(bytes([1, op]) + bytes(size)) == b"\x02", op
@@ -158,6 +181,8 @@ try:
     writer = start("billing")
     processes.append(writer)
     browse("reverse")
+    browse("overview")
+    link_totals()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
             (0, 0), (1, 1000), (3, 0)]
@@ -172,6 +197,8 @@ try:
     reader, panel = start("admin"), listen("httpsd")
     processes += [reader, panel]
     browse("readonly")
+    browse("overview")
+    link_totals()
     assert db.read_bytes() == before
     stop(panel, -signal.SIGTERM)
     stop(reader, 0)

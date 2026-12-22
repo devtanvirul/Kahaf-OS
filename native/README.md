@@ -31,6 +31,11 @@ After successful startup the worker sends the two ASCII bytes K1. Each request i
 | 2 Logout | Ticket | Empty |
 | 3 Next customer | Ticket, cursor | ID, device count, cap, fee, end day, billing state, then zero-padded name (129 bytes) and phone (33 bytes) |
 | 4 Next device | Ticket, owner ID, cursor | Device ID and 12 uppercase MAC bytes |
+| 42 Router status | Ticket | 11 numbers, model (64 bytes), release (48 bytes) |
+| 43 Interfaces | Ticket | Management, customer and WAN rows: name (16), link state (1), received and sent bytes |
+| 44 Account totals | Ticket | Total, active, grace, expired, free, blocked, registered devices |
+
+Operations 42 to 44 are read-only and shared with the billing writer. See status.h. A number with all bits set and an empty text field mean unavailable, never zero. Device names come only from the optional last three service arguments.
 
 Reply status is a single byte. Values 0 through 5 mean success, end, forbidden, throttled, invalid request and unavailable. Only success carries payload. Start cursors at zero. Check the complete response length before use. End-of-stream closes the service and invalidates its session.
 

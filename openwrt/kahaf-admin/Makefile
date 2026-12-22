@@ -42,7 +42,7 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra -DBILLING_WRITER \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/backend/*.c $(PKG_BUILD_DIR)/policy/*.c \
-		$(PKG_BUILD_DIR)/native/credentials.c $(PKG_BUILD_DIR)/native/service.c \
+		$(PKG_BUILD_DIR)/native/credentials.c $(PKG_BUILD_DIR)/native/service.c $(PKG_BUILD_DIR)/native/status.c \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -lcrypto \
 		-o $(PKG_BUILD_DIR)/kahaf-billing
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra -DPANEL_LIBRARY -DPANEL_BILLING \
