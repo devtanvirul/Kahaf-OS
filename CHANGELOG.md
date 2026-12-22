@@ -1,3 +1,6 @@
+## Phase 10 · Dynamic neighbors and TCP tuple reuse
+Derive ARP and IPv6 neighbor guards from validated bindings. Exercise delayed advertisements, duplicate ownership, missing successors, cache recovery, both TCP tuple reuses, unrelated connection continuity, atomic failure and reverse handoff. No emulator or live interface changes.
+
 ## Phase 10 · TCP and IPv6 download reassignment
 Exercise two established TCP downloads, conflicting IPv6 claims, scoped conntrack deletion, replacement traffic classes and wrong-station packet counters. Check payloads and effective rates before and after the transfer. Retain the existing UDP and independent-path tests.
 

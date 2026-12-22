@@ -149,3 +149,6 @@ In the disposable shaping lab the trusted launcher supplies a private working di
 
 ## Dual-stack download ownership
 A second guarded lab transition starts with two real TCP sockets on the old station. Verify the established tuples before retiring both original directions for the relinquished addresses. Remove obsolete classes and install the survivor generation under the forwarding hold. Only established reply traffic may return to the reassigned pair. Temporary fixed neighbor entries prevent duplicate owners from competing for delivery. TCP_USER_TIMEOUT bounds the lifetime of unacknowledged data in the endpoint harness only. No customer endpoint configuration or production timeout change is implied.
+
+## Dynamic neighbor turnover
+The lab constructs one ARP and one IPv6 input chain from a checked registry binding, current IPv4 lease and independent IPv6 evidence. Guard both the advertised target and source on the customer link. Flush only the reassigned pair and let the kernel discover it. The rollback transaction restores the former generation under a forwarding hold before releasing it. Per-station input counters, kernel TCP errors and a separate persistent customer session provide independent evidence.

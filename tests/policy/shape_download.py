@@ -12,9 +12,10 @@ ipv6 = family == "6"
 af = socket.AF_INET6 if ipv6 else socket.AF_INET
 local = "2001:db8:1::4" if ipv6 else "192.0.2.4"
 remote = "2001:db8:2::2" if ipv6 else "198.51.100.2"
-port = 45200 if old else 45201
-source_port = 45100 if old else 45101
-tag = bytes([int(family) + (0 if old else 100)])
+reuse = generation == "reuse"
+port = 45200 if old or reuse else 45201
+source_port = 45100 if old or reuse else 45101
+tag = bytes([int(family) + {"old":0, "new":100, "reuse":200}[generation]])
 prefix = root / (generation + family)
 cap = 6 if old else 4
 warmup = 256_000
@@ -51,6 +52,7 @@ def receive(stream, count):
 
 
 with socket.socket(af, socket.SOCK_STREAM) as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.settimeout(12)
     if role == "server":
         if ipv6:
@@ -61,6 +63,7 @@ with socket.socket(af, socket.SOCK_STREAM) as sock:
         stream, peer = sock.accept()
         with stream:
             assert peer[0] == (local if ipv6 else "198.51.100.1"), peer
+            assert peer[1] == source_port, (generation, family, peer)
             stream.settimeout(12)
             stream.sendall(tag * (length + warmup))
             assert stream.recv(1) == b"!"

@@ -1,7 +1,10 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Phase 10 dual-stack downloads
+## Current checkpoint · Phase 10 dynamic neighbor turnover
+Check phase-10/neighbor-turnover, main and the latest PR head and checks. Verify all ten cases in docs/TESTING.md before accepting this lab milestone. Resume next with independently timed IPv6 evidence expiry and renewal while IPv4 remains valid. Verify that old ownership cannot reopen through delayed or conflicting evidence, that both directions are revoked on expiry and reauthorized only from fresh evidence, and that other users retain service. Automatic production publication, offload and hardware still require separate work. Do not change real networks or deploy.
+
+## History · Phase 10 dual-stack downloads
 Check main, phase-10/dual-stack-downloads and current PR checks before coding. Require both download markers, four TCP retirement records, old/new rates for both families and the prior UDP tests. After a verified merge, next exercise dynamic IPv6 neighbor ownership under duplicate addresses and delayed NDP after reassignment, then same-port TCP reuse. The current lab pins only the verified pair during the duplicate interval and uses distinct new ports. Verify rollback and unrelated flows. No hardware, offload or installed monitoring claims. Keep WAN, LAN4, recovery and management independent.
 
 ## History · Phase 10 lease-file monitoring and UDP return traffic
