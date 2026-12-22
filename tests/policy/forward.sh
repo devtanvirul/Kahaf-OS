@@ -90,6 +90,8 @@ table inet kahaf_lab {
     set notice { type ether_addr; }
     set return_internet { type ifname; }
     set return_notice { type ifname; }
+    counter denied_upload { }
+    counter denied_download { }
     chain operating_mode { }
     chain input {
         type filter hook input priority filter; policy accept;
@@ -102,11 +104,13 @@ table inet kahaf_lab {
         iifname "cust*" oifname "uplink" ether saddr @notice ip daddr 192.0.9.3 counter accept
         iifname "cust*" oifname "uplink" ether saddr @notice ip6 daddr fd09:9::3 counter accept
         iifname "cust*" meta l4proto tcp counter reject with tcp reset
+        iifname "cust*" meta l4proto udp counter name denied_upload drop
         iifname "cust*" counter drop
-        iifname "uplink" oifname "cust*" meta l4proto tcp ct direction reply jump operating_mode
-        iifname "uplink" oifname @return_internet meta l4proto tcp ct direction reply accept
-        iifname "uplink" oifname @return_notice ip saddr 192.0.9.3 meta l4proto tcp ct direction reply accept
-        iifname "uplink" oifname @return_notice ip6 saddr fd09:9::3 meta l4proto tcp ct direction reply accept
+        iifname "uplink" oifname "cust*" meta l4proto { tcp, udp } ct direction reply jump operating_mode
+        iifname "uplink" oifname @return_internet meta l4proto { tcp, udp } ct direction reply accept
+        iifname "uplink" oifname @return_notice ip saddr 192.0.9.3 meta l4proto { tcp, udp } ct direction reply accept
+        iifname "uplink" oifname @return_notice ip6 saddr fd09:9::3 meta l4proto { tcp, udp } ct direction reply accept
+        iifname "uplink" oifname "cust*" meta l4proto udp counter name denied_download drop
         iifname "uplink" oifname "cust*" meta l4proto tcp counter reject with tcp reset
     }
 }
@@ -199,18 +203,29 @@ publish_decisions initial
 coproc STREAMS { python3 -I tests/policy/mode_tcp.py "${peers[@]}"; }
 worker=$STREAMS_PID
 exec {events}<&"${STREAMS[0]}" {actions}>&"${STREAMS[1]}"
-for step in open cutoff renewed rejected restore; do
+for step in open cutoff renewed rejected restore reopen reapply; do
     read -r -t 15 event <&"$events"
     [[ $event == "$step" ]]
     case $step in
-        open) nft -f - <<<"$open_mode" ;;
+        open|reopen) nft -f - <<<"$open_mode" ;;
         cutoff|renewed) publish_decisions "$step" ;;
         rejected) reject_transition "$kahaf_mode" ;;
-        restore) nft -f - <<<"$kahaf_mode" ;;
+        restore|reapply) nft -f - <<<"$kahaf_mode" ;;
     esac
     printf '%s\n' "$step" >&"$actions"
 done
 read -r -t 15 event <&"$events"
 [[ $event == complete ]]
 wait "$worker"
+# Six revoked sockets send one probe each way on two restores. Four
+# additional inbound probes have no preceding customer datagram.
+for counter in denied_upload denied_download; do
+    expected=12
+    if [[ $counter == denied_download ]]; then expected=16; fi
+    nft -j list counter inet kahaf_lab "$counter" | python3 -I -c '
+import json,sys
+values=[e["counter"]["packets"] for e in json.load(sys.stdin)["nftables"] if "counter" in e]
+assert values==[int(sys.argv[1])],values' "$expected"
+done
+echo "PASS dual-stack UDP revoked uploads and stale replies, clean reopen and second restore"
 echo "PASS established dual-stack mode TCP, bidirectional resets, renewed and expired decisions, protected management and recovery"
