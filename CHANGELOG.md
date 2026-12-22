@@ -1,3 +1,6 @@
+## Phase 11 · Mode transitions with established TCP
+Reapply expiry and renewal during OpenWrt mode, reject a broken restore transaction and then restore Kahaf decisions in the isolated dual-stack lab. Test both directions, protected router listeners, personal access and notice-only forwarding.
+
 ## Phase 11 · Policy mode transitions in the isolated forwarding lab
 Test both switch directions and rejected atomic updates against dual-stack customer, personal and management paths. Verify unchanged billing and usage files and reopened decisions.
 

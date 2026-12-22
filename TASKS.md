@@ -115,7 +115,8 @@
   - [x] Verify offline retained aggregates, rollback, process interruption and retry (#83).
   - [x] Verify one-use scoped staging and preserved billing after guest restart (#84).
   - [x] Verify interrupted scoped publication, isolated retry and rollback after exchange (#85).
-  - Verify isolated dual-stack policy mode transitions, atomic rollback and record preservation.
-  - [ ] Verify mode changes with established TCP and refreshed billing decisions while preserving management and recovery.
+  - [x] Verify isolated dual-stack policy transitions and unchanged records (#86).
+  - Verify established TCP, renewal and expiry during bypass, protected management and recovery in the forwarding lab.
+  - [ ] Exercise UDP mode changes, stale return traffic and reauthorization.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.
