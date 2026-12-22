@@ -1,3 +1,6 @@
+# Phase 11 · Read-only traffic cleanup impact
+PR #80 merged at d3f1cf4acd0ff27328730c2bc67add73b6eb35ef after 11/11 checks. The guest recovered after three abrupt exits, including an interrupted paired publication. Local release tests passed for native scoped impact. Local LeakSanitizer could not run under ptrace. Require hosted compiler and ARM64 results on this head. Browser integration and actual cleanup remain open.
+
 # Phase 11 · Paired storage across guest restart
 PR #78 main run 51005170671 passed 11/11. PR #79 passed 11/11 in run 51005489954 and merged at ab7e2a07b3a864f75d5fddc8d2b782fc1ae116b3. The customer-policy job verified real ENOSPC and retry in the private 4 MiB tmpfs. The paired restart fixture passed locally as a Linux process test. Require the guest-durability marker on the current head to claim an emulated restart. No physical board or flash verification.
 

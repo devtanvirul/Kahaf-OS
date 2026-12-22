@@ -77,6 +77,12 @@ int main(int argc,char **argv)
     assert(!collect_usage(src,reg,stamp,&row,1));
     sqlite3 *ro=reader("usage");
     HistorySummary h={0};
+    TrafficImpact v={0};
+    TrafficSelection item={11,1};
+    assert(history_preview(src,reg,stamp,SELECT_DEVICES,&item,1,&v)==SQLITE_MISUSE);
+    assert(!history_preview(ro,reg,stamp,SELECT_DEVICES,&item,1,&v));
+    assert(v.affected.up==row.up && v.affected.down==55 && v.affected.device_rows==1 &&
+           v.removed_days==1 && !v.adjusted_days && !v.remaining_up && !v.remaining_down);
     assert(history_copy(src,reg,dst,stamp,&h)==SQLITE_MISUSE);
     assert(history_copy(ro,reg,dst,stamp-1,&h)==SQLITE_CONSTRAINT);
     assert(history_copy(ro,reg,dst,stamp+3600,&h)==SQLITE_CONSTRAINT);
@@ -84,8 +90,12 @@ int main(int argc,char **argv)
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
     sql(src,"DELETE FROM usage_retired;INSERT INTO usage_pending VALUES(11,2,'02ABCD000001',1,3,1,2,1798739901,1)");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
+    assert(history_preview(ro,reg,stamp,ALL_TRAFFIC,NULL,0,&v)==SQLITE_CONSTRAINT);
+    assert(v.affected.down==55 && !scalar(dst,"SELECT count(*) FROM usage_daily"));
     sql(src,"DELETE FROM usage_pending;UPDATE usage_daily SET down=56 WHERE device=0");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
+    assert(history_preview(ro,reg,stamp,SELECT_DEVICES,&item,1,&v)==SQLITE_CONSTRAINT);
+    assert(v.affected.down==55 && sqlite3_get_autocommit(ro) && sqlite3_get_autocommit(reg));
     sql(src,"UPDATE usage_daily SET down=55 WHERE device=0;UPDATE usage_daily SET device=12 WHERE device=11");
     assert(history_copy(ro,reg,dst,stamp,&h)==SQLITE_CONSTRAINT);
     sql(src,"UPDATE usage_daily SET device=11 WHERE device=12;UPDATE usage_daily SET day=20260230");
@@ -200,6 +210,12 @@ int main(int argc,char **argv)
     assert(pair_recheck(review,stamp-180)==STALE);
     pair_close(review);
     assert(!sqlite3_close(db) && !sqlite3_close(traffic));
+    sqlite3 *preview_db=reader("billing.db"),*history=reader("usage.db");
+    assert(!history_preview(history,preview_db,stamp,ALL_TRAFFIC,NULL,0,&v));
+    assert(v.affected.days_by_customer==2 && v.removed_days==2 && v.affected.device_rows==2 &&
+           v.affected.first==20261230 && v.affected.last==20261231 && v.affected.down==84);
+    assert(!sqlite3_close(history) && !sqlite3_close(preview_db));
+    puts("PASS read-only traffic preview, multiple dates, pending and inconsistent totals");
     stage_loss(stamp);
     assert(!store_open("billing.db",false,&db) && !sqlite3_open("usage.db",&traffic));
     rehearse(db,traffic,stamp);
