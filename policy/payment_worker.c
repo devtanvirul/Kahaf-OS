@@ -23,6 +23,9 @@
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
 #include "backups.h"
+#include "traffic_state.h"
+#include "usage_store.h"
+#define USAGE_NAME "usage.db"
 #define FILE_NAME "billing.db"
 #define ACTION "service"
 #else
@@ -45,6 +48,8 @@ typedef struct {
     unsigned char handle[16];
 #ifdef BILLING_WRITER
     int slot;
+    const char *runtime;
+    struct stat usage;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -55,13 +60,14 @@ typedef struct {
     bool disabled;
 } Writer;
 
-static bool verified(const Writer *w)
+static bool same_file(const char *name,const struct stat *old)
 {
     struct stat s;
-    return !lstat(FILE_NAME,&s) && S_ISREG(s.st_mode) && s.st_uid==geteuid() &&
-        !(s.st_mode&0077) && s.st_nlink==1 && s.st_dev==w->file.st_dev &&
-        s.st_ino==w->file.st_ino;
+    return !lstat(name,&s) && S_ISREG(s.st_mode) && s.st_uid==geteuid() &&
+        !(s.st_mode&0077) && s.st_nlink==1 && s.st_dev==old->st_dev && s.st_ino==old->st_ino;
 }
+
+static bool verified(const Writer *w) { return same_file(FILE_NAME,&w->file); }
 
 static int64_t number(const unsigned char *p)
 {
@@ -373,6 +379,56 @@ static bool open_ledger(Writer *w)
 }
 
 #ifdef BILLING_WRITER
+/* The collector owns usage.db. Read it only, and follow a file that appears
+ * or is replaced while the writer runs. Billing never depends on it. */
+static bool open_usage(Writer *w)
+{
+    ReportService *s=&w->service;
+    if (s->ledger && same_file(USAGE_NAME,&w->usage)) return true;
+    OPENSSL_cleanse(&s->walk,sizeof s->walk);
+    if (s->ledger) sqlite3_close(s->ledger);
+    s->ledger=NULL;
+    if (lstat(USAGE_NAME,&w->usage) || !same_file(USAGE_NAME,&w->usage)) return false;
+    if (!sqlite3_open_v2(USAGE_NAME,&s->ledger,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) &&
+        !sqlite3_busy_timeout(s->ledger,1000) &&
+        !sqlite3_exec(s->ledger,"PRAGMA trusted_schema=OFF; PRAGMA query_only=ON",NULL,NULL,NULL) &&
+        usage_current(s->ledger) && same_file(USAGE_NAME,&w->usage)) return true;
+    if (s->ledger) sqlite3_close(s->ledger);
+    s->ledger=NULL;
+    return false;
+}
+
+/* 5 and 6 are the reports. 45 tells whether collection works and why not. */
+static size_t usage(Writer *w,unsigned char *in,size_t n,unsigned char *out,
+                    const struct timespec *now,const struct timespec *wall)
+{
+    bool ready=open_usage(w);
+    if (in[1]!=45) {
+        size_t size=report_request(&w->service,in,n,out,now->tv_sec,wall->tv_sec);
+        /* Busy, missing or changed during the walk. The panel ends a session
+         * on "unavailable", so ask it to read again instead. */
+        if (out[0]==5) out[0]=4;
+        return size;
+    }
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now->tv_sec);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    TrafficState state;
+    traffic_state_read(w->runtime,&state);
+    out[0]=0;
+    out[1]=(unsigned char)state.mode;
+    out[2]=ready;
+    encode(out+3,4,state.recording);
+    encode(out+7,4,state.mismatched);
+    encode(out+11,4,state.excess);
+    encode(out+15,8,(uint64_t)state.stamp);
+    return 23;
+}
+
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
  * impact rows, 29 cancel, 30 list. No path or upload is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -506,6 +562,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         now.tv_sec>=s->admin.expires)) close_recovery(w);
 #ifdef BILLING_WRITER
     if (n>=2 && in[0]==1 && in[1]==30) return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
+        return usage(w,in,n,out,&now,&wall);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=22 && in[1]<=24)
@@ -609,6 +667,7 @@ int main(int argc,char **argv)
 #ifdef BILLING_WRITER
     /* Leftovers never block billing. Each backup request checks again. */
     (void)backups_settle();
+    w.runtime=argv[3];
 #endif
     bool ok=load_verifier(&s->verifier) && open_ledger(&w) &&
         service_loop(argv[3],dispatch,&w);
@@ -617,6 +676,7 @@ int main(int argc,char **argv)
 #endif
     close_recovery(&w);
     if (s->billing) sqlite3_close(s->billing);
+    if (s->ledger) sqlite3_close(s->ledger);
     OPENSSL_cleanse(&w,sizeof w);
     close(dir);
     return ok ? 0 : 1;

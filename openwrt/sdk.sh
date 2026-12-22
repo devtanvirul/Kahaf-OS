@@ -121,7 +121,7 @@ binary="$payload/usr/libexec/kahaf/admin"
 test -x "$binary"
 test -x "$payload/usr/libexec/kahaf/panel.cgi"
 test -x "$payload/etc/init.d/kahaf-https"
-for program in billing httpsd-billing; do
+for program in billing httpsd-billing traffic; do
   test -x "$payload/usr/libexec/kahaf/$program"
   readelf -h "$payload/usr/libexec/kahaf/$program" | grep -E 'Machine:.*AArch64'
   # Lab stores, drivers and fixed lab addresses must never reach the package.
@@ -140,6 +140,7 @@ for asset in index.html app.js style.css enroll.html enroll.js; do
 done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
+cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
 sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
 find "$payload" -type f -printf '%P %s bytes\n' | sort

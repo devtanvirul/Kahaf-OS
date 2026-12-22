@@ -161,6 +161,8 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #ifdef PANEL_BILLING
     if (!strcmp(r.line,"POST /api/ledger-restore HTTP/1.1")) route="/api/ledger-restore";
     if (!strcmp(r.line,"POST /api/ledger-list HTTP/1.1")) route="/api/ledger-list";
+    if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
+    if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
 #else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";
 #endif
