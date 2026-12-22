@@ -10,6 +10,10 @@ for src in snapshot disk; do
     cc -std=c11 -O2 -Wall -Wextra -Werror -static backend/{billing,storage,registry}.c \
         "$lab/$src.c" -lsqlite3 -lm -ldl -pthread -o "$tmp/extra/$src"
 done
+cc -std=c11 -O2 -Wall -Wextra -Werror -static -DPAIR_OFFLINE_LAB \
+    backend/{billing,storage,registry,snapshot,impact}.c \
+    policy/{pair,history,usage,rollup,collector,scheduler,usage_store}.c \
+    "$lab/paired_disk.c" -Wl,--wrap=renameat2 -lsqlite3 -lm -ldl -pthread -o "$tmp/extra/paired-disk"
 cc -std=c11 -O2 -Wall -Wextra -Werror -static policy/generation.c -o "$tmp/extra/ids"
 cd "$tmp"
 mv extra/disk extra/disk-test

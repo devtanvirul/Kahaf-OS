@@ -107,8 +107,9 @@
   - [x] Add authenticated read-only paired comparison to isolated report listeners.
   - [x] Verify offline single-use paired staging and rollback in both compiler jobs (#77).
   - [x] Verify child file-size restriction, two interruption boundaries and abandoned directory isolation (#78).
-  - Verify capacity and path checks before staging, including a destination created after preflight.
-  - Verify ENOSPC and retry in a private 4 MiB tmpfs.
-  - [ ] Verify paired recovery across a disposable guest restart.
+  - [x] Verify capacity, path checks and late destination collision (#79).
+  - [x] Verify ENOSPC and retry in a private 4 MiB tmpfs (#79).
+  - Verify paired recovery across a disposable guest restart in guest-durability.
+  - [ ] Preview scoped traffic history cleanup with exact impact and no mutations.
   - [ ] Verify physical target storage, backup recovery and power loss after the target gate.
 - [ ] 12 Build model-specific images only after target gates. Verify recovery and soak test before release.

@@ -1,0 +1,124 @@
+#define _GNU_SOURCE
+/* Disposable guest only. Does not select or mount a storage device. */
+#include "../../policy/pair.h"
+#include "../../policy/scheduler.h"
+#include "../../policy/usage_store.h"
+#include "../../backend/registry.h"
+#include <assert.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static const sqlite3_int64 stamp=1798739900;
+static int stop_at_publication;
+
+int __real_renameat2(int,const char *,int,const char *,unsigned);
+int __wrap_renameat2(int a,const char *from,int b,const char *to,unsigned flags)
+{
+    if (stop_at_publication && !strcmp(to,"rehearsal")) {
+        assert(!strncmp(from,"work_",5) && flags==RENAME_NOREPLACE);
+        sync();
+        puts("CUT_PAIR_STAGED");
+        assert(!fflush(stdout));
+        for (;;) pause();
+    }
+    return __real_renameat2(a,from,b,to,flags);
+}
+
+static void prepare(void)
+{
+    sqlite3 *db=NULL,*reg=NULL,*usage=NULL;
+    assert(!store_open("billing.db",true,&db) && !registry_upgrade(db));
+    ChangeSet c={ENROLL,1,0,1,0,20261231,"Paired","",NULL,1,
+                 {20261231,31,5,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    c.change=ATTACH;
+    c.expected=1;
+    c.request=2;
+    c.device=11;
+    c.mac="02ABCD000001";
+    assert(!registry_change(db,&c));
+    assert(!sqlite3_open_v2("billing.db",&reg,SQLITE_OPEN_READONLY,NULL));
+    assert(!sqlite3_open("usage.db",&usage) && !schedule_init(usage) && usage_upgrade(usage));
+    Counter row={11,2,c.mac,1,1,0,0};
+    assert(!collect_usage(usage,reg,stamp-2,&row,1));
+    row.sequence++;
+    row.up=9007199254740993ULL;
+    row.down=55;
+    assert(!collect_usage(usage,reg,stamp-1,&row,1));
+    HistorySummary h;
+    assert(!pair_snapshot("prior",stamp,&h) && h.up==row.up && h.down==55);
+    Entry e;
+    assert(!store_apply(db,1,0,10,20261231,PAY,1250,AUTO,&e));
+    row.sequence++;
+    row.up+=10;
+    row.down+=22;
+    assert(!collect_usage(usage,reg,stamp,&row,1));
+    assert(!sqlite3_close(usage) && !sqlite3_close(reg) && !sqlite3_close(db));
+    assert(!pair_snapshot("standby",stamp,&h) && h.up==row.up && h.down==77);
+}
+
+static PairReview *inspect(const char *name,int prior)
+{
+    PairReview *r=NULL;
+    PairImpact v;
+    assert(!pair_review(name,stamp,&r,&v));
+    assert(v.billing.current_taka==1250 && v.billing.candidate_taka==(prior ? 0u : 1250u));
+    assert(v.current.up==9007199254741003ULL && v.current.down==77);
+    assert(v.saved.up==(prior ? 9007199254740993ULL : 9007199254741003ULL));
+    assert(v.saved.down==(prior ? 55u : 77u) && v.saved.device_rows==1);
+    assert(v.devices.changed==(unsigned)prior && v.billing.ledger.removed==(unsigned)prior);
+    assert(!pair_recheck(r,stamp));
+    return r;
+}
+
+static void verify_orphan(void)
+{
+    DIR *d=opendir(".");
+    assert(d);
+    int count=0;
+    struct dirent *e;
+    while ((e=readdir(d))) {
+        if (strncmp(e->d_name,"work_",5)) continue;
+        struct stat st;
+        assert(!fstatat(dirfd(d),e->d_name,&st,AT_SYMLINK_NOFOLLOW));
+        assert(S_ISDIR(st.st_mode) && !(st.st_mode&0077));
+        PairReview *r=NULL;
+        PairImpact v;
+        assert(pair_review(e->d_name,stamp,&r,&v)==BAD_INPUT && !r);
+        count++;
+    }
+    assert(!closedir(d) && count==1);
+}
+
+int main(int argc,char **argv)
+{
+    assert(argc==2);
+    umask(0077);
+    if (!strcmp(argv[1],"prepare")) {
+        assert(!mkdir("paired",0700) && !chdir("paired"));
+        prepare();
+        return 0;
+    }
+    assert(!chdir("paired"));
+    struct stat st;
+    assert(lstat("rehearsal",&st)<0 && errno==ENOENT);
+    pair_close(inspect("standby",0));
+    PairReview *r=inspect("prior",1);
+    stop_at_publication=!strcmp(argv[1],"cut");
+    if (!stop_at_publication) {
+        assert(!strcmp(argv[1],"verify"));
+        verify_orphan();
+    }
+    HistorySummary h;
+    assert(!pair_rehearse(r,stamp,&h) && !stop_at_publication);
+    pair_close(r);
+    pair_close(inspect("rehearsal",1));
+    pair_close(inspect("standby",0));
+    verify_orphan();
+    puts("PASS paired ext4 restart, orphan rejection, unchanged current stores and fresh offline retry");
+}
