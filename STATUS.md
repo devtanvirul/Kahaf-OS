@@ -1,3 +1,6 @@
+# Phase 9 · Random input for the parsers
+Package 0.32.1, see CHANGELOG. libFuzzer with the address and undefined-behaviour sanitizers ran 40 to 60 seconds on the request parsers of the customer page and the panel, both readers of the DHCP lease file and the customer search. It found PORTAL-SHORT, see BUGS. After the fix 12 million requests passed. A short run is no proof that nothing is left. The netlink readers, the encrypted import and the answers of the router's own tools were not covered. No hardware evidence.
+
 # Phase 10 · Search in all customers
 Package 0.32.0, see CHANGELOG. Tested with 300 accounts through the packaged writer, listener and Chrome. One search in 2,000 accounts with 25 receipts and two devices each took about 10 ms on the build machine. The time on the WR3000S is unverified. No hardware evidence.
 
