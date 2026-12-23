@@ -36,8 +36,9 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | A1 and A2 again, 0.36.1 | Signed build [51343217743](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51343217743). The owner restored its key, the router restarted and everything ran as before. The package was uploaded over the installed one, then the router was restarted once. The panel opens, customers and bills are there and Billing shows "Collect bill". |
 | 2026-12-23 | D1, before | "Flow offloading type" is None. The System page of the panel said that service control is not available: "System page" was still off in LuCI, and the text did not say where to switch it on. See CONTROL-TEXT in BUGS.md. |
 | 2026-12-23 | D1, 0.36.1 | "System page" and Usage switched on in LuCI, customer Wi-Fi switched on, one test phone approved from the Devices page. After about 0.28 GB of planned downloads "Top customers today" showed 0.25 GB while the last minutes were probably not saved yet. A later reading is still open. |
+| 2026-12-23 | D2, 0.36.1 | Customer page and access by plan switched on. The owner reports for one test phone: after "Block customer" the internet stopped and the notice page opened, after unblocking the internet came back by itself. An expired plan also led to the page, with the amount due and the owner's own payment text. The button for calling support opens the phone number. No times were measured, and a second kind of phone was not tried. |
 
-Customer page and access by plan have not run yet.
+Speed limits (D3) and a full day (D4) have not run yet.
 
 ## Evidence required before release
 

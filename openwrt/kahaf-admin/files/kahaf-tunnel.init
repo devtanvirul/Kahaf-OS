@@ -1,0 +1,10 @@
+#!/bin/sh /etc/rc.common
+# Before zerotier (90). Its start script copies our folder into /var/lib, which
+# OpenWrt does not create at boot. Without the copy ZeroTier would still join,
+# but with another interface name and without our settings.
+START=89
+
+start() {
+	[ "$(uci -q get kahaf.main.remote)" = 1 ] || return 0
+	mkdir -p /var/lib
+}

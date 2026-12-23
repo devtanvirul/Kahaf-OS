@@ -10,6 +10,7 @@ node "$tmp/test.cjs"
 node tests/policy/report_chart.cjs
 node tests/luci_customer.cjs
 node tests/luci_setup.cjs
+node tests/luci_remote.cjs
 cd emulator/v7.3
 node build.cjs
 node test.cjs
