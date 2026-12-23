@@ -18,7 +18,7 @@ cat native/panel/transport.js host/{app,health,overview}.js > "$target/src/panel
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby switches preview cleanup seen totals; do
+    backups archive clock guard portal leases records nearby switches preview cleanup seen totals hours hours_view; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -28,13 +28,16 @@ cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
 # Traffic collector. A separate program, so it stays out of the billing build.
 cp policy/traffic_state.c "$target/src/policy/"
 mkdir "$target/src/traffic"
-cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,split,follow}.h "$target/src/traffic/"
+cp traffic/{main,meter,recorder,nft,split,follow,hours}.c traffic/{meter,recorder,nft,split,follow,hours}.h "$target/src/traffic/"
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
-cp control/{main,tool,lookup,guard,wifi,radio,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,dhcp,uplink,schedule,setting}.h "$target/src/control/"
+cp control/{main,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.h "$target/src/control/"
+# LuCI page for the first setup and its root helper.
+mkdir "$target/src/setup"
+cp setup/main.c "$target/src/setup/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,health,overview,preview,nearby,totals,wifi,radio,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,health,overview,preview,nearby,totals,hours,wifi,radio,guest,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"

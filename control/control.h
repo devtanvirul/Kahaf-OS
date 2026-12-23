@@ -57,6 +57,15 @@ enum { MODE_READ=20, MODE_SET=21 };
  * that the owner saw. A reply: zero, result, download, upload, and whether the
  * program for the queues is installed. */
 enum { LINE_READ=24, LINE_SET=25, LINE_REQUEST=9, LINE_REPLY=7, LINE_LIMIT=9999 };
+/* One Wi-Fi for visitors, with WifiResult. A request has GUEST_REQUEST bytes:
+ * action, revision of all its files (8), on, name length, name (32), key
+ * length, key (63). An empty key keeps the saved one. A reply never holds a
+ * key: zero, result, seconds left, revision (8), flags, radios (switched on in
+ * the low bits, switched off two bits higher), router address (4, zero while
+ * there is no such network), name length, name (32). */
+enum { GUEST_READ=26, GUEST_SET=27, GUEST_KEEP=28, GUEST_UNDO=29, GUEST_REQUEST=107, GUEST_REPLY=50 };
+enum { GUEST_ON=1, GUEST_HAS_KEY=2, GUEST_FOREIGN=4, GUEST_NO_WAN=8 };
+enum { GUEST_2GHZ=1, GUEST_5GHZ=2 };
 /* The internet connection, with WifiResult. A request has UPLINK_REQUEST
  * bytes: action, revision (8), type, address (4), prefix length, gateway (4),
  * two DNS servers (4 each, zero for none), then user name and password, each

@@ -1,8 +1,8 @@
 #define _GNU_SOURCE
-/* A way back for one configuration file at a time. The complete old file is
- * kept on flash before a change. Unless the owner confirms in time, it comes
- * back, also after a crash or a power cut. A file that somebody else has
- * changed in the meantime is left alone. */
+/* A way back for one change at a time, in one configuration file or several.
+ * The complete old files are kept on flash before a change. Unless the owner
+ * confirms in time, they come back, also after a crash or a power cut. If
+ * somebody else has changed one of them in the meantime, all are left alone. */
 #include "guard.h"
 #include "tool.h"
 #include <errno.h>
@@ -30,17 +30,27 @@
 #ifndef NETWORK_TOOL
 #define NETWORK_TOOL "/etc/init.d/network"
 #endif
+#ifndef FIREWALL_TOOL
+#define FIREWALL_TOOL "/etc/init.d/firewall"
+#endif
 #ifndef GUARD_WINDOW
 #define GUARD_WINDOW 120
 #endif
 #define AFTER KEEP_DIR "/after"
+/* The same directory once its change is settled. */
+#define DONE_DIR KEEP_DIR ".done"
 enum { FILE_LIMIT=65536 };
 
+/* In the order of their reloads, and the other way round for the way back: a
+ * new network has its rules before it exists and until it is gone. */
 static const struct { const char *name,*live,*before,*tool; } files[GUARD_FILES]={
-    {"wireless",CONFIG_DIR "/wireless",KEEP_DIR "/wireless",WIFI_TOOL},
+    {"firewall",CONFIG_DIR "/firewall",KEEP_DIR "/firewall",FIREWALL_TOOL},
+    {"network",CONFIG_DIR "/network",KEEP_DIR "/network",NETWORK_TOOL},
     {"dhcp",CONFIG_DIR "/dhcp",KEEP_DIR "/dhcp",DHCP_TOOL},
-    {"network",CONFIG_DIR "/network",KEEP_DIR "/network",NETWORK_TOOL}};
-static int pending=-1;
+    {"wireless",CONFIG_DIR "/wireless",KEEP_DIR "/wireless",WIFI_TOOL}};
+enum { GUARD_ALL=(1<<GUARD_FILES)-1 };
+#define EACH(i,which) for (int i=0;i<GUARD_FILES;i++) if ((which)>>i&1)
+static int pending;
 static time_t deadline;
 static unsigned char file[FILE_LIMIT+1];
 
@@ -79,47 +89,85 @@ static bool save(const char *dir,const char *path,const unsigned char *data,size
     return ok;
 }
 
-bool guard_revision(enum GuardFile which,unsigned char out[8])
+bool guard_revision(int which,unsigned char out[8])
 {
-    ssize_t n=load(files[which].live);
     uint64_t hash=14695981039346656037ULL;
-    for (ssize_t i=0;i<n;i++) hash=(hash^file[i])*1099511628211ULL;
+    bool ok=true;
+    EACH(f,which) {
+        ssize_t n=load(files[f].live);
+        ok&=n>=0;
+        for (ssize_t i=0;i<n;i++) hash=(hash^file[i])*1099511628211ULL;
+    }
     explicit_bzero(file,sizeof file);
     for (int i=0;i<8;i++) out[i]=(unsigned char)(hash>>(56-8*i));
-    return n>=0;
+    return ok;
 }
 
-static bool reload(int which)
+static bool reload(int which,bool back)
 {
-    char *const args[]={(char *)files[which].tool,"reload",NULL};
-    return run(args,NULL,NULL,0);
+    bool ok=true;
+    for (int i=0;i<GUARD_FILES;i++) {
+        int f=back ? GUARD_FILES-1-i : i;
+        if (!(which>>f&1)) continue;
+        char *const args[]={(char *)files[f].tool,"reload",NULL};
+        ok&=run(args,NULL,NULL,0);
+    }
+    return ok;
 }
 
+static bool synced(const char *dir)
+{
+    int fd=open(dir,O_RDONLY|O_DIRECTORY|O_CLOEXEC);
+    bool ok=fd>=0 && !fsync(fd);
+    if (fd>=0) close(fd);
+    return ok;
+}
+
+/* The copies of a settled change can hold Wi-Fi keys. */
+static void clean(void)
+{
+    static const char *const names[]={"after","network","firewall","dhcp","wireless",".kahaf.new"};
+    char path[160];
+    for (size_t i=0;i<sizeof names/sizeof *names;i++) {
+        snprintf(path,sizeof path,DONE_DIR "/%s",names[i]);
+        unlink(path);
+    }
+    rmdir(DONE_DIR);
+}
+
+/* One rename settles all files at once. Until then the change is not final. */
 static bool forget(void)
 {
-    /* The copy goes last. As long as it exists, the change is not final. */
-    bool ok=(!unlink(AFTER) || errno==ENOENT) && (!unlink(files[pending].before) || errno==ENOENT);
-    int dir=open(KEEP_DIR,O_RDONLY|O_DIRECTORY|O_CLOEXEC);
-    if (dir>=0) { if (fsync(dir)) ok=false; close(dir); }
-    if (ok) { pending=-1; rmdir(KEEP_DIR); }
-    return ok;
+    clean();
+    if (rename(KEEP_DIR,DONE_DIR) || !synced(DONE_DIR "/..")) return false;
+    pending=0;
+    clean();
+    return true;
 }
 
 static bool restore(void)
 {
     unsigned char now[8];
-    const char *name=files[pending].name;
+    char names[64]="";
+    EACH(f,pending) snprintf(names+strlen(names),sizeof names-strlen(names)," %s",files[f].name);
     if (!guard_revision(pending,now)) return false;
-    if (load(AFTER)==8 && memcmp(now,file,8)) {
-        fprintf(stderr,"kahaf-control: %s was changed elsewhere, nothing restored\n",name);
-        return forget();
+    if (load(AFTER)==8) {
+        if (memcmp(now,file,8)) {
+            fprintf(stderr,"kahaf-control:%s changed elsewhere, nothing restored\n",names);
+            return forget();
+        }
+        /* From here on a power cut must lead to the old files, never to a mix. */
+        if (unlink(AFTER) || !synced(KEEP_DIR)) return false;
     }
-    ssize_t n=load(files[pending].before);
-    bool ok=n>=0 && save(CONFIG_DIR,files[pending].live,file,(size_t)n);
-    explicit_bzero(file,sizeof file);
+    bool ok=true;
+    EACH(f,pending) {
+        ssize_t n=load(files[f].before);
+        ok=ok && n>=0 && save(CONFIG_DIR,files[f].live,file,(size_t)n);
+        explicit_bzero(file,sizeof file);
+    }
     if (!ok) return false;
-    fprintf(stderr,"kahaf-control: earlier %s settings are back\n",name);
-    reload(pending);
+    fprintf(stderr,"kahaf-control: earlier settings are back:%s\n",names);
+    reload(pending,true);
     return forget();
 }
 
@@ -133,65 +181,72 @@ static bool attempt(void)
 bool guard_start(void)
 {
     struct stat st;
-    for (int i=0;i<GUARD_FILES;i++) {
-        if (lstat(files[i].before,&st)) {
-            if (errno!=ENOENT) return false;
-            continue;
-        }
-        pending=i;
-        return attempt();
+    clean();
+    EACH(f,GUARD_ALL) {
+        if (!lstat(files[f].before,&st)) pending|=1<<f;
+        else if (errno!=ENOENT) return false;
     }
-    return true;
+    return !pending || attempt();
 }
 
-void guard_stop(void) { if (pending>=0) restore(); }
-void guard_tick(void) { if (pending>=0 && uptime()>=deadline) attempt(); }
+void guard_stop(void) { if (pending) restore(); }
+void guard_tick(void) { if (pending && uptime()>=deadline) attempt(); }
 
 int guard_wait(void)
 {
-    if (pending<0) return -1;
+    if (!pending) return -1;
     time_t left=deadline-uptime();
     return left<=0 ? 0 : (int)left*1000;
 }
 
 int guard_pending(int *seconds)
 {
-    time_t left=pending<0 ? 0 : deadline-uptime();
-    *seconds=pending<0 ? 0 : left<1 ? 1 : left>255 ? 255 : (int)left;
+    time_t left=!pending ? 0 : deadline-uptime();
+    *seconds=!pending ? 0 : left<1 ? 1 : left>255 ? 255 : (int)left;
     return pending;
 }
 
-bool guard_keep(void) { return pending>=0 && forget(); }
-bool guard_undo(void) { return pending>=0 && attempt(); }
+bool guard_keep(void) { return pending && forget(); }
+bool guard_undo(void) { return pending && attempt(); }
 
-static bool editing(const char *name)
+/* Somebody has edits that are not saved, or this cannot be read. */
+static bool editing(int which)
 {
     char changes[64];
-    char *const args[]={UCI,"-q","changes",(char *)name,NULL};
-    return !run(args,NULL,changes,sizeof changes) || changes[0];
+    bool found=false;
+    EACH(f,which) {
+        char *const args[]={UCI,"-q","changes",(char *)files[f].name,NULL};
+        found=found || !run(args,NULL,changes,sizeof changes) || changes[0];
+    }
+    return found;
 }
 
-bool guard_busy(enum GuardFile which) { return pending>=0 || editing(files[which].name); }
+bool guard_busy(int which) { return pending || editing(which); }
 
-bool guard_change(enum GuardFile which,const char *script,bool (*check)(const void *),const void *wanted)
+bool guard_change(int which,const char *script,bool (*check)(const void *),const void *wanted)
 {
     struct stat st;
     unsigned char now[8];
-    const char *name=files[which].name;
-    if (pending>=0 || (mkdir(KEEP_DIR,0700) && errno!=EEXIST) || lstat(KEEP_DIR,&st) || !S_ISDIR(st.st_mode) ||
+    if (pending || (mkdir(KEEP_DIR,0700) && errno!=EEXIST) || lstat(KEEP_DIR,&st) || !S_ISDIR(st.st_mode) ||
         st.st_uid || (st.st_mode&0077)) return false;
-    pending=(int)which;
+    pending=which;
     unlink(AFTER);
-    ssize_t size=load(files[which].live);
-    bool ok=size>=0 && save(KEEP_DIR,files[which].before,file,(size_t)size);
-    explicit_bzero(file,sizeof file);
+    bool ok=true;
+    EACH(f,which) {
+        ssize_t size=load(files[f].live);
+        ok=ok && size>=0 && save(KEEP_DIR,files[f].before,file,(size_t)size);
+        explicit_bzero(file,sizeof file);
+    }
     if (!ok) { forget(); return false; }
-    char *const batch[]={UCI,"-q","batch",NULL},*const undo[]={UCI,"-q","revert",(char *)name,NULL};
+    char *const batch[]={UCI,"-q","batch",NULL};
     /* Batch can report success for a line that it skipped. Read it back. */
-    ok=run(batch,script,NULL,0) && !editing(name) && check(wanted) && guard_revision(which,now) &&
-        save(KEEP_DIR,AFTER,now,8) && reload(which);
+    ok=run(batch,script,NULL,0) && !editing(which) && check(wanted) && guard_revision(which,now) &&
+        save(KEEP_DIR,AFTER,now,8) && reload(which,false);
     if (ok) { deadline=uptime()+GUARD_WINDOW; return true; }
-    run(undo,NULL,NULL,0);
+    EACH(f,which) {
+        char *const undo[]={UCI,"-q","revert",(char *)files[f].name,NULL};
+        run(undo,NULL,NULL,0);
+    }
     attempt();
     return false;
 }
