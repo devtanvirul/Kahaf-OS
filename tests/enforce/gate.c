@@ -25,10 +25,12 @@ static void harmless(const char *input)
     size_t drops=0;
     for (const char *at=input;(at=strstr(at,"drop"));at++) {
         if (!strncmp(at-8,"map @up ",8) || !strncmp(at-10,"map @down ",10)) { drops++; continue; }
-        assert(!strncmp(at-26,"meta protocol { ip, ip6 } ",26));
+        assert(!strncmp(at-26,"meta protocol { ip, ip6 } ",26) || !strncmp(at-10,"vlan id 0 ",10));
         drops++;
     }
-    assert(drops==4);
+    assert(drops==6);
+    /* Before the rule that lets frames of other VLANs pass. */
+    assert(strstr(input," vlan id 0 drop\n ether type 8021ad vlan id 0 drop\n ether type { 8021q, 8021ad } accept\n"));
 }
 
 static const char head[]="table netdev kahaf_policy { # handle 5\n\tset self4 { # handle 1\n\t\ttype ipv4_addr\n"
@@ -36,6 +38,7 @@ static const char head[]="table netdev kahaf_policy { # handle 5\n\tset self4 { 
 static const char tail[]="\t}\n\tmap down { # handle 7\n\t\ttype ether_addr : limit\n"
     "\t\telements = { 02:ab:00:00:00:01 : \"d1\" }\n\t}\n\tchain upload { # handle 4\n"
     "\t\ttype filter hook ingress device \"br-customer\" priority -10; policy accept;\n"
+    "\t\tvlan id 0 drop # handle 14\n\t\tether type 8021ad vlan id 0 drop # handle 15\n"
     "\t\tlimit name ether saddr map @up drop # handle 8\n\t\tether saddr @allowed accept # handle 9\n\t\tmeta protocol { ip, ip6 } drop # handle 10\n\t}\n"
     "\tchain download { # handle 6\n"
     "\t\ttype filter hook egress device \"br-customer\" priority -10; policy accept;\n"
