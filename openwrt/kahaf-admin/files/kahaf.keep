@@ -1,0 +1,5 @@
+# Customer records, the owner account and the panel certificate. Without this
+# file an OpenWrt upgrade that keeps settings would delete them. The second
+# line also keeps them when the package is not back before the next upgrade.
+/etc/kahaf
+/lib/upgrade/keep.d/kahaf

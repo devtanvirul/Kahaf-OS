@@ -450,6 +450,16 @@ def overview(page, origin, password):
     expect(totals.nth(2)).to_have_text("Unavailable")
     expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
     expect(panel).to_contain_text("not customer usage")
+    expect(row("Panel certificate")).to_have_text(re.compile(r"^Valid until \d+ \w+ \d{4}$"))
+    warning = panel.locator(".overview-warning")
+    expect(warning).to_be_hidden()
+    for left, text in ((13.5, "ends in 13 days"), (1.5, "ends in 1 day."), (.5, "ends today"), (-3, "has expired"), (14.5, None)):
+        page.evaluate("left => renderCertificate({certificate: String(1.8e9 + left * 86400), clock: '1800000000'})", left)
+        if text:
+            expect(warning).to_contain_text(text)
+            expect(warning).to_contain_text("Renew it in LuCI")
+        else:
+            expect(warning).to_be_hidden()
     health(page, panel)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
@@ -741,12 +751,14 @@ def nearby(page, origin, password):
     phone = section.locator("article").filter(has_text="Rahim-Phone")
     expect(phone).to_contain_text("00:11:22:33:44:52")
     expect(phone).to_contain_text("Online · 10.23.2.52")
+    expect(phone).to_contain_text("Wi-Fi · phy0-ap0")
     expect(phone).to_contain_text("Not registered.")
     expect(section).to_contain_text("Address reserved, not seen now · 10.23.2.55")
     assert not section.locator("img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    section.locator("select").select_option("known")
-    expect(section.locator("article")).to_have_count(1)
+    for one, count in (("wifi", 2), ("cable", 2), ("known", 1)):
+        section.locator("select").select_option(one)
+        expect(section.locator("article")).to_have_count(count)
     section.get_by_role("button", name="Show customer KH-001").click()
     expect(page.locator("#find")).to_have_value("KH-001")
     card = page.locator("article:visible")
@@ -761,6 +773,51 @@ def nearby(page, origin, password):
     sign_out(page)
     expect(section.locator("article")).to_have_count(0)
     print("PASS nearby devices: filter, customer link and address picker")
+
+
+def check(page, origin, password):
+    """What the router knows about one device, and what stands in its way."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Devices", exact=True).click()
+    page.locator("#nearby").get_by_role("button", name="Check connection of Rahim-Phone").click()
+    box = page.locator("#check")
+    result, lines = box.get_by_role("status"), box.locator(".check-steps > div")
+    expect(result).to_have_text("No clear fault. One point is not certain.")
+    expect(lines).to_have_count(4)
+    expect(lines.nth(0)).to_contain_text("A server outside answered the router in ")
+    expect(lines.nth(1)).to_contain_text("On Wi-Fi, phy0-ap0.")
+    expect(lines.nth(2)).to_contain_text("10.23.2.52")
+    expect(lines.nth(3)).to_contain_text("Not registered to a customer. Access is not enforced now")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Check again").click()
+    expect(result).to_have_text("No clear fault. One point is not certain.")
+    box.get_by_role("button", name="Close").click()
+    expect(box).to_have_count(0)
+    # Every other verdict, from the same function.
+    row = {"mac": "AA", "state": 1, "address": "10.0.0.2", "owner": "1", "name": "", "via": 1, "port": "lan1"}
+    fine = {"probe": {"route": True, "dns": 1, "took": 9}, "rows": [row], "row": row, "account": {"state": "Active"}, "access": 1}
+    for change, text, verdict in (
+            ({}, "KH-001 · Active", "Nothing on the router"),
+            ({"account": {"state": "Expired"}}, "KH-001 is expired.", "first: account"),
+            ({"account": {"state": "Blocked"}, "access": 0}, "is blocked. Access is not enforced now", "not certain"),
+            ({"account": {"state": "Blocked"}, "access": None}, "not certain", "not certain"),
+            ({"account": None}, "could not be read", "not certain"),
+            ({"row": {**row, "owner": "0"}}, "Not registered", "first: account"),
+            ({"row": {**row, "state": 3}}, "does not see this device", "first: connection"),
+            ({"row": None}, "does not see this device", "first: connection"),
+            ({"row": {**row, "address": ""}}, "has no address", "first: address"),
+            ({"rows": [row, {**row, "mac": "BB"}]}, "also used by BB", "first: address"),
+            ({"probe": None}, "Could not be checked", "not certain"),
+            ({"probe": {"route": False, "dns": 0, "took": 0}}, "no internet route", "first: internet"),
+            ({"probe": {"route": True, "dns": 0, "took": 0}}, "provider may be down", "first: internet"),
+            ({"probe": {"route": True, "dns": 2, "took": 0}}, "usable answer", "first: internet"),
+            ({"probe": {"route": True, "dns": 3, "took": 0}}, "not running", "first: internet")):
+        one = {**fine, **change}
+        steps, said = page.evaluate("""x => { if (x.row && x.rows[0].mac === x.row.mac) x.rows[0] = x.row;
+            const s = checkSteps(x); return [s.map(one => one.text).join(" "), checkResult(s)]; }""", one)
+        assert text in steps and verdict in said, (change, steps, said)
+    sign_out(page)
+    print("PASS connection check of one device: evidence, order of faults and no claim without enforcement")
 
 
 def open_system(page):
@@ -1137,6 +1194,7 @@ def uplink(page, origin, password):
     expect(card).to_contain_text("Automatic (DHCP)")
     expect(card).to_contain_text("Has an address: 100.64.7.9")
     expect(card).to_contain_text("DNS: 9.9.9.9")
+    expect(card).to_contain_text("MAC address: 02:00:00:00:00:aa")
     edit = card.get_by_role("button", name="Edit internet connection")
     edit.click()
     box = page.locator("#uplinkEditor")
@@ -1148,11 +1206,21 @@ def uplink(page, origin, password):
     apply.click()
     expect(box).to_contain_text("Enter the PPPoE password from the provider.")
     box.get_by_label("Password").fill("secret from isp")
+    box.get_by_label("MAC address for the provider").fill("03:11:22:33:44:55")
+    apply.click()
+    expect(box).to_contain_text("The second digit must be even.")
+    box.get_by_label("MAC address for the provider").fill("02-11-22-33-44-55")
+    box.get_by_label("VLAN number").fill("4095")
+    apply.click()
+    expect(box).to_contain_text("between 1 and 4094")
+    box.get_by_label("VLAN number").fill("35")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     apply.click()
     expect(pending).to_be_visible()
     expect(pending).to_contain_text("a website opens")
     expect(card).to_contain_text("User name: home@isp")
+    expect(card).to_contain_text("set here")
+    expect(card).to_contain_text("VLAN: 35")
     expect(edit).to_be_disabled()
     assert "secret from isp" not in page.content()
     pending.get_by_role("button", name="Go back now").click()
@@ -1180,9 +1248,11 @@ def guest_uplink(page, origin, password):
     card, pending = page.locator("#uplink article"), page.locator(".wifi-pending")
     expect(card).to_contain_text("DNS: 9.9.9.9")
     box = page.locator("#uplinkEditor")
-    for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": ""}),
+    for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": "",
+                                    "MAC address for the provider": "02:11:22:33:44:55", "VLAN number": "35"}),
                          ("Fixed address", {"Address": "203.0.113.10", "Gateway": "203.0.113.1",
-                                            "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8"})):
+                                            "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8",
+                                            "MAC address for the provider": ""})):
         card.get_by_role("button", name="Edit internet connection").click()
         box.get_by_label("Connection type").select_option(label=kind)
         for name, value in fields.items():

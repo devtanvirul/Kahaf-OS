@@ -31,7 +31,7 @@ admin files, verifier, database or credentials directory should exist.
 
 1. Reject the feed without its test key. Resolve dependencies by package name
    using the isolated signed repository. Confirm both UCI gates are off.
-2. Test a fresh 0.23.0-r1 install and a separate 0.5.0-r1 to 0.23.0-r1 upgrade.
+2. Test a fresh 0.30.0-r1 install and a separate 0.5.0-r1 to 0.30.0-r1 upgrade.
    Bootstrap a private empty database via the existing password pipe. Reject
    short and repeated setup. Preserve the verifier, database and custom
    management setting across the disabled upgrade.
@@ -50,6 +50,17 @@ KAHAF_UPGRADE_PASS and both browser passes. Preserve the independent Filogic
 and host regression checks. Discard both guests and all test keys to roll back.
 Reverting to PR #14 removes browser enrollment and retains the offline lab.
 No production downgrade or automatic recovery is attempted.
+
+## OpenWrt upgrades
+
+An upgrade replaces the system and removes every added package. With "Keep
+settings" OpenWrt keeps /etc/config/kahaf and, from 0.28.0, all of /etc/kahaf:
+records, backups, owner account and certificate. Before an upgrade download an
+encrypted backup from the panel. Afterwards install the same or a newer
+package. Its services then start with the kept records. Until then no customer
+rule is active, because the programs that enforce them are gone.
+
+A backup file made by LuCI contains the same private files.
 
 ## Offline identity contract
 

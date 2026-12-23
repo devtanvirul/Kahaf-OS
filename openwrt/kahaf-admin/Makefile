@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.23.0
+PKG_VERSION:=0.30.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -111,6 +111,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
 	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf
 	$(INSTALL_DIR) $(1)/usr/libexec/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/panel.cgi $(1)/usr/libexec/kahaf/panel.cgi
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/httpsd $(1)/usr/libexec/kahaf/httpsd
@@ -127,6 +129,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_DATA) ./files/luci/menu.json $(1)/usr/share/luci/menu.d/kahaf.json
 	$(INSTALL_DATA) ./files/luci/acl.json $(1)/usr/share/rpcd/acl.d/kahaf.json
 	$(INSTALL_DATA) ./files/luci/setup.js $(1)/www/luci-static/resources/view/kahaf/setup.js
+	$(INSTALL_DIR) $(1)/www/luci-static/resources/kahaf
+	$(INSTALL_DATA) ./files/luci/customer.js $(1)/www/luci-static/resources/kahaf/customer.js
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))

@@ -243,7 +243,7 @@ EOF
     echo KAHAF_BROWSER_UPLINK
     expect_ack UPLINK
     [ -s /etc/kahaf-control/network ] && [ "$(uci -q get network.wan.proto)" = static ] &&
-        [ "$(uci -q get network.wan.dns)" = "1.1.1.1 8.8.8.8" ] || fail uplink_pending
+        [ "$(uci -q get network.wan.dns)" = "1.1.1.1 8.8.8.8" ] && ! uci -q get network.kahaf_uplink || fail uplink_pending
     kill -9 "$(pidof control)" || fail uplink_kill
     count=0
     while [ -e /etc/kahaf-control ]; do
@@ -253,6 +253,8 @@ EOF
     done
     [ "$(uci -q get network.wan.proto)" = pppoe ] && [ "$(uci -q get network.wan.username)" = home@isp ] &&
         [ "$(uci -q get network.wan.password)" = 'new "$(id)" key;' ] && ! uci -q get network.wan.dns &&
+        [ "$(uci -q get network.kahaf_uplink.macaddr)" = 02:11:22:33:44:55 ] && [ "$(uci -q get network.kahaf_uplink.name)" = wan0 ] &&
+        [ "$(uci -q get network.wan.device)" = wan0.35 ] &&
         ! uci -q get network.wan.peerdns && [ "$(uci -q get network.wan.macaddr)" = 02:00:00:00:00:01 ] &&
         [ "$(uci -q get network.shop.ipaddr)" = 10.23.2.1/24 ] &&
         [ "$(cat /tmp/network.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail uplink_values
@@ -540,6 +542,30 @@ check_setup() {
         uci -q delete "kahaf.main.$one"
     done
     uci commit kahaf || fail setup_config
+    # Settings like those of a router, for the customer network that LuCI
+    # creates. Without netifd, radio and firewall only the files count here.
+    for one in network dhcp firewall wireless; do
+        [ ! -e "/etc/config/$one" ] || cp -p "/etc/config/$one" "/tmp/$one.setup" || fail setup_config
+    done
+    cat >/etc/config/network <<'EOF'
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+	list ports 'lan2'
+	list ports 'lan3'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'none'
+
+config interface 'shop'
+	option proto 'none'
+	option ipaddr '10.66.0.1/24'
+EOF
+    printf "config dhcp 'lan'\n\toption interface 'lan'\n\toption ignore '1'\n" >/etc/config/dhcp
+    printf "config zone\n\toption name 'lan'\n\tlist network 'lan'\n\nconfig zone\n\toption name 'wan'\n\tlist network 'wan'\n" >/etc/config/firewall
+    printf "config wifi-device 'radio0'\n\toption band '2g'\n\nconfig wifi-device 'radio1'\n\toption band '5g'\n\toption disabled '1'\n" >/etc/config/wireless
     # First-boot steps of LuCI and its web server. This guest skips them.
     for one in /etc/uci-defaults/*; do
         case "$one" in *luci*|*uhttpd*|*rpcd*) (. "$one") >/dev/null 2>&1 ;; esac
@@ -562,11 +588,20 @@ check_setup() {
         [ "$(uci get kahaf.main.customer)" = eth1 ] && [ "$(uci get kahaf.main.enabled)" = 1 ] &&
         [ "$(uci get kahaf.main.https)" = 1 ] && [ "$(uci get kahaf.main.billing)" = 1 ] || fail setup_saved
     [ "$(uci -q get kahaf.main.policy)" != 1 ] && [ "$(uci -q get kahaf.main.portal)" != 1 ] || fail setup_extra
+    [ "$(uci get network.@device[0].ports)" = 'lan3 lan2' ] && [ "$(uci get network.kahaf_customer_dev.ports)" = lan1 ] &&
+        [ "$(uci get network.kahaf_customer.ipaddr)" = 10.66.1.1 ] && [ "$(uci get dhcp.kahaf_customer.interface)" = kahaf_customer ] &&
+        [ "$(uci get firewall.kahaf_customer.input)" = REJECT ] && [ "$(uci get firewall.kahaf_customer_wan.dest)" = wan ] &&
+        [ "$(uci get wireless.kahaf_customer2.key)" = 'long "enough" 1' ] && [ "$(uci get wireless.radio1.disabled)" = 1 ] &&
+        ! uci -q get wireless.kahaf_customer5 >/dev/null && [ -z "$(uci changes)" ] || fail setup_customer
     [ "$(ls -ld /etc/kahaf/tls /etc/kahaf/state | awk '{print $1, $3}' | sort -u)" = 'drwx------ kahaf' ] || fail setup_modes
     /etc/init.d/uhttpd stop
     /etc/init.d/rpcd stop
     /etc/init.d/kahaf-https stop && /etc/init.d/kahaf stop || fail setup_stop
     gone
+    for one in network dhcp firewall wireless; do
+        rm -f "/etc/config/$one"
+        [ ! -e "/tmp/$one.setup" ] || mv "/tmp/$one.setup" "/etc/config/$one" || fail setup_restore
+    done
     umount /etc/kahaf && cp /tmp/kahaf.saved /etc/config/kahaf || fail setup_restore
     /etc/init.d/kahaf start || fail setup_restart
     await_ready 0
@@ -574,7 +609,7 @@ check_setup() {
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.23.0-r1
+version=0.30.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -619,14 +654,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.23.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.30.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.23.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.30.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -695,6 +730,14 @@ if [ "$mode" = fresh ]; then
 fi
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
     uci commit kahaf || fail disable
+# OpenWrt's own list of what an upgrade keeps. The upgrade itself cannot run
+# here. Every private file must be on it, and the list must keep itself.
+sysupgrade -l >/tmp/kept || fail keep_list
+for one in /etc/config/kahaf /lib/upgrade/keep.d/kahaf /etc/passwd $(find /etc/kahaf -type f); do
+    grep -Eqx "/?${one#/}" /tmp/kept || { echo "missing $one"; grep kahaf /tmp/kept; fail keep_list; }
+done
+grep -q 'etc/kahaf/state/billing\.db$' /tmp/kept && grep -q 'etc/kahaf/tls/server\.key$' /tmp/kept || fail keep_state
+echo KAHAF_KEEP_PASS
 # Let the real package pre-deinstall hooks stop both live processes once.
 listener="$(tls_pid)"
 case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
@@ -717,7 +760,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
-    [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
+    [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f

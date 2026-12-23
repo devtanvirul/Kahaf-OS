@@ -21,6 +21,8 @@
 #endif
 #define SEAL "; Path=/; Secure; HttpOnly; SameSite=Strict\r\n"
 
+int64_t panel_certificate;
+
 #ifndef PANEL_LIBRARY
 static const char *env(const char *key)
 {
@@ -269,7 +271,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (!strncmp(route,"/api/backup-",12) || !strncmp(route,"/api/record-",12) || !strcmp(route,"/api/clock"))
         return transfer_request(out,route,cookie,csrf,body,len);
 #endif
-    if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
+    if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review") && strcmp(route,"/api/uplink")) ||
         memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
 #ifdef PANEL_STATUS
@@ -291,6 +293,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/access-status")) op=46;
     if (op==5 && !strcmp(route,"/api/nearby")) op=47;
     if (op==5 && !strcmp(route,"/api/seen")) op=62;
+    if (op==5 && !strcmp(route,"/api/check")) op=68;
     if (op==5 && !strcmp(route,"/api/usage-totals")) op=63;
     if (op==5 && !strcmp(route,"/api/usage-hours")) op=67;
     if (op==5 && !strcmp(route,"/api/services")) op=48;
@@ -351,7 +354,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=125) || (op==64 && size!=14) || (op==65 && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || !unhex(body,packet+66,size)) return error_reply(out,400);
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=133) || (op==64 && size!=14) || (op==65 && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
@@ -387,7 +390,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 ? 207 : op==48 || op==53 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 208 : op==58 ? 3 : op==59 ? 83 : op==64 ? 21 : op==62 ? 135 : op==63 ? 203 : op==67 ? 199 : expected[op]))) return error_reply(out,503);
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 ? 204 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 208 : op==58 ? 3 : op==59 ? 97 : op==64 ? 21 : op==62 ? 135 : op==63 ? 203 : op==67 ? 199 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_REPORTS
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op>=22 && !reply[0]) {

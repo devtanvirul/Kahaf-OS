@@ -15,7 +15,7 @@ flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/admin" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -DBILLING_WRITER \
-    -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 -DCONTROL_DIR="\"$tmp/control\"" -DNEARBY_LEASES="\"$tmp/leases\"" \
+    -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 -DCONTROL_DIR="\"$tmp/control\"" -DNEARBY_LEASES="\"$tmp/leases\"" -DPROBE_ROUTES="\"$tmp/uplink-routes\"" -DNEARBY_RADIO="\"$tmp/radio/%s\"" \
     "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
@@ -27,7 +27,7 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
     -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \
-    -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DDHCP_TOOL="\"$tmp/init/dnsmasq\"" -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DROUTES="\"$tmp/routes\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DUBUS_TOOL="\"$tmp/ubus\"" -DGUARD_WINDOW="(access(\"$tmp/patient\",F_OK)?6:60)" -DTC_TOOL="\"$tmp/tc\"" -DREBOOT_TOOL="\"$tmp/reboot\"" -DSCHEDULE_CLOCK="\"$tmp/clock\"" \
+    -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DDHCP_TOOL="\"$tmp/init/dnsmasq\"" -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DROUTES="\"$tmp/routes\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DUBUS_TOOL="\"$tmp/ubus\"" -DNET_CLASS="\"$tmp/net\"" -DGUARD_WINDOW="(access(\"$tmp/patient\",F_OK)?6:60)" -DTC_TOOL="\"$tmp/tc\"" -DREBOOT_TOOL="\"$tmp/reboot\"" -DSCHEDULE_CLOCK="\"$tmp/clock\"" \
     "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.c -o "$tmp/control-helper" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"

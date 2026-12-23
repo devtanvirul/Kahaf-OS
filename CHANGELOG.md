@@ -1,3 +1,35 @@
+## Phase 10 · VLAN of the provider 0.30.0-r1
+- The Network page can set the VLAN number that some providers require, from 1 to 4094, for DHCP, PPPoE and fixed addresses. Every interface on the same port moves along, IPv6 for example. The same two minutes to confirm apply.
+- A number is refused when the result is the customer or the management device, or a name too long for the kernel.
+
+## Phase 5 · Change customer sockets 0.29.0-r1
+- The LuCI page can move sockets between your own and the customer network later, in both directions, with the same way back after 90 seconds. One socket always stays yours, and a customer network without Wi-Fi keeps at least one.
+
+## Phase 9 · Records survive an OpenWrt upgrade 0.28.0-r1
+- Fixed: an OpenWrt upgrade that keeps settings would have deleted all customers, payments, backups, the owner account and the certificate. OpenWrt only keeps listed files, and /etc/kahaf was not on the list. Now it is, and the list keeps itself, so records also survive a second upgrade before the package is installed again.
+- For the same reason these files are now inside the backup that LuCI makes under System → Backup. Treat that file like the customer records themselves.
+
+## Phase 10 · MAC address for the provider 0.27.0-r1
+- The Network page can set the MAC address that the internet provider sees. Some providers only accept one known device, for example the old router. The page shows the address in use.
+- Leaving the field empty brings back the router's own address, also when one was already set in OpenWrt before. The same two minutes to confirm apply.
+- Addresses of groups and all zeros are refused.
+
+## Phase 5 · Customer network from LuCI 0.26.0-r1
+- "Create customer network" on the LuCI page makes the separate network that customers need: the sockets you tick and, if you like, a customer Wi-Fi with a password. Before, this had to be put together by hand from four LuCI pages.
+- Customers there get an address, names, the customer page and the internet. They cannot reach your network, LuCI or the panel. The address range is a free one.
+- Only new sections are written. The ticked sockets leave their old bridge, one socket always stays, and nothing else changes. A radio that is off stays off, because an open network could be on it.
+- LuCI applies it and goes back by itself after 90 seconds if the browser cannot reach the router any more. Routers with bridge VLANs or without a zone named wan are refused with a reason.
+
+## Phase 10 · Connection check 0.25.0-r1
+- "Check connection" on the Devices page says why one device has no internet. It follows the way from the internet to the account: does a server outside answer the router, does the router see the device, has it an address that nobody else uses, is it registered and is its plan open. The first fault is named.
+- Everything shown is measured or read at that moment. The approved design only simulated this screen. The page says what the router cannot see: the device's own settings, faults behind another router, and page speed.
+- An expired or unregistered device is only called a fault while access is really enforced.
+- The internet check asks the router's own DNS service for a random name below example.com, which proves a fresh answer from outside. It runs only when the owner presses the button, and waits 1.5 seconds at most.
+
+## Phase 10 · Cable or Wi-Fi, and a certificate reminder 0.24.0-r1
+- The Devices page shows for each device whether it is on cable or Wi-Fi and on which port or access point, and can list only one kind. It comes from the bridge table of the kernel, read without root. A device behind a separate access point counts as cable. A device the bridge does not know shows nothing.
+- The Overview shows until when the panel certificate is valid. From 14 days before the end it says so at the top, and where to renew it.
+
 ## Phase 5 · First setup from LuCI 0.23.0-r1
 - New LuCI page "Services → Kahaf OS": choose your own and the customer network, create the panel certificate, set the owner password, switch each part on. Nothing needs a terminal any more. Everything is still off after installation.
 - The password is chosen on the panel's own HTTPS page, never in LuCI. LuCI shows a random code that works once within five minutes and five tries, and the certificate's SHA-256 fingerprint to compare with the browser's warning.

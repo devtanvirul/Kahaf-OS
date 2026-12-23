@@ -50,6 +50,8 @@ static int status_reply(FILE *out,const char *cookie,const char *csrf,const char
     status_text(out,"model",p,MODEL);
     putc(',',out);
     status_text(out,"release",p+MODEL,RELEASE);
+    if (panel_certificate>0) fprintf(out,",\"certificate\":\"%" PRId64 "\"",panel_certificate);
+    else fputs(",\"certificate\":null",out);
     fputs("},\"links\":[",out);
     p=reply[1]+1;
     for (int i=0;i<ROLES;i++,p+=ROW) {

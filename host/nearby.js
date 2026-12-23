@@ -15,39 +15,40 @@ let nearbyRows = [], nearbyBusy = false;
   bar.className = "overview-bar";
   nearbyList.className = "nearby-list";
   nearbyStatus.setAttribute("role", "status");
-  for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"], ["away", "Registered, not here now"]])
+  for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
   nearbyShow.onchange = () => renderNearby();
   label.append(nearbyShow);
   bar.append(label, nearbyRefresh);
   nearby.append(node("small", "CUSTOMER NETWORK"), heading, bar, nearbyStatus, nearbyList,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
-      "and can be wrong. Devices behind another router do not appear. When a device was last seen is kept only until the router or " +
+      "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."));
   overview.after(nearby);
   addView("Devices", nearby, () => loadNearby());
 }
 
-// Pages of four rows, continued after the last MAC.
+// Pages of three rows, continued after the last MAC.
 async function readNearby() {
   const rows = [];
-  for (let after = "000000000000", page = 0; page < 130; page++) {
+  for (let after = "000000000000", page = 0; page < 180; page++) {
     const {frame} = await post("nearby", {frame:after});
-    if (typeof frame !== "string" || !/^[0-9a-f]{412}$/.test(frame)) throw new Error("Invalid devices");
+    if (typeof frame !== "string" || !/^[0-9a-f]{406}$/.test(frame)) throw new Error("Invalid devices");
     const count = parseInt(frame.slice(2, 4), 16);
     if (frame.slice(0, 2) !== "01") return null;
-    if (count > 4) throw new Error("Invalid devices");
+    if (count > 3) throw new Error("Invalid devices");
     for (let i = 0; i < count; i++) {
-      const row = frame.slice(4 + 102 * i, 106 + 102 * i), mac = row.slice(0, 12), state = parseInt(row.slice(12, 14), 16);
+      const row = frame.slice(4 + 134 * i, 138 + 134 * i), mac = row.slice(0, 12), state = parseInt(row.slice(12, 14), 16);
       const bytes = row.slice(14, 22).match(/../g).map(v => parseInt(v, 16));
-      const name = row.slice(38).match(/../g).map(v => parseInt(v, 16)).filter(Boolean);
-      if (mac <= after || state < 1 || state > 3) throw new Error("Invalid devices");
+      const text = part => String.fromCharCode(...part.match(/../g).map(v => parseInt(v, 16)).filter(Boolean));
+      const via = parseInt(row.slice(102, 104), 16);
+      if (mac <= after || state < 1 || state > 3 || via > 2) throw new Error("Invalid devices");
       rows.push({mac:mac.toUpperCase().match(/../g).join(":"), state, address:bytes.some(Boolean) ? bytes.join(".") : "",
-        owner:BigInt("0x" + row.slice(22, 38)).toString(), name:String.fromCharCode(...name),
+        owner:BigInt("0x" + row.slice(22, 38)).toString(), name:text(row.slice(38, 102)), via, port:text(row.slice(104)),
         changing:Boolean(parseInt(mac.slice(0, 2), 16) & 2)});
       after = mac;
     }
-    if (count < 4) break;
+    if (count < 3) break;
   }
   return rows.sort((a, b) => a.state - b.state || (a.mac < b.mac ? -1 : 1));
 }
@@ -81,10 +82,13 @@ function seenText({age, day}) {
 
 function renderNearby() {
   const wanted = nearbyShow.value;
-  nearbyList.replaceChildren(...nearbyRows.filter(row => !wanted || (wanted === "away" ? row.state > 2 && row.owner !== "0" : (row.owner === "0") === (wanted === "new"))).map(row => {
+  const fits = {away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
+    wifi:row => row.via === 2, cable:row => row.via === 1};
+  nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).map(row => {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")), node("code", row.mac),
       node("p", state[row.state] + (row.address ? " · " + row.address : "")));
+    if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
     if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
     if (row.owner !== "0") {
       const open = overviewButton(customerId(row.owner), () => {
@@ -99,6 +103,11 @@ function renderNearby() {
       card.append(node("p", "Not registered. Use Add device on the customer to register it."));
       if (row.changing) card.append(node("p", "This is a private address and may change. Turn off the private or random " +
         "MAC address for this Wi-Fi on the device first."));
+    }
+    if (row.state !== 4) {
+      const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));
+      check.setAttribute("aria-label", "Check connection of " + (row.name || row.mac));
+      card.append(" ", check);
     }
     return card;
   }));
@@ -137,6 +146,7 @@ async function loadNearby() {
 function closeNearby() {
   nearbyRows = [];
   nearbyBusy = nearbyRefresh.ariaDisabled = false;
+  byId("check")?.close();
   nearbyShow.value = nearbyStatus.textContent = "";
   nearbyList.replaceChildren();
 }
