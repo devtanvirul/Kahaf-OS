@@ -187,6 +187,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/access-status HTTP/1.1")) route="/api/access-status";
     if (!strcmp(r.line,"POST /api/nearby HTTP/1.1")) route="/api/nearby";
     if (!strcmp(r.line,"POST /api/seen HTTP/1.1")) route="/api/seen";
+    if (!strcmp(r.line,"POST /api/usage-totals HTTP/1.1")) route="/api/usage-totals";
     if (!strcmp(r.line,"POST /api/services HTTP/1.1")) route="/api/services";
     if (!strcmp(r.line,"POST /api/service-set HTTP/1.1")) route="/api/service-set";
     if (!strcmp(r.line,"POST /api/wifi HTTP/1.1")) route="/api/wifi";

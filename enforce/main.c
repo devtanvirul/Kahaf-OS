@@ -1,5 +1,7 @@
 #define _GNU_SOURCE
-/* kahaf policy INTERFACE STATE RUNTIME
+/* kahaf policy INTERFACE STATE RUNTIME [ADDRESS PORT]
+ *
+ * ADDRESS and PORT name the notice page for blocked devices, see gate.c.
  *
  * Started as root by procd. It splits at once:
  * parent  user nobody with CAP_NET_ADMIN only. Runs nft with fixed arguments
@@ -10,6 +12,7 @@
  * the next start takes them over without an open moment. */
 #include "decide.h"
 #include "../traffic/split.h"
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -103,11 +106,11 @@ static int decide(int fd,const char *state,const char *runtime)
     return 0;
 }
 
-static int serve(int fd,pid_t child,const char *interface)
+static int serve(int fd,pid_t child,const Gate *start)
 {
     static Gate gate;
     static GateRequest request;
-    snprintf(gate.device,sizeof gate.device,"%s",interface);
+    gate=*start;
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set,SIGTERM);
@@ -144,13 +147,21 @@ static int serve(int fd,pid_t child,const char *interface)
     return WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : 1;
 }
 
+static bool notice(char **argv,Gate *gate)
+{
+    size_t n=strspn(argv[1],"0123456789");
+    gate->port=n && n<6 && !argv[1][n] ? (unsigned)atoi(argv[1]) : 0;
+    return gate->port>=1024 && gate->port<65536 && inet_pton(AF_INET,argv[0],gate->portal)==1;
+}
+
 int main(int argc,char **argv)
 {
+    static Gate gate;
     struct stat st;
-    if (argc!=4 || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
+    if ((argc!=4 && (argc!=6 || !notice(argv+4,&gate))) || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
         !strcmp(argv[1],"lo") || geteuid() || !split_private(argv[2],(uid_t)-1,&st) ||
         !st.st_uid || !st.st_gid || st.st_uid==NOBODY || chdir(argv[2])) {
-        fprintf(stderr,"kahaf-policy: needs root, an interface and private state\n");
+        fprintf(stderr,"kahaf-policy: needs root, an interface, private state and a valid notice page\n");
         return 1;
     }
     umask(0077);
@@ -180,5 +191,6 @@ int main(int argc,char **argv)
         waitpid(child,NULL,0);
         return 1;
     }
-    return serve(pair[0],child,argv[1]);
+    snprintf(gate.device,sizeof gate.device,"%s",argv[1]);
+    return serve(pair[0],child,&gate);
 }

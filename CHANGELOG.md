@@ -1,3 +1,13 @@
+## Phase 10 · Notice page opens by itself 0.18.0-r1
+- With the notice page and access enforcement both on, plain web requests of blocked devices are answered by the notice page. That is how phones notice it and offer to open it. Encrypted pages just fail to load, as before.
+- The rewrite is part of the enforcement table and happens before routing. Nothing else opens for blocked devices, no NAT or firewall rule is added, and these packets are not counted as usage.
+- The portal answers a request for another site with the address of the notice page only. Before, it answered 400.
+
+## Phase 10 · Router health and usage of all customers 0.17.0-r1
+- The new Usage page shows the counted data of all customers together per day, week, month or year, and each customer's share, highest first. Records of deleted customers are named as such.
+- The Overview shows memory, record storage, internet and customer network speed as lines of up to the last 30 minutes, from the same readings as before. No extra requests.
+- The lines exist only in the open page. They start empty at each sign-in, and a missing reading leaves a break instead of a zero.
+
 ## Phase 10 · Last seen 0.16.0-r1
 - The Devices page also lists registered devices that are not on the network now, with the time since the router last reached them and the last day with counted data.
 - The time is kept in memory only, so nothing is written to flash. After a restart it is unknown until the device returns.

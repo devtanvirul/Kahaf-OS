@@ -1,5 +1,13 @@
+# Phase 10 · Notice page opens by itself
+Package 0.18.0 leads web requests of blocked devices to the notice page, see CHANGELOG. Local results: baseline, init, portal and access enforcement suites passed with real nftables and forwarded packets in namespaces. No phone has been tested: whether and how each model offers the page needs real devices. No hardware evidence.
+
+# Phase 10 · Router health and usage of all customers
+Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG. Local results: baseline and the billing panel suite passed with real memory, storage and interface counters in a namespace, and synthetic usage records. No hardware evidence.
+
 # Phase 10 · Last seen
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
+
+PR #120 passed 17/17 at 60e80e68f2921756a356d443a9e275bb3fc71c4c and merged at 2b3d3bf65f3a7234e250372cffb16fdfe85d5d54. Main run 51201789268 succeeded.
 
 PR #119 passed 17/17 at 78d477bf5a065e7cba2dc8aaf8432f37ccb76e94, including KAHAF_POLICY_PASS with the mode switch, and merged at 81e9208ef30a038cc8d20ee5ab5f0e00c8465835.
 

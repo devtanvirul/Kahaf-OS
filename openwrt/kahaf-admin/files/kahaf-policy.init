@@ -13,7 +13,7 @@ clear_rules() {
 }
 
 start_service() {
-	local enabled billing policy management customer state runtime mode
+	local enabled billing policy management customer state runtime mode portal address port
 	config_load kahaf || return 1
 	config_get_bool enabled main enabled 0
 	config_get_bool billing main billing 0
@@ -35,9 +35,15 @@ start_service() {
 		mkdir -m 0700 "$runtime" || return 1
 		chown kahaf:kahaf "$runtime" || return 1
 	fi
+	# Blocked devices see the notice page when it runs. Without it they see nothing.
+	config_get_bool portal main portal 0
+	config_get address main customer_address
+	config_get port main portal_port 8080
+	set -- "$customer" "$state" "$runtime"
+	[ "$portal" != 1 ] || [ -z "$address" ] || set -- "$@" "$address" "$port"
 	procd_open_instance
 	# Starts as root and drops privileges itself. See openwrt/SERVICE.md.
-	procd_set_param command /usr/libexec/kahaf/policy "$customer" "$state" "$runtime"
+	procd_set_param command /usr/libexec/kahaf/policy "$@"
 	# The rules outlive a crash. Never give up, or payments would stop working.
 	procd_set_param respawn 3600 5 0
 	procd_set_param term_timeout 15

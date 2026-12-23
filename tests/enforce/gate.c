@@ -95,6 +95,19 @@ int main(void)
         strstr(text," up { 02:00:00:00:00:03 : \"u8\" }\n"));
     puts("PASS one shared bucket per limited customer and direction");
     g.count=0;
+    /* The notice page, and only at an address that the router has. */
+    g.port=8080;
+    memcpy(g.portal,(unsigned char[]){10,66,0,1},4);
+    assert(!gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"origin"));
+    memcpy(g.self.a4[NFT_ADDRESSES-1],g.portal,4);
+    assert(gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text);
+    harmless(text);
+    const char *up=strstr(text," ether saddr @allowed accept\n ip protocol tcp tcp dport 80 update @origin "
+        "{ ip saddr . tcp sport : ip daddr } ip daddr set 10.66.0.1 tcp dport set 8080 accept\n meta protocol { ip, ip6 } drop\n");
+    const char *down=strstr(text," ip saddr 10.66.0.1 tcp sport 8080 ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n");
+    assert(up && down && up<down && down>strstr(text,"chain answer {\n type filter hook egress device \"br-customer\" priority 10;"));
+    g.port=0;
+    assert(!gate_portal(&g));
     puts("PASS largest table fits, touches only its own table and drops only unlisted IP frames");
 
     static char list[4096];
@@ -111,6 +124,23 @@ int main(void)
     snprintf(list,sizeof list,"%s%s",head,tail);
     assert(!parse(list,&g,&again));
     g.count=0;
+    static char visited[1024];
+    const char *map="\tmap origin { # handle 9\n\t\ttypeof ip saddr . tcp sport : ip daddr\n\t\tsize 1024\n%s\t}\n";
+    snprintf(visited,sizeof visited,map,"");
+    snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
+    strcat(list,tail+3);
+    assert(parse(list,&g,&sum));
+    snprintf(visited,sizeof visited,map,"\t\telements = { 10.66.0.12 . 4000 expires 57s : 192.0.2.2,\n\t\t\t     10.66.0.12 . 4001 expires 9s : 192.0.2.3 }\n");
+    snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
+    strcat(list,tail+3);
+    assert(parse(list,&g,&again) && again==sum); /* visitors are no foreign edit */
+    strstr(list,"1024")[0]='2';
+    assert(parse(list,&g,&again) && again!=sum);
+    g.port=8080;
+    memcpy(g.self.a4[0],g.portal,4);
+    assert(!parse(list,&g,&again)); /* the answering chain is missing */
+    g.port=0;
+    snprintf(list,sizeof list,"%s%s",head,tail);
     assert(parse(list,&g,&again) && !parse("",&g,&again) && !parse(head,&g,&again));
     char *rule=strstr(list," drop # handle 13");
     memcpy(rule," accept",7);

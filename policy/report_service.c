@@ -91,15 +91,17 @@ static int read_report(ReportService *s,const Ticket *ticket,const unsigned char
 {
     sqlite3_int64 owner=id(in+66),device=id(in+74);
     int mode=in[82],offset=-(in[83]*256+in[84]);
-    if (owner<=0 || device<0 || mode>REPORT_YEAR || offset< -30000 ||
-        (in[1]==DEVICES && device)) return INVALID_FRAME;
+    /* Owner zero asks for a chart of all customers together. */
+    if (owner<0 || device<0 || mode>REPORT_YEAR || offset< -30000 ||
+        (in[1]==DEVICES ? device || !owner : device && !owner)) return INVALID_FRAME;
 
     /* Reuse the existing authenticated read on every page. Require an exact
      * active registry ID rather than silently advancing to the next customer. */
     CustomerView view;
-    int rc=admin_next_customer(&s->admin,ticket,now,s->billing,owner-1,&view);
+    int rc=!owner ? admin_authorized(&s->admin,ticket,now) ? OK : FORBIDDEN :
+        admin_next_customer(&s->admin,ticket,now,s->billing,owner-1,&view);
     if (rc==FORBIDDEN) return DENIED;
-    if (rc==MISSING || (!rc && view.profile.id!=owner)) return ABSENT;
+    if (rc==MISSING || (!rc && owner && view.profile.id!=owner)) return ABSENT;
     if (rc || !s->ledger || sqlite3_db_readonly(s->ledger,"main")!=1) return UNAVAILABLE;
 
     ReportWalk *w=&s->walk;
@@ -135,7 +137,7 @@ static int read_report(ReportService *s,const Ticket *ticket,const unsigned char
         UsageReport *chart=&w->data.chart;
         if (first) {
             if (device && (rc=owned(s->ledger,owner,device))!=SUCCESS) return rc;
-            rc=usage_report(s->ledger,owner,device,w->utc,mode,offset,chart);
+            rc=usage_report(s->ledger,owner ? owner : REPORT_EVERYONE,device,w->utc,mode,offset,chart);
             if (rc) return rc==SQLITE_RANGE ? INVALID_FRAME : UNAVAILABLE;
         }
         bucket(summary,&chart->period);

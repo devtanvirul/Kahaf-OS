@@ -69,7 +69,9 @@ The listener is bound to that one device and address. A visitor is identified by
 
 A customer in the grace period can press বুঝেছি once. The service then writes one row to billing.db in a short transaction. It holds `.guard` in the state directory while it writes, and a restore holds the same lock while it replaces the file. If the lock is not free, the customer is asked to try again.
 
-The service does not block or allow internet access. It adds no firewall rule, redirect or DNS record, and phones will not open the page by themselves. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
+The service does not block or allow internet access and adds no rule itself. A request for another site gets a short answer that points to the notice page and shows nothing else.
+
+**Opening by itself.** With `main.policy` on as well, access enforcement leads plain web requests (IPv4, TCP port 80) of blocked devices to this page. Phones make such a request when they join a network, so most of them offer to open the page. Encrypted pages cannot be led anywhere and just fail to load. Customers in good standing or in grace are never led to the page. An unregistered device sees only the neutral page. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
 
 ## Traffic collector
 
@@ -115,7 +117,9 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 
 **Processes.** As with the collector, one process keeps only CAP_NET_ADMIN, runs as nobody and owns the table. The other runs as the state owner without capabilities and reads billing.db. It sends device numbers and MAC addresses only.
 
-**Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and VLAN-tagged frames always pass. There is no mark, NAT or redirect, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
+**Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and VLAN-tagged frames always pass. There is no mark or NAT, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
+
+**Notice page.** When `main.portal` is on and `main.customer_address` is set, the same table rewrites port 80 requests of blocked devices to that address and `portal_port`, and gives the replies the address that the device asked for. The rewrite happens before routing, so such a packet can only reach the router. Without the router owning that address the rule is left out. The table remembers at most 1024 such connections for one minute each, and further ones are dropped like before. These packets are not counted as usage. Turning the portal on or off restarts the enforcement service, which opens access for a moment.
 
 **Speed limits.** A customer with a saved download or upload limit gets one nftables token bucket per direction, shared by all of the customer's devices. Zero means unlimited. The bucket holds one second at full rate plus 128 KiB, and packets above it are dropped, so TCP settles near the limit. It needs no extra package or kernel module. It is not a queue: it does not share a full internet line fairly, reduce delay or apply the saved priority. HTB with FQ-CoDel exists in the lab only. Traffic with the router itself is not limited. Any change to the rules refills all buckets once. Dropped packets are not counted as usage.
 
