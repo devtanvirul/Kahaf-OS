@@ -1,0 +1,42 @@
+# Only a person starts this, on the Actions page. The download is signed with a
+# key of its own, needs a GitHub login and disappears after three days.
+name: Signed package for a test router
+on:
+  workflow_dispatch:
+    inputs:
+      spare:
+        description: This package is for a spare router, not for one that is in use
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  offer:
+    if: github.ref == 'refs/heads/main' && inputs.spare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/filogic-sdk.tar.zst
+          key: sdk-filogic-1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-system-arm cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev libsqlite3-dev rsync unzip file iproute2 iputils-ping
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Build, check and sign
+        env:
+          SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst
+          OFFER_DIR: ${{ runner.temp }}/kahaf-test-package
+        run: bash openwrt/sdk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kahaf-test-package
+          path: ${{ runner.temp }}/kahaf-test-package
+          if-no-files-found: error
+          retention-days: 3

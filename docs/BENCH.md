@@ -17,7 +17,7 @@ All owner steps use a browser. Never write down or send passwords, keys, serial 
 | --- | --- |
 | Does the label match the model that LuCI shows, and which partition layout does the device have? | A recovery file for another layout can make the router unusable. |
 | Which bootloader does it have, the one from Cudy or a changed one (OpenWrt calls that layout ubootmod)? | Cudy publishes a [recovery over TFTP](https://www.cudy.com/en-th/blogs/faq/how-to-recovery-the-cudy-router-from-openwrt-firmware-to-cudy-official-firmware?page=7) with their own firmware. A forum user quotes Cudy support that this [cannot bring back a changed bootloader](https://forum.openwrt.org/t/cudy-wr3000p-unusable-after-25-12-2-update-what-went-wrong/249774). Keep the original one, and never use a file with ubootmod in its name on it. |
-| How does the package reach the browser? | CI builds the package and deletes it. Offering it as a download is a publication and needs the owner's approval. |
+| How does the package reach the browser? | CI builds the package and deletes it. The owner can start a signed build on the Actions page: "Signed package for a test router", Run workflow, tick the box about the spare router. Its download disappears after three days. Nobody else starts it without the owner's approval. |
 | Does the owner accept a public key on the test router? | LuCI's software page refuses the package without one, see below. |
 
 ## Installing from LuCI
@@ -29,7 +29,7 @@ Tested in the guest with the software page helper of the real OpenWrt 25.12.6 im
 - Use a new key pair for every offered build and destroy the private half in the same CI job. Then the key on the router can never approve another file. Nobody has to keep a secret.
 - The dependencies came from the test repository. That the router finds libopenssl and libsqlite3 in OpenWrt's own list is unverified until step 2. Press "Update lists" before the upload.
 
-No signed build is offered yet.
+[openwrt/offer.sh](../openwrt/offer.sh) signs the package and writes the key archive. The guest installs exactly these files. No signed build has been started yet.
 
 ## Steps
 
