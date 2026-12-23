@@ -1,24 +1,24 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.36.1
+## Current checkpoint · Package 0.36.2
 
-State on 2026-12-23, 13:15 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-23, 13:45 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
 | main | 0.36.1 (#141, merge 7b92486) on 0.36.0 (#140) and 0.35.0 (#139, which contains #138). All 17 checks passed on the last commit of each. |
-| Open code work | None. Nothing unmerged except this hand-over text. |
+| 0.36.2 | Two texts of the panel, see CONTROL-TEXT in BUGS. Branch claude/project-thread-3rxpg5. It needs no new installation of its own. |
 | Reviewed | The joined change of 0.35.0 was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |
 | Checked locally | 0.36.0 and 0.36.1: tests/check.sh and tests/billing_panel.sh. 0.35.0: tests/check.sh, tests/init.sh, policy_service, traffic_service and portal_service in full. fq_codel, flow tables and IPv6 are not in that kernel, the hosted jobs have them. |
 
 ### On the owner's router
-There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The installed version is not confirmed, at least 0.34.0. Not run: Usage (D1), customer page and access by plan (D2), speed limits (D3), one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
+There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The owner installed 0.36.1 on 2026-12-23. "Flow offloading type" is None. The owner agreed that the internet may go down that evening for the tests. That is no yes for a reset, flashing, LAN4 or flow offloading. D1 has begun: "System page" has to be on in LuCI first. Not finished: Usage (D1), customer page and access by plan (D2), speed limits (D3), one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
-2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed when 0.34.3 or older is installed over a running version.
-3. Look which version LuCI shows under System → Software. Remove the hand-written chown line from System → Startup → Local Startup, but only with 0.34.1 or later.
+2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
+3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
 4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
 5. Work without the router: the open rows of BUGS.md (LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
 

@@ -1,3 +1,6 @@
+## Phase 10 · Where to switch the pages on 0.36.2-r1
+- When the System or Network page is switched off, the panel names the place in LuCI: Services, Kahaf OS, "What runs". Text only.
+
 ## Phase 10 · Unsaved changes in LuCI 0.36.1-r1
 - The panel sees unsaved changes of an open LuCI session and makes no change to the same configuration until they are saved, discarded or the session ends. Before, a later Save & Apply in LuCI could take the panel's change back.
 

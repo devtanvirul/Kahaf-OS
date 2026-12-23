@@ -16,7 +16,7 @@ const switchResults = ["", "The change was refused.", "The setting had already c
   "The router configuration is not complete for this service. Set the customer and management interfaces first, and the " +
     "customer address for the notice page.",
   "The change failed or could not be confirmed. Check the system log.",
-  "Service control is not available. Set main.control to 1 on the router to use it."];
+  "This page is not switched on. In LuCI open Services → Kahaf OS, tick \"System page\" under \"What runs\", then press Save & Apply. If it is ticked already, restart the router."];
 
 {
   systemList.className = "nearby-list";
