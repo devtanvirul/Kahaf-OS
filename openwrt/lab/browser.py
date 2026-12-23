@@ -164,7 +164,7 @@ def browser_test():
                                     ("RETAINED", billing_flow.keep),
                                     ("SERVICES", billing_flow.services),
                                     ("WIFI", billing_flow.guest_wifi), ("DHCP", billing_flow.guest_dhcp),
-                                    ("UPLINK", billing_flow.guest_uplink),
+                                    ("UPLINK", billing_flow.guest_uplink), ("GUEST", billing_flow.guest_visitors),
                                     ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)

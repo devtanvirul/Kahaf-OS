@@ -257,6 +257,53 @@ EOF
         [ "$(uci -q get network.shop.ipaddr)" = 10.23.2.1/24 ] &&
         [ "$(cat /tmp/network.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail uplink_values
     uci set kahaf.main.uplink= && uci commit kahaf || fail uplink_close
+    # A Wi-Fi for visitors with the real uci. The real fw4 then reads the zone.
+    [ ! -e /etc/config/firewall ] || cp -p /etc/config/firewall /tmp/firewall.saved
+    [ ! -e /etc/init.d/firewall ] || mv /etc/init.d/firewall /tmp/firewall.init
+    printf '#!/bin/sh\necho "$*" >>/tmp/firewall.calls\n' >/etc/init.d/firewall
+    chmod 755 /etc/init.d/firewall
+    cat >/etc/config/firewall <<'EOF'
+config defaults
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+
+config zone
+	option name 'wan'
+	list network 'wan'
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option masq '1'
+EOF
+    chmod 600 /etc/config/firewall
+    count=0
+    while [ ! -S /var/run/kahaf-control/control.sock ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || fail guest_socket
+        sleep 1
+    done
+    uci set kahaf.main.network=1 && uci commit kahaf || fail guest_gate
+    echo KAHAF_BROWSER_GUEST
+    expect_ack GUEST
+    uci set kahaf.main.network=0 && uci commit kahaf || fail guest_close
+    [ ! -e /etc/kahaf-control ] && [ ! -e /etc/kahaf-control.done ] || fail guest_kept
+    [ "$(uci -q get network.kahaf_guest.ipaddr)" = 10.77.0.1 ] && [ "$(uci -q get network.kahaf_guest_dev.type)" = bridge ] &&
+        [ "$(uci -q get dhcp.kahaf_guest.interface)" = kahaf_guest ] &&
+        [ "$(uci -q get wireless.kahaf_guest2.key)" = 'visitor "$(id)"' ] &&
+        [ "$(uci -q get wireless.kahaf_guest2.isolate)" = 1 ] && [ "$(uci -q get wireless.kahaf_guest2.device)" = radio9 ] &&
+        [ "$(cat /tmp/firewall.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail guest_values
+    fw4 print >/tmp/guest.nft || fail guest_fw4
+    nft -c -f /tmp/guest.nft || fail guest_rules
+    grep kguest -A 6 /tmp/guest.nft
+    grep -q 'iifname "br-kguest" jump input_kguest' /tmp/guest.nft &&
+        grep -q 'udp dport 67 .*accept.*Guest-DHCP' /tmp/guest.nft && grep -q 'udp dport 53 .*accept.*Guest-DNS' /tmp/guest.nft &&
+        sed -n '/chain input_kguest/,/}/p' /tmp/guest.nft | grep -q 'jump reject_from_kguest' &&
+        sed -n '/chain forward_kguest/,/}/p' /tmp/guest.nft | grep -q 'jump accept_to_wan' &&
+        sed -n '/chain forward_kguest/,/}/p' /tmp/guest.nft | grep -q 'jump reject_to_kguest' || fail guest_zone
+    rm -f /tmp/guest.nft /etc/config/firewall /etc/init.d/firewall
+    [ ! -e /tmp/firewall.saved ] || mv /tmp/firewall.saved /etc/config/firewall
+    [ ! -e /tmp/firewall.init ] || mv /tmp/firewall.init /etc/init.d/firewall
     rm -f /etc/init.d/network
     [ ! -e /tmp/network.init ] || mv /tmp/network.init /etc/init.d/network
     rm -f /etc/config/dhcp /etc/init.d/dnsmasq
@@ -273,7 +320,8 @@ EOF
     rm -f /etc/config/wireless
     [ ! -e /tmp/wireless.saved ] || mv /tmp/wireless.saved /etc/config/wireless
     # One reload for each kept change, one for the last and one for its return.
-    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload')" ] || fail wifi_calls
+    # Then one kept guest Wi-Fi, one change of it and its return.
+    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload\nreload\nreload\nreload')" ] || fail wifi_calls
     rm -f /sbin/wifi /etc/config/network
     [ ! -e /tmp/wifi.saved ] || mv /tmp/wifi.saved /sbin/wifi
     [ ! -e /tmp/network.saved ] || mv /tmp/network.saved /etc/config/network
@@ -473,7 +521,7 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.20.0-r1
+version=0.21.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -518,14 +566,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.20.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.21.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.20.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.21.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

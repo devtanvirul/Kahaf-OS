@@ -502,6 +502,174 @@ config dhcp
 """
 
 
+FIREWALL = """config zone
+\toption name 'lan'
+\tlist network 'personal'
+\toption input 'ACCEPT'
+
+config zone
+\toption name 'wan'
+\tlist network 'wan'
+\toption input 'REJECT'
+
+"""
+
+
+def guests(base, keep, log, ticket, helper, again):
+    """Guest Wi-Fi: four files that change, stay and return together."""
+    names = ("network", "firewall", "dhcp", "wireless")
+    before = {"network": NETWORK + WAN, "firewall": FIREWALL, "dhcp": DHCP, "wireless": WIRELESS}
+    routes = build / "routes"
+    head = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+    # A default route, and one that covers the first four candidates.
+    routes.write_text(head + "wan0\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+                      "tun0\t00004D0A\t00000000\t0001\t0\t0\t0\t00FCFFFF\t0\t0\t0\n")
+
+    def files():
+        return {one: (base / "config" / one).read_text() for one in names}
+
+    def put(content):
+        for one, text in content.items():
+            (base / "config" / one).write_text(text)
+
+    def call(action, revision=bytes(8), on=1, name=b"", key=b"", ticket=ticket):
+        r = ask(b"\x01\x42" + ticket + bytes([action]) + revision + bytes([on, len(name)]) + name.ljust(32, b"\0") +
+                bytes([len(key)]) + key.ljust(63, b"\0"))
+        assert len(r) in (1, 50), r
+        return r
+
+    def settled(content):
+        end = time.monotonic() + 15
+        while files() != content or keep.exists():
+            assert time.monotonic() < end, files()
+            time.sleep(.05)
+        assert not (build / "keep.done").exists()
+    put(before)
+    key = b"visitor $(id) key"
+    first = call(26)
+    rev = first[3:11]
+    # No guest network yet. The radio for 5 GHz is switched off.
+    assert first == b"\0\0\0" + rev + b"\0" + bytes([1 | 2 << 2]) + bytes(4) + b"\0" + bytes(32), first
+    assert call(27, rev, ticket=bytes(64)) == b"\2" and call(25) == call(30) == b"\4"
+    for bad in ({"name": b""}, {"name": b"it's", "key": key}, {"name": b"a\nset", "key": key}, {"name": b"x", "key": b"short"},
+                {"name": b"x", "key": b"quote ' quote"}, {"name": b"x", "key": key, "on": 2}):
+        assert call(27, rev, **bad)[1] == 1, bad
+    assert call(27, rev, name=b"Guest")[1] == 4  # Never an open network.
+    assert call(27, name=b"Guest", key=key)[1] == 2 and call(28)[1] == call(29)[1] == 7
+    for one in names:
+        (base / "staged" / one).write_text('[["x", null, "zone"]]')
+        assert call(27, rev, name=b"Guest", key=key)[1] == 3, one
+        (base / "staged" / one).unlink()
+    (base / "config/firewall").write_text(FIREWALL.replace("name 'wan'", "name 'outside'"))
+    r = call(26)
+    assert r[11] == 8 and call(27, r[3:11], name=b"Guest", key=key)[1] == 1
+    put(before)
+    # Any step that fails brings all four back.
+    for tool in ("network", "firewall", "dnsmasq"):
+        (build / "init" / tool).rename(build / "init/away")
+        assert call(27, rev, name=b"Guest", key=key)[1] == 5, tool
+        (build / "init/away").rename(build / "init" / tool)
+        settled(before)
+    (build / "no-radio").touch()
+    assert call(27, rev, name=b"Guest", key=key)[1] == 5
+    (build / "no-radio").unlink()
+    settled(before)
+
+    log.unlink()
+    r = call(27, rev, name="অতিথি".encode(), key=key)
+    assert r[1] == 0 and 0 < r[2] <= 6 and r[11:18] == bytes([3, 9, 10, 77, 4, 1, 15]) and key not in r, r
+    assert r[18:33].decode() == "অতিথি" and key.decode() not in log.read_text()
+    order = [log.read_text().index(one) for one in ("firewall reload", "network reload", "dnsmasq reload", "wifi reload")]
+    assert order == sorted(order)  # The rules are there before the network.
+    # Until the answer, no other part changes, shows or answers it.
+    assert sorted(p.name for p in keep.iterdir()) == sorted([*names, "after"])
+    blank = bytes(107)
+    for action, result in ((3, 0), (5, 7), (6, 7)):
+        w = ask(b"\x01\x36" + ticket + bytes([action, 0]) + blank)
+        assert w[1] == result and w[4] == 0 and w[2] == 2  # Not a customer network.
+    assert call(28)[1] == 0 and not keep.exists() and not (build / "keep.done").exists()
+    kept = files()
+    for one in names:
+        assert kept[one].startswith(before[one]), one
+    added = {one: kept[one][len(before[one]):] for one in names}
+    assert added["network"] == """config device 'kahaf_guest_dev'
+\toption name 'br-kguest'
+\toption type 'bridge'
+
+config interface 'kahaf_guest'
+\toption device 'br-kguest'
+\toption proto 'static'
+\toption netmask '255.255.255.0'
+\toption ipaddr '10.77.4.1'
+
+""", added["network"]
+    assert added["firewall"].count("config ") == 4 and "option input 'REJECT'" in added["firewall"]
+    assert "option forward 'REJECT'" in added["firewall"] and added["firewall"].count("ACCEPT") == 3
+    assert added["wireless"].count("isolate '1'") == added["wireless"].count("encryption 'sae-mixed'") == 2
+    assert added["wireless"].count(f"key '{key.decode()}'") == 2 and added["wireless"].count("disabled '0'") == 2
+
+    # Off keeps the password and the network. Late, stopped and crashed changes return as one.
+    def unanswered():
+        r = call(27, call(26)[3:11], on=0, name=b"Lost")
+        assert r[1] == 0 and r[11] == 2 and r[13:17] == bytes([10, 77, 4, 1]) and files() != kept, r
+    unanswered()
+    settled(kept)
+    unanswered()
+    log.unlink()
+    assert call(29)[1] == 0 and files() == kept
+    order = [log.read_text().index(one) for one in ("wifi reload", "dnsmasq reload", "network reload", "firewall reload")]
+    assert order == sorted(order)
+    unanswered()
+    stop(helper, 0)
+    settled(kept)
+    helper = again()
+    unanswered()
+    helper.kill()
+    helper.wait()
+    # A power cut after the first file came back must not leave a mix.
+    (keep / "after").unlink()
+    (base / "config/network").write_text((keep / "network").read_text())
+    helper = again()
+    settled(kept)
+    # Settled just before a power cut: the copies are leftovers, not a way back.
+    unanswered()
+    helper.kill()
+    helper.wait()
+    newer = files()
+    keep.rename(build / "keep.done")
+    helper = again()
+    settled(newer)
+    put(kept)
+    # Another change to one of the files leaves all of them alone.
+    unanswered()
+    other = {**files(), "dhcp": files()["dhcp"].replace("'240'", "'100'")}
+    put(other)
+    settled(other)
+    # Settings of somebody else under these names are not touched.
+    for one, old, new in (("network", "br-kguest'\n\toption proto", "br-lan'\n\toption proto"),
+                          ("wireless", "network 'kahaf_guest'", "network 'personal'")):
+        put({**kept, one: kept[one].replace(old, new)})
+        r = call(26)
+        assert r[11] & 4 and call(27, r[3:11], name=b"x", key=key)[1] == 1, one
+    # A weakened firewall is put right by the next change.
+    put({**kept, "firewall": kept["firewall"].replace("REJECT'\n\toption output", "ACCEPT'\n\toption output")})
+    assert call(27, call(26)[3:11], name=b"Visitors")[1] == 0 and call(28)[1] == 0
+    assert files()["firewall"] == kept["firewall"] and files()["wireless"].count(key.decode()) == 2
+    routes.write_text(head + "tun0\t00004D0A\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n")
+    put(before)
+    assert call(27, rev, name=b"Guest", key=key)[1] == 5  # No free subnet.
+    settled(before)
+    routes.write_text(head)
+    print("PASS guest Wi-Fi: own subnet and zone, confirmed, late, stopped, crashed, foreign and failed changes")
+    (build / "patient").touch()
+    browse("visitors")
+    (build / "patient").unlink()
+    assert "br-kguest" in files()["network"] and "'Visitors 2'" in files()["wireless"] and not keep.exists()
+    put(before)
+    (base / "config/network").write_text(NETWORK)
+    return helper
+
+
 def wireless(option, log, helper):
     """Customer Wi-Fi: only our networks, and always a way back."""
     base, keep = build / "uci-root", build / "keep"
@@ -624,6 +792,7 @@ def wireless(option, log, helper):
     assert call(6)[1] == 0 and live.read_text() == WIRELESS and seen()["flags"] == 1
     radios(live, keep, call, ticket, option)
     addresses(base, keep, log, ticket, option)
+    helper = guests(base, keep, log, ticket, helper, again)
     live.write_text(WIRELESS)
     browse("wifi")
     live.write_text(WIRELESS)
@@ -1061,14 +1230,14 @@ def services():
     (build / "uci").write_text(f"""#!/bin/sh
 echo "$*" >>{log}
 [ "$1" = -q ] && shift
-case "$*" in *wireless*|*dhcp*|*network.*|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
+case "$*" in *wireless*|*dhcp*|*firewall*|*network.*|*' network'|batch) exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {build}/uci-root "$@" ;; esac
 case "$1" in
 get) cat {values}/"$2" 2>/dev/null ;;
 changes) cat {build}/pending 2>/dev/null; true ;;
 set) [ ! -e {build}/broken ] && echo "${{2#*=}}" >{values}/"${{2%%=*}}" ;;
 esac
 """)
-    for name in ("kahaf-traffic", "kahaf-portal", "kahaf-policy", "dnsmasq"):
+    for name in ("kahaf-traffic", "kahaf-portal", "kahaf-policy", "dnsmasq", "firewall"):
         (init / name).write_text(f"#!/bin/sh\necho {name.removeprefix('kahaf-')} $* >>{log}\n")
     for path in (build / "uci", *init.iterdir()):
         path.chmod(0o755)

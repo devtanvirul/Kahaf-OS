@@ -31,6 +31,13 @@ def load(name):
         one[1] = one[1] or f"cfg{i:02x}{zlib.crc32(repr(one[2]).encode()) & 0xffff:04x}"
     staged = ROOT / "staged" / name
     for section, option, value in json.loads(staged.read_text()) if staged.exists() else []:
+        if option is None:  # A new section, or the same type for one that exists.
+            old = next((s for s in sections if s[1] == section), None)
+            if old:
+                old[0] = value
+            else:
+                sections.append([value, section, {}])
+            continue
         options = next(s for s in sections if s[1] == section)[2]
         if value is None:
             del options[option]
@@ -69,6 +76,9 @@ def main():
                 commit(target)
                 continue
             key, _, value = target.partition("=")
+            if key.count(".") == 1:
+                stage(key.split(".")[0], [key.split(".")[1], None, value])
+                continue
             value = None if action == "delete" else re.fullmatch("'([^']*)'", value)[1]
             stage(key.split(".")[0], [*key.split(".")[1:], [value] if action == "add_list" else value])
     elif command == "changes":

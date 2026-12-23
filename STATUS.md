@@ -1,3 +1,6 @@
+# Phase 10 · Guest Wi-Fi
+Package 0.21.0 adds a Wi-Fi for visitors to the Network page, see CHANGELOG. The tests use a stand-in for uci. The guest uses the real one and lets the real fw4 build and check the rules, but it has no radio and no netifd: whether visitors get an address and stay apart from the other networks on the WR3000S is unverified. No hardware evidence.
+
 # Phase 9 · Fair sharing of the internet line
 Package 0.20.0 moves the per-customer HTB queues from the lab into the package, see CHANGELOG. The namespace test measures real TCP streams through real HTB classes: one customer with three connections against one with a single connection, a customer with high priority, personal traffic beside them, repair, a lost line and another program's queue. It is not a test of the WR3000S: its speed, CPU load, hardware offload and a PPPoE line are unverified. No hardware evidence.
 

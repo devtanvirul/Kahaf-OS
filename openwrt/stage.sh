@@ -31,10 +31,10 @@ mkdir "$target/src/traffic"
 cp traffic/{main,meter,recorder,nft,split,follow}.c traffic/{meter,recorder,nft,split,follow}.h "$target/src/traffic/"
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
-cp control/{main,tool,lookup,guard,wifi,radio,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,dhcp,uplink,schedule,setting}.h "$target/src/control/"
+cp control/{main,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.h "$target/src/control/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,health,overview,preview,nearby,totals,wifi,radio,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,clock,backups,records,health,overview,preview,nearby,totals,wifi,radio,guest,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
