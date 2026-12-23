@@ -617,6 +617,20 @@ if apk --no-network --no-cache --repositories-file /dev/null \
 fi
 grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
 echo KAHAF_UNTRUSTED_FEED_DENIED
+# The software page of LuCI, as its Upload button calls it. It drops the option
+# that would accept an unsigned file.
+page() {
+    /usr/libexec/package-manager-call "$@" >/tmp/page 2>&1
+    [ "$(jsonfilter -i /tmp/page -e '@.code')" = 0 ]
+}
+if [ "$mode" = fresh ]; then
+    cp "/feed/kahaf-admin-$version.apk" /tmp/upload.apk || fail upload_copy
+    if page install /tmp/upload.apk; then fail upload_unsigned; fi
+    cat /tmp/page
+    grep -qiE 'untrusted|signature' /tmp/page || fail upload_reason
+    if pkg info -e kahaf-admin; then fail upload_installed; fi
+    echo KAHAF_UPLOAD_UNSIGNED_DENIED
+fi
 pkg add "kahaf-admin=$version" || fail install
 pkg info -e libopenssl3 && pkg info -e libsqlite3-0 || fail dependencies
 pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
@@ -762,5 +776,18 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
     [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
+# The same page with a signed copy, once the router knows the public key. The
+# dependencies come from the test repository, there is no internet here.
+if [ "$mode" = fresh ]; then
+    cp /lab-keys/lab-key.pem.pub /etc/apk/keys/ && : >/etc/apk/repositories.d/distfeeds.list &&
+        echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_key
+    cp /signed/upload.apk /tmp/upload.apk || fail upload_copy
+    page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
+    pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
+    [ "$before" = "$(fingerprint)" ] || fail upload_state
+    page remove kahaf-admin || { cat /tmp/page; fail upload_remove; }
+    if pkg info -e kahaf-admin; then fail upload_left; fi
+    echo KAHAF_UPLOAD_SIGNED_PASS
+fi
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f

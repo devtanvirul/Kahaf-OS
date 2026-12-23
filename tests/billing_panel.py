@@ -677,10 +677,10 @@ def guests(base, keep, log, helper, again):
 
     def settled(content):
         end = time.monotonic() + 15
-        while files() != content or keep.exists():
-            assert time.monotonic() < end, files()
+        # The rename settles a change. The copies are removed just after it.
+        while files() != content or keep.exists() or (build / "keep.done").exists():
+            assert time.monotonic() < end, (files(), keep.exists())
             time.sleep(.05)
-        assert not (build / "keep.done").exists()
     put(before)
     key = b"visitor $(id) key"
     first = call(26)
