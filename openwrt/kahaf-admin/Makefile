@@ -110,6 +110,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-traffic.init $(1)/etc/init.d/kahaf-traffic
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
 	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
+	$(INSTALL_BIN) ./files/kahaf-tunnel.init $(1)/etc/init.d/kahaf-tunnel
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf

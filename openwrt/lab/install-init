@@ -885,7 +885,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/libexec/kahaf/policy ] && [ ! -e /etc/init.d/kahaf-policy ] &&
-    [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] &&
+    [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] && [ ! -e /etc/init.d/kahaf-tunnel ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
