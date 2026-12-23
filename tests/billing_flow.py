@@ -775,6 +775,58 @@ def nearby(page, origin, password):
     print("PASS nearby devices: filter, customer link and address picker")
 
 
+def find(page, origin, password):
+    """More customers than the first page. The router searches, the page reads only the matches."""
+    page.goto(origin)
+    page.locator("#password").fill(password)
+    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Customers", exact=True).click()
+    cards, seen, term = page.locator("#cards > article"), page.locator("#cards > article:visible"), page.locator("#find")
+    state, found, more = page.locator("#accountState"), page.locator("#matches"), page.locator("#more")
+    expect(cards).to_have_count(9)
+    expect(more).to_be_enabled()
+    reads = []
+    page.on("request", lambda one: reads.append(one.url.rsplit("/", 1)[1]))
+    # Typing is enough. One search and one card.
+    term.fill("load 1234")
+    expect(found).to_have_text("1 customer found")
+    expect(seen.locator("h2")).to_have_text(["Load 1234"])
+    assert reads == ["find", "customers"], reads
+    term.fill("02:CD:00:AB")
+    expect(seen.locator("h2")).to_have_text(["Load 1280"])
+    expect(found).to_have_text("1 customer found")
+    term.fill("মায়া")
+    expect(seen).to_have_count(2)
+    term.fill("nobody has this name")
+    expect(found).to_have_text("No matching customers.")
+    # A filter goes on in parts of 25, each one asked for. One more is here already.
+    term.fill("")
+    state.select_option("Expired")
+    expect(found).to_have_text("26 of 38 loaded · More to check", timeout=20000)
+    page.get_by_role("button", name="Search remaining records").click()
+    expect(found).to_have_text("28 customers found")
+    expect(page.locator("#scan")).to_be_hidden()
+    # The full list goes on behind the last card, without a customer twice.
+    page.get_by_role("button", name="Clear filters").click()
+    before = cards.count()
+    more.click()
+    expect(cards).to_have_count(before + 9)
+    expect(more).to_be_enabled()
+    ids = [int(text.split("#")[1].split(" ")[0]) for text in cards.locator("> small").all_text_contents()]
+    assert ids == sorted(set(ids)), ids
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # An answer that is not a search result changes nothing.
+    page.route("**/api/find", lambda route: route.fulfill(status=200, content_type="application/json", body='{"frame":"00ff"}'))
+    term.fill("load 1150")
+    expect(page.locator("#message")).to_have_text("Invalid search result")
+    expect(found).to_contain_text("More to check")
+    page.unroute("**/api/find")
+    page.locator("#scan").click()
+    expect(found).to_have_text("1 customer found")
+    sign_out(page)
+    print("PASS search beyond the first page: typed text, MAC part, state in parts, order kept")
+
+
 def check(page, origin, password):
     """What the router knows about one device, and what stands in its way."""
     sign_in(page, origin, password, 1)

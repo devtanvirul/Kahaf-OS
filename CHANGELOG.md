@@ -1,3 +1,8 @@
+## Phase 10 · Search in all customers 0.32.0-r1
+- The customer search and the state filter of the billing panel now look at all accounts on the router and show the matches while you type: name, customer number, phone, a MAC address or a part of it, or a state. Before, the browser read every customer one by one, and each press of the search button went only 36 records further.
+- Matches come in parts of 25. Bengali letters that can be written in two ways are found in both.
+- Cards stay in the order of their customer number, also when a search has shown a later one first.
+
 ## Phase 9 · Larger customer networks 0.31.0-r1
 - Usage is counted for up to 1,024 registered devices instead of 256. Devices above the limit still work, but have no usage. Reading 1,024 devices took 0.07 seconds in a test with the real nftables on a build machine.
 - Fixed: in a customer network with more than 254 addresses, the customer page treated every device outside the router's own block of 256 as unknown.

@@ -5,6 +5,9 @@ const exit = byId("exit"), message = byId("message");
 const find = byId("find"), accountState = byId("accountState"), scan = byId("scan");
 const records = [];
 let filterVersion = 0, scanning = false;
+// Set by host/find.js: the filter that the router has answered, and its matches.
+let found = -1;
+const hits = new Set();
 let csrf = "", timer, cursor = "0", generation = 0;
 
 function clearSession(text = "") {
@@ -18,6 +21,7 @@ function clearSession(text = "") {
   cursor = "0";
   filterVersion++;
   records.length = 0;
+  hits.clear();
   find.value = accountState.value = byId("matches").textContent = "";
   scan.hidden = true;
   for (const option of accountState.options) option.textContent = option.value || "All states";
@@ -73,7 +77,7 @@ function filterCards() {
     counts.set(row.state, (counts.get(row.state) || 0) + 1);
     if (attention) counts.set("Needs attention", (counts.get("Needs attention") || 0) + 1);
     const eligible = !state || row.state === state || (state === "Needs attention" && attention);
-    const match = !text || item.index.includes(text) ||
+    const match = !text || item.index.includes(text) || hits.has(row.id) ||
       (mac && devices.some(d => d.mac.toLowerCase().includes(mac)));
     el.hidden = !(eligible && match);
     if (!el.hidden) shown++;
@@ -84,10 +88,12 @@ function filterCards() {
     option.textContent = (key || "All states") + " (" + (key ? counts.get(key) || 0 : records.length) + ")";
   }
   const active = Boolean(text || state);
-  const partial = !more.hidden || Boolean(pending);
+  const complete = active && found === filterVersion;
+  const partial = !complete && (!more.hidden || Boolean(pending));
   byId("resetFilters").disabled = !active;
   byId("matches").textContent = scanning ? "Searching… " + shown + " found" :
     !shown && active && !partial ? "No matching customers." :
+    complete && !more.hidden ? shown + (shown === 1 ? " customer found" : " customers found") :
     shown + " of " + records.length + (partial ? " loaded · More to check" : " customers");
   scan.hidden = !active || !partial;
   scan.disabled = more.disabled;
@@ -96,7 +102,9 @@ function filterCards() {
 
 function changeFilters() {
   filterVersion++;
+  hits.clear();
   filterCards();
+  if (typeof findLater === "function") findLater();
 }
 find.oninput = accountState.onchange = changeFilters;
 byId("resetFilters").onclick = () => {
@@ -153,6 +161,17 @@ function card(row, renderDevice) {
   return el;
 }
 
+// Cards stay in the order of their customer number.
+function placeCard(row) {
+  const id = BigInt(row.id), fresh = card(row);
+  let next = null;
+  for (const item of records) {
+    const other = BigInt(item.row.id);
+    if (other > id && (!next || other < BigInt(next.row.id))) next = item;
+  }
+  cards.insertBefore(fresh, next ? next.el : null);
+}
+
 async function loadCustomers(search) {
   if (more.disabled || !csrf) return;
   const session = generation, version = filterVersion;
@@ -177,8 +196,10 @@ async function loadCustomers(search) {
         if (search) continue;
         break;
       }
-      cards.append(card(row));
       cursor = row.id;
+      // A search can have shown a later customer already.
+      if (records.some(item => item.row.id === row.id)) { n--; continue; }
+      placeCard(row);
       if (find.value || accountState.value) filterCards();
     }
   } catch (e) { message.textContent = e.message; }
