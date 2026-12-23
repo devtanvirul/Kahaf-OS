@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.21.0
+PKG_VERSION:=0.22.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -62,7 +62,7 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/traffic/*.c \
-		$(addprefix $(PKG_BUILD_DIR)/policy/,usage.c rollup.c collector.c scheduler.c usage_store.c traffic_state.c) \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,usage.c rollup.c collector.c scheduler.c usage_store.c traffic_state.c hours.c) \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-traffic
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \

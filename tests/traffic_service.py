@@ -402,7 +402,15 @@ try:
     assert not listing("netdev kahaf_usage") and not (runtime / "traffic.state").exists()
     tables = subprocess.check_output(["nft", "list", "tables"]).decode()
     assert tables == "table inet fw4\n"
-    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "usage.db"]
+    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "hours.db", "usage.db"]
+    assert (state / "hours.db").stat().st_mode & 0o777 == 0o600
+    # Parts of the day never hold more than the totals. A kill lost some of them.
+    with sqlite3.connect(state / "hours.db") as conn:
+        parts = {row[0]: row[1:] for row in conn.execute("SELECT customer,sum(up),sum(down) FROM hour GROUP BY customer")}
+    conn.close()
+    whole = {row[0]: row[1:] for row in query("SELECT customer,sum(up),sum(down) FROM usage_daily WHERE device=0 GROUP BY customer")}
+    assert parts.pop(0) == (0, 0) and parts.keys() <= whole.keys() and any(parts.values()), parts
+    assert all(0 <= parts[c][i] <= whole[c][i] for c in parts for i in range(2)), (parts, whole)
     assert query("PRAGMA integrity_check") == [("ok",)]
     print("PASS clean stop: final reading stored, table removed, firewall unchanged")
 finally:

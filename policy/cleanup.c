@@ -59,12 +59,13 @@ static int erase(sqlite3 *db,const CleanupReview *r)
     /* A gap belongs to a device. Keep it while another customer had the
      * device on that day. */
     static const char *const sql[]={
+        "DELETE FROM hours.hour WHERE day<=?1 AND ((?2=0 AND customer>=0) OR customer=?2)",
         "DELETE FROM usage_gap WHERE day<=?1 AND (?2=0 OR (EXISTS(SELECT 1 FROM usage_daily d "
             "WHERE d.day=usage_gap.day AND d.customer=?2 AND d.device=usage_gap.device) AND "
             "NOT EXISTS(SELECT 1 FROM usage_daily d WHERE d.day=usage_gap.day AND d.customer<>?2 "
             "AND d.device=usage_gap.device)))",
         "DELETE FROM usage_daily WHERE day<=?1 AND (?2=0 OR customer=?2)"};
-    for (int i=0;i<2;i++) {
+    for (int i=sqlite3_db_filename(db,"hours") ? 0 : 1;i<3;i++) {
         sqlite3_stmt *q=NULL;
         bool ok=!sqlite3_prepare_v2(db,sql[i],-1,&q,NULL) && !sqlite3_bind_int(q,1,r->until) &&
             !sqlite3_bind_int64(q,2,r->owner) && sqlite3_step(q)==SQLITE_DONE;

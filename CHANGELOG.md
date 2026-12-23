@@ -1,3 +1,8 @@
+## Phase 9 · Usage by the time of day 0.22.0-r1
+- The daily chart shows measured download and upload in two-hour parts, for all customers on the Usage page and for one customer in the report. The approved design only showed an estimate there. Here a part without counting is marked as missing and nothing is estimated.
+- The router keeps the parts for eight days, in a small store of its own (`hours.db`). Totals still come from the daily records and do not depend on it. It is written about once in half an hour, to spare the flash.
+- Deleting usage by date also deletes the parts of those days, in the same transaction.
+
 ## Phase 10 · Guest Wi-Fi 0.21.0-r1
 - The Network page sets up one Wi-Fi for visitors, on both bands. Guests reach the internet, but not the router's pages, the personal network or the customers. They are not billed. A password is required.
 - It has its own subnet (from 10.77.0.0/16, checked against the networks and routes of the router), firewall zone and address pool. Nothing that exists is changed, and settings of somebody else under the same names are left alone.

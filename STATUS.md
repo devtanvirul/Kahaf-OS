@@ -1,3 +1,6 @@
+# Phase 9 · Usage by the time of day
+Package 0.22.0 records usage in two-hour parts for the last eight days, see CHANGELOG. Local results: the collector suite passed with a simulated clock and with real nftables in a namespace. No hardware evidence.
+
 # Phase 10 · Guest Wi-Fi
 Package 0.21.0 adds a Wi-Fi for visitors to the Network page, see CHANGELOG. The tests use a stand-in for uci. The guest uses the real one and lets the real fw4 build and check the rules, but it has no radio and no netifd: whether visitors get an address and stay apart from the other networks on the WR3000S is unverified. No hardware evidence.
 

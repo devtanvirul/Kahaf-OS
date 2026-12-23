@@ -483,6 +483,35 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     print("PASS packaged reports: exact bytes, incomplete and missing days")
 
 
+def hours(page, origin, password):
+    """The daily chart shows measured two-hour parts where the router has them."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Usage", exact=True).click()
+    panel = page.locator("#totals")
+    panel.locator("select").select_option("Daily")
+    expect(panel.locator("figure")).not_to_contain_text("Two-hour parts")  # None today.
+    panel.get_by_role("button", name="← Previous period").click()
+    figure = panel.locator("figure")
+    expect(figure).to_contain_text("Two-hour parts, Dhaka time.")
+    expect(figure).to_contain_text("so 9.88 GB of this day is not in a part.")
+    parts = figure.locator("svg > g")
+    expect(parts).to_have_count(12)
+    expect(parts.nth(0).locator("title")).to_have_text("12 AM – 2 AM · ↓ 2000 · ↑ 1000 bytes")
+    expect(parts.nth(1).locator("title")).to_have_text("2 AM – 4 AM · ↓ 0 · ↑ 0 bytes")
+    expect(parts.nth(2).locator("title")).to_have_text("4 AM – 6 AM · No recorded data")
+    expect(parts.nth(11).locator("title")).to_have_text("10 PM – 12 AM · ↓ 13 · ↑ 1234000007 bytes")
+    expect(parts.nth(11).locator("text")).to_have_text("10p")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Customers", exact=True).click()
+    card = page.locator("#cards > article").first
+    card.get_by_role("button", name="Data usage").click()
+    report = card.locator(".usage")
+    report.get_by_label("Breakdown").select_option("Timeline")
+    expect(report.locator("svg > g").nth(11).locator("title")).to_have_text("10 PM – 12 AM · ↓ 5 · ↑ 1234000000 bytes")
+    sign_out(page)
+    print("PASS daily chart in measured two-hour parts")
+
+
 def totals(page, origin, password, up=1234567890, down=9876543210):
     """All customers together, their shares, and a way to the customer."""
     sign_in(page, origin, password, 1)
