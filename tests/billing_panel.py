@@ -627,7 +627,10 @@ def wireless(option, log, helper):
     live.write_text(WIRELESS)
     browse("wifi")
     live.write_text(WIRELESS)
+    # No timeout is under test here, and a slow machine needs more than 6 seconds.
+    (build / "patient").touch()
     browse("radio")
+    (build / "patient").unlink()
     live.write_text(WIRELESS)
     browse("wifi_apart")
     browse("dhcp")
