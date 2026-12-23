@@ -29,7 +29,7 @@ start_service() {
 	procd_set_param command /usr/libexec/kahaf/traffic "$customer" "$state" "$runtime" "$keep"
 	# A new package restarts it, also when the command stays the same.
 	procd_set_param file /usr/libexec/kahaf/traffic
-	procd_set_param respawn 3600 5 3
+	procd_set_param respawn 60 5 5
 	procd_set_param term_timeout 15
 	procd_set_param stderr 1
 	procd_set_param limits core="0 0"

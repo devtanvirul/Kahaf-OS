@@ -102,7 +102,7 @@ function pickCustomer(title, {note = "", due = false, chosen, extra} = {}) {
         const pick = node("button", "");
         pick.type = "button";
         pick.append(node("strong", row.name || "Unnamed customer"), chip(row.state, stateColors[row.state] || "plain"),
-          node("small", [customerId(row.id), row.phone, row.fee === "0" ? "Free" : "৳" + row.fee + " / month"].filter(Boolean).join(" · ")));
+          node("small", [customerId(row.id), row.phone, row.fee === "0" ? "Free" : taka(row.fee) + " / month"].filter(Boolean).join(" · ")));
         pick.onclick = () => {
           if (current !== editing) return;
           closeEditor();

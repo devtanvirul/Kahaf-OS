@@ -5,7 +5,7 @@
 
 /* When the router last reached a device. Kept in memory only, so it starts
  * again with the service and never wears the flash. */
-enum { SEEN=62, SEEN_MAX=1024, SEEN_EVERY=60, SEEN_PAGE=6, SEEN_ROW=6+8+4+4, SEEN_REPLY=3+SEEN_PAGE*SEEN_ROW };
+enum { SEEN=62, SEEN_MAX=1024, SEEN_EVERY=60, SEEN_PAGE=48, SEEN_ROW=6+8+4+4, SEEN_REPLY=3+SEEN_PAGE*SEEN_ROW };
 typedef struct {
     struct { unsigned char mac[6]; int64_t at; } rows[SEEN_MAX];
     size_t count;

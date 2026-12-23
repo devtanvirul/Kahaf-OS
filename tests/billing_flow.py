@@ -183,7 +183,7 @@ def write(page, origin, password):
     card.get_by_role("button", name="Review payment", exact=True).click()
     card.get_by_role("button", name="Confirm", exact=True).click()
     expect(page.locator("#message")).to_contain_text("Payment saved")
-    expect(card.locator(".billing")).to_contain_text("৳1000 · Months added 2")
+    expect(card.locator(".billing")).to_contain_text("৳1,000 · Months added 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box = open_backups(page)
     expect(box).to_contain_text("No backups yet.")
@@ -338,7 +338,7 @@ def typed(page, origin, password):
     for name, value in good.items():
         box.get_by_label(name).fill(value)
     review.click()
-    expect(status).to_contain_text(NAME + " · 01711 123456 · Devices 2 · ৳1000 · 2030-01-31 · Grace 7")
+    expect(status).to_contain_text(NAME + " · 01711 123456 · Devices 2 · ৳1,000 · 2030-01-31 · Grace 7")
     # An approval is good for a minute. The button is gone before that.
     page.clock.fast_forward(56000)
     expect(status).to_have_text("Review expired. Review again.")
@@ -351,12 +351,16 @@ def typed(page, origin, password):
     expect(box.get_by_label("Full name")).to_have_value(good["Full name"])
     expect(box.get_by_label("Full name")).to_be_enabled()
     page.unroute("**/api/customer-confirm")
+    page.route("**/api/customer-review", lambda route: route.fulfill(status=507, content_type="application/json", body="{}"))
+    review.click()
+    expect(status).to_have_text("Nothing was saved. The storage of the router is full. Delete old data on the Database page first.")
+    page.unroute("**/api/customer-review")
     assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
     box.get_by_role("button", name="Close").click()
     manage(card, "Plan and access")
     box.get_by_label("Monthly fee").fill("২,০০০")
     review.click()
-    expect(status).to_contain_text("Fee ৳500 → ৳2000")
+    expect(status).to_contain_text("Fee ৳500 → ৳2,000")
     box.get_by_role("button", name="Close").click()
     manage(card, "Speed limits")
     box.get_by_label("Upload", exact=True).select_option("custom")
@@ -370,7 +374,7 @@ def typed(page, origin, password):
     card.get_by_role("button", name="Billing history", exact=True).click()
     amount, note = card.get_by_label("Amount", exact=True), card.locator(".quote [role=status]")
     for value, text in (("1,00", "Amount: enter whole taka"), ("60500", "more than 120 months"), ("১,০০,০০০", "120 months are ৳"),
-                        (" ১,৫০০\u00a0", "Payment · ৳1500")):
+                        (" ১,৫০০\u00a0", "Payment · ৳1,500")):
         amount.fill(value)
         card.get_by_role("button", name="Review payment", exact=True).click()
         expect(note).to_contain_text(text)
@@ -804,7 +808,7 @@ def cleanup(page, origin, password):
     billing.get_by_role("button", name="Older entry").click()
     expect(billing).to_contain_text("Receipt deleted · #1")
     expect(billing).to_contain_text("The payment details were deleted.")
-    expect(billing).not_to_contain_text("৳1000")
+    expect(billing).not_to_contain_text("৳1,000")
     go(page, "Billing")
     history.get_by_role("button", name="Delete by date").click()
     box.get_by_role("button", name="Review", exact=True).click()
@@ -1188,7 +1192,8 @@ def access(page, origin, password):
     expect(scope).to_contain_text("Download and upload limits are enforced per customer")
     expect(scope).to_contain_text("1 device allowed. 2 registered devices blocked or expired.")
     expect(scope).to_contain_text("Unregistered devices have no internet")
-    expect(scope.locator("details")).to_have_count(0)
+    expect(scope.locator("summary")).to_have_text("What is enforced")
+    expect(scope.locator("details p").first).to_be_hidden()
     expect(scope).to_contain_text("Priority is saved but not used")
     for share, text in ((1, "Customers share the line speed fairly, and priority is used."), (2, "Sharing the line speed failed."),
                         (3, "another program, such as SQM"), (4, "No internet connection was found")):
@@ -1320,8 +1325,39 @@ def nearby(page, origin, password):
     dialog.get_by_role("button", name="Review details").click()
     expect(dialog.get_by_role("button", name="Confirm", exact=True)).to_be_visible()
     dialog.get_by_role("button", name="Close").click()
+    # The speed limits of a new customer follow when asked for. No customer is made here.
+    for route in ("review", "confirm"):
+        page.route("**/api/customer-" + route, lambda route: route.fulfill(content_type="application/json", body='{"owner":"1"}'))
+    page.get_by_role("button", name="Add customer").click()
+    dialog.get_by_label("Full name").fill("New")
+    dialog.get_by_label("Set speed limits and priority next").check()
+    dialog.get_by_role("button", name="Review details").click()
+    dialog.get_by_role("button", name="Confirm", exact=True).click()
+    expect(dialog.get_by_role("heading")).to_have_text("Speed limits · KH-001")
+    dialog.get_by_role("button", name="Close").click()
+    page.unroute("**/api/customer-review")
+    page.unroute("**/api/customer-confirm")
+    # A long list opens in parts, and a search starts it again.
+    macs = [f"0a00000000{i:02x}" for i in range(130)]
+
+    def many(route):
+        rows = [m for m in macs if m > route.request.post_data][:48]
+        frame = "00" + f"{len(rows):02x}" + "".join(m + f"{1:016x}" + "ffffffff" + "00000000" for m in rows)
+        route.fulfill(content_type="application/json", body='{"frame":"%s"}' % frame.ljust(2116, "0"))
+    page.route("**/api/seen", many)
+    go(page, "Devices")
+    section.locator("select").select_option("")
+    expect(status).to_have_text("6 devices, 5 not registered. 130 registered but not here now.")
+    cards, further = section.locator("article"), section.get_by_role("button", name="Show more devices")
+    for count in (60, 120, 136):
+        expect(cards).to_have_count(count)
+        further.click() if count < 136 else expect(further).to_be_hidden()
+    look.fill("0a:00")
+    expect(cards).to_have_count(60)
+    page.unroute("**/api/seen")
     sign_out(page)
     expect(section.locator("article")).to_have_count(0)
+    expect(further).to_be_hidden()
     print("PASS nearby devices: filter, search, approval, colons, customer link and address picker")
 
 

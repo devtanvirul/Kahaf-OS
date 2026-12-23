@@ -6,7 +6,7 @@
 /* Devices on the customer interface, from the kernel neighbour table and the
  * DHCP leases. Read only, nothing is stored. Names come from the devices
  * themselves, so they prove nothing. */
-enum { NEARBY=47, NEARBY_MAX=512, NEARBY_PAGE=3, NEARBY_NAME=32, NEARBY_PORT=15 };
+enum { NEARBY=47, NEARBY_MAX=512, NEARBY_PAGE=24, NEARBY_NAME=32, NEARBY_PORT=15 };
 enum { NEARBY_ROW=6+1+4+8+NEARBY_NAME+1+NEARBY_PORT, NEARBY_REPLY=3+NEARBY_PAGE*NEARBY_ROW };
 enum NearbyState { NEARBY_NOW=1, NEARBY_RECENT, NEARBY_LEASE };
 enum NearbyVia { NEARBY_CABLE=1, NEARBY_WIFI };

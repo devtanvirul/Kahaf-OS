@@ -1,3 +1,5 @@
+// Refused with a reason of its own: no reliable clock, or a full storage.
+const refused = error => error.status === 409 || error.status === 507;
 // Only the separate payments lab loads this entry point. Never expose a
 // writable route through a directory-only or read-only report listener.
 if (typeof panelBody === "function") {
@@ -107,9 +109,9 @@ function paymentActions(owner, entry) {
         if (serial !== current || !box.isConnected) return;
         if (quote.revision !== entry.revision) throw new Error("Changed revision");
         money.value = quote.amount;
-        details.textContent = months + (months === 1 ? " month · ৳" : " months · ৳") + quote.amount;
+        details.textContent = months + (months === 1 ? " month · " : " months · ") + taka(quote.amount);
       } catch (error) {
-        if (serial === current) details.textContent = error.status === 409 ? error.message :
+        if (serial === current) details.textContent = refused(error) ? error.message :
           "Review the latest balance again.";
       } finally {
         if (serial === current) review.disabled = false;
@@ -156,7 +158,7 @@ function paymentActions(owner, entry) {
     const fee = BigInt(entry.fee), credit = op.value === "pay" ? BigInt(entry.credit) : 0n;
     if (!money.hidden && (BigInt(amount) + credit) / fee > 120n) {
       details.textContent = "Amount: this is more than 120 months, the most for one payment" +
-        (credit < fee ? ". 120 months are ৳" + (120n * fee - credit) + "." : ".");
+        (credit < fee ? ". 120 months are " + taka(120n * fee - credit) + "." : ".");
       return;
     }
     activePayment = reset;
@@ -176,9 +178,9 @@ function paymentActions(owner, entry) {
       const value = op.value === "undo" ? entry.amount : result.amount;
       const customer = box.closest("article").querySelector("h2").textContent;
       details.append(node("strong", customer + " · #" + owner),
-          node("p", action + " · ৳" + value + " · " + (op.value === "pay" ? "New entry" :
-              "Previous entry #" + entry.revision + " · ৳" + entry.amount)),
-          node("p", "New expiry " + date + " · Credit ৳" + result.credit));
+          node("p", action + " · " + taka(value) + " · " + (op.value === "pay" ? "New entry" :
+              "Previous entry #" + entry.revision + " · " + taka(entry.amount))),
+          node("p", "New expiry " + date + " · Credit " + taka(result.credit)));
       if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
       const confirm = node("button", "Confirm");
       confirm.className = "primary";
@@ -217,10 +219,10 @@ function paymentActions(owner, entry) {
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
         } catch (error) {
           // The router refused before it wrote anything, or took it back as a whole.
-          if (session === generation && !saved && [400,404,409].includes(error.status)) {
+          if (session === generation && !saved && [400,404,409,507].includes(error.status)) {
             for (const field of [op, money, basis, method, reference]) field.disabled = false;
             reset();
-            details.textContent = "The payment was not saved. " + (error.status === 409 ? error.message :
+            details.textContent = "The payment was not saved. " + (refused(error) ? error.message :
               "The account changed or the review is too old. Close the billing history and open it again.");
           } else if (session === generation || !csrf)
             leave(error.status === 403 && !saved ? "The payment was not saved." :
@@ -242,7 +244,7 @@ function paymentActions(owner, entry) {
     } catch (error) {
       if (current === serial) {
         reset();
-        details.textContent = error.status === 409 ? error.message :
+        details.textContent = refused(error) ? error.message :
           "Could not verify the payment. The account may have changed. Close the billing history and open it again.";
       }
     }
@@ -330,21 +332,21 @@ showReceipts.onclick = () => {
         cell.append(node("b", value));
         return cell;
       };
-      summary.append(node("strong", "All accounts · " + date(page.today)), sum("Collected this month", "৳" + page.collected),
-                     sum("Due accounts", page.due), sum("Free plans", page.free), sum("Credit balance", "৳" + page.credit));
+      summary.append(node("strong", "All accounts · " + date(page.today)), sum("Collected this month", taka(page.collected)),
+                     sum("Due accounts", page.due), sum("Free plans", page.free), sum("Credit balance", taka(page.credit)));
       list.replaceChildren();
       for (const row of page.rows) {
         const item = document.createElement("section");
         item.className = row.reversed ? "receipt reversed" : "receipt";
         const label = names.get(row.owner);
-        const paid = sum("Amount paid", "৳" + row.amount);
+        const paid = sum("Amount paid", taka(row.amount));
         paid.append(" · Months " + row.months);
         item.append(node("strong", (label ? label + " · " : "") + customerId(row.owner) +
                            " · #" + row.revision),
                     node("small", (row.reversed ? "Reversed" : "Recorded") +
                          (row.op === 2 ? " · Correction" : "") + " · " + date(row.day)),
                     paid,
-                    node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
+                    node("div", "New end " + date(row.end) + " · Credit " + taka(row.credit)));
         if (row.note.method) item.append(node("div", row.note.method +
           (row.note.reference ? " · " + row.note.reference : "")));
         if (typeof pickReceipt === "function") pickReceipt(item, row);
@@ -436,7 +438,8 @@ function macField(input) {
 }
 
 // address fills in a new device. With owner 0 it is offered after the customer is saved.
-async function editCustomer(owner, {device,detach,terms,speed,address:known = ""} = {}) {
+// faster opens the speed limits after the device is saved.
+async function editCustomer(owner, {device,detach,terms,speed,address:known = "",faster = false} = {}) {
   if (confirming) return;
   discardPayment();
   const current = editing, creating = owner === "0";
@@ -471,14 +474,14 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     modal.append(wrapper);
     return input;
   }
-  let mac, first, name, phone, cap, blocked, forced, readRates;
+  let mac, first, name, phone, cap, blocked, forced, limits, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
       "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority counts while customers share the line speed, see the System page." :
       "Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {
-    modal.append(node("p", profile.name + " · Credit ৳" + plan.credit));
+    modal.append(node("p", profile.name + " · Credit " + taka(plan.credit)));
   } else if (device) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
     if (detach) modal.append(node("p", "Previous usage history will be retained."));
@@ -527,6 +530,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       forced.checked = plan.forced === "1";
       modal.append(node("p", "After this change you cannot directly correct or reverse the previous payment. Credit stays unchanged."));
     }
+    if (creating && packaged) limits = field("Set speed limits and priority next", "", "checkbox");
     fee.oninput = () => { grace.disabled = whole(fee.value) === "0"; };
     fee.oninput();
   } else if (!device && !speed) modal.append(node("p", "Fee, credit and expiry stay unchanged."));
@@ -602,14 +606,14 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
         review = result;
         const rate = v => v==="0" ? "Unlimited" : v+" Mbps";
         info.textContent = speed ? "Download " + rate(data.down) + " · Upload " + rate(data.up) +
-          " · " + ["Normal","High","Low"][data.priority] : terms ? "Fee ৳" + plan.fee + " → ৳" + data.fee +
+          " · " + ["Normal","High","Low"][data.priority] : terms ? "Fee " + taka(plan.fee) + " → " + taka(data.fee) +
           " · Expiry " + end.value + " · Grace " + (Number(data.graceCode)-1) +
           (blocked.checked ? " · Blocked" : " · Unblocked") +
           (forced.checked ? " · Forced expiry" : " · Normal expiry") :
           device ? action + " · " + (device.mac || "New") + " → " +
           (data.next || "Detached") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "No phone") + " · Devices " + (data.cap==="0" ? "Unlimited" : data.cap) +
-          (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace + (first && address ? " · then device " + address : "") : "");
+          (creating ? " · " + taka(data.fee) + " · " + end.value + " · Grace " + data.grace + (first && address ? " · then device " + address : "") : "");
         save.textContent = "Confirm";
         back.hidden = false;
         // The router forgets a review after a minute. Take the button away before that.
@@ -619,7 +623,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
           info.textContent = "Review expired. Review again.";
         }, 55000);
       } catch (error) {
-        if (attempt===serial) info.textContent = error.status===409 ? error.message : speed ?
+        if (attempt===serial) info.textContent = refused(error) ? error.message : speed ?
           "Change the speed limits or reopen the latest details." : terms ?
           "The router did not accept this. Change at least one value. If you did, the plan changed meanwhile: close and open it again." : device ?
           "Check the MAC address, device limit and current binding." : creating ? "The router did not accept this. Check the name for unusual signs." :
@@ -664,16 +668,19 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       const next = known || (first ? address : "");
       if (creating && next) {
         confirming = false;
-        editCustomer(row.id, {device:{id:"0",mac:""}, address:next});
+        editCustomer(row.id, {device:{id:"0",mac:""}, address:next, faster:limits?.checked});
+      } else if (limits?.checked || faster) {
+        confirming = false;
+        editCustomer(row.id, {speed:true});
       }
     } catch (error) {
-      if (generationAtStart===generation && !saved && [400,404,409].includes(error.status)) {
+      if (generationAtStart===generation && !saved && [400,404,409,507].includes(error.status)) {
         // Refused before anything was written. Keep what was typed.
         busy = false;
         for (const el of [...controls,back,cancel]) el.disabled = false;
         if (fee) fee.oninput();
         invalidate();
-        info.textContent = error.status===409 ? error.message :
+        info.textContent = refused(error) ? error.message :
           "Nothing was saved. The details changed meanwhile. Review again. If that fails, close and open them again.";
       } else if (generationAtStart===generation || !csrf)
         leave(error.status===403 && !saved ? "Nothing was saved." : "Outcome uncertain. Sign in again and check customer details.");
@@ -805,7 +812,7 @@ portalButton.onclick = async () => {
       save.hidden = false;
       preview.scrollIntoView({block:"start"});
     } catch (error) {
-      info.textContent = error.status===409 ? error.message :
+      info.textContent = refused(error) ? error.message :
         "Check text and phone. Reopen if another user saved changes.";
     } finally { lock(false); }
   };

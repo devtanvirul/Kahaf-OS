@@ -1,15 +1,16 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.39.0 and the firmware image
+## Current checkpoint · Package 0.40.0 and the firmware image
 
-State on 2026-12-23, 18:30 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-23, 22:20 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.39.0 (#148, merge c6493c7). All 18 checks passed on the last commit of the pull request. |
+| main | 0.39.0 (#148, merge c6493c7) and #149. 0.40.0 follows in the next pull request. |
+| 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner starts the build with the file on main personally. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
+| Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
 | 0.38.0 | Panel from outside through ZeroTier. On the router since 2026-12-23, signed build [51368972058](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51368972058). The package zerotier is installed, the network is saved, the router has not joined it. The owner chose the paid ZeroTier plan. |
@@ -35,7 +36,7 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 - An OpenWrt backup holds files but no folders, and rpcd works with umask 0077. Test with that.
 - The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
 - The guest has no radio and no netifd, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
-- tests/billing_panel.sh runs as root and takes about 12 minutes. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
+- tests/billing_panel.sh runs as root and takes about 12 minutes, also side by side with other tests. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
 - A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 70 and helper actions 1 to 29 are taken.
 - No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. LuCI names the model "Cudy WR3000S v1", which is the stock layout and not ubootmod.
 

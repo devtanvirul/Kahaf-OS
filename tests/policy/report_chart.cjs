@@ -4,9 +4,10 @@ const fs = require("node:fs"), vm = require("node:vm");
 const panel = {card() {}};
 vm.runInNewContext(fs.readFileSync("host/reports.js", "utf8"), panel);
 for (const [bytes, expected] of [["0","0.00"],["1","<0.01"],["4999999","<0.01"],
-  ["5000000","0.01"],["995000000","1.00"],["9007199254741003","9007199.25"],
-  ["18446744073709551615","18446744073.71"]])
-  assert.equal(panel.usageGB(bytes), expected + " GB");
+  ["5000000","0.01"],["995000000","1.00"],["999994999999","999.99"],["999995000000","1.00 TB"],["1000000000000","1.00 TB"],
+  ["10601870000000","10.60 TB"],["9007199254741003","9007.20 TB"],
+  ["18446744073709551615","18446744.07 TB"]])
+  assert.equal(panel.usageGB(bytes), / TB$/.test(expected) ? expected : expected + " GB");
 const rows = Array.from({length:29}, (_, i) => ({
   id:String(i+1), usage:{first:20240201+i, last:20240201+i, recorded:1, elapsed:1,
     down:"1", up:i ? "0" : "9007199254740993"}

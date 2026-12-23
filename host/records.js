@@ -70,7 +70,6 @@ function receiptTools(reload) {
 }
 
 const recordField = (frame, at, bytes) => BigInt("0x" + frame.slice(2*at,2*(at+bytes)));
-const recordTaka = n => "৳" + n.toLocaleString("en-GB");
 
 function copyNote(frame, at) {
   const plan = Number(recordField(frame,at,1)), saved = Number(recordField(frame,at+1,8));
@@ -92,10 +91,10 @@ function receiptImpact(frame) {
   return {action:"Delete " + recordCount(count,"receipt"), lines:[
     recordCount(count,"receipt") + " from " + recordCount(customers,"customer") + " · " +
       (first === last ? recordDate(first) : recordDate(first) + " – " + recordDate(last)),
-    "Total " + recordTaka(recordField(frame,44,8)) + (reversed ? ". " + recordCount(reversed,"reversed or replaced receipt") + " not counted in it." : ""),
+    "Total " + taka(recordField(frame,44,8)) + (reversed ? ". " + recordCount(reversed,"reversed or replaced receipt") + " not counted in it." : ""),
     added ? "Includes " + recordCount(added,"earlier version") + " replaced by a selected correction." : "",
     stay,
-    month ? "\"Collected this month\" falls by " + recordTaka(month) + "." : "",
+    month ? "\"Collected this month\" falls by " + taka(month) + "." : "",
     "Removed: amount, months, payment method and reference.",
     "Stays: balance, paid-through date, access, and a \"Receipt deleted\" entry with its number and date in the billing history.",
     ...copyNote(frame,60)]};
@@ -110,9 +109,9 @@ function customerImpact(chosen) {
       ...chosen.map(({row}) => customerId(row.id) + " · " + (row.name || "Unnamed customer") + " · " + row.state),
       "Removed: name, phone and " + recordCount(devices,"registered device") +
         (several ? ". These accounts close for good." : ". The account closes for good."),
-      "Given up: credit " + recordTaka(recordField(frame,28,8)) + (several ? " in total. The latest plan is paid through " : " and the plan paid through ") + recordDate(end) + ". No refund is recorded.",
+      "Given up: credit " + taka(recordField(frame,28,8)) + (several ? " in total. The latest plan is paid through " : " and the plan paid through ") + recordDate(end) + ". No refund is recorded.",
       "Stays under " + (several ? "these numbers" : "the number " + customerId(chosen[0].row.id)) + ": " + recordCount(count,"receipt") + " with a total of " +
-        recordTaka(recordField(frame,36,8)) + ", the change log with earlier device addresses, and data usage records. You can delete the receipts separately.",
+        taka(recordField(frame,36,8)) + ", the change log with earlier device addresses, and data usage records. You can delete the receipts separately.",
       ...copyNote(frame,44)]};
   };
 }
