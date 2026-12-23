@@ -57,7 +57,7 @@ def ip(*args, ns=None):
 
 def peer(name, i):
     """One IPv4 link. tests/interfaces.py covers both address families."""
-    ns = subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 300"],
+    ns = subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 1800"],
                           stdout=subprocess.PIPE)
     processes.append(ns)
     assert ns.stdout.readline() == b"ready\n"
