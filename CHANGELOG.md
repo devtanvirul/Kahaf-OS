@@ -1,3 +1,6 @@
+## Phase 10 · Unsaved changes in LuCI 0.36.1-r1
+- The panel sees unsaved changes of an open LuCI session and makes no change to the same configuration until they are saved, discarded or the session ends. Before, a later Save & Apply in LuCI could take the panel's change back.
+
 ## Phase 10 · Collect a bill and approve a device 0.36.0-r1
 - Billing has "Collect bill": customers whose bill is due stand first, others are found by name, number, phone or MAC. A choice opens the payment form of that customer. Customer cards have "Pay" for the same form.
 - When the router refuses a payment before anything is written, the panel says so and the owner stays signed in. An unclear outcome still signs out.

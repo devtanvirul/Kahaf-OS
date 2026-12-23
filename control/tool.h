@@ -11,4 +11,7 @@
 bool run(char *const args[],const char *in,char *out,size_t size);
 /* Empty when the option is missing. */
 void get(const char *key,char out[64]);
+/* Somebody has edits of this configuration that are not saved, on the command
+ * line or in an open LuCI session, or this cannot be read. */
+bool unsaved(const char *config);
 #endif
