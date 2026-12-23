@@ -1,3 +1,7 @@
+## Phase 10 · Cable or Wi-Fi, and a certificate reminder 0.24.0-r1
+- The Devices page shows for each device whether it is on cable or Wi-Fi and on which port or access point, and can list only one kind. It comes from the bridge table of the kernel, read without root. A device behind a separate access point counts as cable. A device the bridge does not know shows nothing.
+- The Overview shows until when the panel certificate is valid. From 14 days before the end it says so at the top, and where to renew it.
+
 ## Phase 5 · First setup from LuCI 0.23.0-r1
 - New LuCI page "Services → Kahaf OS": choose your own and the customer network, create the panel certificate, set the owner password, switch each part on. Nothing needs a terminal any more. Everything is still off after installation.
 - The password is chosen on the panel's own HTTPS page, never in LuCI. LuCI shows a random code that works once within five minutes and five tries, and the certificate's SHA-256 fingerprint to compare with the browser's warning.

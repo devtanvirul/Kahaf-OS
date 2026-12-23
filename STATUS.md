@@ -1,3 +1,6 @@
+# Phase 10 · Cable or Wi-Fi, and a certificate reminder
+Package 0.24.0, see CHANGELOG. The tests use a real kernel bridge with a socket and a stand-in for a radio. How the WR3000S names its ports, and whether its switch chip reports every wired device to the bridge, is unverified. No hardware evidence.
+
 # Phase 5 · First setup from LuCI
 Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence.
 
