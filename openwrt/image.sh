@@ -118,7 +118,8 @@ sudo test ! -e rootfs/etc/kahaf-zerotier
 sudo grep -Eq "^[[:space:]]*option enabled 0\$" rootfs/etc/config/zerotier
 # No key, password or record, and no lock on the owner's own first password.
 if sudo grep -rlI 'PRIVATE KEY-----' rootfs/etc rootfs/usr/share/kahaf rootfs/root; then exit 1; fi
-if sudo find rootfs \( -name '*.key' -o -name '*.db' -o -name '*.verifier' \) | grep .; then exit 1; fi
+# OpenWrt has a file with this ending itself: the radio rules of each country.
+if sudo find rootfs \( -name '*.key' -o -name '*.db' -o -name '*.verifier' \) -printf '%P\n' | grep -vx 'lib/firmware/regulatory\.db'; then exit 1; fi
 sudo grep -q '^root::' rootfs/etc/shadow
 cmp <(cd stock && sudo find etc/apk/keys -type f | sort) <(cd rootfs && sudo find etc/apk/keys -type f | sort)
 echo "PASS image content: Kahaf OS switched off, no secrets, the official drivers and start files"
