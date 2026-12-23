@@ -271,7 +271,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (!strncmp(route,"/api/backup-",12) || !strncmp(route,"/api/record-",12) || !strcmp(route,"/api/clock"))
         return transfer_request(out,route,cookie,csrf,body,len);
 #endif
-    if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review")) ||
+    if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review") && strcmp(route,"/api/uplink")) ||
         memchr(body,0,len)) return error_reply(out,400);
     body[len]=0;
 #ifdef PANEL_STATUS

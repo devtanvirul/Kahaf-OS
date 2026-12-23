@@ -24,7 +24,7 @@
 
 typedef struct {
     char section[64],user[UPLINK_TEXT+1],device[64];
-    char holder[64],before[18]; /* The device section, and its address before ours. */
+    char holder[64],before[20]; /* The device section, and its address before ours. */
     unsigned char proto;
     uint32_t address,gateway,dns[2];
     unsigned prefix;
@@ -94,7 +94,7 @@ static bool zero(const unsigned char mac[6])
 /* The settings of the device below the interface, when it has a section. */
 static void find_mac(Uplink *u)
 {
-    char text[2048],name[64],value[18];
+    char text[2048],name[64],value[20];
     for (int i=0;i<SECTIONS && show("network","device",i,text,sizeof text,name);i++) {
         if (!option(text,"network",name,"name",value,sizeof value) || strcmp(value,u->device)) continue;
         strcpy(u->holder,name);
@@ -201,7 +201,7 @@ static size_t set_mac(const Uplink *u,const unsigned char mac[6],char *out,size_
     const char *holder=u->holder[0] ? u->holder : DEVICE;
     if (!u->holder[0]) ADD("set network.%s=device\nset network.%s.name='%s'\n",holder,holder,u->device);
     if (!u->before[0]) {
-        char text[2048],key[96],old[18]="none";
+        char text[2048],key[96],old[20]="none";
         unsigned char any[6];
         snprintf(key,sizeof key,"network.%s",holder);
         char *const args[]={UCI,"-q","-X","show",key,NULL};
