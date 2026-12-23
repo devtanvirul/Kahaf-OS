@@ -1,5 +1,5 @@
 # Phase 9 · Random input for the parsers
-Package 0.32.1, see CHANGELOG. libFuzzer with the address and undefined-behaviour sanitizers ran 40 to 60 seconds on the request parsers of the customer page and the panel, both readers of the DHCP lease file and the customer search. It found PORTAL-SHORT, see BUGS. After the fix 12 million requests passed. A short run is no proof that nothing is left. The netlink readers, the encrypted import and the answers of the router's own tools were not covered. No hardware evidence.
+Package 0.32.1, see CHANGELOG. libFuzzer with the address and undefined-behaviour sanitizers ran 40 to 60 seconds on the request parsers of the customer page and the panel, both readers of the DHCP lease file, the kernel's device table and the customer search. It found PORTAL-SHORT, see BUGS. After the fix 12 million requests passed. A short run is no proof that nothing is left. The encrypted import and the answers of the router's own tools were not covered. No hardware evidence.
 
 # Phase 10 · Search in all customers
 Package 0.32.0, see CHANGELOG. Tested with 300 accounts through the packaged writer, listener and Chrome. One search in 2,000 accounts with 25 receipts and two devices each took about 10 ms on the build machine. The time on the WR3000S is unverified. No hardware evidence.
@@ -53,7 +53,7 @@ Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
 
 PR #123 passed 17/17 at 5a159563395ebeac3823a45bee87b99860a03875, including KAHAF_LINE_PASS on the installed package, and merged at d97add2910e9ad7a78db8831052f1b381d5ade81.
-PR #125 passed 17/17 at aec6fc5ddffc69e4840455c4a57f4b321a0fedfc, including the customer network through the real LuCI and KAHAF_KEEP_PASS, and merged at f40ec12cbb88e5c8ab0b8cf9d84892747ae5793a. PR #126 passed 17/17 at bfb0b5e3bec30acfc7396ff2a8c338bc1a5320a5 and merged at 81d048567fc379d4d4a4943933dd380c4de4a21b.
+PR #125 passed 17/17 at aec6fc5ddffc69e4840455c4a57f4b321a0fedfc, including the customer network through the real LuCI and KAHAF_KEEP_PASS, and merged at f40ec12cbb88e5c8ab0b8cf9d84892747ae5793a. PR #126 passed 17/17 at bfb0b5e3bec30acfc7396ff2a8c338bc1a5320a5 and merged at 81d048567fc379d4d4a4943933dd380c4de4a21b. PR #127 passed 17/17 at b19fe460970f90ee12444cedc2fd2c531bcb26ae and merged at c777a2417be3d85269e630f7da879b10e158a2f0.
 
 PR #122 passed 17/17 at ba4c4a1e2f2d193fdc93dc4400ef2364a4d30657 and merged at 5632f4871df9ad5c12e1ead83dffb7d00c5216a4.
 
