@@ -26,6 +26,9 @@ overview.setAttribute("aria-labelledby", "overviewTitle");
 const overviewUpdated = node("span", "");
 const overviewStatus = node("p", "");
 overviewStatus.setAttribute("role", "status");
+const overviewWarning = node("p", "");
+overviewWarning.className = "overview-warning";
+overviewWarning.hidden = true;
 const overviewRefresh = overviewButton("Refresh", () => refreshOverview(true));
 
 function overviewRow(list, key, label, metered) {
@@ -94,12 +97,13 @@ function overviewPanel(title, note, ...rows) {
   columns.append(
     overviewPanel("Router", "", ["model","Model"], ["release","System"], ["uptime","Uptime"],
       ["load","Load (1, 5, 15 min)"], ["memory","Memory",true], ["storage","Storage for records",true],
-      ["heat","Temperature"], ["clock","Router clock"], ["synced","Clock sync"]),
+      ["heat","Temperature"], ["clock","Router clock"], ["synced","Clock sync"],
+      ["certificate","Panel certificate"]),
     overviewPanel("Connections",
       "Totals count all traffic on each interface since it was created, usually at startup. " +
       "They are not customer usage. Link state does not test internet access.",
       ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
-  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, customers, healthPanel, columns);
+  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, overviewWarning, customers, healthPanel, columns);
   byId("directory").before(viewNav, overview);
 }
 
@@ -153,6 +157,17 @@ function overviewUsed(key, total, free) {
   overviewPut(key, overviewSize(used) + " of " + overviewSize(total) + " used (" + percent + "%)");
 }
 
+// The certificate of this very page. An expired one can still be renewed.
+function renderCertificate({certificate, clock}) {
+  const known = certificate !== null && clock !== null, left = Math.floor((Number(certificate) - Number(clock)) / 86400);
+  overviewPut("certificate", known ? "Valid until " + new Date(Number(certificate) * 1000).toLocaleDateString("en-GB",
+    {timeZone:"Asia/Dhaka", dateStyle:"medium"}) : null);
+  overviewWarning.hidden = !known || left >= 14;
+  overviewWarning.textContent = overviewWarning.hidden ? "" : "The certificate of this panel " +
+    (left < 0 ? "has expired" : left < 1 ? "ends today" : "ends in " + left + (left === 1 ? " day" : " days")) +
+    ". Renew it in LuCI under Services, Kahaf OS. Your browser asks about the panel once more after that.";
+}
+
 function renderOverview({router, links, customers}) {
   renderHealth(router, links);
   for (const [key, count] of overviewTiles) {
@@ -173,6 +188,7 @@ function renderOverview({router, links, customers}) {
     new Date(clock).toLocaleString("en-GB", {timeZone:"Asia/Dhaka", dateStyle:"medium", timeStyle:"short"}));
   overviewPut("synced", router.synced === null ? null :
     router.synced === "1" ? "Synchronized" : "Not synchronized. Check the date before billing.");
+  renderCertificate(router);
   const states = {up:"Link up", down:"Link down", missing:"Not found on this router", unset:"Not configured", unknown:null};
   for (const {role, state, name, received, sent} of links) {
     overviewPut(role, states[state] && name ? states[state] + " · " + name : states[state]);
@@ -229,6 +245,7 @@ function closeOverview() {
   if (typeof closeSystem === "function") closeSystem();
   if (typeof closeWifi === "function") closeWifi();
   if (typeof closePreview === "function") closePreview();
+  overviewWarning.hidden = true;
   overviewUpdated.textContent = overviewStatus.textContent = "";
   blankOverview("Checking…");
   clearHealth();

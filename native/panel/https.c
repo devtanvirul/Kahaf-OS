@@ -17,6 +17,7 @@
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef ASSETS
@@ -297,6 +298,8 @@ int main(int argc,char **argv)
         !SSL_CTX_use_PrivateKey_file(ctx,TLS_DIR "server.key",SSL_FILETYPE_PEM) ||
         !SSL_CTX_check_private_key(ctx) ||
         X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1) return 1;
+    struct tm end;
+    if (ASN1_TIME_to_tm(X509_get0_notAfter(SSL_CTX_get0_certificate(ctx)),&end)==1) panel_certificate=(int64_t)timegm(&end);
     SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
     SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
     Enrollment *gate=NULL;

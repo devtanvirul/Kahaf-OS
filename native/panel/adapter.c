@@ -21,6 +21,8 @@
 #endif
 #define SEAL "; Path=/; Secure; HttpOnly; SameSite=Strict\r\n"
 
+int64_t panel_certificate;
+
 #ifndef PANEL_LIBRARY
 static const char *env(const char *key)
 {
