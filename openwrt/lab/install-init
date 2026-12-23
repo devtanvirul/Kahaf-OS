@@ -618,16 +618,23 @@ fi
 grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
 echo KAHAF_UNTRUSTED_FEED_DENIED
 # The software page of LuCI, as its Upload button calls it. It drops the option
-# that would accept an unsigned file.
+# that would accept an unsigned file. This guest runs from memory, where apk
+# takes single files only with a package cache. A router with flash has no such
+# condition. The cache does not touch the signature check.
 page() {
+    mkdir -p /etc/apk/cache
     /usr/libexec/package-manager-call "$@" >/tmp/page 2>&1
+    rm -rf /etc/apk/cache
     [ "$(jsonfilter -i /tmp/page -e '@.code')" = 0 ]
 }
 if [ "$mode" = fresh ]; then
     cp "/feed/kahaf-admin-$version.apk" /tmp/upload.apk || fail upload_copy
+    # Its own package lists are not reachable here and would only add noise.
+    cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list || fail upload_feed
     if page install /tmp/upload.apk; then fail upload_unsigned; fi
     cat /tmp/page
-    grep -qiE 'untrusted|signature' /tmp/page || fail upload_reason
+    grep -qiE 'untrusted|signature' /tmp/page || { apk add --help; fail upload_reason; }
+    cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upload_feed
     if pkg info -e kahaf-admin; then fail upload_installed; fi
     echo KAHAF_UPLOAD_UNSIGNED_DENIED
 fi
