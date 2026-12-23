@@ -1,5 +1,6 @@
 #ifndef KAHAF_PANEL_H
 #define KAHAF_PANEL_H
+#include <stdint.h>
 #include <stdio.h>
 #if defined(PANEL_MODE_LAB) && (!defined(PANEL_LIBRARY) || !defined(PANEL_REPORT_LAB) || defined(PANEL_PAYMENT_LAB) || defined(PAIR_REVIEW_LAB))
 #error "Mode controls require a dedicated isolated listener"
@@ -39,6 +40,8 @@
     "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
 
 
+/* Unix time at which the certificate in use ends. 0 where there is none here. */
+extern int64_t panel_certificate;
 /* Caller validates TLS, authority, origin, method and framing. Body is
  * writable and has one extra byte for termination. One request per child. */
 int panel_request(FILE *out, const char *route, const char *cookie,

@@ -5,6 +5,7 @@
 'require uci';
 'require ui';
 'require view';
+'require kahaf.customer as customers';
 
 /* First setup of Kahaf OS and the owner password. The daily work happens in
  * the panel itself. The helper behind these calls is setup/main.c. */
@@ -44,7 +45,8 @@ function button(text, style, disabled, action) {
 
 return view.extend({
 	load: function() {
-		return Promise.all([ helper.status(), uci.load('kahaf') ]);
+		return Promise.all([ helper.status(), uci.load('kahaf'), uci.load('network'), uci.load('firewall'), uci.load('dhcp'),
+			L.resolveDefault(uci.load('wireless')) ]);
 	},
 
 	panel: function(address) {
@@ -141,7 +143,8 @@ return view.extend({
 		const rows = [
 			row(_('1. Networks'), chosen ?
 				_('Panel at %s. Customers on %s.').format(saved, uci.get('kahaf', 'main', 'customer')) :
-				_('Choose the two networks below, then Save & Apply.')),
+				_('Choose the two networks below, then Save & Apply.'),
+				customers.exists() ? button(_('Change customer sockets'), '', busy, () => customers.edit()) : button(_('Create customer network'), '', busy, () => customers.open(state.addresses || []))),
 			row(_('2. Certificate'), !cert ? _('The panel only works over HTTPS. Create its certificate for the address above.') : [
 				cert.valid ? '' : E('strong', {}, _('Expired.') + ' '),
 				cert.address === saved || !saved ? '' : E('strong', {}, _('It belongs to %s. Renew it.').format(cert.address) + ' '),
@@ -202,13 +205,13 @@ return view.extend({
 
 		const map = new form.Map('kahaf');
 		let s = map.section(form.NamedSection, 'main', 'service', _('Networks'),
-			_('Kahaf OS does not create or change a network here. It only uses the ones you choose.'));
+			_('These settings only choose networks that exist. Nothing about the networks themselves changes here.'));
 		s.anonymous = true;
 		s.addremove = false;
 		networks(s, 'address', 'management', _('Your own network'), _('The admin panel answers only here.'));
-		const customers = networks(s, 'customer_address', 'customer', _('Customer network'),
+		const second = networks(s, 'customer_address', 'customer', _('Customer network'),
 			_('The network of your paying customers. It must be another one than your own.'));
-		customers.validate = function(id, value) {
+		second.validate = function(id, value) {
 			const device = address => (addresses.find(one => one.address === address) || {}).device || address;
 			const own = this.section.formvalue(id, 'address');
 			return !value || !own || device(value) !== device(own) || _('Choose two different networks.');

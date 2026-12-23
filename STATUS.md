@@ -1,5 +1,26 @@
+# Phase 10 · VLAN of the provider
+Package 0.30.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether tagged packets leave the WR3000S port is unverified. No hardware evidence.
+
+# Phase 5 · Change customer sockets
+Package 0.29.0, see CHANGELOG. Same limits of the evidence as for 0.26.0: settings and the real LuCI are tested, the sockets of a real router are not.
+
+# Phase 9 · Records survive an OpenWrt upgrade
+Package 0.28.0, see CHANGELOG. The guest test asks the real sysupgrade script of the image which files it would keep and requires every private file. A real upgrade is not possible in the guest and is unverified. The image of an upgrade does not contain the package, so it has to be installed again afterwards. No hardware evidence.
+
+# Phase 10 · MAC address for the provider
+Package 0.27.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether the WR3000S port takes the address, and whether a provider then answers, is unverified. No hardware evidence.
+
+# Phase 5 · Customer network from LuCI
+Package 0.26.0, see CHANGELOG. A unit test compares every written setting, and the guest test clicks through the real LuCI and its apply with confirmation. The guest has no netifd, radio or firewall service: that the network really comes up, and that LuCI really goes back after a mistake, is unverified. No hardware evidence. Nothing was changed on the owner's router, and LAN4 there stays as it is unless the owner ticks it.
+
+# Phase 10 · Connection check
+Package 0.25.0 adds the check of one device, see CHANGELOG. The tests use a stand-in for the DNS service and never ask a real server. No hardware evidence.
+
+# Phase 10 · Cable or Wi-Fi, and a certificate reminder
+Package 0.24.0, see CHANGELOG. The tests use a real kernel bridge with a socket and a stand-in for a radio. How the WR3000S names its ports, and whether its switch chip reports every wired device to the bridge, is unverified. No hardware evidence.
+
 # Phase 5 · First setup from LuCI
-Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence.
+Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence. PR #124 passed 17 of 17 checks at 654487d6f03036a336c481ddd70224214e6f5b4d and was merged as dc4332ddc2191c6a12c09fb3716835951b41b215.
 
 # Phase 9 · Usage by the time of day
 Package 0.22.0 records usage in two-hour parts for the last eight days, see CHANGELOG. Local results: the collector suite passed with a simulated clock and with real nftables in a namespace. No hardware evidence.

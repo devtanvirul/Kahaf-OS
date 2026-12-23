@@ -160,9 +160,11 @@ test -x "$payload/usr/libexec/rpcd/kahaf"
 readelf -h "$payload/usr/libexec/rpcd/kahaf" | grep -E 'Machine:.*AArch64'
 if grep -aqE '10\.23\.|lab-|nobody' "$payload/usr/libexec/rpcd/kahaf"; then exit 1; fi
 cmp "$payload/www/luci-static/resources/view/kahaf/setup.js" "$repo/openwrt/kahaf-admin/files/luci/setup.js"
+cmp "$payload/www/luci-static/resources/kahaf/customer.js" "$repo/openwrt/kahaf-admin/files/luci/customer.js"
 cmp "$payload/usr/share/luci/menu.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/menu.json"
 cmp "$payload/usr/share/rpcd/acl.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/acl.json"
 jq -e '.["kahaf-setup"].read.ubus.kahaf==["status"]' "$payload/usr/share/rpcd/acl.d/kahaf.json"
+cmp "$payload/lib/upgrade/keep.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.keep"
 cmp "$payload/etc/config/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.config"
 sh "$repo/tests/init.sh" "$repo/openwrt/kahaf-admin/files"
 find "$payload" -type f -printf '%P %s bytes\n' | sort

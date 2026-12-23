@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "nearby.h"
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/neighbour.h>
@@ -19,6 +20,14 @@
 #define NEARBY_LEASES "/tmp/dhcp.leases"
 #endif
 
+/* Only wireless interfaces have it. Tests replace it when they build. */
+#ifndef NEARBY_RADIO
+#define NEARBY_RADIO "/sys/class/net/%s/phy80211"
+#endif
+
+typedef struct { unsigned index; NearbyRow *rows; size_t *count; } Table;
+typedef void Reader(const struct nlmsghdr *head,const Table *table);
+
 static NearbyRow *row_of(NearbyRow *rows,size_t *count,const unsigned char *mac)
 {
     if ((mac[0]&1) || !memcmp(mac,(const unsigned char[6]){0},6)) return NULL;
@@ -30,11 +39,11 @@ static NearbyRow *row_of(NearbyRow *rows,size_t *count,const unsigned char *mac)
     return r;
 }
 
-static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,size_t *count)
+static void neighbor(const struct nlmsghdr *head,const Table *table)
 {
     const struct ndmsg *body=NLMSG_DATA(head);
     if (head->nlmsg_type!=RTM_NEWNEIGH || head->nlmsg_len<NLMSG_LENGTH(sizeof *body) ||
-        (unsigned)body->ndm_ifindex!=index || (body->ndm_flags&NTF_PROXY) ||
+        (unsigned)body->ndm_ifindex!=table->index || (body->ndm_flags&NTF_PROXY) ||
         !(body->ndm_state&(NUD_REACHABLE|NUD_STALE|NUD_DELAY|NUD_PROBE))) return;
     const unsigned char *at=(const unsigned char *)body+NLMSG_ALIGN(sizeof *body),*mac=NULL,*address=NULL;
     int64_t age=-1;
@@ -56,7 +65,7 @@ static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,
         left-=RTA_ALIGN(a.rta_len);
         at+=RTA_ALIGN(a.rta_len);
     }
-    NearbyRow *r=mac ? row_of(rows,count,mac) : NULL;
+    NearbyRow *r=mac ? row_of(table->rows,table->count,mac) : NULL;
     if (!r) return;
     unsigned char state=body->ndm_state&NUD_REACHABLE ? NEARBY_NOW : NEARBY_RECENT;
     if (state<=r->state && address) memcpy(r->address,address,4);
@@ -64,10 +73,48 @@ static void neighbor(const struct nlmsghdr *head,unsigned index,NearbyRow *rows,
     if (age>=0 && (r->age<0 || age<r->age)) r->age=age;
 }
 
-static bool neighbors(unsigned index,NearbyRow *rows,size_t *count)
+static void via(NearbyRow *r,const char *port)
+{
+    char mark[64];
+    size_t n=strlen(port);
+    if (!n || n>NEARBY_PORT) return;
+    snprintf(mark,sizeof mark,NEARBY_RADIO,port);
+    r->via=access(mark,F_OK) ? NEARBY_CABLE : NEARBY_WIFI;
+    memcpy(r->port,port,n+1);
+}
+
+/* Where the bridge learned an address. The own addresses of its ports are
+ * permanent entries and no devices. */
+static void learned(const struct nlmsghdr *head,const Table *table)
+{
+    const struct ndmsg *body=NLMSG_DATA(head);
+    if (head->nlmsg_type!=RTM_NEWNEIGH || head->nlmsg_len<NLMSG_LENGTH(sizeof *body) ||
+        body->ndm_family!=AF_BRIDGE || (body->ndm_state&NUD_PERMANENT)) return;
+    const unsigned char *at=(const unsigned char *)body+NLMSG_ALIGN(sizeof *body),*mac=NULL;
+    uint32_t bridge=0;
+    size_t left=head->nlmsg_len-NLMSG_LENGTH(sizeof *body);
+    while (left>=sizeof(struct rtattr)) {
+        struct rtattr a;
+        memcpy(&a,at,sizeof a);
+        if (a.rta_len<RTA_LENGTH(0) || a.rta_len>left) return;
+        size_t bytes=a.rta_len-RTA_LENGTH(0);
+        if (a.rta_type==NDA_LLADDR && bytes==6) mac=at+RTA_LENGTH(0);
+        if (a.rta_type==NDA_MASTER && bytes==4) memcpy(&bridge,at+RTA_LENGTH(0),4);
+        if (RTA_ALIGN(a.rta_len)>=left) break;
+        left-=RTA_ALIGN(a.rta_len);
+        at+=RTA_ALIGN(a.rta_len);
+    }
+    char port[IF_NAMESIZE];
+    if (!mac || bridge!=table->index) return;
+    for (size_t i=0;i<*table->count;i++)
+        if (!memcmp(table->rows[i].mac,mac,6) && if_indextoname((unsigned)body->ndm_ifindex,port)) via(&table->rows[i],port);
+}
+
+static bool dump(unsigned char family,Reader *each,const Table *table)
 {
     struct { struct nlmsghdr head; struct ndmsg body; } ask={
-        .head={.nlmsg_len=sizeof ask,.nlmsg_type=RTM_GETNEIGH,.nlmsg_flags=NLM_F_REQUEST|NLM_F_DUMP,.nlmsg_seq=1}};
+        .head={.nlmsg_len=sizeof ask,.nlmsg_type=RTM_GETNEIGH,.nlmsg_flags=NLM_F_REQUEST|NLM_F_DUMP,.nlmsg_seq=1},
+        .body={.ndm_family=family}};
     static union { struct nlmsghdr head; char bytes[32768]; } answer;
     struct timeval limit={.tv_sec=2};
     int fd=socket(AF_NETLINK,SOCK_RAW|SOCK_CLOEXEC,NETLINK_ROUTE);
@@ -83,7 +130,7 @@ static bool neighbors(unsigned index,NearbyRow *rows,size_t *count)
         for (struct nlmsghdr *h=&answer.head;ok && more && NLMSG_OK(h,left);h=NLMSG_NEXT(h,left)) {
             if (h->nlmsg_type==NLMSG_DONE) more=false;
             else if (h->nlmsg_type==NLMSG_ERROR) ok=false;
-            else neighbor(h,index,rows,count);
+            else each(h,table);
         }
     }
     if (fd>=0) close(fd);
@@ -129,11 +176,32 @@ static void leases(int64_t wall,NearbyRow *rows,size_t *count)
     fclose(f);
 }
 
+static bool bridged(const char *name)
+{
+    char path[64];
+    snprintf(path,sizeof path,"/sys/class/net/%.15s/bridge",name);
+    return !access(path,F_OK);
+}
+
+/* The bridge of a customer network that is a bridge or a VLAN on one. */
+static unsigned bridge_of(const char *interface)
+{
+    char path[64];
+    if (bridged(interface)) return if_nametoindex(interface);
+    snprintf(path,sizeof path,"/sys/class/net/%.15s",interface);
+    DIR *all=opendir(path);
+    unsigned index=0;
+    for (struct dirent *one;all && !index && (one=readdir(all));)
+        if (!strncmp(one->d_name,"lower_",6) && bridged(one->d_name+6)) index=if_nametoindex(one->d_name+6);
+    if (all) closedir(all);
+    return index;
+}
+
 bool nearby_seen(const char *interface,NearbyRow rows[NEARBY_MAX],size_t *count)
 {
     *count=0;
     unsigned index=*interface ? if_nametoindex(interface) : 0;
-    return index && neighbors(index,rows,count);
+    return index && dump(AF_UNSPEC,neighbor,&(Table){index,rows,count});
 }
 
 static int order(const void *a,const void *b) { return memcmp(a,b,6); }
@@ -142,6 +210,11 @@ bool nearby_list(const char *interface,int64_t wall,NearbyRow rows[NEARBY_MAX],s
 {
     if (!nearby_seen(interface,rows,count)) return false;
     leases(wall,rows,count);
+    /* Without a bridge everything arrives on the interface itself. A failure
+     * here only leaves the connection unknown. */
+    unsigned bridge=bridge_of(interface);
+    if (bridge) dump(AF_BRIDGE,learned,&(Table){bridge,rows,count});
+    else for (size_t i=0;i<*count;i++) if (rows[i].state!=NEARBY_LEASE) via(&rows[i],interface);
     qsort(rows,*count,sizeof *rows,order);
     return true;
 }
@@ -182,6 +255,8 @@ size_t nearby_request(const char *interface,Admin *admin,sqlite3 *db,const unsig
         memcpy(p+7,rows[i].address,4);
         for (int k=0;k<8;k++) p[11+k]=(unsigned char)(owner>>(56-8*k));
         memcpy(p+19,rows[i].name,NEARBY_NAME);
+        p[19+NEARBY_NAME]=rows[i].via;
+        memcpy(p+20+NEARBY_NAME,rows[i].port,NEARBY_PORT);
     }
     out[2]=(unsigned char)used;
     return NEARBY_REPLY;

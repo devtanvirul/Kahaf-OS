@@ -14,6 +14,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 
@@ -62,7 +63,16 @@ def peer(name, i):
                           stdout=subprocess.PIPE)
     processes.append(ns)
     assert ns.stdout.readline() == b"ready\n"
-    ip("link", "add", name, "type", "veth", "peer", "name", "uplink", "netns", str(ns.pid))
+    port = name
+    if i == 2:
+        # As on the router: a bridge with one socket and one radio.
+        port = "lan3"
+        ip("link", "add", name, "type", "bridge")
+        ip("link", "add", "phy0-ap0", "type", "veth", "peer", "name", "air")
+        ip("link", "set", "phy0-ap0", "master", name, "up")
+    ip("link", "add", port, "type", "veth", "peer", "name", "uplink", "netns", str(ns.pid))
+    if port != name:
+        ip("link", "set", port, "master", name, "up")
     ip("addr", "add", f"10.23.{i}.1/24", "dev", name)
     ip("link", "set", name, "up")
     ip("link", "set", "lo", "up", ns=ns)
@@ -414,6 +424,11 @@ def nearby():
                                 ("10.23.2.53", "00:11:22:33:44:53", "stale"), ("10.23.2.54", "00:11:22:33:44:54", "failed")):
         add(address, mac, state)
     add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
+    for mac, port in (("00:11:22:33:44:52", "phy0-ap0"), ("00:11:22:33:44:51", "lan3"), ("00:11:22:33:44:55", "phy0-ap0")):
+        subprocess.run(["bridge", "fdb", "replace", mac, "dev", port, "master", "static"], check=True, timeout=10)
+    (build / "radio").mkdir(exist_ok=True)
+    (build / "radio").chmod(0o755)
+    (build / "radio/phy0-ap0").touch()
     now = int(time.time())
     (build / "leases").write_text(f"""{now + 900} 00:11:22:33:44:52 10.23.2.52 Rahim-Phone 01:00
 {now + 900} 00:11:22:33:44:51 10.23.2.51 <img/src=x> *
@@ -427,21 +442,22 @@ nonsense
     ticket, rows, after = login(), {}, bytes(6)
     while True:
         reply = ask(b"\x01\x2f" + ticket + after)
-        assert len(reply) == 207 and reply[:2] == b"\x00\x01" and reply[2] <= 4, reply
+        assert len(reply) == 204 and reply[:2] == b"\x00\x01" and reply[2] <= 3, reply
         for i in range(reply[2]):
-            row = reply[3 + 51 * i:54 + 51 * i]
+            row = reply[3 + 67 * i:70 + 67 * i]
             assert row[:6] > after
             after = row[:6]
             rows[after.hex(":")] = (row[6], socket.inet_ntoa(row[7:11]), int.from_bytes(row[11:19], "big"),
-                                    row[19:].rstrip(b"\0").decode())
-        assert not any(reply[3 + 51 * reply[2]:])
-        if reply[2] < 4:
+                                    row[19:51].rstrip(b"\0").decode(), row[51], row[52:].rstrip(b"\0").decode())
+        assert not any(reply[3 + 67 * reply[2]:])
+        if reply[2] < 3:
             break
     # Traffic may have moved the live station from reachable to stale.
-    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "")
-    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, ""),
-                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone"), "00:11:22:33:44:53": (2, "10.23.2.53", 0, ""),
-                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31)}, rows
+    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "", 1, "lan3")
+    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, "", 0, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, "", 1, "lan3"),
+                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone", 2, "phy0-ap0"),
+                    "00:11:22:33:44:53": (2, "10.23.2.53", 0, "", 0, ""),
+                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31, 2, "phy0-ap0")}, rows
     assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
     seen = b"\x01\x3e" + ticket
     assert ask(b"\x01\x3e" + bytes(70)) == b"\2" and ask(seen) == b"\4" and ask(seen + b"\xff" * 6) == b"\0\1" + bytes(133)
@@ -457,6 +473,70 @@ nonsense
     add("10.23.2.50", "02:ab:00:00:00:21", "reachable")
     print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
     browse("nearby")
+
+
+class Resolver(threading.Thread):
+    """Stands in for the DNS service of the router. Never asks anybody."""
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.how, self.asked = "outside", []
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.bind(("127.0.0.1", 53))
+        self.start()
+
+    def run(self):
+        while True:
+            question, peer = self.socket.recvfrom(512)
+            if question == b"stop":
+                return
+            self.asked.append(question)
+            if self.how == "forged":
+                # Another number, another name, then no reply bit.
+                self.socket.sendto(bytes([question[0] ^ 1]) + question[1:2] + b"\x81\x80" + question[4:], peer)
+                self.socket.sendto(question[:2] + b"\x81\x80" + question[4:13] + bytes([question[13] ^ 1]) + question[14:], peer)
+                self.socket.sendto(question, peer)
+            elif self.how != "silent":
+                code = {"outside": 3, "refused": 5}[self.how]
+                self.socket.sendto(question[:2] + bytes([0x81, 0x80 | code]) + question[4:], peer)
+
+    def close(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as one:
+            one.sendto(b"stop", ("127.0.0.1", 53))
+        self.join(5)
+        self.socket.close()
+
+
+def probes():
+    """The internet check of the router, and the page that explains one device."""
+    ticket = login()
+
+    def check():
+        begin = time.monotonic()
+        r = ask(b"\x01\x44" + ticket + b"\1")
+        assert len(r) == 5 and r[0] == 0 and time.monotonic() - begin < 2.5, r
+        return r[1], r[2], int.from_bytes(r[3:], "big")
+    assert ask(b"\x01\x44" + bytes(64) + b"\1") == b"\2" and ask(b"\x01\x44" + ticket) == ask(b"\x01\x44" + ticket + b"\2") == b"\4"
+    assert check()[:2] == (0, 3)  # No route and nobody on the port.
+    routes = build / "uplink-routes"
+    head = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+    routes.write_text(head + "customer\t0002170A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n")
+    routes.chmod(0o644)
+    resolver = Resolver()
+    assert check()[:2] == (0, 1)
+    routes.write_text(routes.read_text() + "wan\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n")
+    first = check()
+    assert first[:2] == (1, 1) and first[2] < 1000, first
+    names = {one[12:] for one in resolver.asked}
+    assert len(names) == 2 and all(one[0] == 16 and one[17:] == b"\7example\3com\0\0\1\0\1" for one in names), names
+    for how, answer in (("refused", 2), ("silent", 0), ("forged", 0)):
+        resolver.how = how
+        route, dns, took = check()
+        assert (route, dns) == (1, answer) and (took >= 1400) == (answer == 0), (how, dns, took)
+    resolver.how = "outside"
+    browse("check")
+    resolver.close()
+    routes.unlink()
+    print("PASS internet check of the router: route, fresh question, refused, silent and forged answers")
 
 
 # Moves the boot clock of the program that it becomes, in a time namespace.
@@ -921,22 +1001,22 @@ def uplinks(base, keep, log, ticket, option):
     def ip4(text):
         return bytes(map(int, text.split("."))) if text else bytes(4)
 
-    def call(action, revision=bytes(8), kind=1, address="", prefix=0, gateway="", dns=("", ""), user=b"", secret=b"", ticket=ticket):
+    def call(action, revision=bytes(8), kind=1, address="", prefix=0, gateway="", dns=("", ""), user=b"", secret=b"", mac=bytes(6), vlan=0, ticket=ticket):
         r = ask(b"\x01\x3b" + ticket + bytes([action]) + revision + bytes([kind]) + ip4(address) + bytes([prefix]) +
                 ip4(gateway) + ip4(dns[0]) + ip4(dns[1]) + bytes([len(user)]) + user.ljust(48, b"\0") +
-                bytes([len(secret)]) + secret.ljust(48, b"\0"))
-        assert len(r) in (1, 83), r
+                bytes([len(secret)]) + secret.ljust(48, b"\0") + mac + vlan.to_bytes(2, "big"))
+        assert len(r) in (1, 97), r
         return r
 
     def rev():
         return call(16)[4:12]
-    assert call(16) == b"\0\6" + bytes(81)  # Not named, so it is off.
+    assert call(16) == b"\0\6" + bytes(95)  # Not named, so it is off.
     for name in ("clients", "personal", "missing", "wan;x"):
         option("uplink", name)
         assert call(16)[1] == 6 and call(17)[1] == 2, name
     option("uplink", "wan")
     first = call(16)
-    assert first == b"\0\0\1\0" + first[4:12] + bytes(9) + ip4("9.9.9.9") + bytes(4 + 1 + 4 + 1 + 48), first
+    assert first == b"\0\0\1\0" + first[4:12] + bytes(9) + ip4("9.9.9.9") + bytes(4 + 1 + 4 + 1 + 48 + 14), first
     state.write_text('{"up":true,"pending":false,"ipv4-address":[{"address":"100.64.7.9","mask":24}]}')
     assert call(16)[29:34] == b"\x18" + ip4("100.64.7.9")
     state.write_text('{"up":false,"pending":true,"ipv4-address":[]}')
@@ -947,7 +1027,7 @@ def uplinks(base, keep, log, ticket, option):
     fixed = {"kind": 3, "address": "203.0.113.10", "prefix": 24, "gateway": "203.0.113.1", "dns": ("1.1.1.1", "8.8.8.8")}
     before = live.read_text()
     for bad in ({"kind": 0}, {"kind": 4}, {"address": "10.0.0.2"}, {"user": b"x"}, {"dns": ("", "1.1.1.1")}, {"dns": ("127.0.0.1", "")},
-                {"dns": ("224.0.0.1", "")}, {"kind": 2}, {"kind": 2, "user": b"it's"}, {"kind": 2, "user": b"a\nset"},
+                {"dns": ("224.0.0.1", "")}, {"mac": b"\1" + bytes(5)}, {"mac": b"\xff" * 6}, {"vlan": 4095}, {"kind": 2}, {"kind": 2, "user": b"it's"}, {"kind": 2, "user": b"a\nset"},
                 {"kind": 2, "user": b"x", "secret": b"'"}, {**fixed, "dns": ("", "")}, {**fixed, "prefix": 31}, {**fixed, "prefix": 7},
                 {**fixed, "gateway": "203.0.112.1"}, {**fixed, "gateway": "203.0.113.10"}, {**fixed, "gateway": "203.0.113.255"},
                 {**fixed, "address": "203.0.113.0"}, {**fixed, "address": "127.0.0.2", "gateway": "127.0.0.1"},
@@ -985,6 +1065,43 @@ def uplinks(base, keep, log, ticket, option):
         assert time.monotonic() < end
         time.sleep(.05)
     assert live.read_text() == text
+    # Another hardware address: a device section of our own, or the one that
+    # exists, whose earlier address returns.
+    (build / "net/wan0").mkdir(parents=True, exist_ok=True)
+    (build / "net/wan0/address").write_text("02:00:00:00:00:aa\n")
+    mine, second = bytes.fromhex("0211223344ff"), bytes.fromhex("021122334400")
+    assert call(16)[83:95] == bytes(6) + bytes.fromhex("0200000000aa")
+    r = call(17, rev(), mac=mine)
+    assert r[1] == 0 and r[83:89] == mine and call(18)[1] == 0, r
+    made = live.read_text()
+    assert "config device 'kahaf_uplink'" in made and "option name 'wan0'" in made and "macaddr '02:11:22:33:44:ff'" in made and \
+        "kahaf_mac 'none'" in made and "macaddr '02:00:00:00:00:01'" in made, made
+    r = call(17, rev(), mac=second)
+    assert r[83:89] == second and call(18)[1] == 0 and "kahaf_mac 'none'" in live.read_text()
+    assert call(17, rev())[83:89] == bytes(6) and call(18)[1] == 0 and "kahaf_uplink" not in live.read_text()
+    for old in ("\toption macaddr '02:00:00:00:00:77'\n", ""):
+        live.write_text(NETWORK + WAN + f"config device 'port'\n\toption name 'wan0'\n{old}\toption mtu '1492'\n\n")
+        assert call(16)[83:89] == bytes(6) and call(17, rev(), mac=mine)[83:89] == mine and call(18)[1] == 0
+        made = live.read_text()
+        assert "02:00:00:00:00:77" in made or not old
+        assert "macaddr '02:11:22:33:44:ff'" in made and "mtu '1492'" in made and "kahaf_uplink" not in made, made
+        assert call(17, rev())[83:89] == bytes(6) and call(18)[1] == 0
+        made = live.read_text()
+        assert old in made and "02:11:22" not in made and "kahaf_mac" not in made and "mtu '1492'" in made, made
+    # A VLAN of the provider. IPv6 moves along, the hardware address stays on the port.
+    live.write_text(NETWORK + WAN)
+    r = call(17, rev(), vlan=35, mac=mine)
+    assert r[1] == 0 and r[95:] == b"\0\x23" and r[83:89] == mine and call(18)[1] == 0, r
+    made = live.read_text()
+    assert made.count("option device 'wan0.35'") == 2 and "option name 'wan0'" in made and "option device 'customer'" in made, made
+    r = call(17, rev(), vlan=4094)
+    assert r[95:] == b"\x0f\xfe" and call(19)[1] == 0 and live.read_text() == made
+    option("management", "wan0")
+    assert call(17, rev())[1] == 1 and live.read_text() == made
+    option("management", "management")
+    assert call(17, rev())[95:] == bytes(2) and call(18)[1] == 0 and live.read_text().count("option device 'wan0'") == 2
+    live.write_text((NETWORK + WAN).replace("wan0", "a-long-uplink"))
+    assert call(17, rev(), vlan=100)[1] == 1 and call(17, rev(), vlan=9)[1] == 0 and call(19)[1] == 0
     # Forms that this page does not write.
     live.write_text(text.replace("home@isp", "x" * 49).replace("proto 'pppoe'", "proto 'pppoe'\n\toption dns '1.1.1.1 2001:db8::1'"))
     r = call(16)
@@ -1447,6 +1564,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    probes()
     previews()
     services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
@@ -1541,5 +1659,5 @@ finally:
             process.kill()
             process.wait(timeout=5)
     # Directories of root. The shell script that made the rest is no root in CI.
-    for name in ("values", "init", "uci-root", "keep", "control"):
+    for name in ("values", "init", "uci-root", "keep", "control", "net", "radio"):
         shutil.rmtree(build / name, ignore_errors=True)

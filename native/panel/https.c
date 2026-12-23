@@ -17,6 +17,7 @@
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef ASSETS
@@ -187,6 +188,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/access-status HTTP/1.1")) route="/api/access-status";
     if (!strcmp(r.line,"POST /api/nearby HTTP/1.1")) route="/api/nearby";
     if (!strcmp(r.line,"POST /api/seen HTTP/1.1")) route="/api/seen";
+    if (!strcmp(r.line,"POST /api/check HTTP/1.1")) route="/api/check";
     if (!strcmp(r.line,"POST /api/usage-totals HTTP/1.1")) route="/api/usage-totals";
     if (!strcmp(r.line,"POST /api/usage-hours HTTP/1.1")) route="/api/usage-hours";
     if (!strcmp(r.line,"POST /api/services HTTP/1.1")) route="/api/services";
@@ -297,6 +299,8 @@ int main(int argc,char **argv)
         !SSL_CTX_use_PrivateKey_file(ctx,TLS_DIR "server.key",SSL_FILETYPE_PEM) ||
         !SSL_CTX_check_private_key(ctx) ||
         X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1) return 1;
+    struct tm end;
+    if (ASN1_TIME_to_tm(X509_get0_notAfter(SSL_CTX_get0_certificate(ctx)),&end)==1) panel_certificate=(int64_t)timegm(&end);
     SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
     SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
     Enrollment *gate=NULL;

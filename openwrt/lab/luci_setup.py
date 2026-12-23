@@ -35,6 +35,40 @@ def refused(page, base):
     print("PASS setup calls refused without a LuCI session on", seen, "ways")
 
 
+def customer_network(page, steps):
+    """A network for customers out of one socket and the radio that is on."""
+    make = steps.get_by_role("button", name="Create customer network")
+    make.click()
+    dialog = page.locator("#modal_overlay .modal")
+    expect(dialog).to_contain_text("Router address there: 10.66.1.1.")
+    expect(dialog.locator("[data-port]")).to_have_count(3)
+    create = dialog.get_by_role("button", name="Create and apply")
+    create.click()
+    expect(page.locator("#kahaf-customer-info")).to_have_text("Choose at least one socket or a Wi-Fi name.")
+    dialog.locator('[data-port="lan2"]').check(force=True)
+    page.locator("#kahaf-customer-ssid").fill("Shop <b>1</b>")
+    page.locator("#kahaf-customer-key").fill("short")
+    create.click()
+    expect(page.locator("#kahaf-customer-info")).to_contain_text("8 to 63")
+    page.locator("#kahaf-customer-key").fill('long "enough" 1')
+    create.click()
+    # LuCI applies, asks the router again and reloads the page.
+    expect(make).to_have_count(0, timeout=60000)
+    expect(field(page, "customer_address")).to_have_value("10.66.1.1", timeout=60000)
+    page.wait_for_load_state("networkidle")
+    steps.get_by_role("button", name="Change customer sockets").click()
+    expect(dialog.locator('[data-port="lan2"]')).to_be_checked()
+    dialog.locator('[data-port="lan1"]').check(force=True)
+    dialog.locator('[data-port="lan2"]').uncheck(force=True)
+    dialog.get_by_role("button", name="Apply").click()
+    expect(dialog.locator("[data-port]")).to_have_count(0)
+    # The page comes back without the dialog when the router has answered.
+    page.wait_for_event("load", timeout=60000)
+    expect(steps).to_contain_text("Networks", timeout=60000)
+    page.wait_for_load_state("networkidle")
+    print("PASS customer network from LuCI: one socket and one Wi-Fi moved, applied and confirmed")
+
+
 def run(browser, chrome, ip, root, chosen):
     context = browser.new_context(viewport={"width": 390, "height": 844})
     page = context.new_page()
@@ -59,6 +93,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(steps).to_contain_text("Choose the two networks below")
     expect(steps.get_by_role("button", name="Create certificate")).to_be_disabled()
     expect(steps.get_by_role("button", name="Set owner password")).to_be_disabled()
+    customer_network(page, steps)
     field(page, "address").select_option(ip)
     field(page, "customer_address").select_option("10.23.2.1")
     switch_on(page, "enabled")
