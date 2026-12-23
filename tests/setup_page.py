@@ -218,6 +218,17 @@ with socket.socket() as other:
 state = private / "state"
 panel = subprocess.Popen([tmp / "programs/httpsd", "own", "client", ADDRESS], user=nobody.pw_uid, group=nobody.pw_gid, extra_groups=[])
 waits(lambda: call("status")["serving"], "serving")
+# Nor does our own listener once its address has left. It holds still here,
+# because it would notice by itself.
+atexit.register(panel.kill)
+panel.send_signal(signal.SIGSTOP)
+sh("ip", "address", "del", ADDRESS + "/24", "dev", "own")
+assert not call("status")["serving"]
+sh("ip", "address", "add", ADDRESS + "/24", "dev", "client")
+assert not call("status")["serving"]
+sh("ip", "address", "del", ADDRESS + "/24", "dev", "client")
+sh("ip", "address", "add", ADDRESS + "/24", "dev", "own")
+assert call("status")["serving"]
 panel.kill()
 panel.wait()
 # Two owners at once: one window.

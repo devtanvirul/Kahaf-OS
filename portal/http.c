@@ -43,14 +43,15 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
     }
     if (!authority) return 400;
     /* Access enforcement sends web requests of blocked devices here, whatever
-     * site they were for. Only point to the notice page, and show nothing. */
+     * site they were for. Only point to the notice page, and show nothing.
+     * iPhones ask with HTTP/1.0 when they join a network, and may follow with it. */
     if (strcmp(authority,host)) {
-        const char protocol[]=" HTTP/1.1";
-        size_t line=strlen(data),tail=sizeof protocol-1;
+        size_t line=strlen(data),tail=strlen(" HTTP/1.1");
+        const char *protocol=line>=tail ? data+line-tail : "";
         return *authority && !length && head==used && !strncmp(data,"GET /",5) &&
-            line>=tail && !strcmp(data+line-tail,protocol) ? 302 : 400;
+            (!strcmp(protocol," HTTP/1.1") || !strcmp(protocol," HTTP/1.0")) ? 302 : 400;
     }
-    if (!strcmp(data,"GET / HTTP/1.1")) return length || head!=used ? 400 : 200;
+    if (!strcmp(data,"GET / HTTP/1.1") || !strcmp(data,"GET / HTTP/1.0")) return length || head!=used ? 400 : 200;
     if (!strcmp(data,"POST /ack HTTP/1.1")) {
         if (!length || strcmp(length,"38") || used>head+ACK_BYTES) return 400;
         /* The browser must state that our own page sent the form. */

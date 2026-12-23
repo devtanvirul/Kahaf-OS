@@ -1,8 +1,39 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.34.3
+## Current checkpoint · Package 0.35.0
 
+State on 2026-12-23, 12:15 UTC. Check it against main, the open pull requests and their checks first.
+
+| Part | State |
+| --- | --- |
+| main | 0.34.3, merge 2aed9f1 (#137), 15 of 15 checks passed |
+| 0.35.0 | Pull request #139, branch claude/project-thread-3rxpg5. It contains #138 (claude/project-thread-4ko4ws) completely. Merge only when every check passed on its last commit. |
+| Reviewed | The joined change was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |
+| Checked locally | tests/check.sh, tests/init.sh, policy_service, traffic_service and portal_service in full. fq_codel, flow tables and IPv6 are not in that kernel, the hosted jobs have them. |
+
+### On the owner's router
+There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The installed version is not confirmed, at least 0.34.0. Not run: Usage (D1), customer page and access by plan (D2), speed limits (D3), one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
+
+### Next steps
+1. Get pull request #139 green, merge it, check main.
+2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed only for the step to 0.35.0 or when 0.34.3 or older is installed over a running version.
+3. Look which version LuCI shows under System → Software. Remove the hand-written chown line from System → Startup → Local Startup, but only with 0.34.1 or later.
+4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
+5. Work without the router: v7.3 controls that the panel does not have yet, which are Collect bill and Pay on the Billing page and on the customer card, a search box and Approve on Devices, automatic colons and earlier devices in the MAC form. Then the open rows of BUGS.md.
+
+### Working lessons
+- Owner: write in Bengali, short, one click at a time with the exact button names. Admin panel in English, customer page in Bengali. The owner works in a browser only. When something fails on the router, repair and test it here first. Do not ask for more trial steps there, and never suggest deleting records.
+- Standing permission by the owner: branches, commits, pull requests, CI repairs, and merging when all checks passed on the last commit. Not covered: anything on the router or its network, flashing, a firmware image.
+- Every signed build has its own key. Without its archive LuCI says "UNTRUSTED signature". A router reset removes the key.
+- An OpenWrt backup holds files but no folders, and rpcd works with umask 0077. Test with that.
+- The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
+- The guest has no radio and no netifd, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
+- tests/billing_panel.sh runs as root and takes about 12 minutes. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
+- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 69 and helper actions 1 to 29 are taken.
+- No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. The bootloader variant is still unknown, so Phase 12 stays closed.
+
+### Code notes
 The System page (main.control) uses control/main.c, a root helper that can change a few named options and nothing else (setting.c saves one). A new switch needs its own entry in control/control.h, control/main.c, policy/switches.c and host/system.js. Network settings need the way back in control/guard.c: keep the old file on flash, apply, and restore it unless the owner confirms. wifi.c, radio.c and dhcp.c touch only sections whose interface sits on main.customer, uplink.c only the interface named in main.uplink. guest.c writes only sections named kahaf_guest*, in four files as one change: pass guard.c the files as a sum of GUARD_ values. Never compare section names after a change: libuci derives anonymous names from the options.
 
 First setup, password reset and certificate renewal are in setup/main.c, an rpcd exec plugin, with the LuCI page in openwrt/kahaf-admin/files/luci/. Its methods take no argument. Keep it so: values belong in UCI, where LuCI already checks the session. luci/customer.js creates the customer network with LuCI's own uci and apply with rollback. It only adds sections named kahaf_customer* and never switches a radio on.

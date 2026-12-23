@@ -166,10 +166,15 @@ def directory_search(page):
     print("PASS mobile directory search, Bengali, exact ID, phone, MAC, state and pagination")
 
 
-def denied(page, message):
+def denied(page, message, old=None):
     expect(page.locator("#message")).to_contain_text(message)
     expect(page.locator("#login")).to_be_visible()
-    assert not page.context.cookies() and not page.locator("article").count()
+    assert not page.locator("article").count()
+    if old is None:
+        assert not page.context.cookies()
+    elif native:  # The cookie can stay, but it opens nothing any more, even with its own CSRF value.
+        assert page.evaluate("""async old => (await fetch('/api/customers', {method:'POST', body:'0', headers:
+            {'Content-Type':'application/octet-stream', 'X-Kahaf-CSRF':old}})).status""", old) == 403
 
 
 def overview_values(page):
@@ -261,7 +266,8 @@ def overview_polling(browser):
     context.clock.resume()
     second = tab()
     after(first, 30, [403])
-    expect(first.locator("#message")).to_have_text("Please sign in again.")
+    expect(first.locator("#message")).to_have_text(
+        "You were signed out. The session ended, or another device or tab signed in. Please sign in again.")
     expect(first.locator("#overview")).to_be_hidden()
     after(first, 90, [])
     second.get_by_role("button", name="Refresh", exact=True).click()
@@ -316,9 +322,11 @@ try:
             denied(page,"service unavailable")
         with service():
             signed_in(page)
+            old = page.evaluate("csrf")
+            assert len(old) == 64
         with service():
             page.get_by_role("button", name="Devices · 1 / 2").click()
-            denied(page,"sign in again")
+            denied(page,"sign in again",old)
             signed_in(page)
             directory_search(page)
             page.get_by_role("button", name="Devices · 1 / 2").click()

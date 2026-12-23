@@ -14,4 +14,16 @@ static inline int refuse(const char *program,const char *why)
     return 1;
 }
 
+/* A service that waits for a network says why, once per reason. why is NULL
+ * while it runs. *last belongs to the caller and starts as NULL. */
+static inline void waiting(const char *program,const char **last,const char *why)
+{
+    if (why==*last) return;
+    *last=why;
+    openlog(program,LOG_PID,LOG_DAEMON);
+    if (why) syslog(LOG_WARNING,"Not started yet: %s",why);
+    else syslog(LOG_NOTICE,"Started after waiting");
+    closelog();
+}
+
 #endif

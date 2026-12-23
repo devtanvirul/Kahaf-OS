@@ -15,6 +15,13 @@ components. Never reuse it for LuCI, customer traffic or extensions.
   the requested RFC1918 or ULA address belongs to the up management device.
   It binds TCP 8443 to the address and verifies SO_BINDTODEVICE. IPv6 uses
   IPV6_V6ONLY. One process serves one address. There is no fallback.
+* While a device or the address is missing, or the port is taken, the daemon
+  keeps running without a listener and tries again every two seconds. The
+  reason goes to the system log once. When the management device is created
+  again, as LuCI does on a restart of the interface, or loses the address, the
+  listener and its open sessions are closed. A new one passes every check above.
+  Wrong arguments, a missing key or a certificate for another address still end
+  the program. The one-use enrollment mode does not wait at its start.
 * These tests assume trusted role assignments and separate routed links.
   Shared bridges, customer traffic proxied onto management, a reversed UCI
   role mapping or a compromised management peer are outside this guarantee.

@@ -93,7 +93,9 @@ static int compare(sqlite3_stmt *a,sqlite3_stmt *b,int keys,int *order,bool *cha
     return OK;
 }
 
-static int walk(LedgerReview *r,const char *sql,int keys,ImpactRows *rows,LedgerImpact *money)
+/* A true "closed" column, 0 for none, makes a row count as absent. Restoring
+ * an earlier copy then adds a deleted customer instead of only changing one. */
+static int walk(LedgerReview *r,const char *sql,int keys,int closed,ImpactRows *rows,LedgerImpact *money)
 {
     sqlite3_stmt *s[2]={0};
     int rc=DB_ERROR;
@@ -105,9 +107,11 @@ static int walk(LedgerReview *r,const char *sql,int keys,ImpactRows *rows,Ledger
         int order=step[0]==SQLITE_DONE ? 1 : step[1]==SQLITE_DONE ? -1 : 0;
         bool changed=false;
         if (!order && compare(s[0],s[1],keys,&order,&changed)) goto done;
-        if (order<0) rows->removed++;
-        else if (order>0) rows->added++;
-        else if (changed) rows->changed++;
+        bool now=order<=0 && !(closed && sqlite3_column_int(s[0],closed));
+        bool then=order>=0 && !(closed && sqlite3_column_int(s[1],closed));
+        if (now && !then) rows->removed++;
+        else if (then && !now) rows->added++;
+        else if (order || changed) rows->changed++;
         for (int i=0;i<2;i++) {
             if (i ? order<0 : order>0) continue;
             if (money) {
@@ -137,7 +141,7 @@ static int optional(LedgerReview *r,const char *name,const char *sql,int keys,Im
         present+=step==SQLITE_ROW;
     }
     if (present==1) return BAD_INPUT;
-    return present ? walk(r,sql,keys,rows,NULL) : OK;
+    return present ? walk(r,sql,keys,0,rows,NULL) : OK;
 }
 
 int ledger_review_read(LedgerReview *r,LedgerImpact *out)
@@ -146,17 +150,17 @@ int ledger_review_read(LedgerReview *r,LedgerImpact *out)
     r->used=true;
     LedgerImpact v={0};
     int rc=lock_pair(r,false);
-    if (!rc) rc=walk(r,"SELECT * FROM customer ORDER BY id",1,&v.customers,NULL);
-    if (!rc) rc=walk(r,"SELECT * FROM device ORDER BY id",1,&v.devices,NULL);
-    if (!rc) rc=walk(r,"SELECT * FROM ledger ORDER BY id,rev",2,&v.ledger,NULL);
-    if (!rc) rc=walk(r,"SELECT * FROM audit ORDER BY owner,version",2,&v.audit,NULL);
+    if (!rc) rc=walk(r,"SELECT id,retired,* FROM customer ORDER BY id",1,1,&v.customers,NULL);
+    if (!rc) rc=walk(r,"SELECT * FROM device ORDER BY id",1,0,&v.devices,NULL);
+    if (!rc) rc=walk(r,"SELECT * FROM ledger ORDER BY id,rev",2,0,&v.ledger,NULL);
+    if (!rc) rc=walk(r,"SELECT * FROM audit ORDER BY owner,version",2,0,&v.audit,NULL);
     if (!rc) rc=optional(r,"payment_note","SELECT * FROM payment_note ORDER BY id,rev",2,&v.notes);
     if (!rc) rc=optional(r,"customer_rates","SELECT * FROM customer_rates ORDER BY owner,rev",2,&v.rates);
     if (!rc) rc=optional(r,"portal_settings","SELECT * FROM portal_settings ORDER BY id",1,&v.settings);
     if (!rc) rc=optional(r,"portal_ack","SELECT * FROM portal_ack ORDER BY owner,paid_through",2,&v.ack);
     if (!rc) rc=walk(r,"SELECT p.id,p.rev,p.amount,p.day FROM ledger p WHERE p.op IN (1,2) "
                       "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 "
-                      "AND n.op IN (2,3)) ORDER BY p.id,p.rev",2,&v.receipts,&v);
+                      "AND n.op IN (2,3)) ORDER BY p.id,p.rev",2,0,&v.receipts,&v);
     rc=release(r,rc);
     if (!rc) {
         *out=v;

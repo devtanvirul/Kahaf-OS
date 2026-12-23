@@ -38,6 +38,11 @@ def refused(page, base):
 def customer_network(page, steps):
     """A network for customers out of one socket and the radio that is on."""
     make = steps.get_by_role("button", name="Create customer network")
+    # A second tab that nobody looks at. What it knows gets old below.
+    older = page.context.new_page()
+    older.goto(page.url)
+    late = older.locator("#kahaf-steps").get_by_role("button", name="Create customer network")
+    expect(late).to_be_visible(timeout=30000)
     make.click()
     dialog = page.locator("#modal_overlay .modal")
     expect(dialog).to_contain_text("Router address there: 10.66.1.1.")
@@ -66,6 +71,11 @@ def customer_network(page, steps):
     page.wait_for_event("load", timeout=60000)
     expect(steps).to_contain_text("Networks", timeout=60000)
     page.wait_for_load_state("networkidle")
+    late.click(timeout=30000)
+    expect(older.locator("#modal_overlay .modal")).to_contain_text("The customer network exists already.", timeout=30000)
+    expect(older.locator("[data-port]")).to_have_count(0)
+    older.close()
+    print("PASS an older LuCI tab cannot move the sockets back")
     print("PASS customer network from LuCI: one socket and one Wi-Fi moved, applied and confirmed")
 
 

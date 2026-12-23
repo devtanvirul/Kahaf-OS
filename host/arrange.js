@@ -30,6 +30,8 @@ const directory = byId("directory");
     addView("Billing", billingPage, () => {
       if (!receipts.hasChildNodes()) showReceipts.onclick();
     }, "wallet", "Workspace", true);
+    // Not a page of its own. It opens the same dialog as the button on Billing.
+    navGroups.get("Workspace").append(iconButton("db", "Backups", () => { openMenu(false); backupButton.click(); }));
   }
 }
 

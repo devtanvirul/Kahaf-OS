@@ -39,6 +39,14 @@ static int assigned(const char *name, const struct sockaddr *addr)
     return found;
 }
 
+int management_address(const char *mgmt, const char *address)
+{
+    struct sockaddr_in v4={.sin_family=AF_INET};
+    struct sockaddr_in6 v6={.sin6_family=AF_INET6};
+    if (inet_pton(AF_INET,address,&v4.sin_addr)==1) return assigned(mgmt,(const struct sockaddr *)&v4);
+    return inet_pton(AF_INET6,address,&v6.sin6_addr)==1 && assigned(mgmt,(const struct sockaddr *)&v6);
+}
+
 int management_socket(const char *mgmt, const char *customer,
                       const char *address, int port)
 {
@@ -52,6 +60,8 @@ int management_socket(const char *mgmt, const char *customer,
         if (!customer || !*customer || strlen(customer)>=IFNAMSIZ ||
             !strcmp(customer,"lo") || !strcmp(mgmt,customer)) return -1;
         unsigned m=if_nametoindex(mgmt), c=if_nametoindex(customer);
+        /* A missing device may still come. EINVAL stays wrong for good. */
+        errno=!m || !c ? ENODEV : EINVAL;
         if (!m || !c || m==c) return -1;
     }
 

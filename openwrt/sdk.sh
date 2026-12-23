@@ -178,6 +178,18 @@ if [[ ${1:-} == install ]]; then
   mkdir "$work/feed"
   cp "$apk" "$work/feed/"
   find bin -type f \( -name 'libopenssl[0-9]*.apk' -o -name 'libsqlite3-*.apk' \) -exec cp {} "$work/feed/" \;
+  # The same package again with a higher release and another build id. All its
+  # programs differ, but no command line does.
+  run make package/kahaf-admin/clean
+  sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2\nTARGET_LDFLAGS+=-Wl,--build-id=0x6b61686166/' package/kahaf-admin/Makefile
+  run make -j"$(nproc)" package/kahaf-admin/compile V=s
+  apk=$(find bin -name 'kahaf-admin-*-r2.apk')
+  mkdir "$work/later"
+  staging_dir/host/bin/apk extract --allow-untrusted --destination "$work/later" "$apk"
+  for program in "$payload"/usr/libexec/kahaf/*; do
+    if cmp -s "$program" "$work/later/usr/libexec/kahaf/${program##*/}"; then echo "Not rebuilt: $program"; exit 1; fi
+  done
+  cp "$apk" "$work/feed/"
   # Rebuild the actual previous release from a separate pinned checkout.
   run make package/kahaf-admin/clean
   mv package/kahaf-admin "$work/current-source"

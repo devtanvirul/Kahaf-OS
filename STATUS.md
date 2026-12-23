@@ -1,3 +1,6 @@
+# Phase 11 · Package 0.35.0, reviews before the next router steps
+Four reviews (usage and rules, customer page, panel pages, setup and restart) led to the fixes listed in CHANGELOG and BUGS. On the owner's router customers, payment, reversal, deletion and restore worked by the owner's report, see [the results](docs/PHASE11.md#results-on-the-owners-router). Next there is stage D1, which needs the owner's yes. Whether 0.35.0 is merged and green: compare main, the pull request and its checks. HANDOFF has the state of every part.
+
 # Phase 11 · Package 0.34.0 on the owner's router
 The owner installed it after a router reset and a restored router backup, see [the results](docs/PHASE11.md#results-on-the-owners-router). The panel did not start there, also not after a restart: RESTORE-OWNER in BUGS. Package 0.34.1 repairs this at the start of the service. The clean-install guest now has the whole case with OpenWrt's own backup and restore: the switches are on, and installing the signed file through LuCI's helper must start the panel without a restart. The setup page there says "Running at" since 08:31 UTC, with 0.34.1 or with the folder given back by hand. Its link to the panel failed with an error 400, see LUCI-LINK in BUGS. Package 0.34.2 repairs the link, 0.34.3 leads from the setup page to the reason in the log. Neither is on the router yet.
 

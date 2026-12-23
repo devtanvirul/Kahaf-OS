@@ -5,6 +5,8 @@ Stage only on an isolated lab system after the target and recovery checks in fir
 ## Package contract
 The APK includes the C binary at /usr/libexec/kahaf/admin, /etc/init.d/kahaf and /etc/config/kahaf. The package declares a dedicated kahaf user and group. OpenWrt may enable the init hook during installation. The UCI service section main defaults to enabled=0 and the init script registers no running instance by default. An upgrade retaining enabled=1 may start the service. The script has no network commands or dependencies on LAN4.
 
+Each of the six init scripts names its program as a procd `file`. procd restarts a service when the content of that file changes, so a new package replaces the running programs even if no command line changes. Without this the old ones ran on until the next restart of the router. Expect a short interruption of the panel and of access enforcement during an upgrade.
+
 When explicitly enabled, procd should run a single foreground process as kahaf:kahaf with core dumps off, TZ=BDT-6, respawn parameters 3600 5 3 and a five-second termination timeout. It requires previously provisioned private /etc/kahaf/state owned by this account. No init path creates credentials or a blank database. The root init hook can create /var/run/kahaf-admin in volatile storage. The worker refuses root, shared runtime directories, unsafe socket targets and duplicate instances. A wrong runtime owner causes startup failure. Do not grant extra privileges to make it start.
 
 ## Local protocol
@@ -33,7 +35,7 @@ Backups are private directories beside billing.db: `backup-1` (newest) to `backu
 
 A backup made in LuCI contains the files of /etc/kahaf but not its folders. After a restore they belong to root. The start of the service runs `/usr/libexec/rpcd/kahaf repair`, which gives the folders and files back to the account and closes them for others. It follows no link and skips files with a second name.
 
-A panel program that cannot start writes "Not started:" and the reason to the system log, in LuCI under Status, System Log. The texts are fixed and hold no name, path or secret.
+A panel program that cannot start writes "Not started:" and the reason to the system log, in LuCI under Status, System Log. The texts are fixed and hold no name, path or secret. "Not started yet:" means that the panel waits for a network and starts by itself, see [HTTPS.md](HTTPS.md).
 
 ### Deleting records
 Deleting a receipt and reversing a payment are different operations.
@@ -123,7 +125,7 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 
 **Processes.** As with the collector, one process keeps only CAP_NET_ADMIN, runs as nobody and owns the table. The other runs as the state owner without capabilities and reads billing.db. It sends device numbers and MAC addresses only.
 
-**Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and VLAN-tagged frames always pass. There is no mark or NAT, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
+**Table.** `table netdev kahaf_policy` holds a set of allowed MAC addresses, one ingress and one egress chain on the customer interface. IP packets pass if the customer MAC is in the set or the router itself is the other end. Upload is matched by source MAC and download by destination MAC, so both directions and both IP versions stop together. Broadcast, multicast, ARP and frames of another VLAN always pass. A tag with VLAN ID 0 only gives a priority, so the usual rules apply, and a second tag inside is refused. There is no mark or NAT, and other interfaces and tables are not touched. Priority -10 runs before the collector, so blocked packets are not counted. Accept ends only this chain, so fw4 still applies.
 
 **Notice page.** When `main.portal` is on and `main.customer_address` is set, the same table rewrites port 80 requests of blocked devices to that address and `portal_port`, and gives the replies the address that the device asked for. The rewrite happens before routing, so such a packet can only reach the router. Without the router owning that address the rule is left out. The table remembers at most 1024 such connections for one minute each, and further ones are dropped like before. These packets are not counted as usage. Turning the portal on or off restarts the enforcement service, which opens access for a moment.
 

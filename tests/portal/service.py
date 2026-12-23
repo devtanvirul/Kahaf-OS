@@ -18,6 +18,7 @@ import time
 ADDRESS, PORT = "10.23.2.1", 8080
 HOST = f"{ADDRESS}:{PORT}"
 ORIGIN = "http://" + HOST
+PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
                                "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
@@ -51,6 +52,8 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         elif who == "expired":
             expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
             expect(page.locator("form")).to_have_count(0)
+            print("shown", flush=True)
+            expect(heading).to_have_text(NONE)  # The admin records a payment, nobody touches the page.
         else:
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
             assert reply.status == status
@@ -101,6 +104,15 @@ if sys.argv[1] == "slow":  # Child in a customer station.
                 open_.discard(s)
         time.sleep(.2)
     print(len(open_), time.monotonic() - begin, flush=True)
+    sys.exit()
+
+if sys.argv[1] == "idle":  # Child in a customer station. COUNT connections from each ADDRESS that say nothing.
+    held = [socket.create_connection((ADDRESS, PORT), timeout=3, source_address=(address, 0))
+            for address in sys.argv[3:] for _ in range(int(sys.argv[2]))]
+    print("held", flush=True)
+    sys.stdin.readline()
+    held[0].sendall(PROBE)
+    print(held[0].recv(12), flush=True)
     sys.exit()
 
 build, uid, gid = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
@@ -162,6 +174,7 @@ class Station:
             assert line in head
         assert "Set-Cookie" not in head and b"http://" not in body and b"https://" not in body
         self.head = head
+        self.again = (re.findall(r"\r\nRefresh: ([^\r]*)", head) or [None])[0]
         return int(head.split()[1]), body.decode()
 
     def get(self, extra="", host=HOST):
@@ -181,8 +194,11 @@ class Station:
         found = re.search(r'name=token value=([0-9a-f]{32})>', body)
         return found and found[1]
 
-    def browse(self, who):
-        p = self.child("browse", who, str(home))
+    def browse(self, who, then=None):
+        p = self.child("browse", who, str(home), stdout=subprocess.PIPE if then else None)
+        if then:
+            assert p.stdout.readline() == b"shown\n"
+            then()
         assert p.wait(timeout=60) == 0, who
 
 
@@ -321,6 +337,7 @@ try:
     admin = Admin()
     neutral(one.get(), 503, LATER)
     neutral(unknown.get(), 503, LATER)
+    assert one.again == "30; url=/"
     one.browse("later")
     mark.touch()
     assert one.notice()
@@ -335,8 +352,12 @@ try:
     token = one.notice()
     assert token and two.notice() is None
     assert one.get()[1].count("<form") == 1 and "ইন্টারনেটের মেয়াদ শেষ" in two.get()[1]
+    assert two.again == "4; url=/" and one.again is None  # Never on a page with a token.
     neutral(free.get(), 200, NONE)
     neutral(unknown.get(), 403, STRANGER)
+    assert free.again is None and unknown.again is None
+    # After a restart of the router a customer sees this too, until the phone asks for an address again.
+    assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1]
     for spoof in ("X-Forwarded-For: 10.23.2.11\r\n", "Forwarded: for=10.23.2.11\r\n", "X-Real-IP: 10.23.2.11\r\n"):
         assert unknown.get(spoof)[0] == 400 and two.get(spoof)[0] == 400
     for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
@@ -345,6 +366,12 @@ try:
     # A page of another site only gets the address of the notice, nothing about a customer.
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
     assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
+    apple = one.raw(b"GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\nConnection: close\r\n"
+                    b"User-Agent: CaptiveNetworkSupport-443.0.1 wispr\r\n\r\n")
+    assert apple == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
+    # It may follow with the old protocol too.
+    assert "<h1>" in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\nConnection: close\r\n\r\n".encode())[1]
+    assert NAMES[2] in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\n\r\n".encode())[1]
     assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
@@ -464,10 +491,40 @@ try:
     assert one.notice()
     print("PASS ten slow connections from one device are capped, cut off and do not delay others")
 
-    for station, who in ((four, "grace"), (two, "expired"), (free, "free"), (unknown, "unknown")):
+    # Connections that a phone opened in advance make room for the next one, also when all places are taken.
+    def idle(station, count, *addresses):
+        p = station.child("idle", str(count), *(addresses or [station.address]),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        assert p.stdout.readline() == "held\n"
+        return p
+    def probe(station):
+        begin = time.monotonic()
+        assert station.raw(PROBE)[0] == 302 and time.monotonic()-begin < 1, time.monotonic()-begin
+    quiet = idle(one, 8)
+    for _ in range(3):
+        probe(one)
+    quiet.kill()
+    crowd = [f"10.23.2.{n}" for n in range(101, 107)]
+    for address in crowd:
+        ip("addr", "add", f"{address}/24", "dev", "uplink", ns=unknown.ns)
+    time.sleep(.2)
+    last, quiet = idle(two, 1), idle(unknown, 8, *crowd)
+    probe(one)
+    # One device takes only what others have in excess, never the only connection of another.
+    greedy = idle(four, 30)
+    probe(one)
+    assert last.communicate("\n", timeout=5)[0] == "b'HTTP/1.1 302'\n"
+    quiet.kill()
+    greedy.kill()
+    print("PASS unused connections of one or many phones do not delay a phone that asks")
+
+    for station, who in ((four, "grace"), (free, "free"), (unknown, "unknown")):
         station.browse(who)
     assert rows() == [[4]]
-    print("PASS Bengali pages and acknowledgment in Chrome at 360px, one origin, no script or cookie")
+    paid = []
+    two.browse("expired", lambda: paid.append(command(db, "pay", "2", program="store")))
+    assert paid == [0]
+    print("PASS Bengali pages, acknowledgment and a payment that shows by itself in Chrome at 360px, one origin, no script or cookie")
 
     # A network reload recreates the bridge under the running service.
     ip("link", "del", "customer")
@@ -491,6 +548,8 @@ try:
     peak = re.search(r"VmHWM:\s+(\d+)", Path(f"/proc/{service.pid}/status").read_text())
     assert int(peak[1]) < 16384, peak[0]
     assert one.ack(one.notice())[0] == 303
+    assert command(db, "expire", "1", program="store") == 0
+    assert one.notice() is None and one.again == "60; url=/"
     stop(service)
     admin.process.terminate()
     assert admin.process.wait(timeout=10) == 0

@@ -13,15 +13,17 @@ const done = {
 	certificate: { address: '10.23.1.1', valid: true, until: 1800000000, fingerprint: 'AA' }
 };
 
-function panel(options, state) {
+function panel(options, state, reading) {
 	const saved = { ...main, ...options }, rows = [];
 	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', '_', 'E', 'L', 'window', source)(
-		{}, {}, { declare: () => () => null }, { get: (config, section, option) => saved[option] }, { createHandlerFn: () => null },
+		{}, {}, { declare: () => () => null }, { get: (config, section, option) => reading ? null : option ? saved[option] : saved }, { createHandlerFn: () => null },
 		{ extend: one => one }, { exists: () => true }, text => text,
 		(name, attributes, children) => ({ name, attributes, children }), { url: where => '/luci/' + where },
 		{ location: { protocol: 'http:' } });
 	page.place = { replaceChildren: (...all) => rows.push(...all) };
 	page.draw({ ...done, ...state });
+	if (reading)
+		return rows;
 	const text = [], links = [];
 	const walk = one => {
 		if (Array.isArray(one)) return one.forEach(walk);
@@ -47,4 +49,6 @@ for (const [ options, state ] of [ [ { enabled: '0' }, {} ], [ { https: undefine
 	const early = panel(options, state);
 	assert(early.text.includes('It starts when the steps above are done') && !early.links.length, JSON.stringify([ options, state ]));
 }
+// While a customer dialog reads the settings again, the page stays as it is.
+assert.deepEqual(panel({}, { serving: true }, true), []);
 console.log('LuCI setup page: running, stuck with the way to the log, and not finished yet passed.');
