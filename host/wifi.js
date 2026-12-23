@@ -65,12 +65,13 @@ async function askWifi(frame) {
 async function loadNetwork() {
   await loadWifi();
   await loadRadios();
+  await loadGuest();
   await loadDhcp();
   await loadUplink();
 }
 
 function answerNetwork(keep) {
-  return wifiWaits ? answerWifi(keep ? 5 : 6) : uplinkWaits ? answerUplink(keep ? 18 : 19) : answerDhcp(keep ? 9 : 10);
+  return wifiWaits ? answerWifi(keep ? 5 : 6) : guestWaits ? answerGuest(keep ? 28 : 29) : uplinkWaits ? answerUplink(keep ? 18 : 19) : answerDhcp(keep ? 9 : 10);
 }
 
 function wifiCountdown(left) {
@@ -225,6 +226,7 @@ function editWifi(row) {
 function closeWifi() {
   clearInterval(wifiTimer);
   closeRadio();
+  closeGuest();
   closeDhcp();
   closeUplink();
   wifiWaits = wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;

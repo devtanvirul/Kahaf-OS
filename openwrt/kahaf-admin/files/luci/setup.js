@@ -1,0 +1,253 @@
+'use strict';
+'require form';
+'require poll';
+'require rpc';
+'require uci';
+'require ui';
+'require view';
+
+/* First setup of Kahaf OS and the owner password. The daily work happens in
+ * the panel itself. The helper behind these calls is setup/main.c. */
+const call = name => rpc.declare({ object: 'kahaf', method: name, expect: { '': {} } });
+const helper = {
+	status: call('status'),
+	certificate: call('certificate'),
+	renew: call('renew'),
+	password: call('password'),
+	recover: call('recover'),
+	cancel: call('cancel')
+};
+
+const errors = {
+	clock: _('The router clock is not set yet. Wait until it has the time from the internet, then try again.'),
+	network: _('Choose and apply the two networks first. Both must be up.'),
+	certificate: _('Create the certificate for the panel address first.'),
+	exists: _('This is already done.'),
+	missing: _('There is nothing to renew or reset yet.'),
+	open: _('A password window is open. Finish or cancel it first.'),
+	closed: _('The password window is already closed.'),
+	failed: _('That did not work. Nothing was changed. The system log may say more.')
+};
+
+function warn(text) {
+	ui.addNotification(null, E('p', {}, text), 'warning');
+}
+
+function button(text, style, disabled, action) {
+	return E('button', {
+		'class': 'btn cbi-button ' + style,
+		'type': 'button',
+		'disabled': disabled || null,
+		'click': ui.createHandlerFn(null, action)
+	}, text);
+}
+
+return view.extend({
+	load: function() {
+		return Promise.all([ helper.status(), uci.load('kahaf') ]);
+	},
+
+	panel: function(address) {
+		return 'https://%s:8443/'.format(address);
+	},
+
+	/* Values go into arrays, so LuCI adds them as text and never as markup.
+	 * Every answer of the helper without an error is a new status. */
+	act: function(name) {
+		return helper[name]().then(reply => {
+			if (reply.error) {
+				warn(errors[reply.error] || errors.failed);
+				return this.refresh();
+			}
+			if (reply.code)
+				return this.showCode(reply);
+			this.draw(reply);
+		}).catch(() => warn(errors.failed));
+	},
+
+	refresh: function() {
+		return helper.status().then(state => this.draw(state));
+	},
+
+	confirm: function(title, text, name) {
+		ui.showModal(title, [
+			E('p', {}, text),
+			E('div', { 'class': 'right' }, [
+				button(_('Back'), '', false, () => ui.hideModal()), ' ',
+				button(title, 'cbi-button-negative', false, () => this.act(name).then(() => {
+					if (!this.showing)
+						ui.hideModal();
+				}))
+			])
+		]);
+	},
+
+	showCode: function(reply) {
+		const left = E('strong', {}, String(reply.left));
+		const print = this.state.certificate ? this.state.certificate.fingerprint : '';
+		this.showing = true;
+		ui.showModal(_('Choose the owner password'), [
+			E('ol', {}, [
+				E('li', {}, [ _('Open'), ' ', E('a', {
+					'href': this.panel(reply.address), 'target': '_blank', 'rel': 'noreferrer noopener'
+				}, this.panel(reply.address)), '. ',
+					_('The browser does not know this router yet and shows a warning. Look at the certificate there and continue only when its SHA-256 fingerprint is the same as this one:'), E('br'),
+					E('code', { 'style': 'word-break:break-all' }, print) ]),
+				E('li', {}, [ _('Enter this code there. It works once:'), E('br'),
+					E('code', { 'id': 'kahaf-code', 'style': 'font-size:120%;word-break:break-all' }, reply.code) ]),
+				E('li', {}, _('Choose the password there, not here.'))
+			]),
+			E('p', {}, [ _('Seconds left:'), ' ', left ]),
+			E('div', { 'class': 'right' }, button(_('Cancel'), '', false, () =>
+				helper.cancel().then(() => this.watch(left))))
+		]);
+		this.watcher = () => this.watch(left);
+		poll.add(this.watcher, 3);
+	},
+
+	/* Runs while the code is on the screen. */
+	watch: function(left) {
+		return helper.status().then(state => {
+			if (!this.showing)
+				return;
+			if (state.window === 'open') {
+				left.textContent = String(state.left);
+				return;
+			}
+			this.showing = false;
+			poll.remove(this.watcher);
+			this.draw(state);
+			ui.showModal(state.window === 'done' ? _('The password is saved') : _('No password was saved'), [
+				E('p', {}, state.window === 'done' ?
+					_('Sign in to the panel with it. If the panel is still off, switch it on below and apply.') :
+					_('The time ran out, the code was wrong too often, or the window was cancelled. You can start again.')),
+				E('div', { 'class': 'right' }, button(_('Close'), 'cbi-button-action', false, () => ui.hideModal()))
+			]);
+		});
+	},
+
+	draw: function(state) {
+		this.state = state;
+		const saved = uci.get('kahaf', 'main', 'address');
+		const chosen = saved && uci.get('kahaf', 'main', 'management') && uci.get('kahaf', 'main', 'customer');
+		const cert = state.certificate;
+		const fits = cert && cert.valid && cert.address === saved;
+		const busy = state.window === 'open';
+		const until = cert ? new Date(cert.until * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
+		const row = (title, text, control) => E('div', { 'class': 'cbi-value' }, [
+			E('label', { 'class': 'cbi-value-title' }, title),
+			E('div', { 'class': 'cbi-value-field' }, [ E('div', { 'style': 'margin-bottom:.5em' }, [].concat(text)), control || '' ])
+		]);
+		const rows = [
+			row(_('1. Networks'), chosen ?
+				_('Panel at %s. Customers on %s.').format(saved, uci.get('kahaf', 'main', 'customer')) :
+				_('Choose the two networks below, then Save & Apply.')),
+			row(_('2. Certificate'), !cert ? _('The panel only works over HTTPS. Create its certificate for the address above.') : [
+				cert.valid ? '' : E('strong', {}, _('Expired.') + ' '),
+				cert.address === saved || !saved ? '' : E('strong', {}, _('It belongs to %s. Renew it.').format(cert.address) + ' '),
+				_('Valid until %s. SHA-256 fingerprint:').format(until), E('br'),
+				E('code', { 'id': 'kahaf-fingerprint', 'style': 'word-break:break-all' }, cert.fingerprint)
+			], !cert ? button(_('Create certificate'), 'cbi-button-action', !chosen || busy, () => this.act('certificate')) :
+				button(_('Renew certificate'), fits ? '' : 'cbi-button-action', !chosen || busy, () => this.confirm(_('Renew certificate'),
+					_('The fingerprint changes. Every browser asks about the panel again, and open panel pages may need a new sign-in.'), 'renew'))),
+			row(_('3. Owner password'), busy && !this.showing ? _('A password window is open.') :
+				state.owner ? _('Set. Customers and payments are kept when you reset it.') : _('Not set.'),
+			busy && !this.showing ? button(_('Cancel'), '', false, () => this.act('cancel')) : state.owner ?
+				button(_('Reset password'), '', !fits || busy, () => this.confirm(_('Reset password'),
+					_('The panel stops for up to five minutes, until you have chosen a new password or cancelled. The internet keeps working.'), 'recover')) :
+				button(_('Set owner password'), 'cbi-button-action', !fits || busy, () => this.act('password'))),
+			row(_('4. Panel'), state.serving ? [ _('Running at'), ' ', E('a', {
+				'id': 'kahaf-panel', 'href': this.panel(saved), 'target': '_blank', 'rel': 'noreferrer noopener'
+			}, this.panel(saved)) ] : _('Not running. It starts when the steps above are done and the panel is switched on below.'))
+		];
+		if (!state.clock)
+			rows.unshift(E('div', { 'class': 'alert-message warning' }, errors.clock));
+		if (window.location.protocol !== 'https:')
+			rows.unshift(E('div', { 'class': 'alert-message notice' },
+				_('This LuCI page itself is not encrypted. Do the setup from a device and a network that only you use.')));
+		this.place.replaceChildren(...rows);
+	},
+
+	render: function(data) {
+		const state = data[0];
+		const addresses = state.addresses || [];
+		const networks = (s, name, device, title, text) => {
+			const o = s.option(form.ListValue, name, title, text);
+			const saved = uci.get('kahaf', 'main', name);
+			o.value('', _('-- choose --'));
+			addresses.forEach(one => o.value(one.address, '%s (%s)'.format(one.address, one.device)));
+			if (/^[0-9.]+$/.test(saved || '') && !addresses.some(one => one.address === saved))
+				o.value(saved, _('%s (not on this router now)').format(saved));
+			o.write = (id, value) => {
+				const found = addresses.find(one => one.address === value);
+				uci.set('kahaf', id, name, value);
+				if (found)
+					uci.set('kahaf', id, device, found.device);
+			};
+			o.remove = id => {
+				uci.unset('kahaf', id, name);
+				uci.unset('kahaf', id, device);
+			};
+			return o;
+		};
+		const flag = (s, name, title, text, needs) => {
+			const o = s.option(form.Flag, name, title, text);
+			o.rmempty = false;
+			if (needs) {
+				o.depends(needs, '1');
+				o.retain = true;
+			}
+			return o;
+		};
+
+		const map = new form.Map('kahaf');
+		let s = map.section(form.NamedSection, 'main', 'service', _('Networks'),
+			_('Kahaf OS does not create or change a network here. It only uses the ones you choose.'));
+		s.anonymous = true;
+		s.addremove = false;
+		networks(s, 'address', 'management', _('Your own network'), _('The admin panel answers only here.'));
+		const customers = networks(s, 'customer_address', 'customer', _('Customer network'),
+			_('The network of your paying customers. It must be another one than your own.'));
+		customers.validate = function(id, value) {
+			const device = address => (addresses.find(one => one.address === address) || {}).device || address;
+			const own = this.section.formvalue(id, 'address');
+			return !value || !own || device(value) !== device(own) || _('Choose two different networks.');
+		};
+		let o = s.option(form.ListValue, 'wan', _('Internet device'), _('Shown on the overview. Optional.'));
+		o.value('', _('-- none --'));
+		(state.devices || []).forEach(one => o.value(one));
+		o.optional = true;
+
+		s = map.section(form.NamedSection, 'main', 'service', _('What runs'), _('Everything is off until you switch it on.'));
+		s.anonymous = true;
+		s.addremove = false;
+		o = flag(s, 'enabled', _('Admin panel'), _('Starts after a restart too.'));
+		o.write = (id, value) => {
+			uci.set('kahaf', id, 'enabled', value);
+			uci.set('kahaf', id, 'https', value);
+		};
+		flag(s, 'billing', _('Billing'), _('Customers, payments and reports. Without it the panel can only be read.'), 'enabled');
+		flag(s, 'portal', _('Customer page'), _('Shows each customer their own status and your notice, in Bengali.'), 'billing');
+		flag(s, 'traffic', _('Usage'), _('Counts how much each registered device uses.'), 'billing');
+		flag(s, 'policy', _('Access by plan'),
+			_('Expired, blocked and unregistered devices on the customer network lose internet as soon as this is on. Register the devices first.'), 'billing');
+		flag(s, 'control', _('System page'), _('Lets the panel switch these parts and plan restarts.'), 'billing');
+		flag(s, 'network', _('Network page'), _('Lets the panel change customer Wi-Fi and DHCP. Unconfirmed changes go back by themselves.'), 'control');
+		o = s.option(form.ListValue, 'uplink', _('Internet connection'),
+			_('Lets the Network page change how this interface connects. Leave it off if you are not sure.'));
+		o.value('', _('Off'));
+		(state.networks || []).forEach(one => o.value(one));
+		o.depends('network', '1');
+		o.optional = true;
+		o.retain = true;
+
+		this.place = E('div', { 'class': 'cbi-section', 'id': 'kahaf-steps' });
+		this.draw(state);
+		poll.add(() => this.showing ? null : this.refresh(), 10);
+		return map.render().then(node => E('div', {}, [
+			E('h2', {}, _('Kahaf OS')),
+			E('div', { 'class': 'cbi-map-descr' }, _('Set up the panel here once. After that you only need this page to renew the certificate or reset the password.')),
+			this.place, node
+		]));
+	}
+});

@@ -290,12 +290,28 @@ static enum MeterResult arrange(Recorder *r)
     return same ? METER_OK : r->probe.set(r->probe.context,!r->counting,rows,r->planned);
 }
 
+/* What this batch adds, for the charts. It can fail without touching totals. */
+static void by_hour(Recorder *r,int64_t boot)
+{
+    /* The reading at the end of a part can be a second late. */
+    int64_t stamp=r->batch.stamp,began=r->last>stamp-PERIOD ? r->last : stamp-PERIOD;
+    hours_batch(&r->hours,began,boot);
+    for (size_t i=0;i<r->planned;i++) for (size_t k=0;r->next[i].sequence>1 && k<r->count;k++) {
+        const Stream *s=&r->next[i],*old=&r->streams[k];
+        if (old->key==s->key) hours_add(&r->hours,s->owner,s->up-old->up,s->down-old->down);
+    }
+    bool saved=hours_save(&r->hours,boot,stamp>=hours_end(began));
+    if (!saved && !r->hourless) fprintf(stderr,"kahaf-traffic: cannot write usage by hour. Totals are not affected\n");
+    r->hourless=!saved;
+}
+
 /* Store the held batch. A busy or full store loses nothing yet, because the
  * counters keep running. A changed binding makes the batch unusable. */
 static bool store(Recorder *r,int64_t boot)
 {
     int rc=r->batch.count ? usage_commit(r->ledger,r->registry,&r->batch) : SQLITE_OK;
     if (!rc) {
+        if (r->batch.count) by_hour(r,boot);
         memcpy(r->streams,r->next,r->planned*sizeof *r->next);
         r->count=r->planned;
         if (r->batch.count) r->last=r->batch.stamp;
@@ -459,6 +475,7 @@ int64_t recorder_step(Recorder *r)
     r->state.mode=TRAFFIC_RECORDING;
     int64_t boundary=midnight(r->last),due=r->last+PERIOD;
     if (due>boundary-QUIET) due=boundary;
+    else if (due>hours_end(r->last)) due=hours_end(r->last);
     /* Settle changes just before midnight so the exact reading can succeed. */
     bool closing=wall>=boundary-2*QUIET && wall<boundary-QUIET;
     if (wall<due && r->changed && wall<boundary-QUIET && wall>r->last &&
@@ -489,6 +506,7 @@ void recorder_stop(Recorder *r)
         r->probe.clock(r->probe.context,&wall,&boot,&synced) && trusted(r,wall,boot,synced) &&
         wall>r->last && wall<midnight(r->last) &&
         follow_same(LEDGER,&r->ledger_file) && follow_current(&r->registry_file)) sample(r,wall,boot);
+    hours_save(&r->hours,r->state.beat,true);
     follow_close(&r->registry);
     follow_close(&r->ledger);
 }

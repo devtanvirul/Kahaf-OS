@@ -2,6 +2,7 @@
 #define KAHAF_RECORDER_H
 #include <sys/stat.h>
 #include "meter.h"
+#include "hours.h"
 #include "../policy/scheduler.h"
 #include "../policy/traffic_state.h"
 
@@ -37,6 +38,8 @@ typedef struct {
     int64_t retry,checked,edited,rebuilt; /* boot-time seconds */
     int months;                       /* full months of history to keep, 0: all */
     int64_t tidied;                   /* boot-time second of the next look */
+    Hours hours;
+    bool hourless;                    /* said that they cannot be saved */
     char said[160];
     TrafficState state;
 } Recorder;

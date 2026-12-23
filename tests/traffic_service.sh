@@ -13,7 +13,7 @@ chmod 755 "$tmp"
 sql=${SQLITE_LIB:--lsqlite3}
 flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 clean=(-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
-store=(backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler,usage_store,report}.c)
+store=(backend/{billing,storage,registry}.c policy/{usage,rollup,collector,scheduler,usage_store,report,hours}.c)
 for mode in release sanitized; do
     extra=(-O2)
     if [[ $mode == sanitized ]]; then extra=("${clean[@]}"); fi
@@ -21,7 +21,7 @@ for mode in release sanitized; do
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" traffic/{meter,nft}.c policy/traffic_state.c \
         tests/traffic/meter.c -o "$tmp/meter"
     "$tmp/meter" "$tmp/$mode-run"
-    "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" traffic/{recorder,follow}.c tests/traffic/recorder.c \
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" traffic/{recorder,follow,hours}.c tests/traffic/recorder.c \
         "$sql" -o "$tmp/recorder"
     TZ=UTC "$tmp/recorder" "$tmp/$mode" 2>"$tmp/log" || { cat "$tmp/log"; exit 1; }
 done
@@ -29,7 +29,7 @@ if [[ ${1:-} == unit ]]; then exit 0; fi
 
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
-collector=("$src"/traffic/*.c "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state}.c)
+collector=("$src"/traffic/*.c "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours}.c)
 lock=(-DLOCK="\"$tmp/lock\"")
 "${CC:-cc}" "${flags[@]}" -O2 "${lock[@]}" "${collector[@]}" "$sql" -o "$tmp/untouched"
 "${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -Wl,--wrap=adjtimex \

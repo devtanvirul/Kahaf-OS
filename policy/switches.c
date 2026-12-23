@@ -24,41 +24,54 @@ static bool helper(const unsigned char *ask,size_t length,unsigned char *out,siz
     return ok;
 }
 
+/* Requests that pass through unchanged: their actions, sizes, and the seconds
+ * that a read and a change can take. */
+static const struct { unsigned char op,first,last,request,reply,read,change; } passes[]={
+    {SWITCH_WIFI,WIFI_READ,WIFI_UNDO,WIFI_REQUEST,WIFI_REPLY,10,45},
+    {SWITCH_DHCP,DHCP_READ,DHCP_UNDO,DHCP_REQUEST,DHCP_REPLY,10,45},
+    {SWITCH_PLAN,SCHEDULE_READ,SCHEDULE_NOW,SCHEDULE_REQUEST,SCHEDULE_REPLY,30,30},
+    {SWITCH_KEEP,KEEP_READ,KEEP_SET,KEEP_REQUEST,KEEP_REPLY,10,45},
+    {SWITCH_KEEP,MODE_READ,MODE_SET,KEEP_REQUEST,KEEP_REPLY,10,45},
+    {SWITCH_UPLINK,UPLINK_READ,UPLINK_UNDO,UPLINK_REQUEST,UPLINK_REPLY,10,45},
+    {SWITCH_RADIO,RADIO_READ,RADIO_SET,RADIO_REQUEST,RADIO_REPLY,10,45},
+    {SWITCH_LINE,LINE_READ,LINE_SET,LINE_REQUEST,LINE_REPLY,10,45},
+    {SWITCH_GUEST,GUEST_READ,GUEST_UNDO,GUEST_REQUEST,GUEST_REPLY,10,60}};
+_Static_assert((int)WIFI_ABSENT==(int)CONTROL_ABSENT,"both kinds of reply share this result");
+
+bool switches_known(unsigned char op)
+{
+    bool found=op==SWITCH_READ || op==SWITCH_SET;
+    for (size_t i=0;i<sizeof passes/sizeof *passes;i++) found|=op==passes[i].op;
+    return found;
+}
+
 size_t switches_request(Admin *admin,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     const unsigned char *body=in+66;
-    bool set=in[1]==SWITCH_SET,wifi=in[1]==SWITCH_WIFI,dhcp=in[1]==SWITCH_DHCP,plan=in[1]==SWITCH_PLAN,
-        keep=in[1]==SWITCH_KEEP,uplink=in[1]==SWITCH_UPLINK,radio=in[1]==SWITCH_RADIO,line=in[1]==SWITCH_LINE;
+    bool set=in[1]==SWITCH_SET;
+    size_t pass=0,size=CONTROL_REPLY;
     out[0]=4;
-    if (n!=(wifi ? 66U+WIFI_REQUEST : dhcp ? 66U+DHCP_REQUEST :
-            plan ? 66U+SCHEDULE_REQUEST : keep ? 66U+KEEP_REQUEST : uplink ? 66U+UPLINK_REQUEST :
-            radio ? 66U+RADIO_REQUEST : line ? 66U+LINE_REQUEST : set ? 69U : 67U) ||
-        (wifi ? body[0]<WIFI_READ || body[0]>WIFI_UNDO : dhcp ? body[0]<DHCP_READ || body[0]>DHCP_UNDO :
-         plan ? body[0]<SCHEDULE_READ || body[0]>SCHEDULE_NOW :
-         keep ? body[0]!=KEEP_READ && body[0]!=KEEP_SET && body[0]!=MODE_READ && body[0]!=MODE_SET :
-         uplink ? body[0]<UPLINK_READ || body[0]>UPLINK_UNDO :
-         radio ? body[0]!=RADIO_READ && body[0]!=RADIO_SET :
-         line ? body[0]!=LINE_READ && body[0]!=LINE_SET :
-        set ? body[0]>=CONTROL_OPTIONS || body[1]>1 || body[2]>1 : body[0]!=1)) return 1;
+    if (n<67) return 1;
+    if (set || in[1]==SWITCH_READ) {
+        pass=sizeof passes/sizeof *passes;
+        if (n!=(set ? 69U : 67U) || (set ? body[0]>=CONTROL_OPTIONS || body[1]>1 || body[2]>1 : body[0]!=1)) return 1;
+    } else {
+        while (pass<sizeof passes/sizeof *passes && (in[1]!=passes[pass].op || body[0]<passes[pass].first ||
+            body[0]>passes[pass].last || n!=66U+passes[pass].request)) pass++;
+        if (pass==sizeof passes/sizeof *passes) return 1;
+        size=passes[pass].reply;
+    }
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     bool allowed=admin_authorized(admin,&t,now);
     OPENSSL_cleanse(&t,sizeof t);
     if (!allowed) { out[0]=2; return 1; }
     const unsigned char change[]={CONTROL_SET,body[0],set ? body[1] : 0,set ? body[2] : 0},read=CONTROL_READ;
-    size_t size=wifi ? WIFI_REPLY : dhcp ? DHCP_REPLY : plan ? SCHEDULE_REPLY : keep ? KEEP_REPLY :
-        uplink ? UPLINK_REPLY : radio ? RADIO_REPLY : line ? LINE_REPLY : CONTROL_REPLY;
-    bool ok=wifi ? helper(body,WIFI_REQUEST,out,size,body[0]==WIFI_READ ? 10 : 45) :
-        dhcp ? helper(body,DHCP_REQUEST,out,size,body[0]==DHCP_READ ? 10 : 45) :
-        plan ? helper(body,SCHEDULE_REQUEST,out,size,30) :
-        keep ? helper(body,KEEP_REQUEST,out,size,45) :
-        uplink ? helper(body,UPLINK_REQUEST,out,size,body[0]==UPLINK_READ ? 10 : 45) :
-        line ? helper(body,LINE_REQUEST,out,size,45) :
-        radio ? helper(body,RADIO_REQUEST,out,size,body[0]==RADIO_READ ? 10 : 45) :
-        set ? helper(change,sizeof change,out,size,30) : helper(&read,1,out,size,5);
+    bool ok=set ? helper(change,sizeof change,out,size,30) : in[1]==SWITCH_READ ? helper(&read,1,out,size,5) :
+        helper(body,passes[pass].request,out,size,body[0]==passes[pass].first ? passes[pass].read : passes[pass].change);
     if (!ok) {
         memset(out,0,size);
-        out[1]=wifi || dhcp || uplink || radio ? WIFI_ABSENT : CONTROL_ABSENT;
+        out[1]=CONTROL_ABSENT;
     }
     return size;
 }

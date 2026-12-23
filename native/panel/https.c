@@ -188,6 +188,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/nearby HTTP/1.1")) route="/api/nearby";
     if (!strcmp(r.line,"POST /api/seen HTTP/1.1")) route="/api/seen";
     if (!strcmp(r.line,"POST /api/usage-totals HTTP/1.1")) route="/api/usage-totals";
+    if (!strcmp(r.line,"POST /api/usage-hours HTTP/1.1")) route="/api/usage-hours";
     if (!strcmp(r.line,"POST /api/services HTTP/1.1")) route="/api/services";
     if (!strcmp(r.line,"POST /api/service-set HTTP/1.1")) route="/api/service-set";
     if (!strcmp(r.line,"POST /api/wifi HTTP/1.1")) route="/api/wifi";
@@ -198,6 +199,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/mode HTTP/1.1")) route="/api/mode";
     if (!strcmp(r.line,"POST /api/uplink HTTP/1.1")) route="/api/uplink";
     if (!strcmp(r.line,"POST /api/radio HTTP/1.1")) route="/api/radio";
+    if (!strcmp(r.line,"POST /api/guest HTTP/1.1")) route="/api/guest";
     if (!strcmp(r.line,"POST /api/line HTTP/1.1")) route="/api/line";
 #else
     if (!strcmp(r.line,"POST /api/ledger-stage HTTP/1.1")) route="/api/ledger-stage";

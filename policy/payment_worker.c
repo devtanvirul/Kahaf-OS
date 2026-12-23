@@ -3,6 +3,7 @@
 #include "../backend/impact.h"
 #include "../backend/snapshot.h"
 #include "portal_settings.h"
+#include <errno.h>
 #include <openssl/rand.h>
 #include "customer_review.h"
 #include <limits.h>
@@ -31,6 +32,8 @@
 #include "seen.h"
 #include "switches.h"
 #include "totals.h"
+#include "hours.h"
+#include "hours_view.h"
 #include "preview.h"
 #include "../native/status.h"
 #include "traffic_state.h"
@@ -681,6 +684,15 @@ static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *
 
 /* 60 review deleting daily usage up to a date, 61 confirm it. Only this
  * writes usage.db here, in one transaction next to the collector's own. */
+/* The charts by hour go in the same transaction as the daily usage. */
+static bool with_hours(sqlite3 *db)
+{
+    struct stat st;
+    if (lstat(HOURS_NAME,&st)) return errno==ENOENT;
+    return S_ISREG(st.st_mode) && st.st_uid==geteuid() && !(st.st_mode&0077) &&
+        !sqlite3_exec(db,"ATTACH '" HOURS_NAME "' AS hours",NULL,NULL,NULL);
+}
+
 static size_t cleanup(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
 {
     out[0]=4;
@@ -708,7 +720,7 @@ static size_t cleanup(Writer *w,const unsigned char *in,size_t n,unsigned char *
         int days;
         if (ready && (sqlite3_open_v2(USAGE_NAME,&db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOFOLLOW,NULL) ||
             sqlite3_busy_timeout(db,3000) || sqlite3_exec(db,"PRAGMA trusted_schema=OFF",NULL,NULL,NULL) ||
-            !usage_current(db) || !same_file(USAGE_NAME,&w->usage))) { sqlite3_close(db); db=NULL; }
+            !usage_current(db) || !same_file(USAGE_NAME,&w->usage) || !with_hours(db))) { sqlite3_close(db); db=NULL; }
         rc=cleanup_confirm(r,&s->admin,&t,db,now,in+66,&days);
         sqlite3_close(db);
         /* A report that is being read has lost rows. */
@@ -889,7 +901,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return cleanup(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
-    if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN) || in[1]==SWITCH_KEEP || in[1]==SWITCH_UPLINK || in[1]==SWITCH_RADIO || in[1]==SWITCH_LINE))
+    if (n>=2 && in[0]==1 && switches_known(in[1]))
         return switches_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PREVIEW)
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
@@ -903,6 +915,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     }
     if (n>=2 && in[0]==1 && in[1]==TOTALS)
         return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
+        return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);

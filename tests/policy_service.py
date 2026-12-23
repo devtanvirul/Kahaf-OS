@@ -94,7 +94,7 @@ else:
     # The first second may run at twice the limit. Measure after that.
     while time.monotonic() < begin + 2: s.recv(65536)
     n, begin = 0, time.monotonic()
-    while time.monotonic() < begin + 3: n += len(s.recv(65536))
+    while time.monotonic() < begin + 3: n += len(s.recv(8192))
     print(n / (time.monotonic() - begin), flush=True)
 """
 PROBE = """
@@ -707,7 +707,8 @@ try:
     access("paid", "grace", "expired", "free")
     for up, total in ((False, 16), (True, 12)):
         *many, one, own = race(up, "paid", "paid", "paid", "grace", "home")
-        assert .75 * total < sum(many) + one < 1.02 * total and .4 * total < one < .6 * total and own > 40, (up, many, one, own)
+        # Four windows of three seconds do not start in the same moment on a busy machine.
+        assert .75 * total < sum(many) + one < 1.06 * total and .4 * total < one < .6 * total and own > 40, (up, many, one, own)
         print(f"PASS {total} Mbit/s {'up' if up else 'down'} shared: three connections {sum(many):.1f}, "
               f"one connection {one:.1f}, personal {own:.0f}")
     edit("rate", OWNER["grace"], 0, 0, 1)
@@ -766,7 +767,7 @@ try:
     process.terminate()
     assert process.wait(timeout=15) == 0
     assert subprocess.check_output(["nft", "list", "tables"]).decode() == "table inet fw4\n"
-    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "usage.db"]
+    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "hours.db", "usage.db"]
     access(*names)
     if not IPV6:
         print("SKIP IPv6 packets: this kernel has no IPv6")

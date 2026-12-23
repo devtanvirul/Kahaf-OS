@@ -87,7 +87,7 @@ void schedule_tick(void)
     time_t past=since(dhaka()),up=uptime();
     int left;
     /* A network change that waits for its answer goes back in minutes. */
-    if (guard_pending(&left)>=0 || (!asked && (past<0 || past>=LATE || up<REST)) || up<resting) return;
+    if (guard_pending(&left) || (!asked && (past<0 || past>=LATE || up<REST)) || up<resting) return;
     fprintf(stderr,"kahaf-control: %s restart\n",asked ? "requested" : "planned");
     asked=false;
     resting=up+LATE;
@@ -98,7 +98,7 @@ void schedule_tick(void)
 int schedule_wait(void)
 {
     int left;
-    if (asked) return guard_pending(&left)>=0 ? -1 : 0;
+    if (asked) return guard_pending(&left) ? -1 : 0;
     time_t past=since(dhaka()),period=plan.mode==SCHEDULE_WEEKLY ? 7*DAY : DAY;
     /* Look again now and then: the clock can be set or jump. */
     if (plan.mode==SCHEDULE_OFF) return LOOK*1000;
@@ -130,7 +130,7 @@ void schedule_request(const unsigned char *in,unsigned char *out)
     enum ControlResult result=CONTROL_OK;
     if (in[0]==SCHEDULE_SET) result=change(in);
     else if (in[0]==SCHEDULE_NOW) {
-        if (guard_pending(&left)>=0) result=CONTROL_WAITING;
+        if (guard_pending(&left)) result=CONTROL_WAITING;
         else asked=true;
     }
     if (in[0]!=SCHEDULE_READ) fprintf(stderr,"kahaf-control: restart request %u: result %d\n",in[0],result);

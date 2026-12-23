@@ -1,0 +1,101 @@
+"""The owner's way through the first setup: LuCI, certificate, code, panel."""
+import hashlib
+import json
+import re
+import ssl
+
+from playwright.sync_api import expect
+
+
+def field(page, name):
+    return page.locator(f'[id="widget.cbid.kahaf.main.{name}"]')
+
+
+def switch_on(page, name):
+    """LuCI gives its checkboxes random ids. The row around them has a fixed one."""
+    box = page.locator(f'[id="cbi-kahaf-main-{name}"] input[type="checkbox"]')
+    expect(box).to_have_count(1)
+    expect(page.locator(f'[id="cbi-kahaf-main-{name}"]')).to_be_visible()
+    box.evaluate("box => { if (!box.checked) box.click(); }")
+    expect(box).to_be_checked()
+
+
+def refused(page, base):
+    """Without a LuCI session the helper answers nobody."""
+    body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
+            for name in ("status", "certificate", "renew", "password", "recover", "cancel")]
+    seen = 0
+    for path in ("/ubus", "/cgi-bin/luci/admin/ubus"):
+        r = page.request.post(base + path, data=json.dumps(body), headers={"Content-Type": "application/json"})
+        if r.status in (403, 404):
+            continue
+        answers = r.json()
+        assert len(answers) == len(body) and all("result" not in one or one["result"] == [6] for one in answers), answers
+        seen += 1
+    print("PASS setup calls refused without a LuCI session on", seen, "ways")
+
+
+def run(browser, chrome, ip, root, chosen):
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    try:
+        walk(page, chrome, ip, root, chosen)
+    except BaseException:
+        # The names on the page, for the next attempt. Never a value or the code.
+        print("LuCI at", page.url.split("?")[0], page.evaluate(
+            "[...document.querySelectorAll('[id],.modal,.alert-message')].map(e => e.tagName + '#' + e.id + '.' + e.className).join(' ')"))
+        raise
+    context.close()
+
+
+def walk(page, chrome, ip, root, chosen):
+    base, panel = f"http://{ip}", f"https://{ip}:8443/"
+    page.set_default_timeout(30000)
+    refused(page, base)
+    page.goto(base + "/cgi-bin/luci/admin/services/kahaf")
+    page.locator('[name="luci_password"]').fill(root)
+    page.locator('[name="luci_password"]').press("Enter")
+    steps = page.locator("#kahaf-steps")
+    expect(steps).to_contain_text("Choose the two networks below")
+    expect(steps.get_by_role("button", name="Create certificate")).to_be_disabled()
+    expect(steps.get_by_role("button", name="Set owner password")).to_be_disabled()
+    field(page, "address").select_option(ip)
+    field(page, "customer_address").select_option("10.23.2.1")
+    switch_on(page, "enabled")
+    switch_on(page, "billing")
+    page.locator(".cbi-page-actions .cbi-button-apply").click()
+    # LuCI applies, asks the router again and reloads the page.
+    expect(steps).to_contain_text(f"Panel at {ip}. Customers on eth1.", timeout=60000)
+    create = steps.get_by_role("button", name="Create certificate")
+    expect(create).to_be_enabled(timeout=60000)
+    page.wait_for_load_state("networkidle")
+    create.click()
+    shown = page.locator("#kahaf-fingerprint")
+    expect(shown).to_have_text(re.compile("^([0-9A-F]{2}:){31}[0-9A-F]{2}$"))
+    fingerprint = shown.inner_text().replace(":", "").lower()
+    steps.get_by_role("button", name="Set owner password").click()
+    code = page.locator("#kahaf-code")
+    expect(code).to_have_text(re.compile("^[0-9a-f]{32}$"))
+    # What the owner does by eye: the same fingerprint in LuCI and at the panel.
+    pem = ssl.get_server_certificate((ip, 8443), timeout=10)
+    assert hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest() == fingerprint
+    other = chrome(pem)
+    fresh = other.new_page(viewport={"width": 390, "height": 844})
+    fresh.set_default_timeout(30000)
+    fresh.goto(panel)
+    fresh.locator("#code").fill(code.inner_text())
+    fresh.locator("#next").click()
+    fresh.locator("#password").fill(chosen)
+    fresh.locator("#confirm").fill(chosen)
+    fresh.locator("#next").click()
+    expect(fresh.locator("#heading")).to_have_text("The account is ready")
+    expect(page.get_by_text("The password is saved")).to_be_visible(timeout=30000)
+    page.get_by_role("button", name="Close").click()
+    expect(page.locator("#kahaf-panel")).to_have_attribute("href", panel, timeout=60000)
+    fresh.goto(panel)
+    fresh.locator("#login #password").fill(chosen)
+    fresh.get_by_role("button", name="Sign in").click()
+    expect(fresh.locator("#message")).to_have_text("No customers yet.")
+    other.close()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("PASS first setup from LuCI: networks, certificate, one-time code, password and running panel")

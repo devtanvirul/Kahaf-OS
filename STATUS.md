@@ -1,3 +1,12 @@
+# Phase 5 · First setup from LuCI
+Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence.
+
+# Phase 9 · Usage by the time of day
+Package 0.22.0 records usage in two-hour parts for the last eight days, see CHANGELOG. Local results: the collector suite passed with a simulated clock and with real nftables in a namespace. No hardware evidence.
+
+# Phase 10 · Guest Wi-Fi
+Package 0.21.0 adds a Wi-Fi for visitors to the Network page, see CHANGELOG. The tests use a stand-in for uci. The guest uses the real one and lets the real fw4 build and check the rules, but it has no radio and no netifd: whether visitors get an address and stay apart from the other networks on the WR3000S is unverified. No hardware evidence.
+
 # Phase 9 · Fair sharing of the internet line
 Package 0.20.0 moves the per-customer HTB queues from the lab into the package, see CHANGELOG. The namespace test measures real TCP streams through real HTB classes: one customer with three connections against one with a single connection, a customer with high priority, personal traffic beside them, repair, a lost line and another program's queue. It is not a test of the WR3000S: its speed, CPU load, hardware offload and a PPPoE line are unverified. No hardware evidence.
 
@@ -12,6 +21,8 @@ Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG
 
 # Phase 10 · Last seen
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
+
+PR #123 passed 17/17 at 5a159563395ebeac3823a45bee87b99860a03875, including KAHAF_LINE_PASS on the installed package, and merged at d97add2910e9ad7a78db8831052f1b381d5ade81.
 
 PR #122 passed 17/17 at ba4c4a1e2f2d193fdc93dc4400ef2364a4d30657 and merged at 5632f4871df9ad5c12e1ead83dffb7d00c5216a4.
 

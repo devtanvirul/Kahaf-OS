@@ -10,6 +10,7 @@ on:
       - 'traffic/**'
       - 'enforce/**'
       - 'control/**'
+      - 'setup/**'
       - 'tests/billing_flow.py'
       - 'tests/service.py'
       - 'tests/init.sh'
@@ -28,10 +29,12 @@ on:
       - 'host/nearby.js'
       - 'host/system.js'
       - 'host/totals.js'
+      - 'host/hours.js'
       - 'host/wifi.js'
       - 'host/dhcp.js'
       - 'host/uplink.js'
       - 'host/radio.js'
+      - 'host/guest.js'
       - 'host/line.js'
       - 'host/restart.js'
       - 'host/preview.js'
@@ -64,7 +67,7 @@ jobs:
         run: bash openwrt/sdk.sh
   clean-install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
         with:

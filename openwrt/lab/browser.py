@@ -15,7 +15,9 @@ import time
 from playwright.sync_api import sync_playwright, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
 import billing_flow
+import luci_setup
 
 ip = "10.23.1.1"
 host = ip + ":8443"
@@ -110,14 +112,14 @@ def enrollment_test(page):
         page.locator("#password").fill(chosen)
         page.locator("#confirm").fill("different")
         page.locator("#next").click()
-        expect(page.locator("#error")).to_contain_text("মেলেনি")
+        expect(page.locator("#error")).to_contain_text("not the same")
         page.locator("#confirm").fill(chosen)
         with page.expect_response(origin+"/api/"+route) as result:
             page.locator("#next").click()
         assert result.value.status == (403 if not attempt else 201)
         if not attempt:
             expect(page.locator("#code")).to_be_visible()
-    expect(page.locator("#next")).to_have_text("সাইন ইন পৃষ্ঠা খুলুন")
+    expect(page.locator("#next")).to_have_text("Open the sign-in page")
     assert not page.context.cookies()
     wait_for("READY")
     page.locator("#next").click()
@@ -133,14 +135,18 @@ def enrollment_test(page):
     print("PASS browser", route, "wrong code, password mismatch, single use and return to login")
 
 
-def browser_test():
-    pub = subprocess.check_output(["openssl", "x509", "-in", cert, "-pubkey", "-noout"])
+def chrome(pw, pem):
+    """A browser whose owner has accepted exactly this certificate."""
+    pub = subprocess.check_output(["openssl", "x509", "-pubkey", "-noout"], input=pem.encode())
     der = subprocess.check_output(["openssl", "pkey", "-pubin", "-outform", "DER"], input=pub)
     pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
+    return pw.chromium.launch(executable_path=shutil.which("google-chrome"),
+                              args=["--ignore-certificate-errors-spki-list="+pin, "--no-proxy-server"])
+
+
+def browser_test():
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"),
-                                     args=["--ignore-certificate-errors-spki-list="+pin,
-                                           "--no-proxy-server"])
+        browser = chrome(pw, Path(cert).read_text())
         page = browser.new_page(viewport={"width": 360, "height": 780})
         page.set_default_timeout(18000)
         expect.set_options(timeout=18000)
@@ -164,12 +170,15 @@ def browser_test():
                                     ("RETAINED", billing_flow.keep),
                                     ("SERVICES", billing_flow.services),
                                     ("WIFI", billing_flow.guest_wifi), ("DHCP", billing_flow.guest_dhcp),
-                                    ("UPLINK", billing_flow.guest_uplink),
+                                    ("UPLINK", billing_flow.guest_uplink), ("GUEST", billing_flow.guest_visitors),
                                     ("READONLY", billing_flow.readonly)):
                     wait_for(stage)
                     step(page, origin, chosen)
                     isolation()
                     ack(stage)
+                wait_for("LUCI")
+                luci_setup.run(browser, lambda pem: chrome(pw, pem), ip, password, secrets.token_hex(20))
+                ack("LUCI")
             browser.close()
             return
         button = page.get_by_role("button", name="Devices · 1 / 2")

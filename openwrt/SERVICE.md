@@ -84,7 +84,7 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 **What is counted.** IP bytes, headers included and Ethernet headers excluded, matched by the registered MAC. Download is matched by destination MAC as packets leave toward the customer, so NAT and reused IP addresses cannot credit another customer. Traffic with the router's own addresses is excluded.
 - Uploads that the firewall later blocks and downloads that a queue later drops are included.
 - Packets merged by GRO or GSO count one header, so totals can be slightly below the wire size.
-- Traffic bridged directly between customers, unregistered devices and hourly detail are not recorded.
+- Traffic bridged directly between customers and unregistered devices are not recorded.
 - A spoofed MAC is credited to the device it imitates.
 - `main.customer` must be the interface that holds the customer gateway address, for example the bridge or VLAN interface, not a bridge port.
 - Customers behind another router appear as that router's MAC.
@@ -94,6 +94,8 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 **Time.** Recording starts only when the clock rule above is met and the year is 2026 or later. Readings are saved every 300 seconds, at Dhaka midnight and when devices change, each in one transaction. A midnight reading that finishes more than one second late is discarded and a new epoch starts. A missing period is never estimated. Days with a first reading, restart, lost table, device replacement or missed midnight are marked Incomplete. Up to five minutes of traffic can be lost each time. Days without readings show as no records.
 
 **Reports.** The billing panel opens usage.db read-only and shows collection status after sign-in. A missing, replaced, locked or unrecognized usage.db never stops billing. After the collector is killed, the status can remain current for up to 90 seconds.
+
+**Parts of the day.** The collector also adds up each customer's bytes in two-hour parts, Dhaka time, with one extra reading at the exact end of each part. They are kept in memory and saved to `hours.db` about every half hour, at the end of a part and on a clean stop. A crash or a power cut loses at most that detail, never the totals in usage.db. Parts older than eight days are removed. If the file is damaged or foreign, it is left alone, the log says so once and the charts show the daily total. It is safe to delete `hours.db` while the service is stopped. Devices have no parts of their own, only customers.
 
 **Restoring billing records.** usage.db is not part of billing backups. If a restored billing.db is older than the recorded device history, those devices are not recorded and the log names the first one. Restore the later billing records, or detach the device and add it again. No history is deleted.
 
@@ -170,6 +172,17 @@ If the file was changed by somebody else in the meantime, the helper leaves it a
 The page also sets `channel`, `htmode` and `txpower` of each radio (`wifi-device`) that carries such a network, and `isolate` of the network itself. Offered are channels 1 to 11 and 36 to 48 and 149 to 161, up to 80 MHz. Channels with a radar wait are left out: there a radio can stay silent for longer than the two minutes. The helper cannot tell whether the country allows a channel, and it does not change `country`. Other networks on the same radio change with it, also the owner's. `isolate` works within one network of one radio. It does not separate devices on different networks, radios or cables.
 
 Names and passwords cannot hold an apostrophe or control characters. A reload can interrupt every network on the same radio for some seconds. `wifi reload` reports only that the request was accepted. Whether devices can connect is what the owner confirms.
+
+### Guest Wi-Fi
+With `main.network=1` the Network page also sets up one Wi-Fi for visitors on the first radio of each band.
+
+- It writes only sections of its own: `kahaf_guest` and `kahaf_guest_dev` in network, `kahaf_guest`, `_wan`, `_dhcp` and `_dns` in firewall, `kahaf_guest` in dhcp, `kahaf_guest2` and `kahaf_guest5` in wireless. If one of these names is already used for something else, it refuses.
+- The firewall zone rejects everything except address requests and DNS to the router, and forwards only to the zone named `wan`. Without that zone it refuses. The rules are loaded before the network exists.
+- The subnet is the first free /24 in 10.77.0.0/16. Networks and routes that the router knows are skipped. It then stays the same. IPv4 only.
+- A password is required (WPA2 / WPA3). Devices on one band are kept apart. Nobody has checked on a router whether that also holds between the two bands.
+- Guests are not billed, limited or counted. A customer with the password uses the internet without a plan. Their traffic is outside the shared speed of `main.line`.
+- The four files change as one. After a crash or a power cut either all old files return or all new ones stay. If somebody else changes one of them during the two minutes, all are left alone.
+- Switching it off keeps the network and the password. Every save writes the zone and its rules again. Package removal leaves the guest Wi-Fi in place. To remove it, delete the sections above.
 
 ### Customer DHCP
 The same page changes `start`, `limit`, `leasetime` and `ignore` of a `dhcp` section whose `interface` has `main.customer` as its `device`. It uses the same copy, check, confirmation and return, with `/etc/config/dhcp` and `dnsmasq reload`. Only one change, Wi-Fi or DHCP, can wait for an answer at a time.

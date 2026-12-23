@@ -29,7 +29,8 @@ int cleanup_latest(int today);
 int cleanup_review(CleanupReview *review,Admin *admin,const Ticket *ticket,sqlite3 *usage,
                    int64_t now,int today,sqlite3_int64 owner,int until);
 /* Reads the selection again and deletes it in one transaction. Always consumes
- * the review. usage is a writable connection to the same file.
+ * the review. usage is a writable connection to the same file, with hours.db
+ * attached as "hours" if there is one.
  * EXISTS: busy or out of space, nothing deleted. DB_ERROR: state unknown. */
 int cleanup_confirm(CleanupReview *review,Admin *admin,const Ticket *ticket,sqlite3 *usage,
                     int64_t now,const unsigned char token[16],int *days);

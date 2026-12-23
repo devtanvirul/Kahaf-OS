@@ -1,0 +1,17 @@
+{
+	"kahaf-setup": {
+		"description": "Set up Kahaf OS and reset its owner password",
+		"read": {
+			"ubus": {
+				"kahaf": [ "status" ]
+			},
+			"uci": [ "kahaf" ]
+		},
+		"write": {
+			"ubus": {
+				"kahaf": [ "certificate", "renew", "password", "recover", "cancel" ]
+			},
+			"uci": [ "kahaf" ]
+		}
+	}
+}
