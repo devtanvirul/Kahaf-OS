@@ -1645,5 +1645,5 @@ finally:
             process.kill()
             process.wait(timeout=5)
     # Directories of root. The shell script that made the rest is no root in CI.
-    for name in ("values", "init", "uci-root", "keep", "control"):
+    for name in ("values", "init", "uci-root", "keep", "control", "net", "radio"):
         shutil.rmtree(build / name, ignore_errors=True)
