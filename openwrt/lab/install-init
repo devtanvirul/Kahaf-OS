@@ -783,19 +783,24 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
     [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
-# The same page with a signed copy, once the router knows the public key. The
-# key arrives as LuCI restores a backup: an archive with this one file. The
-# dependencies come from the test repository, there is no internet here.
+# The same page with the signed files of offer.sh. The key arrives as LuCI
+# restores a backup: an archive with this one file. The dependencies come from
+# the test repository, there is no internet here.
 if [ "$mode" = fresh ]; then
+    signed="/signed/kahaf-admin-$version"
+    key="/etc/apk/keys/kahaf-admin-$version.pem"
     settings="$(ls -l /etc/config /etc/apk/keys)" || fail upload_before
-    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
-    cmp /etc/apk/keys/kahaf-lab.pem /lab-keys/lab-key.pem.pub || fail upload_key
-    rm /etc/apk/keys/kahaf-lab.pem
+    (cd /signed && sha256sum -c SHA256SUMS) || fail upload_sums
+    # Without its key this file is as untrusted as any other.
+    cp "$signed.apk" /tmp/upload.apk || fail upload_copy
+    : >/etc/apk/repositories.d/distfeeds.list || fail upload_feed
+    if page install /tmp/upload.apk; then fail upload_keyless; fi
+    grep -qiE 'untrusted|signature' /tmp/page || { cat /tmp/page; fail upload_reason; }
+    sysupgrade --restore-backup "$signed-key.tar.gz" && [ -s "$key" ] || fail upload_restore
+    mv "$key" /tmp/key.pem
     [ "$settings" = "$(ls -l /etc/config /etc/apk/keys)" ] || fail upload_settings
-    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
-    : >/etc/apk/repositories.d/distfeeds.list &&
+    mv /tmp/key.pem "$key" && cp /lab-keys/lab-key.pem.pub /etc/apk/keys/ &&
         echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_feed
-    cp /signed/upload.apk /tmp/upload.apk || fail upload_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
     pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
     [ "$before" = "$(fingerprint)" ] || fail upload_state
