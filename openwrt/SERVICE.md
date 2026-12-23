@@ -5,6 +5,8 @@ Stage only on an isolated lab system after the target and recovery checks in fir
 ## Package contract
 The APK includes the C binary at /usr/libexec/kahaf/admin, /etc/init.d/kahaf and /etc/config/kahaf. The package declares a dedicated kahaf user and group. OpenWrt may enable the init hook during installation. The UCI service section main defaults to enabled=0 and the init script registers no running instance by default. An upgrade retaining enabled=1 may start the service. The script has no network commands or dependencies on LAN4.
 
+Each of the six init scripts names its program as a procd `file`. procd restarts a service when the content of that file changes, so a new package replaces the running programs even if no command line changes. Without this the old ones ran on until the next restart of the router. Expect a short interruption of the panel and of access enforcement during an upgrade.
+
 When explicitly enabled, procd should run a single foreground process as kahaf:kahaf with core dumps off, TZ=BDT-6, respawn parameters 3600 5 3 and a five-second termination timeout. It requires previously provisioned private /etc/kahaf/state owned by this account. No init path creates credentials or a blank database. The root init hook can create /var/run/kahaf-admin in volatile storage. The worker refuses root, shared runtime directories, unsafe socket targets and duplicate instances. A wrong runtime owner causes startup failure. Do not grant extra privileges to make it start.
 
 ## Local protocol
@@ -33,7 +35,7 @@ Backups are private directories beside billing.db: `backup-1` (newest) to `backu
 
 A backup made in LuCI contains the files of /etc/kahaf but not its folders. After a restore they belong to root. The start of the service runs `/usr/libexec/rpcd/kahaf repair`, which gives the folders and files back to the account and closes them for others. It follows no link and skips files with a second name.
 
-A panel program that cannot start writes "Not started:" and the reason to the system log, in LuCI under Status, System Log. The texts are fixed and hold no name, path or secret.
+A panel program that cannot start writes "Not started:" and the reason to the system log, in LuCI under Status, System Log. The texts are fixed and hold no name, path or secret. "Not started yet:" means that the panel waits for a network and starts by itself, see [HTTPS.md](HTTPS.md).
 
 ### Deleting records
 Deleting a receipt and reversing a payment are different operations.

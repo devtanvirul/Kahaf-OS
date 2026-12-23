@@ -4,6 +4,8 @@ bash tests/policy_service.sh checks decisions with simulated time, then live con
 ## First setup from LuCI
 bash tests/setup_page.sh (root, network namespace) runs the helper with the real certificate, listener and store programs: missing clock, wrong networks, one certificate for one address, one code for one password, five wrong tries, cancel, a killed helper, a taken port, parallel requests and a foreign folder. The clean-install SDK job clicks through the page in the LuCI of the image and requires KAHAF_SETUP_PASS. The same job requires KAHAF_KEEP_PASS: the image's own sysupgrade list names every private file. Roll back by installing 0.22.0. The store and the certificate stay valid.
 
+The management-isolation job also runs tests/tls_interfaces.py: the panel starts before its networks, loses and regains the device, the address and the customer network, closes an open session on a replaced device and logs each reason once. tests/luci_customer.cjs plays two LuCI tabs, one of them older. The clean-install job requires KAHAF_REPLACE_PASS, an upgrade between two packages with the same command lines.
+
 ## Overview, traffic, portal and off-router backups
 - bash tests/admin.sh runs tests/status.c with a compile-time fixture root. bash tests/billing_panel.sh compares the overview counters with the kernel and covers download, import, damaged files, clock refusals and the usage reports in Chrome.
 - bash tests/storage.sh runs tests/archive.c: tampering, truncation, storage limits and 48 interruption points.

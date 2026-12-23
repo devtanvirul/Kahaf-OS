@@ -41,6 +41,9 @@ admin files, verifier, database or credentials directory should exist.
    registry and logout. No password or private key should appear in logs.
    On the fresh boot, switch the billing gate on, run the writer steps, kill the
    writer, check retained records and switch back to the read-only panel.
+   With all six services on, install the same package with another release and
+   build id, then the first one again. No command line changes. Every program
+   must be a new process from an existing file (KAHAF_REPLACE_PASS).
 4. Clear both enable flags and let package removal stop the live processes. Verify program,
    init, listener and socket removal while retaining private data and TLS identity.
    Retention is deliberate. Removing a package is not a secure erase.
