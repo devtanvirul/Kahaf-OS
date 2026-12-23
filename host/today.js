@@ -5,7 +5,7 @@ const todayEvery = 60000;
 let todayBusy = false, todayAgain = false, todayAt = 0;
 const todayOnline = overviewTile("Online now", "wifi", "good", () => openDevices("here"));
 const todayNew = overviewTile("Not registered", "devices", "warn", () => openDevices("new"));
-const todayUsed = iconButton("chart", "", () => openUsage()), todayUsedText = node("span", "");
+const todayUsed = iconButton("chart", "", () => openUsage()), todayUsedText = todayUsed.lastElementChild;
 const todayTotal = node("b", ""), todayChart = block("usage"), todayTop = block("top-list");
 const todayPanels = block("overview-columns",
   block("panel", node("h2", "Today's data"), todayTotal, todayChart,
@@ -29,7 +29,6 @@ function openUsage() {
   tiles.classList.add("more");
   tiles.setAttribute("aria-label", "Customers and devices");
   tiles.append(todayOnline.tile, todayNew.tile);
-  todayUsed.append(todayUsedText);
   tiles.nextElementSibling.append(" Online now and Not registered are read when this page opens and on Refresh.");
   heroLinks.append(todayUsed);
   healthPanel.after(todayPanels);
