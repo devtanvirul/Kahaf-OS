@@ -99,7 +99,9 @@ size_t share_queue(const char *device,unsigned speed,const Lane *lanes,size_t us
     Text t={out,size,0,false};
     unsigned total=speed*1000,part=used ? total/2/(unsigned)used : 0,burst=speed*250+3200;
     if (!part) part=1;
-    nft_text(&t,"qdisc add dev %s root handle " HANDLE " htb default 0\n"
+    /* Traffic without a class waits in a queue as long as txqueuelen, which is
+     * only 3 packets on PPPoE. */
+    nft_text(&t,"qdisc add dev %s root handle " HANDLE " htb default 0 direct_qlen 1000\n"
         "class add dev %s parent " HANDLE " classid " HANDLE ALL " htb rate %ukbit burst %ub cburst %ub quantum %u\n",
         device,device,total,burst,burst,TURN);
     for (size_t i=0;i<used;i++)
