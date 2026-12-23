@@ -25,7 +25,7 @@ ASAN_OPTIONS=detect_leaks=1 "$tmp/unit-test" "$tmp/unit"
 portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c
         -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex)
 "${portal[@]}" -O2 "$sqlite" -o "$tmp/portal" &
-"${portal[@]}" "${sanitize[@]}" "$sqlite" -o "$tmp/portal-sanitized" &
+"${portal[@]}" "${sanitize[@]}" -DNOTICE_AGAIN=4 "$sqlite" -o "$tmp/portal-sanitized" &
 "${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -DBILLING_WRITER -DCLOCK_TEST_STATUS="\"$tmp/clock-test\"" "$src"/backend/*.c "$src"/policy/*.c \
     "$src"/native/{credentials,service,status}.c "$sqlite" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "$sqlite" -lcrypto -o "$tmp/admin" &

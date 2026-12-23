@@ -26,6 +26,10 @@
 #define STORE "billing.db"
 enum { CLIENTS=16, PER_PEER=4, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
        REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
+#define BUSY_AGAIN 30 /* seconds */
+#ifndef NOTICE_AGAIN /* Shorter only in tests/portal_service.sh. */
+#define NOTICE_AGAIN 60 /* A new page folds the payment details, so leave time to read them. */
+#endif
 
 typedef struct {
     int fd;
@@ -79,23 +83,25 @@ static const struct { int status; const char *reason,*title,*text; } plain[]={
     {503,"Service Unavailable","একটু পরে আবার চেষ্টা করুন","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।"}
 };
 
-static void head(FILE *f,int status,const char *reason,size_t size)
+static void head(FILE *f,int status,const char *reason,size_t size,int again)
 {
     fprintf(f,"HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\n"
         "Connection: close\r\nCache-Control: no-store\r\n"
         "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
         "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n",status,reason,size);
+    if (again) fprintf(f,"Refresh: %d; url=/\r\n",again);
     if (status==302) fprintf(f,"Location: http://%s/\r\n",portal.host);
     fprintf(f,"%s\r\n",status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
         status==405 ? "Allow: GET, POST\r\n" : "");
 }
 
-static void finish(Client *c,int status,const char *reason,const char *body,size_t size)
+/* With again the browser asks for the notice once more after so many seconds. */
+static void finish(Client *c,int status,const char *reason,const char *body,size_t size,int again)
 {
     FILE *f=open_memstream(&c->out,&c->size);
     if (f) {
-        head(f,status,reason,size);
+        head(f,status,reason,size,again);
         fwrite(body,1,size,f);
         if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
     }
@@ -115,7 +121,8 @@ static void neutral(Client *c,int status)
         "border-radius:12px;color:#173626;background:#dff5e7;text-decoration:none}</style>"
         "<main><h1>%s</h1><p>%s</p><a href=/>আবার খুলুন</a></main></html>",
         plain[i].title,plain[i].title,plain[i].text);
-    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0);
+    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0,
+        status==503 ? BUSY_AGAIN : 0);
 }
 
 static bool private_store(struct stat *st)
@@ -258,7 +265,8 @@ static int show(Client *c)
         memcpy(p->mac,w.mac,6);
         memcpy(p->token,token,sizeof token);
     }
-    finish(c,200,"OK",body,size);
+    /* A payment then shows by itself. Not on a page with a form, which would lose its token. */
+    finish(c,200,"OK",body,size,notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0);
     free(body);
     return 0;
 }
@@ -295,8 +303,8 @@ static int acknowledge(Client *c,const char *body)
 static void answer(Client *c,int status,bool ack)
 {
     if (status==200) status=ack ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c);
-    if (status==303) finish(c,303,"See Other","",0);
-    else if (status==302) finish(c,302,"Found","",0);
+    if (status==303) finish(c,303,"See Other","",0,0);
+    else if (status==302) finish(c,302,"Found","",0,0);
     else if (status) neutral(c,status);
 }
 

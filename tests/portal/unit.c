@@ -188,6 +188,8 @@ static void page(void)
     for (int i=0;i<2;i++) {
         FILE *f=open_memstream(text+i,&size);
         assert(f && !portal_render_ack(f,&n,&p,i ? token : NULL) && !fclose(f));
+        /* The panel previews this page, so only the portal may ask for a refresh. */
+        assert(!strcasestr(text[i],"refresh"));
     }
     assert(!strstr(text[0],"<form") && strstr(text[0],"form-action 'none'") && strstr(text[0],"no-referrer"));
     assert(strstr(text[1],"action=/ack") && strstr(text[1],token) && strstr(text[1],"form-action 'self'") &&
