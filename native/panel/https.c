@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include "panel.h"
 #include "management.h"
+#include "refuse.h"
 #include "enroll.h"
 #include <sys/mman.h>
 #include <arpa/inet.h>
@@ -293,13 +294,15 @@ int main(int argc,char **argv)
     snprintf(origin,sizeof origin,family==AF_INET6?"https://[%s]:%d":"https://%s:%d",ip,PORT);
     struct stat st;
     if (lstat(TLS_DIR "server.key",&st) || !S_ISREG(st.st_mode) ||
-        st.st_uid!=geteuid() || (st.st_mode&0077)) return 1;
+        st.st_uid!=geteuid() || (st.st_mode&0077))
+        return refuse("kahaf-https","the private key is missing, belongs to another account or is open to others");
     SSL_CTX *ctx=SSL_CTX_new(TLS_server_method());
     if (!ctx || !SSL_CTX_set_min_proto_version(ctx,TLS1_2_VERSION) ||
         !SSL_CTX_use_certificate_chain_file(ctx,TLS_DIR "server.crt") ||
         !SSL_CTX_use_PrivateKey_file(ctx,TLS_DIR "server.key",SSL_FILETYPE_PEM) ||
         !SSL_CTX_check_private_key(ctx) ||
-        X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1) return 1;
+        X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1)
+        return refuse("kahaf-https","the certificate cannot be used, or it is for another address");
     struct tm end;
     if (ASN1_TIME_to_tm(X509_get0_notAfter(SSL_CTX_get0_certificate(ctx)),&end)==1) panel_certificate=(int64_t)timegm(&end);
     SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
@@ -339,7 +342,8 @@ int main(int argc,char **argv)
 #else
     int listener=management_socket(argv[1],argv[2],ip,PORT);
 #endif
-    if (listener<0 || listen(listener,8)) return 1;
+    if (listener<0 || listen(listener,8))
+        return refuse("kahaf-https","the own network, the customer network or the address is not there, or the port is taken");
 #ifdef PANEL_REPORT_LAB
     puts(origin);
     fflush(stdout);

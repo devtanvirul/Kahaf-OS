@@ -465,6 +465,8 @@ static int repair(void)
     int dir=open(HOME_DIR,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
     if (dir<0) return errno==ENOENT ? 0 : 1;
     if (!pw) {
+        /* An older /etc/passwd came back over the installed package. */
+        puts("The account kahaf is missing. Install the package again.");
         close(dir);
         return 1;
     }
