@@ -1,3 +1,6 @@
+# Phase 5 · First setup from LuCI
+Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence.
+
 # Phase 9 · Usage by the time of day
 Package 0.22.0 records usage in two-hour parts for the last eight days, see CHANGELOG. Local results: the collector suite passed with a simulated clock and with real nftables in a namespace. No hardware evidence.
 

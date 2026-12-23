@@ -1,3 +1,10 @@
+## Phase 5 · First setup from LuCI 0.23.0-r1
+- New LuCI page "Services → Kahaf OS": choose your own and the customer network, create the panel certificate, set the owner password, switch each part on. Nothing needs a terminal any more. Everything is still off after installation.
+- The password is chosen on the panel's own HTTPS page, never in LuCI. LuCI shows a random code that works once within five minutes and five tries, and the certificate's SHA-256 fingerprint to compare with the browser's warning.
+- The same page resets a forgotten owner password. Customers and payments stay. It also renews the certificate, which ends after 90 days, and shows when.
+- Behind it is one small root helper (setup/main.c) that LuCI's rpcd starts per call, only for a signed-in LuCI user with the `kahaf-setup` access group. It takes no value from the page. The certificate, the listener and the password writer run as the `kahaf` account.
+- The page where the owner chooses the password is now in English, like the rest of the administration.
+
 ## Phase 9 · Usage by the time of day 0.22.0-r1
 - The daily chart shows measured download and upload in two-hour parts, for all customers on the Usage page and for one customer in the report. The approved design only showed an estimate there. Here a part without counting is marked as missing and nothing is estimated.
 - The router keeps the parts for eight days, in a small store of its own (`hours.db`). Totals still come from the daily records and do not depend on it. It is written about once in half an hour, to spare the flash.

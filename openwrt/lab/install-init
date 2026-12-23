@@ -522,7 +522,59 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.22.0-r1
+# The owner's first setup in the LuCI of this image, on an empty private folder.
+gone() {
+    count=0
+    while [ -n "$(pid)$(tls_pid)" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || fail setup_stop
+        sleep 1
+    done
+}
+check_setup() {
+    /etc/init.d/kahaf-https stop && /etc/init.d/kahaf stop || fail setup_stop
+    gone
+    mount -t tmpfs -o size=4m,mode=0700 tmpfs /etc/kahaf && chown kahaf:kahaf /etc/kahaf || fail setup_folder
+    cp /etc/config/kahaf /tmp/kahaf.saved || fail setup_config
+    for one in enabled https billing traffic policy control network management customer address customer_address; do
+        uci -q delete "kahaf.main.$one"
+    done
+    uci commit kahaf || fail setup_config
+    # First-boot steps of LuCI and its web server. This guest skips them.
+    for one in /etc/uci-defaults/*; do
+        case "$one" in *luci*|*uhttpd*|*rpcd*) (. "$one") >/dev/null 2>&1 ;; esac
+    done
+    uci commit
+    { cat /lab-password; echo; cat /lab-password; echo; } | passwd root >/dev/null 2>&1 || fail setup_password
+    /etc/init.d/rpcd start && /etc/init.d/uhttpd start || fail setup_luci
+    count=0
+    until ubus -t 2 call kahaf status >/tmp/status 2>/dev/null; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || fail setup_helper
+        sleep 1
+    done
+    cat /tmp/status
+    [ "$(jsonfilter -i /tmp/status -e '@.owner')" = false ] && [ "$(jsonfilter -i /tmp/status -e '@.clock')" = true ] &&
+        [ ! -e /etc/kahaf/tls ] || fail setup_status
+    echo KAHAF_BROWSER_LUCI
+    expect_ack LUCI
+    [ "$(uci get kahaf.main.management)" = eth0 ] && [ "$(uci get kahaf.main.address)" = 10.23.1.1 ] &&
+        [ "$(uci get kahaf.main.customer)" = eth1 ] && [ "$(uci get kahaf.main.enabled)" = 1 ] &&
+        [ "$(uci get kahaf.main.https)" = 1 ] && [ "$(uci get kahaf.main.billing)" = 1 ] || fail setup_saved
+    [ "$(uci -q get kahaf.main.policy)" != 1 ] && [ "$(uci -q get kahaf.main.portal)" != 1 ] || fail setup_extra
+    [ "$(stat -c '%a %U' /etc/kahaf/tls /etc/kahaf/state | sort -u)" = '700 kahaf' ] || fail setup_modes
+    /etc/init.d/uhttpd stop
+    /etc/init.d/rpcd stop
+    /etc/init.d/kahaf-https stop && /etc/init.d/kahaf stop || fail setup_stop
+    gone
+    umount /etc/kahaf && cp /tmp/kahaf.saved /etc/config/kahaf || fail setup_restore
+    /etc/init.d/kahaf start || fail setup_restart
+    await_ready 0
+    /etc/init.d/kahaf-https start || fail setup_restart
+    sleep 2
+    echo KAHAF_SETUP_PASS
+}
+version=0.23.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -567,14 +619,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.22.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.23.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.22.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.23.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -637,6 +689,8 @@ if [ "$mode" = fresh ]; then
     echo KAHAF_BROWSER_READONLY
     expect_ack READONLY
     [ "$before" = "$(fingerprint)" ] || fail billing_readonly
+    check_setup
+    [ "$before" = "$(fingerprint)" ] || fail setup_foreign
     echo KAHAF_BILLING_PASS
 fi
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
@@ -662,7 +716,8 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
-    [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] || fail residual
+    [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
+    [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f

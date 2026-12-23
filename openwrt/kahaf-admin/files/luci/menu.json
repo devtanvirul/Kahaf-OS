@@ -1,0 +1,14 @@
+{
+	"admin/services/kahaf": {
+		"title": "Kahaf OS",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "kahaf/setup"
+		},
+		"depends": {
+			"acl": [ "kahaf-setup" ],
+			"uci": { "kahaf": true }
+		}
+	}
+}

@@ -4,12 +4,36 @@ The 0.6.0-r1 APK adds an explicit temporary mode to the native management
 HTTPS process. The regular login service, read protocol, customer data model
 and approved v7.3 reference stay unchanged. This is a lab checkpoint.
 
+## Launcher in the package
+
+Since 0.23.0 the package has the launcher: `setup/main.c`, installed as the rpcd
+plugin `/usr/libexec/rpcd/kahaf` and used by the LuCI page Services → Kahaf OS.
+
+* rpcd checks the LuCI session and the access group `kahaf-setup` before every
+  call. The methods are `status`, `certificate`, `renew`, `password`, `recover`
+  and `cancel`. None takes an argument. Networks and address come from UCI and
+  must exist on the router at that moment.
+* It requires a clock set by a time service, a valid certificate for the chosen
+  address, and a missing (`password`) or existing (`recover`) store.
+* One window at a time, by a file lock that ends with the process. The normal
+  services stop first and are started again afterwards, whatever happened. After
+  a power cut the UCI options decide, as at every boot.
+* The code is in the answer to LuCI only: not in a file, a log or an argument
+  list. The listener runs as `kahaf`, without extra groups or open files.
+* The owner compares the SHA-256 fingerprint shown in LuCI with the one in the
+  browser's certificate details. LuCI is the independent channel here. It is as
+  private as the owner's connection to LuCI, see SETUP-HTTP in BUGS.md.
+
+Tests: `bash tests/setup_page.sh` (root, network namespace) and the LUCI stage of
+[the clean-install lab](INSTALL.md). To go back, install 0.22.0. The store,
+password and certificate stay valid.
+
 ## Browser flow
 
-The Bengali page explains what happens before each action. Enter the private
-code, select **পরের ধাপে যান**, choose a password and confirm it. The first
+The page explains what happens before each action. Enter the private
+code, select **Continue**, choose a password and confirm it. The first
 button only checks the code format. The server verifies the code when the
-owner submits both inputs over TLS. After success **সাইন ইন পৃষ্ঠা খুলুন**
+owner submits both inputs over TLS. After success **Open the sign-in page**
 checks that the normal login page is available before navigating. A fresh
 login is required. Closing the page clears the form. Never send a password,
 private key or enrollment code to GitHub, chat or customer devices.

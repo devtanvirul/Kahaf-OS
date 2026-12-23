@@ -108,6 +108,7 @@
   - [x] Package speed limits per customer as nftables token buckets (0.9.0).
   - [x] Show online and unregistered devices on the customer network (0.9.0).
   - [x] Usage in two-hour parts of the day (0.22.0).
+  - [x] First setup, password reset and certificate renewal from LuCI, without a terminal (0.23.0). See openwrt/ENROLLMENT.md.
   - [x] Package fair queueing and priority (0.20.0). Add kmod-sched-core and tc-tiny to the Phase 12 image and measure on isolated hardware.
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).

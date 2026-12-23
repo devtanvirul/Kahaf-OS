@@ -32,6 +32,9 @@ cp traffic/{main,meter,recorder,nft,split,follow,hours}.c traffic/{meter,recorde
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
 cp control/{main,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.h "$target/src/control/"
+# LuCI page for the first setup and its root helper.
+mkdir "$target/src/setup"
+cp setup/main.c "$target/src/setup/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src/enforce/"
