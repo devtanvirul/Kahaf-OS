@@ -23,8 +23,9 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | --- | --- | --- |
 | 2026-12-23 | A1, public key through a LuCI restore | The router restarted. The owner reports that everything works as before. |
 | 2026-12-23 | A2, package lists and upload in LuCI | 11,159 packages listed. libopenssl3 3.5.10-r1, libpthread 1.2.5-r5, libsqlite3-0 3.53.1-r1 and kahaf-admin 0.32.1-r1 installed without an error. |
+| 2026-12-23 | A2, setup page | Services → Kahaf OS opens in the real LuCI and says "Not running". Every switch is off, no network is chosen. The owner reports that internet, Wi-Fi and LAN4 work as before. |
 
-No part of the package has run yet.
+The services of the package have not run yet.
 
 ## Evidence required before release
 
