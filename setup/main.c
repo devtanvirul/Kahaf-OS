@@ -6,6 +6,7 @@
 #include "../control/tool.h"
 #include "../policy/clock_rule.h"
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -410,10 +411,73 @@ static int cancel(void)
     return ok ? status() : fail("closed");
 }
 
+/* Our account owns fd and nobody else can open it. Counts what changed. */
+static bool take(int fd,const struct stat *st,const struct passwd *pw,unsigned *changed)
+{
+    if (st->st_uid==pw->pw_uid && st->st_gid==pw->pw_gid && !(st->st_mode&0077)) return true;
+    (*changed)++;
+    return !fchown(fd,pw->pw_uid,pw->pw_gid) && !fchmod(fd,st->st_mode&0700);
+}
+
+/* Takes over dir. Links and special files are left alone: a file with a second
+ * name may belong to something outside this folder. */
+static bool take_all(int dir,const struct passwd *pw,unsigned *changed,int depth)
+{
+    struct stat st;
+    DIR *list=fdopendir(dir);
+    if (!list) {
+        close(dir);
+        return false;
+    }
+    bool ok=depth<8;
+    for (struct dirent *e;ok && (e=readdir(list));) {
+        if (!strcmp(e->d_name,".") || !strcmp(e->d_name,"..")) continue;
+        if (fstatat(dirfd(list),e->d_name,&st,AT_SYMLINK_NOFOLLOW)) {
+            ok=errno==ENOENT;
+            continue;
+        }
+        if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) continue;
+        int fd=openat(dirfd(list),e->d_name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+        if (fd<0) {
+            ok=errno==ENOENT;
+            continue;
+        }
+        ok=!fstat(fd,&st);
+        if (ok && S_ISDIR(st.st_mode)) {
+            ok=take_all(fd,pw,changed,depth+1);
+            continue;
+        }
+        if (ok && S_ISREG(st.st_mode) && st.st_nlink==1) ok=take(fd,&st,pw,changed);
+        close(fd);
+    }
+    ok=ok && !fstat(dirfd(list),&st) && take(dirfd(list),&st,pw,changed);
+    closedir(list);
+    return ok;
+}
+
+/* An OpenWrt backup holds files but no folders. Its restore creates the private
+ * folders for root, and our programs could not open them any more. The service
+ * calls this before it starts them. LuCI cannot: rpcd only says list or call. */
+static int repair(void)
+{
+    const struct passwd *pw=account();
+    unsigned changed=0;
+    int dir=open(HOME_DIR,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if (dir<0) return errno==ENOENT ? 0 : 1;
+    if (!pw) {
+        close(dir);
+        return 1;
+    }
+    bool ok=take_all(dir,pw,&changed,0);
+    if (changed) printf("Private folder given back to its account, %u entries\n",changed);
+    return ok ? 0 : 1;
+}
+
 int main(int argc,char **argv)
 {
     umask(0077);
     if (geteuid()) return 1;
+    if (argc==2 && !strcmp(argv[1],"repair")) return repair();
     if (argc==2 && !strcmp(argv[1],"list")) {
         puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{}}");
         return 0;
