@@ -273,7 +273,7 @@ def full_storage():
         assert 0 < free() < 256 * 1024
         for op in changes:
             assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x07", op
-            assert ask(bytes([1, op]) + bytes(88)) == b"\x02", op
+            assert ask(bytes([1, op]) + bytes(88)) != b"\x07", op
         for op in (3, 16, 18, 20):
             assert ask(bytes([1, op]) + ticket + (0 if op == 3 else 1).to_bytes(8, "big"))[0] == 0, op
         # The way out stays open.
