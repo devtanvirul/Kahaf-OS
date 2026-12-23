@@ -450,6 +450,16 @@ def overview(page, origin, password):
     expect(totals.nth(2)).to_have_text("Unavailable")
     expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
     expect(panel).to_contain_text("not customer usage")
+    expect(row("Panel certificate")).to_have_text(re.compile(r"^Valid until \d+ \w+ \d{4}$"))
+    warning = panel.locator(".overview-warning")
+    expect(warning).to_be_hidden()
+    for left, text in ((13.5, "ends in 13 days"), (1.5, "ends in 1 day."), (.5, "ends today"), (-3, "has expired"), (14.5, None)):
+        page.evaluate("left => renderCertificate({certificate: String(1.8e9 + left * 86400), clock: '1800000000'})", left)
+        if text:
+            expect(warning).to_contain_text(text)
+            expect(warning).to_contain_text("Renew it in LuCI")
+        else:
+            expect(warning).to_be_hidden()
     health(page, panel)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
