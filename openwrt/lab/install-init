@@ -399,7 +399,7 @@ check_line() {
         tc qdisc show dev "$link" | grep -q '^qdisc fq_codel .* parent 4b41:1 ' || fail line_leaf
         tc class show dev "$link" | grep -q '^class htb 4b41:1 parent 4b41:ff00 ' || fail line_class
     done
-    [ "$(nft list table netdev kahaf_policy | grep -c ' drop')" = 6 ] || fail line_rules
+    [ "$(nft list table netdev kahaf_policy | grep -c ' drop')" = 5 ] || fail line_rules
     ip route del default || fail line_route_back
     line_state 04000000 line_lost
     if tc qdisc show dev eth0 | grep -q 4b41; then fail line_left; fi
@@ -419,7 +419,7 @@ check_policy() {
     await_policy 0 policy_table
     nft -a list table netdev kahaf_policy | tee /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
-        [ "$(grep -c ' drop' /tmp/table)" = 6 ] && grep -q '10.23.2.1' /tmp/table &&
+        [ "$(grep -c ' drop' /tmp/table)" = 5 ] && grep -q '10.23.2.1' /tmp/table &&
         grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
     if grep -qE 'reject|mark|nat|redirect|; policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&
@@ -439,7 +439,7 @@ check_policy() {
     await_policy "$before_notice" notice_policy
     nft -a list table netdev kahaf_policy | tee /tmp/notice
     grep -q 'tcp dport 80 update @origin .* ip daddr set 10.23.2.1 tcp dport set 8080 accept' /tmp/notice &&
-        grep -q 'chain answer' /tmp/notice && [ "$(grep -c ' drop' /tmp/notice)" = 6 ] || fail notice_rules
+        grep -q 'chain answer' /tmp/notice && [ "$(grep -c ' drop' /tmp/notice)" = 5 ] || fail notice_rules
     uci set kahaf.main.portal=0 && uci -q delete kahaf.main.customer_address
     uci commit kahaf || fail notice_disable
     before_notice="$enforcer"

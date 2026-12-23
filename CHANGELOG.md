@@ -7,7 +7,7 @@ Package:
 Customer page and rules:
 - The join probe of iPhones (HTTP/1.0) now leads to the notice page. The open page shows a payment by itself within a minute. Unused connections of a phone make room for new ones. A customer without a lease is told to switch the Wi-Fi off and on once.
 - With a shared line the router's own and the private traffic no longer wait in a queue of three packets on PPPoE.
-- A blocked device can no longer send with a priority tag (VLAN ID 0).
+- A blocked device can no longer send with a priority tag (VLAN ID 0). A registered device still can.
 
 Panel:
 - After a deletion the message leads to the backups, the menu has Backups, and the review says when a customer comes back.

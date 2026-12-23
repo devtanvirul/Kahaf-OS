@@ -369,6 +369,9 @@ try:
     apple = one.raw(b"GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\nConnection: close\r\n"
                     b"User-Agent: CaptiveNetworkSupport-443.0.1 wispr\r\n\r\n")
     assert apple == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
+    # It may follow with the old protocol too.
+    assert "<h1>" in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\nConnection: close\r\n\r\n".encode())[1]
+    assert NAMES[2] in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\n\r\n".encode())[1]
     assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
