@@ -41,3 +41,7 @@ cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src
 cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,find,clock,backups,records,shell,health,overview,preview,nearby,check,totals,hours,today,wifi,radio,guest,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js host/{arrange,stay}.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
+# Packed copies for slow links. The listener sends them to browsers that take them.
+for asset in "$target"/src/panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js} "$target"/src/billing/{app.js,style.css,theme.js}; do
+    gzip -9nc "$asset" > "$asset.gz"
+done

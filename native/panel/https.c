@@ -36,7 +36,10 @@
 #endif
 #define PORT 8443
 #define SESSIONS 4
+#define PATIENCE 12       /* Seconds for a request, and for each step of a file. */
+#define FILE_PATIENCE 90  /* Seconds for a whole file on a slow link. */
 
+static int64_t ticks(void);
 static struct { const char *own,*other,*ip; int port,fd; unsigned index; } panel;
 static pid_t sessions[SESSIONS];
 
@@ -46,23 +49,53 @@ static void reject(SSL *tls)
     SSL_write(tls,msg,sizeof msg-1);
 }
 
-static void asset(SSL *tls,const char *path,const char *type)
+/* A file of the package, the same for everybody. It goes out compressed where a
+ * packed copy lies beside it. A slow link may take its time as long as it moves:
+ * half a script leaves a page that does nothing. The length lets the browser
+ * notice a file that was cut off all the same. */
+static void asset(SSL *tls,const char *path,const char *type,int packed)
 {
-    FILE *file=fopen(path,"rb");
-    if (!file) { reject(tls); return; }
     char buf[4096];
+    FILE *file=NULL;
+    struct stat st;
+    if (packed) {
+        int n=snprintf(buf,sizeof buf,"%s.gz",path);
+        if (n>0 && (size_t)n<sizeof buf) file=fopen(buf,"rb");
+        if (!file) packed=0;
+    }
+    if (!file) file=fopen(path,"rb");
+    if (!file) { reject(tls); return; }
+    if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
     int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
-                   "Content-Type: %s; charset=utf-8\r\n\r\n",type);
+                   "Content-Type: %s; charset=utf-8\r\n%sContent-Length: %lld\r\n\r\n",
+                   type,packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
+    const int64_t end=ticks()+FILE_PATIENCE*1000;
     if (SSL_write(tls,buf,n)==n) {
         size_t len;
-        while ((len=fread(buf,1,sizeof buf,file)))
+        while ((len=fread(buf,1,sizeof buf,file))) {
+            int64_t left=(end-ticks()+999)/1000;
+            if (left<=0) break;
+            alarm(left<PATIENCE?(unsigned)left:PATIENCE);
             if (SSL_write(tls,buf,len)!=(int)len) break;
+        }
     }
     fclose(file);
 }
 
+/* Browsers send a plain list. Anything unusual gets the plain file. */
+static int unpacks(const char *list)
+{
+    for (const char *s=list;s && *s;) {
+        s+=strspn(s," ,");
+        size_t n=strcspn(s,",");
+        if (n==4 && !strncasecmp(s,"gzip",4)) return 1;
+        s+=n;
+    }
+    return 0;
+}
+
 struct request {
-    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest, *packing;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -93,6 +126,7 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"Origin")) r->origin=v;
         else if (!strcasecmp(s,"Content-Length")) r->length=v;
         else if (!strcasecmp(s,"Content-Type")) r->type=v;
+        else if (!strcasecmp(s,"Accept-Encoding")) r->packing=v;
         else if (!strcasecmp(s,"Cookie")) r->cookie=v;
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
 #ifdef PANEL_REPORTS
@@ -146,10 +180,11 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #endif
     if (!strncmp(r.line,"GET ",4)) {
         if (!trusted || r.length || head!=n) { reject(tls); return; }
-        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html"); return; }
-        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript"); return; }
-        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css"); return; }
-        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript"); return; }
+        int packed=unpacks(r.packing);
+        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html",packed); return; }
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed); return; }
+        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css",packed); return; }
+        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript",packed); return; }
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";
             const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";
@@ -462,7 +497,7 @@ int main(int argc,char **argv)
         if (!pid) {
             close(panel.fd);
             if (prctl(PR_SET_PDEATHSIG,SIGTERM,0,0,0) || getppid()!=parent) _exit(1);
-            alarm(12);
+            alarm(PATIENCE);
             SSL *tls=SSL_new(ctx);
             if (tls && SSL_set_fd(tls,fd) && SSL_accept(tls)==1) {
                 serve(tls,origin,gate);

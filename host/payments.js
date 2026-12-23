@@ -471,7 +471,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     modal.append(wrapper);
     return input;
   }
-  let mac, name, phone, cap, blocked, forced, readRates;
+  let mac, first, name, phone, cap, blocked, forced, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
       "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority counts while customers share the line speed, see the System page." :
@@ -496,6 +496,13 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     name = field("Full name", profile.name, "text", 200);
     phone = field("Phone (optional)", profile.phone, "tel", 40);
     cap = field("Device limit · 0 for unlimited", profile.cap, "text", 8);
+    if (creating && !known) {
+      first = field("Device MAC address (optional)", "", "text", 17);
+      first.autocomplete = "off";
+      first.spellcheck = false;
+      macField(first);
+      if (typeof nearbyPicker === "function") nearbyPicker(first).catch(() => {});
+    }
   }
   if (cap) cap.inputMode = "numeric";
   let fee, end, grace;
@@ -565,8 +572,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
   save.onclick = async () => {
     if (busy || current !== editing) return;
     const generationAtStart = generation;
-    const address = mac ? mac.value.trim().toUpperCase() : "";
-    if (mac && !/^(?:[0-9A-F]{12}|[0-9A-F]{2}([:-])[0-9A-F]{2}(?:\1[0-9A-F]{2}){4})$/.test(address)) {
+    const address = (mac || first)?.value.trim().toUpperCase() || "";
+    if ((mac || address) && !/^(?:[0-9A-F]{12}|[0-9A-F]{2}([:-])[0-9A-F]{2}(?:\1[0-9A-F]{2}){4})$/.test(address)) {
       info.textContent = "Check the MAC address.";
       return;
     }
@@ -602,7 +609,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
           device ? action + " · " + (device.mac || "New") + " → " +
           (data.next || "Detached") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "No phone") + " · Devices " + (data.cap==="0" ? "Unlimited" : data.cap) +
-          (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace : "");
+          (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace + (first && address ? " · then device " + address : "") : "");
         save.textContent = "Confirm";
         back.hidden = false;
         // The router forgets a review after a minute. Take the button away before that.
@@ -654,9 +661,10 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       message.textContent = customerId(row.id) + " · Saved";
       if (creating) records.find(item => item.row.id === row.id).el.scrollIntoView({block:"center"});
       if (device && typeof nearby !== "undefined" && !nearby.hidden) loadNearby();
-      if (creating && known) {
+      const next = known || (first ? address : "");
+      if (creating && next) {
         confirming = false;
-        editCustomer(row.id, {device:{id:"0",mac:""}, address:known});
+        editCustomer(row.id, {device:{id:"0",mac:""}, address:next});
       }
     } catch (error) {
       if (generationAtStart===generation && !saved && [400,404,409].includes(error.status)) {

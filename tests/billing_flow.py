@@ -459,6 +459,10 @@ def collect(page):
     picker = page.get_by_role("dialog", name="Collect bill")
     expect(picker.get_by_role("status")).to_contain_text("Due now.")
     assert all(re.search("Expired|Grace", text) for text in picker.locator(".picker-list button").all_text_contents())
+    # The first customer looks like the others. It once wore the colour of the main button.
+    page.wait_for_function("document.querySelectorAll('.picker-list button').length > 1")
+    looks = picker.locator(".picker-list button").evaluate_all("all => all.map(el => getComputedStyle(el).backgroundColor)")
+    assert len(set(looks)) == 1, looks
     picker.get_by_label("Customer").fill("load 1235")
     picker.get_by_role("button", name="Load 1235").click()
     card = page.locator("#cards > article:visible")
@@ -507,6 +511,21 @@ def approve_new(page):
     confirm(page)
     expect(page.locator("#message")).to_contain_text("Saved")
     expect(page.locator("article", has_text="Rahim Lab")).to_contain_text("Devices · 1 / ")
+    # The same from the form itself, as in the approved design.
+    page.get_by_role("button", name="Add customer").click()
+    box.get_by_label("Full name").fill("Karim Lab")
+    first = box.get_by_label("Device MAC address (optional)")
+    first.fill("0011223344")
+    box.get_by_role("button", name="Review details").click()
+    expect(box).to_contain_text("Check the MAC address.")
+    first.fill("001122334477")
+    expect(first).to_have_value("00:11:22:33:44:77")
+    box.get_by_role("button", name="Review details").click()
+    expect(box).to_contain_text("then device 00:11:22:33:44:77")
+    box.get_by_role("button", name="Confirm", exact=True).click()
+    expect(box.get_by_label("New MAC address")).to_have_value("00:11:22:33:44:77")
+    confirm(page)
+    expect(page.locator("article", has_text="Karim Lab")).to_contain_text("Devices · 1 / ")
     print("PASS approve a device for a new customer")
 
 
@@ -1013,6 +1032,9 @@ def theme(page, origin, password):
     page.route("**/app.js", lambda route: route.abort())
     page.reload()
     assert page.evaluate(back) == light
+    # Without it no button pretends to work, and the page says why.
+    expect(page.locator("#message")).to_contain_text("did not load completely")
+    expect(page.get_by_role("button", name="Sign in")).to_be_disabled()
     page.unroute("**/app.js")
     page.evaluate("localStorage.setItem('kahaf.theme', 'other')")
     page.reload()
