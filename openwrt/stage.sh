@@ -38,6 +38,6 @@ cp setup/main.c "$target/src/setup/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src/enforce/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,find,clock,backups,records,shell,health,overview,preview,nearby,check,totals,hours,wifi,radio,guest,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js host/arrange.js > "$target/src/billing/app.js"
+cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,find,clock,backups,records,shell,health,overview,preview,nearby,check,totals,hours,today,wifi,radio,guest,dhcp,uplink,system,restart,keep,line,console}.js native/panel/{traffic,access}.js host/arrange.js > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
