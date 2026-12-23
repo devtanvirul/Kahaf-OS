@@ -253,7 +253,9 @@ with open("console", "wb") as out:
             protocol()
         isolation()
         browser_test()
-        assert guest.wait(timeout=20) == 0
+        # The guest still restarts, checks what an upgrade keeps and removes the
+        # package. install.sh limits the whole run.
+        assert guest.wait(timeout=60) == 0
     finally:
         if guest.poll() is None:
             guest.kill()
