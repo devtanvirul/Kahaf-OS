@@ -1,3 +1,7 @@
+## Phase 9 · Records survive an OpenWrt upgrade 0.28.0-r1
+- Fixed: an OpenWrt upgrade that keeps settings would have deleted all customers, payments, backups, the owner account and the certificate. OpenWrt only keeps listed files, and /etc/kahaf was not on the list. Now it is, and the list keeps itself, so records also survive a second upgrade before the package is installed again.
+- For the same reason these files are now inside the backup that LuCI makes under System → Backup. Treat that file like the customer records themselves.
+
 ## Phase 10 · MAC address for the provider 0.27.0-r1
 - The Network page can set the MAC address that the internet provider sees. Some providers only accept one known device, for example the old router. The page shows the address in use.
 - Leaving the field empty brings back the router's own address, also when one was already set in OpenWrt before. The same two minutes to confirm apply.

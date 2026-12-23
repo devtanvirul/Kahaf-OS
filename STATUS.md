@@ -1,3 +1,6 @@
+# Phase 9 · Records survive an OpenWrt upgrade
+Package 0.28.0, see CHANGELOG. The guest test asks the real sysupgrade script of the image which files it would keep and requires every private file. A real upgrade is not possible in the guest and is unverified. The image of an upgrade does not contain the package, so it has to be installed again afterwards. No hardware evidence.
+
 # Phase 10 · MAC address for the provider
 Package 0.27.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether the WR3000S port takes the address, and whether a provider then answers, is unverified. No hardware evidence.
 
