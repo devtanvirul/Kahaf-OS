@@ -1194,6 +1194,7 @@ def uplink(page, origin, password):
     expect(card).to_contain_text("Automatic (DHCP)")
     expect(card).to_contain_text("Has an address: 100.64.7.9")
     expect(card).to_contain_text("DNS: 9.9.9.9")
+    expect(card).to_contain_text("MAC address: 02:00:00:00:00:aa")
     edit = card.get_by_role("button", name="Edit internet connection")
     edit.click()
     box = page.locator("#uplinkEditor")
@@ -1205,11 +1206,16 @@ def uplink(page, origin, password):
     apply.click()
     expect(box).to_contain_text("Enter the PPPoE password from the provider.")
     box.get_by_label("Password").fill("secret from isp")
+    box.get_by_label("MAC address for the provider").fill("03:11:22:33:44:55")
+    apply.click()
+    expect(box).to_contain_text("The second digit must be even.")
+    box.get_by_label("MAC address for the provider").fill("02-11-22-33-44-55")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     apply.click()
     expect(pending).to_be_visible()
     expect(pending).to_contain_text("a website opens")
     expect(card).to_contain_text("User name: home@isp")
+    expect(card).to_contain_text("set here")
     expect(edit).to_be_disabled()
     assert "secret from isp" not in page.content()
     pending.get_by_role("button", name="Go back now").click()
@@ -1237,9 +1243,11 @@ def guest_uplink(page, origin, password):
     card, pending = page.locator("#uplink article"), page.locator(".wifi-pending")
     expect(card).to_contain_text("DNS: 9.9.9.9")
     box = page.locator("#uplinkEditor")
-    for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": ""}),
+    for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": "",
+                                    "MAC address for the provider": "02:11:22:33:44:55"}),
                          ("Fixed address", {"Address": "203.0.113.10", "Gateway": "203.0.113.1",
-                                            "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8"})):
+                                            "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8",
+                                            "MAC address for the provider": ""})):
         card.get_by_role("button", name="Edit internet connection").click()
         box.get_by_label("Connection type").select_option(label=kind)
         for name, value in fields.items():

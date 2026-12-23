@@ -243,7 +243,7 @@ EOF
     echo KAHAF_BROWSER_UPLINK
     expect_ack UPLINK
     [ -s /etc/kahaf-control/network ] && [ "$(uci -q get network.wan.proto)" = static ] &&
-        [ "$(uci -q get network.wan.dns)" = "1.1.1.1 8.8.8.8" ] || fail uplink_pending
+        [ "$(uci -q get network.wan.dns)" = "1.1.1.1 8.8.8.8" ] && ! uci -q get network.kahaf_uplink || fail uplink_pending
     kill -9 "$(pidof control)" || fail uplink_kill
     count=0
     while [ -e /etc/kahaf-control ]; do
@@ -253,6 +253,7 @@ EOF
     done
     [ "$(uci -q get network.wan.proto)" = pppoe ] && [ "$(uci -q get network.wan.username)" = home@isp ] &&
         [ "$(uci -q get network.wan.password)" = 'new "$(id)" key;' ] && ! uci -q get network.wan.dns &&
+        [ "$(uci -q get network.kahaf_uplink.macaddr)" = 02:11:22:33:44:55 ] && [ "$(uci -q get network.kahaf_uplink.name)" = wan0 ] &&
         ! uci -q get network.wan.peerdns && [ "$(uci -q get network.wan.macaddr)" = 02:00:00:00:00:01 ] &&
         [ "$(uci -q get network.shop.ipaddr)" = 10.23.2.1/24 ] &&
         [ "$(cat /tmp/network.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail uplink_values
@@ -607,7 +608,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.26.0-r1
+version=0.27.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -652,14 +653,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.26.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.27.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.26.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.27.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

@@ -1,3 +1,8 @@
+## Phase 10 · MAC address for the provider 0.27.0-r1
+- The Network page can set the MAC address that the internet provider sees. Some providers only accept one known device, for example the old router. The page shows the address in use.
+- Leaving the field empty brings back the router's own address, also when one was already set in OpenWrt before. The same two minutes to confirm apply.
+- Addresses of groups and all zeros are refused.
+
 ## Phase 5 · Customer network from LuCI 0.26.0-r1
 - "Create customer network" on the LuCI page makes the separate network that customers need: the sockets you tick and, if you like, a customer Wi-Fi with a password. Before, this had to be put together by hand from four LuCI pages.
 - Customers there get an address, names, the customer page and the internet. They cannot reach your network, LuCI or the panel. The address range is a free one.
