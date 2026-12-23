@@ -15,9 +15,9 @@ const done = {
 
 function panel(options, state, reading) {
 	const saved = { ...main, ...options }, rows = [];
-	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', '_', 'E', 'L', 'window', source)(
+	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', 'outside', '_', 'E', 'L', 'window', source)(
 		{}, {}, { declare: () => () => null }, { get: (config, section, option) => reading ? null : option ? saved[option] : saved }, { createHandlerFn: () => null },
-		{ extend: one => one }, { exists: () => true }, text => text,
+		{ extend: one => one }, { exists: () => true }, {}, text => text,
 		(name, attributes, children) => ({ name, attributes, children }), { url: where => '/luci/' + where },
 		{ location: { protocol: 'http:' } });
 	page.place = { replaceChildren: (...all) => rows.push(...all) };
@@ -32,7 +32,7 @@ function panel(options, state, reading) {
 		if (one.name === 'a') links.push(one.attributes.href);
 		walk(one.children);
 	};
-	walk(rows.at(-1));
+	walk(rows.at(-2));
 	return { text: text.join(''), links };
 }
 

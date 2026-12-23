@@ -82,13 +82,15 @@ echo 'PASS init contract, opt-in gate, missing state, identity and bounded respa
 
 # Separate HTTPS daemon requires both gates, explicit L3 roles and key material.
 grep -q "option https '0'" "$dir/kahaf.config"
+grep -q "option remote '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-https.init"
-sed "s|/etc/kahaf/tls|$tmp/tls|g" "$dir/kahaf-https.init" >"$tmp/tls-init"
+sed "s|/etc/kahaf/tls|$tmp/tls|g;s|/etc/kahaf/remote|$tmp/remote|g" "$dir/kahaf-https.init" >"$tmp/tls-init"
 config_get_bool() {
     case "$1" in
         enabled) enabled=$flag ;;
         https) https=$web ;;
         billing) billing=$writer ;;
+        remote) remote=$tunnel ;;
         *) return 1 ;;
     esac
 }
@@ -97,10 +99,13 @@ config_get() {
         management) management=mgmt ;;
         customer) customer=$other ;;
         address) address=10.23.1.1 ;;
+        place) place=$there ;;
         *) return 1 ;;
     esac
 }
 . "$tmp/tls-init"
+tunnel=0
+there=10.99.0.1
 web=0
 writer=0
 test -z "$(start_service)"
@@ -125,10 +130,43 @@ start_service >"$tmp/calls"
 grep -Fx 'command /usr/libexec/kahaf/httpsd-billing mgmt client 10.23.1.1' "$tmp/calls"
 follows httpsd-billing
 grep -Fx 'user kahaf' "$tmp/calls"
+# The tunnel adds a second listener. Whatever is wrong with it, the first stays.
+one() { start_service >"$tmp/calls"; test "$(grep -c '^command ' "$tmp/calls")" = 1; grep -Fxq 'command /usr/libexec/kahaf/httpsd-billing mgmt client 10.23.1.1' "$tmp/calls"; }
+tunnel=1
+one
+mkdir -p "$tmp/remote/tls"
+touch "$tmp/remote/tls/server.key"
+one
+touch "$tmp/remote/tls/server.crt"
+start_service >"$tmp/calls"
+test "$(grep -c '^command ' "$tmp/calls")" = 2
+grep -Fx 'command /usr/libexec/kahaf/httpsd-billing mgmt client 10.23.1.1' "$tmp/calls"
+grep -Fx 'command /usr/libexec/kahaf/httpsd-billing ztkahaf client 10.99.0.1 remote' "$tmp/calls"
+test "$(grep -Fxc 'user kahaf' "$tmp/calls")" = 2
+for there in 10.23.1.1 ''; do one; done
+there=10.99.0.1
+tunnel=0
+one
+tunnel=1
+echo 'PASS remote listener: off by default, own certificate, never on a known network, never stops the first'
 web=0
 test -z "$(start_service)"
 echo 'PASS billing selection needs the service and HTTPS gates'
 echo 'PASS TLS double opt-in, missing credentials, role separation and identity'
+
+# The folder that the zerotier package needs exists before its own start (90).
+sh -n "$dir/kahaf-tunnel.init"
+sed "s|/var/lib|$tmp/var/lib|g" "$dir/kahaf-tunnel.init" >"$tmp/tunnel-init"
+(
+    uci() { test "$*" = '-q get kahaf.main.remote' && echo "$tunnel"; }
+    . "$tmp/tunnel-init"
+    test "$START" -lt 90
+    tunnel=0
+    start && test ! -e "$tmp/var"
+    tunnel=1
+    start && start && test -d "$tmp/var/lib"
+)
+echo 'PASS tunnel folder: before zerotier, only when switched on'
 
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"

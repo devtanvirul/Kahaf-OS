@@ -150,6 +150,7 @@ done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
 cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"
+cmp "$payload/etc/init.d/kahaf-tunnel" "$repo/openwrt/kahaf-admin/files/kahaf-tunnel.init"
 test -x "$payload/etc/init.d/kahaf-policy"
 cmp "$payload/etc/init.d/kahaf-policy" "$repo/openwrt/kahaf-admin/files/kahaf-policy.init"
 grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
@@ -161,6 +162,7 @@ readelf -h "$payload/usr/libexec/rpcd/kahaf" | grep -E 'Machine:.*AArch64'
 if grep -aqE '10\.23\.|lab-|nobody' "$payload/usr/libexec/rpcd/kahaf"; then exit 1; fi
 cmp "$payload/www/luci-static/resources/view/kahaf/setup.js" "$repo/openwrt/kahaf-admin/files/luci/setup.js"
 cmp "$payload/www/luci-static/resources/kahaf/customer.js" "$repo/openwrt/kahaf-admin/files/luci/customer.js"
+cmp "$payload/www/luci-static/resources/kahaf/remote.js" "$repo/openwrt/kahaf-admin/files/luci/remote.js"
 cmp "$payload/usr/share/luci/menu.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/menu.json"
 cmp "$payload/usr/share/rpcd/acl.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/acl.json"
 jq -e '.["kahaf-setup"].read.ubus.kahaf==["status"]' "$payload/usr/share/rpcd/acl.d/kahaf.json"

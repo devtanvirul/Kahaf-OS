@@ -95,6 +95,11 @@ def main():
             if one[1] == section and isinstance(one[2].get(option), str):
                 return print(one[2][option])
         return 1
+    elif command == "show" and "." not in rest[0]:
+        for kind, section, options in load(rest[0]):
+            print(f"{rest[0]}.{section}={kind}")
+            for key, value in options.items():
+                print(f"{rest[0]}.{section}.{key}=" + " ".join(map(quote, value if isinstance(value, list) else [value])))
     elif command == "show":
         name, kind, index, wanted = re.fullmatch(r"(\w+)\.(?:@([\w-]+)\[(\d+)\]|(\w+))", rest[0]).groups()
         found = [s for s in load(name) if s[0] == kind or (wanted and s[1] == wanted)]

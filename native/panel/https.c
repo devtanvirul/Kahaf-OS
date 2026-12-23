@@ -29,6 +29,11 @@
 #ifndef TLS_DIR
 #define TLS_DIR "/etc/kahaf/tls/"
 #endif
+/* The second listener for the owner's own private tunnel. It has its own address
+ * and with it its own certificate. */
+#ifndef REMOTE_TLS_DIR
+#define REMOTE_TLS_DIR "/etc/kahaf/remote/tls/"
+#endif
 #define PORT 8443
 #define SESSIONS 4
 
@@ -344,30 +349,34 @@ int main(int argc,char **argv)
     if ((argc!=4 && argc!=5) || !geteuid() || !getegid()) return 1;
 #ifdef PANEL_BILLING
     /* Enrollment stays in the read-only listener. */
-    if (argc!=4) return 1;
+    if (argc!=4 && strcmp(argv[4],"remote")) return 1;
 #endif
+    int remote=argc==5 && !strcmp(argv[4],"remote");
+    const char *key=remote?REMOTE_TLS_DIR "server.key":TLS_DIR "server.key";
+    const char *chain=remote?REMOTE_TLS_DIR "server.crt":TLS_DIR "server.crt";
+    const char *name=remote?"kahaf-remote":"kahaf-https";
     char ip[INET6_ADDRSTRLEN],origin[80];
     unsigned char raw[16];
     int family=strchr(argv[3],':')?AF_INET6:AF_INET;
     if (inet_pton(family,argv[3],raw)!=1 || !inet_ntop(family,raw,ip,sizeof ip)) return 1;
     snprintf(origin,sizeof origin,family==AF_INET6?"https://[%s]:%d":"https://%s:%d",ip,PORT);
     struct stat st;
-    if (lstat(TLS_DIR "server.key",&st) || !S_ISREG(st.st_mode) ||
+    if (lstat(key,&st) || !S_ISREG(st.st_mode) ||
         st.st_uid!=geteuid() || (st.st_mode&0077))
-        return refuse("kahaf-https","the private key is missing, belongs to another account or is open to others");
+        return refuse(name,"the private key is missing, belongs to another account or is open to others");
     SSL_CTX *ctx=SSL_CTX_new(TLS_server_method());
     if (!ctx || !SSL_CTX_set_min_proto_version(ctx,TLS1_2_VERSION) ||
-        !SSL_CTX_use_certificate_chain_file(ctx,TLS_DIR "server.crt") ||
-        !SSL_CTX_use_PrivateKey_file(ctx,TLS_DIR "server.key",SSL_FILETYPE_PEM) ||
+        !SSL_CTX_use_certificate_chain_file(ctx,chain) ||
+        !SSL_CTX_use_PrivateKey_file(ctx,key,SSL_FILETYPE_PEM) ||
         !SSL_CTX_check_private_key(ctx) ||
         X509_check_ip_asc(SSL_CTX_get0_certificate(ctx),ip,0)!=1)
-        return refuse("kahaf-https","the certificate cannot be used, or it is for another address");
+        return refuse(name,"the certificate cannot be used, or it is for another address");
     struct tm end;
     if (ASN1_TIME_to_tm(X509_get0_notAfter(SSL_CTX_get0_certificate(ctx)),&end)==1) panel_certificate=(int64_t)timegm(&end);
     SSL_CTX_set_options(ctx,SSL_OP_NO_COMPRESSION|SSL_OP_NO_RENEGOTIATION|SSL_OP_NO_TICKET);
     SSL_CTX_set_session_cache_mode(ctx,SSL_SESS_CACHE_OFF);
     Enrollment *gate=NULL;
-    if (argc==5) {
+    if (argc==5 && !remote) {
         X509 *cert=SSL_CTX_get0_certificate(ctx);
         if (X509_cmp_current_time(X509_get0_notBefore(cert))!=-1 ||
             X509_cmp_current_time(X509_get0_notAfter(cert))!=1) return 1;
@@ -406,13 +415,13 @@ int main(int argc,char **argv)
     /* The panel waits for a network. Nobody waits for the others, and nothing
      * makes wrong arguments right. */
     if (error && (gate || !panel.other || error==EINVAL))
-        return refuse("kahaf-https","the own network, the customer network or the address is not there, or the port is taken");
+        return refuse(name,"the own network, the customer network or the address is not there, or the port is taken");
 #ifdef PANEL_REPORT_LAB
     puts(origin);
     fflush(stdout);
 #endif
     const char *said=NULL;
-    waiting("kahaf-https",&said,reason(error));
+    waiting(name,&said,reason(error));
     signal(SIGPIPE,SIG_IGN);
     pid_t parent=getpid();
     unsigned active=0;
@@ -437,7 +446,7 @@ int main(int argc,char **argv)
             return ok?0:1;
         }
         if (ticks()-checked>=2000) {
-            waiting("kahaf-https",&said,reason(attach(gate!=NULL)));
+            waiting(name,&said,reason(attach(gate!=NULL)));
             checked=ticks();
         }
         struct pollfd p={.fd=panel.fd,.events=POLLIN};

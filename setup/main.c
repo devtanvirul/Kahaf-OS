@@ -1,7 +1,8 @@
 /* First setup and password reset for the owner, started from LuCI.
  * rpcd runs this as root, once per call, only for a signed-in LuCI user with
  * the kahaf access group. No call takes a value: the networks and the address
- * come from /etc/config/kahaf. Nothing here changes an option or a network. */
+ * come from /etc/config/kahaf. Only join, remote and leave change options:
+ * those of the owner's way from outside, in kahaf and zerotier. */
 #define _GNU_SOURCE
 #include "../control/tool.h"
 #include "../policy/clock_rule.h"
@@ -43,6 +44,13 @@
 #endif
 #ifndef PORT
 #define PORT 8443
+#endif
+/* The ZeroTier package and the one network interface it makes for us. */
+#ifndef TUNNEL
+#define TUNNEL "ztkahaf"
+#endif
+#ifndef TUNNEL_DIR
+#define TUNNEL_DIR "/etc/kahaf-zerotier"
 #endif
 enum { SECONDS=300 };
 
@@ -89,8 +97,9 @@ static bool clock_ready(void)
     return adjtimex(&t)>=0 && clock_rule(t.status);
 }
 
-/* Someone listens on the panel port. mine: and it is our account. */
-static bool listening(uid_t mine)
+/* Someone listens on the panel port. mine: and it is our account.
+ * where: and on this IPv4 address. */
+static bool listening(uid_t mine,const struct in_addr *where)
 {
     static const char *const tables[]={"/proc/net/tcp","/proc/net/tcp6"};
     char line[512],local[80];
@@ -103,7 +112,8 @@ static bool listening(uid_t mine)
             char *port;
             if (sscanf(line," %*[^:]: %79s %*s %x %*s %*s %*s %u",local,&state,&uid)!=3 || state!=10) continue;
             port=strrchr(local,':');
-            found=port && strtoul(port+1,NULL,16)==PORT && (!mine || uid==mine);
+            found=port && strtoul(port+1,NULL,16)==PORT && (!mine || uid==mine) &&
+                (!where || (!i && strtoul(local,NULL,16)==where->s_addr));
         }
         fclose(f);
     }
@@ -121,9 +131,9 @@ static bool owner(void)
     return there(HOME_DIR "/state/billing.db") && there(HOME_DIR "/state/admin.verifier");
 }
 
-static bool identity(Identity *id)
+static bool identity(const char *file,Identity *id)
 {
-    int fd=open(HOME_DIR "/tls/server.crt",O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    int fd=open(file,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
     FILE *f=fd<0 ? NULL : fdopen(fd,"r");
     if (!f) return false;
     X509 *cert=PEM_read_X509(f,NULL,NULL,NULL);
@@ -175,13 +185,14 @@ static bool present(const char *device,const struct in_addr *want)
 }
 
 /* A listener can outlive its address. Then nobody reaches it there. */
-static bool serving(uid_t mine)
+static bool serving(uid_t mine,bool remote)
 {
     char device[64],address[64];
     struct in_addr want;
-    get("kahaf.main.management",device);
-    get("kahaf.main.address",address);
-    return inet_pton(AF_INET,address,&want)==1 && present(device,&want) && listening(mine);
+    if (remote) strcpy(device,TUNNEL);
+    else get("kahaf.main.management",device);
+    get(remote ? "kahaf.main.remote_address" : "kahaf.main.address",address);
+    return inet_pton(AF_INET,address,&want)==1 && present(device,&want) && listening(mine,&want);
 }
 
 /* The saved choice, and only while the router really has it. */
@@ -194,6 +205,25 @@ static bool place(Place *p)
     if (!plain(p->management) || !plain(p->customer) || !strcmp(p->management,p->customer) ||
         inet_pton(AF_INET,p->address,&want)!=1 || !private_ip(&want) || !if_nametoindex(p->customer)) return false;
     return present(p->management,&want);
+}
+
+/* The private address that the owner's ZeroTier network gave this router, or
+ * "". The saved one is kept as long as it is there. */
+static void tunnel(char out[INET_ADDRSTRLEN])
+{
+    char saved[64],panel[64],one[INET_ADDRSTRLEN];
+    struct ifaddrs *all=NULL;
+    out[0]=0;
+    get("kahaf.main.remote_address",saved);
+    get("kahaf.main.address",panel);
+    if (getifaddrs(&all)) return;
+    for (struct ifaddrs *i=all;i;i=i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family!=AF_INET || !(i->ifa_flags&IFF_UP) || strcmp(i->ifa_name,TUNNEL)) continue;
+        const struct in_addr *a=&((struct sockaddr_in *)i->ifa_addr)->sin_addr;
+        if (!private_ip(a) || !inet_ntop(AF_INET,a,one,sizeof one) || !strcmp(one,panel)) continue;
+        if (!out[0] || !strcmp(one,saved)) strcpy(out,one);
+    }
+    freeifaddrs(all);
 }
 
 /* The lock lasts as long as the window. The text is "PID recovery end", and
@@ -254,6 +284,35 @@ static void networks(void)
     putchar(']');
 }
 
+static void show(const char *name,const Identity *id)
+{
+    printf(",\"%s\":{\"fingerprint\":\"%s\",\"address\":\"%s\",\"until\":%ld,\"valid\":%s}",
+           name,id->print,id->address,id->until,id->valid ? "true" : "false");
+}
+
+/* The ZeroTier network that the owner entered: 16 hex digits. */
+static bool wanted(char id[64])
+{
+    get("kahaf.main.remote_network",id);
+    return strlen(id)==16 && strspn(id,"0123456789abcdef")==16;
+}
+
+static void show_tunnel(void)
+{
+    char id[64],now[64],on[64],node[64],address[INET_ADDRSTRLEN];
+    bool installed=!access(SERVICES "zerotier",X_OK);
+    get("zerotier.kahaf.id",now);
+    get("zerotier.global.enabled",on);
+    /* The public number of this router in ZeroTier is the start of its key.
+     * No more than that leaves this function. */
+    get("zerotier.global.secret",node);
+    node[strspn(node,"0123456789abcdef")]=0;
+    tunnel(address);
+    printf(",\"tunnel\":{\"installed\":%s,\"joined\":%s,\"node\":\"%s\",\"address\":\"%s\"}",installed ? "true" : "false",
+           installed && wanted(id) && !strcmp(id,now) && !strcmp(on,"1") ? "true" : "false",strlen(node)==10 ? node : "",address);
+    OPENSSL_cleanse(node,sizeof node);
+}
+
 static int status(void)
 {
     const struct passwd *pw=account();
@@ -264,18 +323,19 @@ static int status(void)
     bool known=fd>=0 && window_read(fd,&pid,&what,&end);
     long left=open && known && end>now() ? end-now() : 0;
     printf("{\"clock\":%s,\"owner\":%s,\"serving\":%s",clock_ready() ? "true" : "false",
-           owner() ? "true" : "false",!open && pw && serving(pw->pw_uid) ? "true" : "false");
+           owner() ? "true" : "false",!open && pw && serving(pw->pw_uid,false) ? "true" : "false");
+    printf(",\"remote\":%s",!open && pw && serving(pw->pw_uid,true) ? "true" : "false");
     printf(",\"window\":\"%s\",\"left\":%ld",open ? "open" : known && !pid ? (what ? "done" : "closed") : "",left);
-    if (identity(&id))
-        printf(",\"certificate\":{\"fingerprint\":\"%s\",\"address\":\"%s\",\"until\":%ld,\"valid\":%s}",
-               id.print,id.address,id.until,id.valid ? "true" : "false");
+    if (identity(HOME_DIR "/tls/server.crt",&id)) show("certificate",&id);
+    if (identity(HOME_DIR "/remote/tls/server.crt",&id)) show("remote_certificate",&id);
+    show_tunnel();
     fputs(",\"addresses\":[",stdout);
     struct ifaddrs *all=NULL;
     const char *comma="";
     if (!getifaddrs(&all)) for (struct ifaddrs *i=all;i;i=i->ifa_next) {
         char ip[INET_ADDRSTRLEN];
         if (!i->ifa_addr || i->ifa_addr->sa_family!=AF_INET || !(i->ifa_flags&IFF_UP) ||
-            (i->ifa_flags&(IFF_LOOPBACK|IFF_POINTOPOINT)) || !plain(i->ifa_name)) continue;
+            (i->ifa_flags&(IFF_LOOPBACK|IFF_POINTOPOINT)) || !plain(i->ifa_name) || !strcmp(i->ifa_name,TUNNEL)) continue;
         const struct in_addr *a=&((struct sockaddr_in *)i->ifa_addr)->sin_addr;
         if (!private_ip(a) || !inet_ntop(AF_INET,a,ip,sizeof ip)) continue;
         printf("%s{\"device\":\"%s\",\"address\":\"%s\"}",comma,i->ifa_name,ip);
@@ -305,15 +365,133 @@ static void service(const char *name,const char *action)
 }
 
 /* A private folder for our account. An existing one is only checked. */
-static bool home(const struct passwd *pw)
+static bool home(const char *path,const struct passwd *pw)
 {
     struct stat st;
-    bool made=!mkdir(HOME_DIR,0700);
-    int fd=open(HOME_DIR,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    bool made=!mkdir(path,0700);
+    int fd=open(path,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
     bool ok=fd>=0 && (!made || !fchown(fd,pw->pw_uid,pw->pw_gid)) && !fstat(fd,&st) &&
         st.st_uid==pw->pw_uid && !(st.st_mode&0077);
     if (fd>=0) close(fd);
     return ok;
+}
+
+static bool batch(const char *lines)
+{
+    char *const args[]={UCI,"-q","batch",NULL};
+    return run(args,lines,NULL,0);
+}
+
+static bool put(int dir,const char *name,const char *text)
+{
+    int fd=openat(dir,name,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+    if (fd<0) return false;
+    ssize_t size=(ssize_t)strlen(text);
+    bool ok=write(fd,text,(size_t)size)==size && !fsync(fd);
+    return !close(fd) && ok;
+}
+
+/* Another ZeroTier network that somebody set up here. Not the public test
+ * network "earth", which the package brings as its example. */
+static int foreign(bool *example)
+{
+    static char text[16384];
+    char *const args[]={UCI,"-q","show","zerotier",NULL};
+    int others=0;
+    *example=false;
+    if (!run(args,NULL,text,sizeof text)) return -1;
+    for (char *save,*line=strtok_r(text,"\n",&save);line;line=strtok_r(NULL,"\n",&save)) {
+        if (!strcmp(line,"zerotier.earth.id='8056c2e21c000001'")) *example=true;
+        char *type=strchr(line,'=');
+        if (type && !strcmp(type,"=network") && strncmp(line,"zerotier.kahaf=",15) && strncmp(line,"zerotier.earth=",15)) others++;
+        if (!strncmp(line,"zerotier.earth.id=",18) && !*example) others++;
+    }
+    OPENSSL_cleanse(text,sizeof text);
+    return others;
+}
+
+/* Joins the owner's network and nothing else. ZeroTier then waits until the
+ * owner approves this router there. It gets no default route, no public
+ * routes and no name servers from outside, asks no other router to open a
+ * port, and leaves the bridges of this router alone. */
+static int join(void)
+{
+    char id[64],on[64],text[1024];
+    bool example;
+    if (access(SERVICES "zerotier",X_OK)) return fail("package");
+    get("kahaf.main.remote",on);
+    if (strcmp(on,"1") || !wanted(id)) return fail("network");
+    if (unsaved("zerotier")) return fail("unsaved");
+    int others=foreign(&example);
+    if (others) return fail(others<0 ? "failed" : "other");
+    int fd=window_take();
+    if (fd<0) return fail("open");
+    struct stat st;
+    mkdir(TUNNEL_DIR,0700);
+    int dir=open(TUNNEL_DIR,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    bool ok=dir>=0 && !fstat(dir,&st) && !st.st_uid && !(st.st_mode&0022);
+    snprintf(text,sizeof text,"%s=" TUNNEL "\n",id);
+    ok=ok && put(dir,"devicemap",text) &&
+        put(dir,"local.conf","{\"settings\":{\"portMappingEnabled\":false,\"interfacePrefixBlacklist\":[\"br-\"]}}\n");
+    if (dir>=0) close(dir);
+    snprintf(text,sizeof text,"%sset zerotier.global=zerotier\nset zerotier.global.enabled='1'\n"
+        "set zerotier.global.config_path='" TUNNEL_DIR "'\nset zerotier.global.copy_config_path='1'\n"
+        "set zerotier.kahaf=network\nset zerotier.kahaf.id='%s'\nset zerotier.kahaf.allow_managed='1'\n"
+        "set zerotier.kahaf.allow_global='0'\nset zerotier.kahaf.allow_default='0'\nset zerotier.kahaf.allow_dns='0'\n"
+        "commit zerotier\n",example ? "delete zerotier.earth\n" : "",id);
+    ok=ok && batch(text);
+    if (ok) {
+        service("kahaf-tunnel","start");
+        service("zerotier","enable");
+        service("zerotier","restart");
+    }
+    close(fd);
+    return ok ? status() : fail("failed");
+}
+
+/* Ends the way from outside at once. The entry of the network stays, for a
+ * later time, and so does everything of another owner of this package. */
+static int leave(void)
+{
+    char id[64];
+    bool installed=!access(SERVICES "zerotier",X_OK);
+    if (unsaved("kahaf") || (installed && unsaved("zerotier"))) return fail("unsaved");
+    int fd=window_take();
+    if (fd<0) return fail("open");
+    bool ok=batch("set kahaf.main.remote='0'\ncommit kahaf\n");
+    get("zerotier.kahaf.id",id);
+    if (ok) service("kahaf-https","restart");
+    if (ok && installed && id[0]) {
+        service("zerotier","stop");
+        ok=batch("set zerotier.global.enabled='0'\ndelete zerotier.kahaf\ncommit zerotier\n");
+    }
+    close(fd);
+    return ok ? status() : fail("failed");
+}
+
+/* A new certificate for the tunnel each time, also when its address is new. */
+static int remote(void)
+{
+    const struct passwd *pw=account();
+    char address[INET_ADDRSTRLEN],text[128];
+    Place p;
+    if (!pw) return fail("failed");
+    if (!clock_ready()) return fail("clock");
+    if (!place(&p)) return fail("network");
+    if (!there(HOME_DIR "/tls")) return fail("certificate");
+    tunnel(address);
+    if (!address[0]) return fail("approval");
+    if (unsaved("kahaf")) return fail("unsaved");
+    int fd=window_take();
+    if (fd<0) return fail("open");
+    const char *task=there(HOME_DIR "/remote/tls") ? "tls-rotate" : "tls-init";
+    char *const args[]={PROGRAMS "admin",(char *)task,HOME_DIR "/remote",address,NULL};
+    snprintf(text,sizeof text,"set kahaf.main.remote_address='%s'\ncommit kahaf\n",address);
+    /* The upper folder must be ours first. Nobody else can then put a link in it. */
+    bool ok=home(HOME_DIR,pw) && home(HOME_DIR "/remote",pw) && finished(start(pw,args,-1)) && batch(text);
+    if (ok) service("kahaf-https","restart");
+    close(fd);
+    return ok ? status() : fail("failed");
 }
 
 static int certificate(bool renew)
@@ -327,7 +505,7 @@ static int certificate(bool renew)
     int fd=window_take();
     if (fd<0) return fail("open");
     char *const args[]={PROGRAMS "admin",renew ? "tls-rotate" : "tls-init",HOME_DIR,p.address,NULL};
-    bool ok=home(pw) && finished(start(pw,args,-1));
+    bool ok=home(HOME_DIR,pw) && finished(start(pw,args,-1));
     /* The listener reads its files once. Does nothing while the panel is off. */
     if (ok && renew) service("kahaf-https","restart");
     close(fd);
@@ -343,9 +521,9 @@ static void supervise(const struct passwd *pw,Place *p,bool recover,char code[33
     signal(SIGPIPE,SIG_IGN);
     service("kahaf-https","stop");
     service("kahaf","stop");
-    for (int i=0;i<100 && listening(0);i++) usleep(100000);
+    for (int i=0;i<100 && listening(0,NULL);i++) usleep(100000);
     bool done=false;
-    if (!listening(0) && !pipe2(feed,O_CLOEXEC)) {
+    if (!listening(0,NULL) && !pipe2(feed,O_CLOEXEC)) {
         char *const args[]={PROGRAMS "httpsd",p->management,p->customer,p->address,recover ? "recover" : "setup",NULL};
         bool fed=write(feed[1],code,32)==32;
         OPENSSL_cleanse(code,33);
@@ -354,11 +532,11 @@ static void supervise(const struct passwd *pw,Place *p,bool recover,char code[33
         close(feed[0]);
         int state;
         pid_t gone=pid<0 ? -1 : 0;
-        for (int i=0;i<50 && !gone && !listening(pw->pw_uid);i++) {
+        for (int i=0;i<50 && !gone && !listening(pw->pw_uid,NULL);i++) {
             usleep(100000);
             gone=waitpid(pid,&state,WNOHANG);
         }
-        if (!gone && listening(pw->pw_uid)) {
+        if (!gone && listening(pw->pw_uid,NULL)) {
             window_write(fd,pid,recover,now()+SECONDS);
             if (write(ready,"y",1)!=1) kill(pid,SIGTERM);
             close(ready);
@@ -386,7 +564,7 @@ static int password(bool recover)
     if (!pw) return fail("failed");
     if (!clock_ready()) return fail("clock");
     if (!place(&p)) return fail("network");
-    if (!identity(&id) || !id.valid || strcmp(id.address,p.address)) return fail("certificate");
+    if (!identity(HOME_DIR "/tls/server.crt",&id) || !id.valid || strcmp(id.address,p.address)) return fail("certificate");
     if (owner()!=recover) return fail(recover ? "missing" : "exists");
     int fd=window_take();
     if (fd<0) return fail("open");
@@ -496,7 +674,7 @@ int main(int argc,char **argv)
     if (geteuid()) return 1;
     if (argc==2 && !strcmp(argv[1],"repair")) return repair();
     if (argc==2 && !strcmp(argv[1],"list")) {
-        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{}}");
+        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{}}");
         return 0;
     }
     if (argc!=3 || strcmp(argv[1],"call")) return 1;
@@ -506,5 +684,8 @@ int main(int argc,char **argv)
     if (!strcmp(argv[2],"password")) return password(false);
     if (!strcmp(argv[2],"recover")) return password(true);
     if (!strcmp(argv[2],"cancel")) return cancel();
+    if (!strcmp(argv[2],"remote")) return remote();
+    if (!strcmp(argv[2],"join")) return join();
+    if (!strcmp(argv[2],"leave")) return leave();
     return 1;
 }

@@ -23,7 +23,7 @@ def switch_on(page, name):
 def refused(page, base):
     """Without a LuCI session the helper answers nobody."""
     body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
-            for name in ("status", "certificate", "renew", "password", "recover", "cancel")]
+            for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote")]
     seen = 0
     for path in ("/ubus", "/cgi-bin/luci/admin/ubus"):
         r = page.request.post(base + path, data=json.dumps(body), headers={"Content-Type": "application/json"})
@@ -77,6 +77,25 @@ def customer_network(page, steps):
     older.close()
     print("PASS an older LuCI tab cannot move the sockets back")
     print("PASS customer network from LuCI: one socket and one Wi-Fi moved, applied and confirmed")
+
+
+def outside(page, steps):
+    """The way through ZeroTier, as far as it goes without that package."""
+    dialog = page.locator("#modal_overlay .modal")
+    steps.get_by_role("button", name="Set up").click()
+    network = page.locator("#kahaf-remote-network")
+    network.fill("8056c2e21c000001")
+    dialog.get_by_role("button", name="Save and apply").click()
+    expect(page.locator("#kahaf-remote-info")).to_contain_text("16 characters")
+    network.fill("0123456789ABCDEF")
+    dialog.get_by_role("button", name="Save and apply").click()
+    expect(steps).to_contain_text("The package zerotier is not installed.", timeout=60000)
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
+    steps.get_by_role("button", name="Turn off").click()
+    expect(steps.get_by_role("button", name="Set up")).to_be_visible(timeout=60000)
+    expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
+    print("PASS panel from outside in LuCI: wrong number refused, zone applied, package asked for, turned off")
 
 
 def run(browser, chrome, ip, root, chosen):
@@ -152,6 +171,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    outside(page, steps)
     # The setup page sends the owner there when the panel does not start.
     page.goto(base + "/cgi-bin/luci/admin/status/logs")
     expect(page.locator("#maincontent")).to_contain_text("System Log")
