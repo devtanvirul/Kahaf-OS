@@ -1,3 +1,6 @@
+## Phase 11 · Buttons of the panel from outside 0.38.1-r1
+- LuCI, Services, Kahaf OS, line 5 shows its buttons. In 0.38.0 it said "[object HTMLButtonElement]" from the step "Connect" on, so ZeroTier could not be switched on.
+
 ## Phase 11 · Panel from outside 0.38.0-r1
 - The owner can reach the panel through their own ZeroTier network, set up in LuCI under Services, Kahaf OS, line 5. Off by default. Only the panel is reachable there, with a certificate of its own. See docs/REMOTE-ACCESS.md.
 - The LuCI page tells the two listeners apart, so "Running at" speaks only of the panel in the owner's network.
