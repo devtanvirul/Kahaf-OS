@@ -850,6 +850,11 @@ def wireless(option, log, helper):
     (base / "staged/wireless").write_text('[["home", "ssid", "Draft"]]')
     assert call(4, 0, rev, name=b"x")[1] == 3
     (base / "staged/wireless").unlink()
+    edits = build / "luci/uci-a1b2"
+    edits.mkdir(parents=True)
+    (edits / "wireless").write_text("wireless.home.ssid='Draft'\n")
+    assert call(4, 0, rev, name=b"x")[1] == 3 and live.read_text() == WIRELESS
+    shutil.rmtree(build / "luci")
     for obstacle in (base / "broken", build / "no-radio"):
         obstacle.touch()
         assert call(4, 0, rev, name=b"x")[1] == 5
@@ -1527,6 +1532,17 @@ esac
     (build / "pending").write_text("kahaf.main.enabled='0'\n")
     assert ask(change + b"\2\1\0") == b"\0\3\0\5\1"   # would commit somebody else's change
     (build / "pending").unlink()
+    # The same in an open LuCI session. Applied edits leave an empty file, and
+    # edits of another configuration do not matter.
+    first, second = (build / "luci" / name for name in ("uci-a1b2", "uci-c3d4"))
+    first.mkdir(parents=True)
+    second.mkdir()
+    (first / "kahaf").touch()
+    (second / "wireless").write_text("wireless.home.ssid='x'\n")
+    assert ask(read) == b"\0\0\0\5\0"
+    (second / "kahaf").write_text("kahaf.main.traffic='1'\n")
+    assert ask(read) == b"\0\0\0\5\1" and ask(change + b"\2\1\0") == b"\0\3\0\5\1"
+    shutil.rmtree(build / "luci")
     (build / "broken").touch()
     assert ask(change + b"\2\1\0") == b"\0\5\0\5\0"
     (build / "broken").unlink()

@@ -1,13 +1,22 @@
 #define _GNU_SOURCE
 #include "tool.h"
 #include <fcntl.h>
+#include <glob.h>
 #include <limits.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* rpcd keeps the edits of every LuCI session in a directory of its own, where
+ * the uci program does not look. It removes them with the session. */
+#ifndef SESSION_EDITS
+#define SESSION_EDITS "/var/run/rpcd/uci-"
+#endif
 
 enum { SECONDS=20 };
 
@@ -71,4 +80,22 @@ void get(const char *key,char out[64])
 {
     char *const args[]={UCI,"-q","get",(char *)key,NULL};
     if (!run(args,NULL,out,64)) out[0]=0;
+}
+
+bool unsaved(const char *config)
+{
+    char changes[64],pattern[256];
+    char *const args[]={UCI,"-q","changes",(char *)config,NULL};
+    if (!run(args,NULL,changes,sizeof changes) || changes[0]) return true;
+    glob_t found;
+    struct stat st;
+    int length=snprintf(pattern,sizeof pattern,SESSION_EDITS "*/%s",config);
+    if (length<0 || (size_t)length>=sizeof pattern) return true;
+    int result=glob(pattern,GLOB_NOSORT,NULL,&found);
+    if (result) return result!=GLOB_NOMATCH;
+    bool any=false;
+    /* Applied and reverted edits leave an empty file or none. */
+    for (size_t i=0;i<found.gl_pathc;i++) any=any || (!lstat(found.gl_pathv[i],&st) && st.st_size>0);
+    globfree(&found);
+    return any;
 }
