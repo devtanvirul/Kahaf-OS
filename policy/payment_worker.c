@@ -10,6 +10,7 @@
 #include "collection.h"
 #include "report_service.h"
 #include "../native/credentials.h"
+#include "../native/refuse.h"
 #include <openssl/crypto.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -1030,7 +1031,11 @@ int main(int argc,char **argv)
         argv[3][0]!='/' || !geteuid() || !getegid()) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
+#ifdef BILLING_WRITER
+    if (dir<0) return refuse("kahaf","the folder of the records is missing, belongs to another account, is open to others, or is in use");
+#else
     if (dir<0) return 1;
+#endif
     Writer w={0};
     ReportService *s=&w.service;
 #ifdef BILLING_WRITER
@@ -1041,6 +1046,7 @@ int main(int argc,char **argv)
 #endif
     bool ok=load_verifier(&s->verifier) && open_ledger(&w);
 #ifdef BILLING_WRITER
+    if (!ok) (void)refuse("kahaf","the owner account or the records cannot be opened");
     ok=ok && service_loop_idle(argv[3],dispatch,idle,&w);
     if (w.disabled) ok=false;
     close_transfer(&w);

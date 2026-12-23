@@ -16,6 +16,8 @@ Owner screenshot, 2026-12-22, web status page: model Cudy WR3000S v1, target med
 
 Owner statement, 2026-12-23: the printed label says WR3000S V1. This agrees with the status page. The board ID, bootloader variant, flash size and partition map are still open, so the rows stay **Not verified**. A status page screenshot of the same day shows 100 KiB used of 44.24 MiB disk space and 134.61 MiB of memory available, before any package. It is enough for stage A of [the hardware test](BENCH.md), which installs a package and flashes nothing.
 
+Owner's system log, 2026-12-23, kernel 6.12.112, sent by the owner: ESMT SPI NAND, 128 MiB. NMBM attached to the NAND with its management region from 0x07800000. Six fixed partitions on spi0.0: BL2 0x0–0x100000, u-boot-env –0x180000, Factory –0x380000, bdinfo –0x3c0000, FIP –0x5c0000, ubi –0x45c0000 (64 MiB, 512 blocks of 128 KiB, none bad). The root file system is ubi volume 1, settings are on volume 2 (rootfs_data). This is the map the running kernel uses. It fits the layout with NMBM and a 64 MiB ubi partition rather than a ubootmod layout, but it does not show which bootloader is installed. Compare it with the device tree of the pinned release before the row changes. It stays **Not verified**.
+
 ## Decision
 
 - **HOLD** if evidence is missing, conflicting, or no longer matches the intended target; also hold if recovery, independent management or exact approval is not confirmed. Record which row is missing, without publishing private evidence.

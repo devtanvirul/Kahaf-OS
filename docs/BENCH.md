@@ -36,7 +36,7 @@ Tested in the guest with the software page helper of the real OpenWrt 25.12.6 im
 
 | Stage | Do | Expect | Effect on others | Way back |
 | --- | --- | --- | --- | --- |
-| A1 | Restore the archive with the public key. | The router restarts. Everything works as before. | No internet for about two minutes. | The key alone does nothing. |
+| A1 | Restore the archive with the public key of this very build. After a router reset, or after restoring an older router backup, do it again. | The router restarts. Everything works as before. | No internet for about two minutes. | The key alone does nothing. |
 | A2 | System → Software: Update lists, upload the signed package. | Services → Kahaf OS says "Not running". Every switch is off. Internet, Wi-Fi and LAN4 as before. | None expected. | Remove kahaf-admin on the same page. |
 | A3 | Watch for one day. | Free memory and storage hardly change. | None expected. | As A2. |
 | B | Services → Kahaf OS → Create customer network: a new Wi-Fi name and password, no socket. The panel does not start without such a network. | The page answers within 90 seconds. A phone on the new Wi-Fi has internet, but does not reach LuCI. LAN4 as before. | All Wi-Fi can drop for some seconds. | LuCI goes back by itself if the page cannot be reached. Later: remove the parts named kahaf_customer in LuCI. |
