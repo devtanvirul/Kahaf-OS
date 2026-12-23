@@ -33,24 +33,38 @@ function clearSession(text = "") {
   message.textContent = text;
 }
 
+// Every way out gives its reason. When the router ended the session first, add
+// to that reason instead of replacing it.
+function leave(text) {
+  if (csrf) clearSession(text);
+  else if (!message.textContent.includes(text)) message.textContent = (message.textContent + " " + text).trim();
+}
+
 async function post(route, data) {
   const native = typeof panelBody === "function";
   const headers = {"Content-Type":native ? "application/octet-stream" : "application/json"};
   if (csrf) headers["X-Kahaf-CSRF"] = csrf;
   const current = generation;
-  const res = await fetch("/api/" + route, {
-    method:"POST", headers, body:native ? panelBody(route, data) : JSON.stringify(data), redirect:"error", cache:"no-store"
-  });
-  const result = await res.json();
-  if (current !== generation) throw new Error("Session changed");
-  if (res.status === 503) {
-    clearSession();
-    throw new Error("Admin service unavailable. Please sign in when it returns.");
+  const body = native ? panelBody(route, data) : JSON.stringify(data);
+  let res, result;
+  try {
+    res = await fetch("/api/" + route, {method:"POST", headers, body, redirect:"error", cache:"no-store"});
+    result = await res.json();
+  } catch {
+    if (current === generation) throw new Error("No answer from the router. Check the connection and try again.");
   }
-  if (res.status === 403 && csrf) clearSession();
+  // The session ended while this request was out. Callers show the text of an
+  // error, so hand them what the page says already.
+  if (current !== generation) throw new Error(message.textContent);
+  if (res.status === 503)
+    clearSession((csrf ? "You were signed out. " : "") + "Admin service unavailable. Please sign in when it returns.");
+  if (res.status === 403 && csrf)
+    clearSession("You were signed out. The session ended, or another device or tab signed in. Please sign in again.");
   if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Try again in one minute." :
     res.status === 409 ? "Nothing was saved. The router clock is not reliable yet." :
-    res.status === 403 ? "Please sign in again." : "Could not load data."), {status:res.status});
+    current !== generation ? message.textContent :
+    res.status === 403 ? route === "login" ? "Password not accepted." : "Please sign in again." :
+    "Could not load data."), {status:res.status});
   return result;
 }
 
@@ -237,6 +251,6 @@ login.onsubmit = async e => {
 
 exit.onclick = async () => {
   try { await post("logout", {}); clearSession(); }
-  catch { clearSession("Could not confirm server logout. Close this browser session."); }
+  catch { if (csrf) clearSession("Could not confirm server logout. Close this browser session."); }
 };
-window.addEventListener("pagehide", () => clearSession());
+window.addEventListener("pagehide", () => clearSession(csrf ? "You were signed out because you left this page." : ""));

@@ -67,7 +67,7 @@ backupButton.onclick = () => {
         if (await frame("restore",token,1) !== "01") throw new Error();
       } catch (error) {
         if (error.status === 400) throw error;
-        if (csrf) clearSession("Restore unconfirmed. Sign in and check the records.");
+        leave(error.status === 403 ? "Nothing was restored." : "Restore unconfirmed. Sign in and check the records.");
         return;
       }
       clearSession("Records restored. Sign in again.");
@@ -233,7 +233,6 @@ backupButton.onclick = () => {
       if (current === editing) say(text || "");
     } catch (error) {
       if (current === editing) say(error.shown ? error.message : failure);
-      else if (!csrf && !message.textContent) message.textContent = error.message;
     } finally { if (current === editing) lock(false); }
   }
   create.onclick = () => task(async () => {

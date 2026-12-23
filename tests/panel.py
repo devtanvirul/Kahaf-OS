@@ -261,7 +261,8 @@ def overview_polling(browser):
     context.clock.resume()
     second = tab()
     after(first, 30, [403])
-    expect(first.locator("#message")).to_have_text("Please sign in again.")
+    expect(first.locator("#message")).to_have_text(
+        "You were signed out. The session ended, or another device or tab signed in. Please sign in again.")
     expect(first.locator("#overview")).to_be_hidden()
     after(first, 90, [])
     second.get_by_role("button", name="Refresh", exact=True).click()

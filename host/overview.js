@@ -214,7 +214,7 @@ async function refreshOverview(manual) {
     if (session === generation) {
       if (!overviewLoaded) blankOverview("Unavailable");
       overviewStatus.textContent = "Could not refresh." + (overviewLoaded ? " The values below are from the last update." : "");
-    } else if (e.message !== "Session changed") message.textContent = e.message;
+    }
   } finally {
     if (session === generation) {
       overviewBusy = overviewRefresh.ariaDisabled = false;

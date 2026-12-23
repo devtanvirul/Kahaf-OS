@@ -172,9 +172,11 @@ function paymentActions(owner, entry) {
         confirming = true;
         for (const field of [confirm, cancel, op, money, basis, method, reference]) field.disabled = true;
         const session = generation;
+        let saved = false;
         try {
           closeCollection();
           const receipt = await post("confirm", {owner, approval:result.approval});
+          saved = true;
           if (["owner","revision","day","op","amount","months","credit","fee","end","base"]
               .some(key => receipt[key] !== result[key])) throw new Error("Receipt mismatch");
           if (session !== generation) return;
@@ -194,9 +196,10 @@ function paymentActions(owner, entry) {
           filterCards();
           message.textContent = "Payment saved · Customer #" + owner + " · Receipt #" + receipt.revision;
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
-        } catch {
+        } catch (error) {
           if (session === generation || !csrf)
-            clearSession("Outcome uncertain. Sign in again and check the ledger before retrying payment.");
+            leave(error.status === 403 && !saved ? "The payment was not saved." :
+              "Outcome uncertain. Sign in again and check the ledger before retrying payment.");
         } finally {
           if (session === generation) confirming = false;
           if (activePayment === reset) activePayment = null;
