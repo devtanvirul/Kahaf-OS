@@ -53,7 +53,7 @@ rm -f official/{kernel,libc,libgcc1,busybox,base-files}-*.apk
 cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
-# The very files that a person would get for a test router.
+# The very files that a person would get for the hardware test.
 bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.32.1-r1.apk "$apk" extra/signed
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do

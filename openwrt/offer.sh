@@ -40,10 +40,9 @@ tar -C "$keep/root" --owner=0 --group=0 --numeric-owner -czf "$out/$name-key.tar
 cat >"$out/README.txt" <<EOF
 $name for OpenWrt 25.12.6 on mediatek/filogic (aarch64_cortex-a53).
 
-This is a package for a test router, not a firmware image. It has not been
-tested on real hardware. Never upload any of these files under "Flash image".
-Do not use it on a router that customers or a household depend on.
-The order of the test is in docs/BENCH.md of the repository.
+This is a package, not a firmware image. Never upload any of these files under
+"Flash image". It has not been tested on real hardware yet. Make a backup of
+the router first and follow docs/BENCH.md of the repository, stage by stage.
 
 1. System > Backup / Flash Firmware > Restore: $name-key.tar.gz
    The router restarts. No setting changes.
