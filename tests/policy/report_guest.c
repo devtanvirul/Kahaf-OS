@@ -121,7 +121,8 @@ static void panel(int status)
         assert(strstr(response,"\"total\":\"9007199254741084\""));
         assert(strstr(response,"\"id\":\"3\""));
     } else {
-        assert(strstr(response,"Max-Age=0") && strstr(response,"\r\n\r\n{}"));
+        /* Only an unavailable worker deletes the cookie, not a denial. */
+        assert((strstr(response,"Max-Age=0")==NULL)==(status==403) && strstr(response,"\r\n\r\n{}"));
     }
     free(response);
 }

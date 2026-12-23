@@ -142,12 +142,20 @@ dock.append(moreTab);
 }
 
 function openMenu(open) {
+  const back = !open && menuClose.offsetParent !== null && viewNav.contains(document.activeElement);
   viewNav.classList.toggle("open", open);
   moreTab.setAttribute("aria-expanded", String(open));
   shade.hidden = !open;
+  // Neither Tab nor a screen reader leaves the open menu for the page behind it.
+  for (const el of [...document.querySelectorAll("header,footer"), ...viewNav.parentElement.children])
+    if (el !== viewNav && el !== shade) el.inert = open;
   if (open) menuClose.focus();
-  else if (viewNav.contains(document.activeElement) && dock.offsetParent !== null) moreTab.focus();
+  else if (back) moreTab.focus();
 }
+// A wide window shows the menu beside the page.
+addEventListener("resize", () => {
+  if (viewNav.classList.contains("open") && menuClose.offsetParent === null) openMenu(false);
+});
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && viewNav.classList.contains("open")) openMenu(false);
 });

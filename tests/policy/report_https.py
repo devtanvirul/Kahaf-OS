@@ -62,8 +62,10 @@ def request(path, body=None, auth=None, status=200, *, mode=False):
         assert response.status == status, (path, status, response.status)
         assert response.getheader("Cache-Control") == "no-store"
         cookie = response.getheader("Set-Cookie", "")
-        if status in (403, 503) or path == "/api/logout":
+        if status == 503 or path == "/api/logout" and status == 200:
             assert "Max-Age=0" in cookie
+        elif status != 200:
+            assert not cookie  # A refused old tab keeps the cookie of a newer sign-in.
         if status != 200:
             assert raw == b"{}"
         return (raw if body is None else json.loads(raw)), cookie
