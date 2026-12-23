@@ -18,6 +18,7 @@ import time
 ADDRESS, PORT = "10.23.2.1", 8080
 HOST = f"{ADDRESS}:{PORT}"
 ORIGIN = "http://" + HOST
+PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
                                "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
@@ -103,6 +104,15 @@ if sys.argv[1] == "slow":  # Child in a customer station.
                 open_.discard(s)
         time.sleep(.2)
     print(len(open_), time.monotonic() - begin, flush=True)
+    sys.exit()
+
+if sys.argv[1] == "idle":  # Child in a customer station. COUNT connections from each ADDRESS that say nothing.
+    held = [socket.create_connection((ADDRESS, PORT), timeout=3, source_address=(address, 0))
+            for address in sys.argv[3:] for _ in range(int(sys.argv[2]))]
+    print("held", flush=True)
+    sys.stdin.readline()
+    held[0].sendall(PROBE)
+    print(held[0].recv(12), flush=True)
     sys.exit()
 
 build, uid, gid = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
@@ -477,6 +487,33 @@ try:
     assert left == "0" and float(seconds) < 7, (left, seconds)
     assert one.notice()
     print("PASS ten slow connections from one device are capped, cut off and do not delay others")
+
+    # Connections that a phone opened in advance make room for the next one, also when all places are taken.
+    def idle(station, count, *addresses):
+        p = station.child("idle", str(count), *(addresses or [station.address]),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        assert p.stdout.readline() == "held\n"
+        return p
+    def probe(station):
+        begin = time.monotonic()
+        assert station.raw(PROBE)[0] == 302 and time.monotonic()-begin < 1, time.monotonic()-begin
+    quiet = idle(one, 8)
+    for _ in range(3):
+        probe(one)
+    quiet.kill()
+    crowd = [f"10.23.2.{n}" for n in range(101, 107)]
+    for address in crowd:
+        ip("addr", "add", f"{address}/24", "dev", "uplink", ns=unknown.ns)
+    time.sleep(.2)
+    last, quiet = idle(two, 1), idle(unknown, 8, *crowd)
+    probe(one)
+    # One device takes only what others have in excess, never the only connection of another.
+    greedy = idle(four, 30)
+    probe(one)
+    assert last.communicate("\n", timeout=5)[0] == "b'HTTP/1.1 302'\n"
+    quiet.kill()
+    greedy.kill()
+    print("PASS unused connections of one or many phones do not delay a phone that asks")
 
     for station, who in ((four, "grace"), (free, "free"), (unknown, "unknown")):
         station.browse(who)

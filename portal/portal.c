@@ -24,7 +24,7 @@
 #include <unistd.h>
 
 #define STORE "billing.db"
-enum { CLIENTS=16, PER_PEER=4, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
+enum { CLIENTS=48, PER_PEER=8, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
        REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
 #define BUSY_AGAIN 30 /* seconds */
 #ifndef NOTICE_AGAIN /* Shorter only in tests/portal_service.sh. */
@@ -354,6 +354,27 @@ static void discard(Client *c)
     if (!n || (n<0 && errno!=EAGAIN && errno!=EINTR)) drop(c);
 }
 
+static int held(uint32_t peer)
+{
+    int count=0;
+    for (Client *c=clients;c<clients+CLIENTS;c++) count+=c->fd>=0 && c->peer==peer;
+    return count;
+}
+
+/* Phones open connections in advance and may never use them. The oldest of
+ * those makes room for its own device, or for one that holds at least two
+ * fewer. So nobody loses the only connection to another device. */
+static Client *unused(uint32_t peer,bool own)
+{
+    Client *oldest=NULL;
+    int count=held(peer);
+    for (Client *c=clients;c<clients+CLIENTS;c++) {
+        if (c->fd<0 || c->state!=READING || c->used || (oldest && c->opened>=oldest->opened)) continue;
+        if (c->peer==peer || (!own && held(c->peer)>count+1)) oldest=c;
+    }
+    return oldest;
+}
+
 static void admit(int64_t now)
 {
     struct sockaddr_in from={0};
@@ -362,15 +383,14 @@ static void admit(int64_t now)
     if (fd<0) return;
     uint32_t peer=ntohl(from.sin_addr.s_addr);
     Client *free_slot=NULL;
-    int count=0;
-    for (Client *c=clients;c<clients+CLIENTS;c++) {
-        if (c->fd<0) free_slot=c;
-        else if (c->peer==peer) count++;
-    }
-    if (!free_slot || count>=PER_PEER || size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip) {
+    bool full=held(peer)>=PER_PEER;
+    for (Client *c=clients;c<clients+CLIENTS && !full;c++) if (c->fd<0) free_slot=c;
+    if (size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip ||
+        (!free_slot && !(free_slot=unused(peer,full)))) {
         close(fd);
         return;
     }
+    if (free_slot->fd>=0) drop(free_slot);
     free_slot->fd=fd;
     free_slot->peer=peer;
     free_slot->opened=now;
@@ -411,7 +431,9 @@ static int run(void)
             int64_t left=c->opened+(c->state==READING ? REQUEST_MS : TOTAL_MS)-now;
             if (left<wait) wait=left>0 ? (int)left : 0;
         }
-        p[CLIENTS]=(struct pollfd){.fd=busy<CLIENTS ? portal.listener : -1,.events=POLLIN};
+        /* Without room for a new device, which holds none like the router
+         * itself, everybody waits in the queue of the listener. */
+        p[CLIENTS]=(struct pollfd){.fd=busy<CLIENTS || unused(portal.ip,false) ? portal.listener : -1,.events=POLLIN};
         if (poll(p,CLIENTS+1,wait)<0) {
             if (errno==EINTR) continue;
             return 1;
