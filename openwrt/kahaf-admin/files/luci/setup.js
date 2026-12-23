@@ -135,6 +135,8 @@ return view.extend({
 		const cert = state.certificate;
 		const fits = cert && cert.valid && cert.address === saved;
 		const busy = state.window === 'open';
+		const ready = chosen && fits && state.owner && !busy &&
+			uci.get('kahaf', 'main', 'enabled') === '1' && uci.get('kahaf', 'main', 'https') === '1';
 		const until = cert ? new Date(cert.until * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
 		const row = (title, text, control) => E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, title),
@@ -161,7 +163,10 @@ return view.extend({
 				button(_('Set owner password'), 'cbi-button-action', !fits || busy, () => this.act('password'))),
 			row(_('4. Panel'), state.serving ? [ _('Running at'), ' ', E('a', {
 				'id': 'kahaf-panel', 'href': this.panel(saved), 'target': '_blank', 'rel': 'noreferrer noopener'
-			}, this.panel(saved)) ] : _('Not running. It starts when the steps above are done and the panel is switched on below.'))
+			}, this.panel(saved)) ] : ready ? [
+				_('Not running, although the steps above are done. After a change it can take half a minute. If it stays like this, the reason is in the'), ' ',
+				E('a', { 'href': L.url('admin/status/logs') }, _('system log')), _(', in the lines with kahaf and "Not started".')
+			] : _('Not running. It starts when the steps above are done and the panel is switched on below.'))
 		];
 		if (!state.clock)
 			rows.unshift(E('div', { 'class': 'alert-message warning' }, errors.clock));

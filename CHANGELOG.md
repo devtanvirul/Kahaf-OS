@@ -1,3 +1,6 @@
+## Phase 11 · Why the panel does not run 0.34.3-r1
+- When all four steps on the LuCI page are done and the panel still does not run, the page says so and leads to the system log, where the reason stands. Before, it only repeated that the steps must be done.
+
 ## Phase 11 · The link from LuCI to the panel 0.34.2-r1
 - The link "Running at" on the LuCI page opened an error, "HTTP ERROR 400", instead of the panel. Chrome marks a step from LuCI to the panel as a visit from another site, and the panel with billing refused all of those. The page itself now opens from a link. Everything else, such as files, frames and all actions, is still refused from outside.
 
