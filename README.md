@@ -19,4 +19,4 @@ What the package contains today:
 ৩. Codex বা Claude Code-এ একই ব্রাঞ্চ বেছে [HANDOFF.md](HANDOFF.md) থেকে নির্দেশনা দিন। অন্য AI-এ যাওয়ার আগে কাজ GitHub-এ push হয়েছে কি না দেখুন। একই ব্রাঞ্চে দুজনকে একসঙ্গে কাজ করতে দেবেন না।
 ৪. বাস্তব রাউটারে পরীক্ষার পরিকল্পনা ও আপনার অনুমতি ছাড়া এই ফাইলগুলো রাউটারে আপলোড করবেন না। ব্যক্তিগত ফাইল, আসল গ্রাহকের তথ্য বা পাসওয়ার্ড এই পাবলিক রিপোতে রাখবেন না।
 
-See [status](STATUS.md), [roadmap](TASKS.md), [requirements](docs/REQUIREMENTS.md), [device gates](firmware/README.md), [test plan](docs/TESTING.md) and [source guide](emulator/v7.3/README.md).
+See [status](STATUS.md), [plan for the first device test](docs/BENCH.md), [roadmap](TASKS.md), [requirements](docs/REQUIREMENTS.md), [device gates](firmware/README.md), [test plan](docs/TESTING.md) and [source guide](emulator/v7.3/README.md).

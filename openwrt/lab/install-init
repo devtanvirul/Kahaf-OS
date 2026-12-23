@@ -617,6 +617,27 @@ if apk --no-network --no-cache --repositories-file /dev/null \
 fi
 grep -qiE 'untrusted|signature' /tmp/untrusted || { cat /tmp/untrusted; fail trust_reason; }
 echo KAHAF_UNTRUSTED_FEED_DENIED
+# The software page of LuCI, as its Upload button calls it. It drops the option
+# that would accept an unsigned file. This guest runs from memory, where apk
+# takes single files only with a package cache. A router with flash has no such
+# condition. The cache does not touch the signature check.
+page() {
+    mkdir -p /etc/apk/cache
+    /usr/libexec/package-manager-call "$@" >/tmp/page 2>&1
+    rm -rf /etc/apk/cache
+    [ "$(jsonfilter -i /tmp/page -e '@.code')" = 0 ]
+}
+if [ "$mode" = fresh ]; then
+    cp "/feed/kahaf-admin-$version.apk" /tmp/upload.apk || fail upload_copy
+    # Its own package lists are not reachable here and would only add noise.
+    cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list || fail upload_feed
+    if page install /tmp/upload.apk; then fail upload_unsigned; fi
+    cat /tmp/page
+    grep -qiE 'untrusted|signature' /tmp/page || { apk add --help; fail upload_reason; }
+    cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upload_feed
+    if pkg info -e kahaf-admin; then fail upload_installed; fi
+    echo KAHAF_UPLOAD_UNSIGNED_DENIED
+fi
 pkg add "kahaf-admin=$version" || fail install
 pkg info -e libopenssl3 && pkg info -e libsqlite3-0 || fail dependencies
 pkg info -e kahaf-admin && grep -q '^kahaf:' /etc/passwd || fail account
@@ -762,5 +783,25 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
     [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
+# The same page with a signed copy, once the router knows the public key. The
+# key arrives as LuCI restores a backup: an archive with this one file. The
+# dependencies come from the test repository, there is no internet here.
+if [ "$mode" = fresh ]; then
+    settings="$(ls -l /etc/config /etc/apk/keys)" || fail upload_before
+    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
+    cmp /etc/apk/keys/kahaf-lab.pem /lab-keys/lab-key.pem.pub || fail upload_key
+    rm /etc/apk/keys/kahaf-lab.pem
+    [ "$settings" = "$(ls -l /etc/config /etc/apk/keys)" ] || fail upload_settings
+    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
+    : >/etc/apk/repositories.d/distfeeds.list &&
+        echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_feed
+    cp /signed/upload.apk /tmp/upload.apk || fail upload_copy
+    page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
+    pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
+    [ "$before" = "$(fingerprint)" ] || fail upload_state
+    page remove kahaf-admin || { cat /tmp/page; fail upload_remove; }
+    if pkg info -e kahaf-admin; then fail upload_left; fi
+    echo KAHAF_UPLOAD_SIGNED_PASS
+fi
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f
