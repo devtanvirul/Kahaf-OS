@@ -246,7 +246,7 @@ def verify(folder, secret, query, big, native=False):
             later = panel.get_by_role("button", name="Next period")
             plot = panel.get_by_role("img")
             expect(plot.locator("rect")).to_have_count(2)
-            expect(panel).to_contain_text("9007199.25 GB")
+            expect(panel).to_contain_text("9007.20 TB")
             expect(panel).to_contain_text("↓ Download <0.01 GB")
             expect(panel).to_contain_text("hourly data unavailable")
             earlier.click()

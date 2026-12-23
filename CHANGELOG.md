@@ -1,3 +1,11 @@
+## Phase 12 · Second check of everything 0.40.0-r1
+- A full storage no longer stops the panel. Before, a payment or a saved customer ended the record program, and after four times the router left it off until the next restart. Now the panel refuses the change, says that the storage is full and points to the Database page. Reading, deleting and signing in go on.
+- A program that ends is started again, unless it fails five times in quick succession. Before, three failures within an hour were enough to leave it off.
+- The Devices page asks the router 12 times instead of 86 for 455 devices, and shows 60 at a time. The Overview needs 28 requests instead of 36. This counts most over ZeroTier.
+- Eight connections at a time instead of four, so spare connections of a browser do not make a second device wait.
+- "Add customer" can go on to the speed limits and priority of the new customer.
+- Amounts have thousands separators, large usage is shown in TB, MAC addresses stay on one line, fields in dialogs have one width, the Database page and the payment form are tidier on a phone, and the note about internet access is shorter while all is well.
+
 ## Phase 12 · Database page and image 0.39.0-r1
 - Every backup on the router can be deleted, one by one or all together, each after a second click. Saving time and place must match, so a newer copy is never deleted by mistake.
 - New page "Database": used and free storage, number and size of the backups, and every way to clear records in one place: backups, receipts, data usage with its time limit, customers.

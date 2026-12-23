@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.40.0, second check before the image
+Asked for by the owner on 2026-12-23: check everything again, repair, make it lighter and tidier, then build the image. Money and dates were compared with an independent model in 989,770 operations without a difference. A full storage stopped the billing program, see FULL-STORAGE in BUGS. The largest synthetic store, 31 MB, answers every page within 85 ms on the test machine. Not on the router yet.
+
 # Phase 12 · Package 0.39.0, Database page and first image
 Asked for by the owner on 2026-12-23: delete backups, clear records from one page, and one .bin file. The image is compared with the official file and started in an emulator, see [IMAGE](docs/IMAGE.md). It has not been written to a real router, and D4 is still running.
 

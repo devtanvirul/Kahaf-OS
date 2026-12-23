@@ -35,9 +35,9 @@
 #define REMOTE_TLS_DIR "/etc/kahaf/remote/tls/"
 #endif
 #define PORT 8443
-#define SESSIONS 4
-#define PATIENCE 12       /* Seconds for a request, and for each step of a file. */
-#define FILE_PATIENCE 90  /* Seconds for a whole file on a slow link. */
+#define SESSIONS 8           /* Browsers open spare connections, and each holds a place. */
+#define PATIENCE 12          /* Seconds for a request, and for each step of a file. */
+#define FILE_PATIENCE 90     /* Seconds for a whole file on a slow link. */
 
 static int64_t ticks(void);
 static struct { const char *own,*other,*ip; int port,fd; unsigned index; } panel;

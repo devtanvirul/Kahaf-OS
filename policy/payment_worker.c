@@ -14,6 +14,7 @@
 #include <openssl/crypto.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -412,7 +413,8 @@ static bool open_ledger(Writer *w)
 #ifndef TRANSFER_IDLE
 #define TRANSFER_IDLE 60
 #endif
-enum { STATUS_CLOCK=6, STATUS_STORAGE=7 };
+enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
+_Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT,"device pages fit");
 
 static void close_transfer(Writer *w)
 {
@@ -452,6 +454,16 @@ static bool dated(unsigned char op)
 {
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61;
+}
+
+/* The records need room for their journal. A transaction that runs out of it
+ * ends this process, so say so before it starts. Deletions check for
+ * themselves: they are the way out. */
+static bool crowded(unsigned char op)
+{
+    struct statvfs fs;
+    return dated(op) && op!=8 && op<49 && !statvfs(".",&fs) &&
+        (uint64_t)fs.f_bavail*fs.f_frsize<ROOM;
 }
 
 /* 36 export one slot, 37 read a sealed part, 38 start an import, 39 write a
@@ -903,6 +915,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         if (allowed) {
             if (!clock_now(w,report_day(wall.tv_sec),&latest,&state)) return 1;
             if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
+            if (crowded(in[1])) { out[0]=STATUS_STORAGE; return 1; }
         }
     }
     if (n>=2 && in[0]==1 && in[1]>=49 && in[1]<=52)

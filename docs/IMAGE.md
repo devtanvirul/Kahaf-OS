@@ -40,7 +40,11 @@ Not checked: the flash memory, the radios and the bootloader of the real router.
 3. Continue, and do not touch the router for five minutes.
 4. The panel opens at its address with the same password. Customers and payments are there. System → Software shows kahaf-admin and zerotier.
 
+Do not press anything in the panel while LuCI saves the settings and writes: it copies the records at that moment.
+
 Packages that the owner added from elsewhere are not in the image and have to be installed again. Their settings stay.
+
+Afterwards do not use System → Attended Sysupgrade. It asks a server of OpenWrt for the next image, and that server does not know Kahaf OS.
 
 ## Way back
 
