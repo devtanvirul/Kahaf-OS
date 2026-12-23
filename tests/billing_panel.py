@@ -883,6 +883,33 @@ def histories(option, log):
     print("PASS usage history limit: sensible values only, stale and waiting edits")
 
 
+def lines(option, log):
+    """Speed for all customers: two sensible numbers, saved together."""
+    saved, tool, ticket = build / "values/kahaf.main.line", build / "tc", login()
+
+    def call(action, down=0, up=0, seen=(0, 0)):
+        return ask(b"\x01\x41" + ticket + bytes([action]) + b"".join(n.to_bytes(2, "big") for n in (down, up, *seen)))
+    log.unlink(missing_ok=True)
+    assert call(24) == b"\0\0\0\0\0\0\0" and call(23) == call(26) == b"\4"
+    assert ask(b"\x01\x41" + bytes(64) + b"\x18" + bytes(8)) == b"\2"
+    assert call(25, 90, 45)[1] == 4 and not saved.exists()  # The queue program is missing.
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    assert call(25, 10000, 45)[1] == call(25, 90, 65535)[1] == 1 and call(25, 90, 45, (1, 0))[1] == 2 and not saved.exists()
+    (build / "pending").write_text("kahaf.main.enabled='0'\n")
+    assert call(25, 90, 45)[1] == 3
+    (build / "pending").unlink()
+    assert not log.exists() or "policy reload" not in log.read_text()
+    assert call(25, 300, 45) == b"\0\0\x01\x2c\0\x2d\1" and saved.read_text() == "300 45\n" and "policy reload" in log.read_text()
+    for text in ("90", "90 45 1", "90  45", " 90 45", "-9 45", "9x 45", "10000 45", "90 10000", "090 45"):
+        option("line", text)
+        assert call(24)[2:6] == bytes(4), text
+    option("line", "0 0")
+    browse("line")
+    assert saved.read_text() == "90 45\n"
+    print("PASS line speed: sensible values only, saved together, missing program and waiting edits")
+
+
 def restarts(option, log, helper):
     """The plan runs once, on time, only with a set clock and a rested router."""
     clock, saved, ticket = build / "clock", build / "values/kahaf.main.reboot", login()
@@ -1117,6 +1144,7 @@ esac
     helper = processes[-1]
     assert (values / "kahaf.main.policy").read_text() == "1\n"
     histories(option, log)
+    lines(option, log)
     helper = restarts(option, log, helper)
     stop(helper, 0)
     assert not socket_path.parent.exists()

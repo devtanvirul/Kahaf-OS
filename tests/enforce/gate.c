@@ -46,7 +46,7 @@ static const char tail[]="\t}\n\tmap down { # handle 7\n\t\ttype ether_addr : li
 int main(void)
 {
     static GateRequest r;
-    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0}},{2,2,0,0,{2,0xab,0,0,0,2},{0}}}};
+    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0},0},{2,2,0,0,{2,0xab,0,0,0,2},{0},0}}};
     size_t size=offsetof(GateRequest,rows)+2*sizeof(Pass);
     assert(gate_valid(&r,size) && !gate_valid(&r,size-1) && !gate_valid(&r,size+1) && !gate_valid(&r,3));
     r.op=0; assert(!gate_valid(&r,size)); r.op=3; assert(!gate_valid(&r,size));
@@ -74,7 +74,7 @@ int main(void)
     memset(g.self.a6,255,sizeof g.self.a6);
     for (int i=0;i<GATE_MAX;i++)
         g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,GATE_RATE,GATE_RATE,
-            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0}};
+            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0};
     size_t n=gate_create(&g,text,sizeof text);
     assert(n<sizeof text && strlen(text)==n);
     harmless(text);
@@ -84,9 +84,9 @@ int main(void)
     assert(!strstr(text,"element netdev kahaf_policy allowed"));
     harmless(text);
     g.count=3;
-    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0}};
-    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0}};
-    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0}};
+    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0},0};
+    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0},0};
+    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0},0};
     assert(gate_create(&g,text,sizeof text)<sizeof text);
     harmless(text);
     assert(strstr(text,"limit d7 { rate over 2500000 bytes/second burst 131072 bytes; }\nlimit u8 { rate over 375000 "

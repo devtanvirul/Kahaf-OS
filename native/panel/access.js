@@ -31,13 +31,18 @@ async function readAccess() {
   let lines, off = false, limits = "Speed limits are saved but not enforced.";
   try {
     const {frame} = await post("access-status", {frame:"01"});
-    if (typeof frame !== "string" || !/^[0-9a-f]{28}$/.test(frame)) throw new Error("Invalid status");
+    if (typeof frame !== "string" || !/^[0-9a-f]{30}$/.test(frame)) throw new Error("Invalid status");
     const at = (from, size) => parseInt(frame.slice(2 * from, 2 * (from + size)), 16);
     const mode = at(0, 1);
-    if (mode > 6 || at(1, 1) > 1 || (mode >= 1 && mode <= 3 && !at(1, 1))) throw new Error("Invalid status");
+    if (mode > 6 || at(1, 1) > 1 || at(14, 1) > 4 || (mode >= 1 && mode <= 3 && !at(1, 1))) throw new Error("Invalid status");
     off = mode === 0;
     if (mode === 1 || mode === 2) limits = "Download and upload limits are enforced per customer, shared by all of " +
-      "the customer's devices. Priority is saved but not enforced.";
+      "the customer's devices. " + [
+      "Priority is saved but not used, because customers do not share the line speed. See the System page.",
+      "Customers share the line speed fairly, and priority is used.",
+      "Sharing the line speed failed. It needs the packages kmod-sched-core and tc-tiny. Check the system log.",
+      "The line speed is not shared, because another program, such as SQM, manages this interface.",
+      "Customers share the download speed. No internet connection was found, so upload is not shared."][at(14, 1)];
     lines = describeAccess(mode, at(1, 1) === 1, at(2, 4), at(6, 4), at(10, 4));
   } catch {
     if (session !== generation || !csrf) return;

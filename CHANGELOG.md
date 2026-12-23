@@ -1,3 +1,9 @@
+## Phase 9 · Fair sharing of the internet line 0.20.0-r1
+- The owner can set the speed that all customers share. When the line is full, every customer gets an equal part, however many connections each one opens. The saved priority now works: High goes first, Low last, and everybody keeps a small guaranteed part.
+- Off by default. It needs access enforcement and two packages that are not dependencies: `kmod-sched-core` and `tc-tiny`. The panel says when they are missing.
+- The queues are separate from the access rules. If they fail, blocks and speed limits stay in place and traffic flows as before. Personal and management traffic is not limited. A queue of another program, such as SQM, is never replaced.
+- The System page saves the speed. The access status shows whether sharing really works.
+
 ## Phase 10 · Wi-Fi radios and separated devices 0.19.0-r1
 - The Network page changes channel, mode, width and power of the radios that carry a customer Wi-Fi. It offers only channels without a radar wait and shows the country, because the country decides what is allowed. A present value that the page does not offer stays unless the owner picks another.
 - Devices on one customer Wi-Fi can be kept apart from each other.

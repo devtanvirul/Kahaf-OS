@@ -20,6 +20,8 @@ for mode in release sanitized; do
     mkdir -m 700 "$tmp/$mode"
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" enforce/gate.c traffic/nft.c tests/enforce/gate.c -o "$tmp/gate"
     "$tmp/gate"
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" enforce/share.c traffic/nft.c tests/enforce/share.c -o "$tmp/share"
+    "$tmp/share"
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" enforce/decide.c tests/enforce/decide.c "$sql" -o "$tmp/decide"
     TZ=UTC "$tmp/decide" "$tmp/$mode" 2>"$tmp/log" || { cat "$tmp/log"; exit 1; }
 done

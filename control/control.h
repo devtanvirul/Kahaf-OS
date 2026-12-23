@@ -52,6 +52,11 @@ enum { KEEP_READ=14, KEEP_SET=15, KEEP_REQUEST=3, KEEP_REPLY=3 };
 /* Kahaf mode (0) or plain OpenWrt (1), in the same form. Plain mode pauses
  * the policy and portal services and keeps their switches. */
 enum { MODE_READ=20, MODE_SET=21 };
+/* Speed that all customers share. A request has LINE_REQUEST bytes: action,
+ * download and upload in Mbit/s (2 each, zero for no queue), and both values
+ * that the owner saw. A reply: zero, result, download, upload, and whether the
+ * program for the queues is installed. */
+enum { LINE_READ=24, LINE_SET=25, LINE_REQUEST=9, LINE_REPLY=7, LINE_LIMIT=9999 };
 /* The internet connection, with WifiResult. A request has UPLINK_REQUEST
  * bytes: action, revision (8), type, address (4), prefix length, gateway (4),
  * two DNS servers (4 each, zero for none), then user name and password, each

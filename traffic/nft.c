@@ -83,7 +83,7 @@ static int64_t elapsed(void)
  * file, because OpenWrt has no /dev/stdin. The messages about rules go to our
  * own error output. Others are hidden, but only if this user may write to
  * /dev/null. */
-static bool run(char *const args[],const char *input,size_t length,char *out,size_t size)
+bool nft_run(const char *program,char *const args[],const char *input,size_t length,char *out,size_t size)
 {
     int in=input ? memfd_create("nft",MFD_CLOEXEC) : open("/dev/null",O_RDONLY|O_CLOEXEC);
     int result[2]={-1,-1};
@@ -105,7 +105,7 @@ static bool run(char *const args[],const char *input,size_t length,char *out,siz
         char *const env[]={"PATH=/usr/sbin:/sbin","LC_ALL=C",NULL};
         if (dup2(in,0)<0 || dup2(result[1],1)<0 || (quiet>=0 && dup2(quiet,2)<0) ||
             signal(SIGPIPE,SIG_DFL)==SIG_ERR || sigprocmask(SIG_SETMASK,&none,NULL)) _exit(126);
-        execve(NFT,args,env);
+        execve(program,args,env);
         _exit(127);
     }
     close(in);
@@ -143,7 +143,7 @@ static bool run(char *const args[],const char *input,size_t length,char *out,siz
 bool nft_apply(const char *text,size_t length)
 {
     char *const args[]={NFT,"-f","/proc/self/fd/0",NULL};
-    return length<NFT_TEXT && run(args,text,length,NULL,0);
+    return length<NFT_TEXT && nft_run(NFT,args,text,length,NULL,0);
 }
 
 bool nft_remove(const char *table)
@@ -159,14 +159,14 @@ bool nft_list(const char *table,char out[NFT_TEXT])
     char family[16],name[48];
     if (sscanf(table,"%15s %47s",family,name)!=2) return false;
     char *const args[]={NFT,"-a","-nn","list","table",family,name,NULL};
-    return run(args,NULL,0,out,NFT_TEXT);
+    return nft_run(NFT,args,NULL,0,out,NFT_TEXT);
 }
 
 bool nft_path(bool *offload)
 {
     static char listing[NFT_TEXT];
     char *const args[]={NFT,"-nn","list","flowtables",NULL};
-    if (!run(args,NULL,0,listing,sizeof listing)) return false;
+    if (!nft_run(NFT,args,NULL,0,listing,sizeof listing)) return false;
     *offload=nft_offload(listing);
     return true;
 }

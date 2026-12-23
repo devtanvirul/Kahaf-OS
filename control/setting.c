@@ -4,9 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #ifndef INIT_DIR
 #define INIT_DIR "/etc/init.d"
+#endif
+#ifndef TC_TOOL
+#define TC_TOOL "/sbin/tc"
 #endif
 #define KEEP "traffic_keep"
 
@@ -78,4 +82,38 @@ void mode_request(const unsigned char *in,unsigned char *out)
     }
     out[1]=(unsigned char)result;
     out[2]=plain();
+}
+
+/* The same rule as in kahaf-policy.init. Anything else is off. */
+static void line(int out[2])
+{
+    char value[64],back[32];
+    get("kahaf.main.line",value);
+    if (sscanf(value,"%4d %4d",out,out+1)!=2 || out[0]<0 || out[1]<0) { out[0]=out[1]=0; return; }
+    snprintf(back,sizeof back,"%d %d",out[0],out[1]);
+    if (strcmp(back,value)) out[0]=out[1]=0;
+}
+
+void line_request(const unsigned char *in,unsigned char *out)
+{
+    enum ControlResult result=CONTROL_OK;
+    int now[2],to[]={in[1]<<8|in[2],in[3]<<8|in[4]},seen[]={in[5]<<8|in[6],in[7]<<8|in[8]};
+    line(now);
+    if (in[0]==LINE_SET) {
+        char value[32];
+        char *const reload[]={INIT_DIR "/kahaf-policy","reload",NULL};
+        snprintf(value,sizeof value,"%d %d",to[0],to[1]);
+        if (to[0]>LINE_LIMIT || to[1]>LINE_LIMIT) result=CONTROL_REFUSED;
+        else if (seen[0]!=now[0] || seen[1]!=now[1]) result=CONTROL_STALE;
+        else if ((to[0] || to[1]) && access(TC_TOOL,X_OK)) result=CONTROL_NOT_READY;
+        else if (!(result=setting_save("line",value)) && !run(reload,NULL,NULL,0)) result=CONTROL_FAILED;
+        fprintf(stderr,"kahaf-control: customers share %s: result %d\n",value,result);
+        line(now);
+    }
+    out[1]=(unsigned char)result;
+    for (int i=0;i<2;i++) {
+        out[2+2*i]=(unsigned char)(now[i]>>8);
+        out[3+2*i]=(unsigned char)now[i];
+    }
+    out[6]=!access(TC_TOOL,X_OK);
 }

@@ -69,7 +69,7 @@ static int limits(sqlite3 *db,sqlite3_int64 owner,Pass *p)
 {
     Rates r;
     int rc=rates_latest(db,owner,&r);
-    if (!rc) { p->down=(uint16_t)r.down; p->up=(uint16_t)r.up; }
+    if (!rc) { p->down=(uint16_t)r.down; p->up=(uint16_t)r.up; p->priority=(unsigned char)r.priority; }
     return rc;
 }
 
@@ -138,21 +138,23 @@ void decide_step(Decider *d)
 {
     int64_t wall,boot;
     bool synced,offload=false;
+    uint32_t share=0;
     if (!d->probe.clock(d->probe.context,&wall,&boot,&synced)) return;
     bool readable=read_registry(d,wall,synced);
     if (readable) { d->good=boot; d->excess=false; }
     else follow_close(&d->registry);
     enum GateResult rc=GATE_OK;
     if (d->known) {
-        rc=d->pending || !d->state.installed ? GATE_LOST : d->probe.check(d->probe.context,&offload);
+        rc=d->pending || !d->state.installed ? GATE_LOST : d->probe.check(d->probe.context,&offload,&share);
         if (rc==GATE_LOST) {
             if (d->state.installed && !d->pending) say(d,"the rules were changed or removed. Installing them again");
-            rc=d->probe.set(d->probe.context,d->rows,d->count,&offload);
+            rc=d->probe.set(d->probe.context,d->rows,d->count,&offload,&share);
         }
         d->pending=rc!=GATE_OK;
     }
     d->state.beat=boot;
     d->state.installed=d->known && !rc;
+    d->state.share=d->state.installed ? share : 0;
     if (rc) {
         d->state.mode=ACCESS_RULES;
         say(d,"nft cannot install the rules on the customer interface. Will retry");

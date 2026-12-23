@@ -236,7 +236,7 @@ sh -n "$dir/kahaf-policy.init"
 touch "$tmp/state/billing.db"
 printf '#!/bin/sh\necho "$*" >>"%s"\n' "$tmp/nft-calls" >"$tmp/nft"
 chmod -x "$tmp/nft"
-sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/sbin/nft|$tmp/nft|g" \
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/sbin/nft|$tmp/nft|g;s|/sbin/tc|$tmp/tc|g" \
     "$dir/kahaf-policy.init" >"$tmp/policy-init"
 config_get_bool() {
     case "$*" in
@@ -252,6 +252,7 @@ config_get() {
         'management main management') management=$own ;;
         'customer main customer') customer=$other ;;
         'mode main mode kahaf') mode=${saved_mode:-kahaf} ;;
+        'line main line 0 0') line=${shared-0 0} ;;
         'address main customer_address') address=$place ;;
         'port main portal_port 8080') port=8080 ;;
         *) return 1 ;;
@@ -262,6 +263,7 @@ test "$USE_PROCD" = 1
 own=mgmt
 other=client
 notice=0
+cleared=$(printf 'delete table netdev kahaf_policy\ndelete table netdev kahaf_share')
 flag=1 writer=1 gate=0
 test -z "$(start_service)" # a closed gate works without nft
 gate=1
@@ -272,12 +274,12 @@ for gates in '0 0 0' '1 0 0' '1 1 0' '1 0 1' '0 1 1'; do
     flag=$1 writer=$2 gate=$3
     rm -f "$tmp/nft-calls"
     test -z "$(start_service)"
-    test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+    test "$(cat "$tmp/nft-calls")" = "$cleared"
 done
 flag=1 writer=1 gate=1 saved_mode=openwrt
 rm "$tmp/nft-calls"
 test -z "$(start_service)"
-test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+test "$(cat "$tmp/nft-calls")" = "$cleared"
 saved_mode=
 rm "$tmp/nft-calls"
 for pair in 'mgmt mgmt' 'mgmt lo' ' client' 'mgmt '; do
@@ -296,9 +298,18 @@ grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/ca
 place=10.23.2.1
 start_service >"$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run 10.23.2.1 8080" "$tmp/calls"
-notice=0
+shared='90 45'
 start_service >"$tmp/calls"
-grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run 10.23.2.1 8080 share 90 45" "$tmp/calls"
+notice=0
+for shared in '0 9999' '20 0'; do
+    start_service >"$tmp/calls"
+    grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run share $shared" "$tmp/calls"
+done
+for shared in '' '0 0' '90' '90 45 1' '90  45' ' 90 45' '90 ' '-9 45' '90 4x' '10000 45' '90 10000' '9.5 4' '* *' '090 45' '90 045'; do
+    start_service >"$tmp/calls"
+    grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
+done
 grep -Fx 'respawn 3600 5 0' "$tmp/calls" # never give up
 grep -Fx 'limits core=0 0' "$tmp/calls"
 if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
@@ -307,7 +318,22 @@ if start_service >"$tmp/calls"; then exit 1; fi
 test ! -s "$tmp/calls"
 test ! -e "$tmp/nft-calls" # an open gate never opens access by itself
 service_stopped
-test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_policy'
+test "$(cat "$tmp/nft-calls")" = "$cleared"
+test ! -e "$tmp/tc-calls"
+# Only queues with our own handle go, on whatever interface they are.
+cat >"$tmp/tc" <<EOF
+#!/bin/sh
+if [ "\$2" = show ]; then
+    echo 'qdisc noqueue 0: dev lo root refcnt 2 '
+    echo 'qdisc htb 4b41: dev pppoe-wan root refcnt 2 r2q 10 default 0'
+    echo 'qdisc fq_codel 8001: dev pppoe-wan parent 4b41:1 limit 256p'
+    echo 'qdisc htb 1: dev lan1 root refcnt 2 r2q 10 default 0'
+    echo 'qdisc htb 4b41: dev br-customer root refcnt 2 r2q 10 default 0'
+else echo "\$*" >>"$tmp/tc-calls"; fi
+EOF
+chmod +x "$tmp/tc"
+service_stopped
+test "$(cat "$tmp/tc-calls")" = "$(printf 'qdisc del dev pppoe-wan root\nqdisc del dev br-customer root')"
 test "$(service_triggers)" = kahaf
 echo 'PASS access enforcement triple opt-in, separate interfaces, unlimited restarts and cleanup'
 
