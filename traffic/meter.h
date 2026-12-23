@@ -6,7 +6,7 @@
 #include "nft.h"
 
 /* The only thing the privileged process accepts: a number and six bytes. */
-enum { METER_MAX=256 };
+enum { METER_MAX=1024 };
 typedef struct { uint64_t key; unsigned char mac[6]; unsigned char zero[2]; } Station;
 typedef struct { uint64_t key,up,down; } Reading; /* network-layer bytes */
 
