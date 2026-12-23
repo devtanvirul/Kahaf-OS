@@ -570,7 +570,7 @@ config zone
 """
 
 
-def guests(base, keep, log, ticket, helper, again):
+def guests(base, keep, log, helper, again):
     """Guest Wi-Fi: four files that change, stay and return together."""
     names = ("network", "firewall", "dhcp", "wireless")
     before = {"network": NETWORK + WAN, "firewall": FIREWALL, "dhcp": DHCP, "wireless": WIRELESS}
@@ -586,6 +586,8 @@ def guests(base, keep, log, ticket, helper, again):
     def put(content):
         for one, text in content.items():
             (base / "config" / one).write_text(text)
+
+    ticket = login()  # The browser part before has ended the older session.
 
     def call(action, revision=bytes(8), on=1, name=b"", key=b"", ticket=ticket):
         r = ask(b"\x01\x42" + ticket + bytes([action]) + revision + bytes([on, len(name)]) + name.ljust(32, b"\0") +
@@ -847,7 +849,7 @@ def wireless(option, log, helper):
     assert call(6)[1] == 0 and live.read_text() == WIRELESS and seen()["flags"] == 1
     radios(live, keep, call, ticket, option)
     addresses(base, keep, log, ticket, option)
-    helper = guests(base, keep, log, ticket, helper, again)
+    helper = guests(base, keep, log, helper, again)
     live.write_text(WIRELESS)
     browse("wifi")
     live.write_text(WIRELESS)
