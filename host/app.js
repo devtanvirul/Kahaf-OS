@@ -33,24 +33,38 @@ function clearSession(text = "") {
   message.textContent = text;
 }
 
+// Every way out gives its reason. When the router ended the session first, add
+// to that reason instead of replacing it.
+function leave(text) {
+  if (csrf) clearSession(text);
+  else if (!message.textContent.includes(text)) message.textContent = (message.textContent + " " + text).trim();
+}
+
 async function post(route, data) {
   const native = typeof panelBody === "function";
   const headers = {"Content-Type":native ? "application/octet-stream" : "application/json"};
   if (csrf) headers["X-Kahaf-CSRF"] = csrf;
   const current = generation;
-  const res = await fetch("/api/" + route, {
-    method:"POST", headers, body:native ? panelBody(route, data) : JSON.stringify(data), redirect:"error", cache:"no-store"
-  });
-  const result = await res.json();
-  if (current !== generation) throw new Error("Session changed");
-  if (res.status === 503) {
-    clearSession();
-    throw new Error("Admin service unavailable. Please sign in when it returns.");
+  const body = native ? panelBody(route, data) : JSON.stringify(data);
+  let res, result;
+  try {
+    res = await fetch("/api/" + route, {method:"POST", headers, body, redirect:"error", cache:"no-store"});
+    result = await res.json();
+  } catch {
+    if (current === generation) throw new Error("No answer from the router. Check the connection and try again.");
   }
-  if (res.status === 403 && csrf) clearSession();
+  // The session ended while this request was out. Callers show the text of an
+  // error, so hand them what the page says already.
+  if (current !== generation) throw new Error(message.textContent);
+  if (res.status === 503)
+    clearSession((csrf ? "You were signed out. " : "") + "Admin service unavailable. Please sign in when it returns.");
+  if (res.status === 403 && csrf)
+    clearSession("You were signed out. The session ended, or another device or tab signed in. Please sign in again.");
   if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Try again in one minute." :
     res.status === 409 ? "Nothing was saved. The router clock is not reliable yet." :
-    res.status === 403 ? "Please sign in again." : "Could not load data."), {status:res.status});
+    current !== generation ? message.textContent :
+    res.status === 403 ? route === "login" ? "Password not accepted." : "Please sign in again." :
+    "Could not load data."), {status:res.status});
   return result;
 }
 
@@ -60,15 +74,29 @@ function node(tag, text) {
   return el;
 }
 
+// Bengali digits and non-breaking spaces count as the usual ones.
+function plain(text) {
+  return text.replace(/[০-৯]/g, digit => digit.charCodeAt(0) - 0x9e6).replace(/[\u00a0\u202f]/g, " ");
+}
+
+// A whole number as people type it: spaces around it and 1,000 or 1,00,000.
+function whole(text) {
+  const number = plain(text).trim();
+  return /^\d{1,3}(,\d{2,3})*,\d{3}$/.test(number) ? number.replaceAll(",", "") : number;
+}
+
 function customerId(id) {
   return "KH-" + String(id).padStart(3, "0");
 }
 
 function filterCards() {
-  const text = find.value.trim().normalize().toLowerCase(), state = accountState.value;
+  const text = plain(find.value).trim().normalize().toLowerCase(), state = accountState.value;
   const compact = text.replace(/[:-]/g, "");
   const mac = /^[0-9a-f]{12}$/.test(compact) ||
     (/[:-]/.test(text) && /^[0-9a-f]{2,11}$/.test(compact)) ? compact : "";
+  // A phone number matches with and without spaces, dashes and 880. As in policy/find.c.
+  const digits = /^[\d +().-]+$/.test(text) ? text.replace(/\D/g, "") : "";
+  const called = phone => digits && (phone.includes(digits) || (digits.startsWith("8801") && phone.includes(digits.slice(2))));
   const counts = new Map();
   let shown = 0, pending;
   for (const item of records) {
@@ -77,7 +105,7 @@ function filterCards() {
     counts.set(row.state, (counts.get(row.state) || 0) + 1);
     if (attention) counts.set("Needs attention", (counts.get("Needs attention") || 0) + 1);
     const eligible = !state || row.state === state || (state === "Needs attention" && attention);
-    const match = !text || item.index.includes(text) || hits.has(row.id) ||
+    const match = !text || item.index.includes(text) || hits.has(row.id) || called(item.phone) ||
       (mac && devices.some(d => d.mac.toLowerCase().includes(mac)));
     el.hidden = !(eligible && match);
     if (!el.hidden) shown++;
@@ -85,7 +113,8 @@ function filterCards() {
   }
   for (const option of accountState.options) {
     const key = option.value;
-    option.textContent = (key || "All states") + " (" + (key ? counts.get(key) || 0 : records.length) + ")";
+    // Without all cards the numbers would be too low.
+    option.textContent = (key || "All states") + (more.hidden ? " (" + (key ? counts.get(key) || 0 : records.length) + ")" : "");
   }
   const active = Boolean(text || state);
   const complete = active && found === filterVersion;
@@ -137,8 +166,8 @@ function card(row, renderDevice) {
   button.append(label);
   const list = document.createElement("div");
   button.disabled = !Number(row.devices);
-  const item = {row, el, devices:[], complete:!Number(row.devices),
-    index:[row.name, "#" + row.id, customerId(row.id), row.phone].join(" ").normalize().toLowerCase()};
+  const item = {row, el, devices:[], complete:!Number(row.devices), phone:plain(row.phone).replace(/\D/g, ""),
+    index:plain([row.name, "#" + row.id, customerId(row.id), row.phone].join(" ")).normalize().toLowerCase()};
   records.push(item);
   let visible = 0;
   button.onclick = async () => {
@@ -237,6 +266,6 @@ login.onsubmit = async e => {
 
 exit.onclick = async () => {
   try { await post("logout", {}); clearSession(); }
-  catch { clearSession("Could not confirm server logout. Close this browser session."); }
+  catch { if (csrf) clearSession("Could not confirm server logout. Close this browser session."); }
 };
-window.addEventListener("pagehide", () => clearSession());
+window.addEventListener("pagehide", () => clearSession(csrf ? "You were signed out because you left this page." : ""));

@@ -76,7 +76,7 @@ function paymentActions(owner, entry) {
   money.setAttribute("aria-label", "Amount");
   money.inputMode = "numeric";
   money.placeholder = "Enter whole taka";
-  money.maxLength = 19;
+  money.maxLength = 27;
   const basis = document.createElement("select");
   basis.setAttribute("aria-label", "Calculate expiry");
   basis.add(new Option("Automatic", "auto"));
@@ -136,9 +136,16 @@ function paymentActions(owner, entry) {
     if (confirming) return;
     discardPayment();
     reset();
-    const amount = money.hidden ? "0" : money.value;
+    const amount = money.hidden ? "0" : whole(money.value);
     if (!money.hidden && !/^[1-9][0-9]{0,18}$/.test(amount)) {
-      details.textContent = "Enter a valid amount.";
+      details.textContent = "Amount: enter whole taka, such as 500 or 1,000.";
+      return;
+    }
+    // The router adds at most 120 months at once. The credit counts too.
+    const fee = BigInt(entry.fee), credit = op.value === "pay" ? BigInt(entry.credit) : 0n;
+    if (!money.hidden && (BigInt(amount) + credit) / fee > 120n) {
+      details.textContent = "Amount: this is more than 120 months, the most for one payment" +
+        (credit < fee ? ". 120 months are ৳" + (120n * fee - credit) + "." : ".");
       return;
     }
     activePayment = reset;
@@ -172,9 +179,12 @@ function paymentActions(owner, entry) {
         confirming = true;
         for (const field of [confirm, cancel, op, money, basis, method, reference]) field.disabled = true;
         const session = generation;
+        let saved = false;
         try {
           closeCollection();
           const receipt = await post("confirm", {owner, approval:result.approval});
+          saved = true;
+          if (typeof staleOverview === "function") staleOverview();
           if (["owner","revision","day","op","amount","months","credit","fee","end","base"]
               .some(key => receipt[key] !== result[key])) throw new Error("Receipt mismatch");
           if (session !== generation) return;
@@ -194,9 +204,10 @@ function paymentActions(owner, entry) {
           filterCards();
           message.textContent = "Payment saved · Customer #" + owner + " · Receipt #" + receipt.revision;
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
-        } catch {
+        } catch (error) {
           if (session === generation || !csrf)
-            clearSession("Outcome uncertain. Sign in again and check the ledger before retrying payment.");
+            leave(error.status === 403 && !saved ? "The payment was not saved." :
+              "Outcome uncertain. Sign in again and check the ledger before retrying payment.");
         } finally {
           if (session === generation) confirming = false;
           if (activePayment === reset) activePayment = null;
@@ -215,7 +226,7 @@ function paymentActions(owner, entry) {
       if (current === serial) {
         reset();
         details.textContent = error.status === 409 ? error.message :
-          "Could not verify payment. Check the latest details.";
+          "Could not verify the payment. The account may have changed. Close the billing history and open it again.";
       }
     }
   };
@@ -380,13 +391,13 @@ function rateControls(modal, controls, rates) {
     const custom = document.createElement("input");
     custom.setAttribute("aria-label",label+" · Custom Mbps");
     custom.inputMode = "numeric";
-    custom.maxLength = 4;
+    custom.maxLength = 8;
     custom.value = select.value==="custom" ? current : "";
     controls.push(custom);
     modal.append(custom);
     select.onchange = () => { custom.hidden = select.value!=="custom"; };
     select.onchange();
-    return () => select.value==="custom" ? (/^[1-9][0-9]{0,3}$/.test(custom.value) ? custom.value : "") : select.value;
+    return () => select.value==="custom" ? (/^[1-9][0-9]{0,3}$/.test(whole(custom.value)) ? whole(custom.value) : "") : select.value;
   }
   const down = limit("Download",rates.down), up = limit("Upload",rates.up);
   const priority = choice("Priority",[["0","Normal"],["1","High"],["2","Low"]],rates.priority);
@@ -402,10 +413,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
     profile = await post("profile", {owner});
     if (terms || speed) {
       plan = await post(speed ? "rates" : "plan", {owner});
-      if (plan.version !== profile.version) throw new Error("Profile changed");
+      if (plan.version !== profile.version) throw new Error("The details changed just now. Try again.");
     }
-  } catch {
-    message.textContent = "Profile unavailable.";
+  } catch (error) {
+    if (csrf && current === editing) message.textContent = !error.status ? error.message : error.status === 404 ?
+      "This customer no longer exists. Sign in again to see the present list." : "Could not open these details. Try again.";
     return;
   }
   if (current !== editing || !csrf) return;
@@ -444,14 +456,15 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       if (typeof nearbyPicker === "function") nearbyPicker(mac).catch(() => {});
     }
   } else {
-    name = field("Full name", profile.name, "text", 50);
-    phone = field("Phone (optional)", profile.phone, "tel", 24);
-    cap = field("Device limit · 0 for unlimited", profile.cap, "text", 3);
+    // Room for more than is allowed, so that the check can say what is wrong.
+    name = field("Full name", profile.name, "text", 200);
+    phone = field("Phone (optional)", profile.phone, "tel", 40);
+    cap = field("Device limit · 0 for unlimited", profile.cap, "text", 8);
   }
   if (cap) cap.inputMode = "numeric";
   let fee, end, grace;
   if (creating || terms) {
-    fee = field("Monthly fee · 0 for free", terms ? plan.fee : "500", "text", 6);
+    fee = field("Monthly fee · 0 for free", terms ? plan.fee : "500", "text", 12);
     fee.inputMode = "numeric";
     const date = new Date(profile.today.replace(/(....)(..)(..)/, "$1-$2-$3T00:00:00Z"));
     const d = date.getUTCDate();
@@ -461,7 +474,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
     end = field("Paid through", date.toISOString().slice(0,10), "date");
     end.min = "2000-01-01";
     end.max = "2199-12-31";
-    grace = field("Grace days · 5, 7 or custom, -1 for unlimited", "5", "text", 4);
+    grace = field("Grace days · 5, 7 or custom, -1 for unlimited", "5", "text", 8);
     if (terms) {
       end.value = plan.end.replace(/(....)(..)(..)/, "$1-$2-$3");
       grace.value = String(Number(plan.graceCode)-1);
@@ -471,7 +484,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       forced.checked = plan.forced === "1";
       modal.append(node("p", "After this change you cannot directly correct or reverse the previous payment. Credit stays unchanged."));
     }
-    fee.oninput = () => { grace.disabled = fee.value === "0"; };
+    fee.oninput = () => { grace.disabled = whole(fee.value) === "0"; };
     fee.oninput();
   } else if (!device && !speed) modal.append(node("p", "Fee, credit and expiry stay unchanged."));
   const info = node("p", "");
@@ -479,8 +492,9 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   const save = node("button", "Review details");
   const back = node("button", "Back");
   const cancel = node("button", "Close");
-  let review = null, serial = 0, busy = false;
+  let review = null, serial = 0, busy = false, expiry;
   function invalidate() {
+    clearTimeout(expiry);
     serial++;
     review = null;
     info.textContent = "";
@@ -493,6 +507,25 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   cancel.onclick = closeEditor;
   modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
   back.onclick = () => { invalidate(); (controls[0] || save).focus(); };
+  // The first field that the router would refuse, by its name.
+  function wrongField() {
+    const number = (input, most) => /^(?:0|[1-9][0-9]{0,5})$/.test(whole(input.value)) && Number(whole(input.value)) <= most;
+    if (name) {
+      const text = name.value.trim(), over = Math.max(text.length - 50, Math.ceil((new TextEncoder().encode(text).length - 128) / 3));
+      if (!text) return "Full name: enter a name.";
+      if (over > 0) return "Full name: this is too long. Remove " + over + (over === 1 ? " letter" : " letters") + " or more.";
+      const called = plain(phone.value).trim();
+      if (called.length > 24) return "Phone: this is too long. The most is 24 characters.";
+      if (!/^[+0-9 ().-]*$/.test(called)) return "Phone: use only numbers, spaces and + - ( ) .";
+      if (!number(cap, 999)) return "Device limit: enter a whole number from 0 to 999. 0 means unlimited.";
+    }
+    if (!fee) return "";
+    if (!number(fee, 999999)) return "Monthly fee: enter whole taka from 0 to 999999. 0 means free.";
+    if (!end.value || end.value < end.min || end.value > end.max) return "Paid through: choose a date from 2000 to 2199.";
+    if (whole(fee.value) !== "0" && whole(grace.value) !== "-1" && !number(grace, 9999))
+      return "Grace days: enter a whole number from 0 to 9999, or -1 for unlimited.";
+    return "";
+  }
   save.onclick = async () => {
     if (busy || current !== editing) return;
     const generationAtStart = generation;
@@ -501,22 +534,20 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       info.textContent = "Check the MAC address.";
       return;
     }
-    if (terms && fee.value!=="0" && !/^(?:-1|0|[1-9][0-9]{0,3})$/.test(grace.value)) {
-      info.textContent = "Check the grace period.";
+    const wrong = wrongField();
+    if (wrong) {
+      info.textContent = wrong;
       return;
     }
-    const data = speed ? readRates() : terms ? {owner, version:plan.version, revision:plan.revision, fee:fee.value,
-      end:end.value.replaceAll("-", ""), graceCode:fee.value==="0" ? "6" : String(Number(grace.value)+1),
+    const price = fee ? whole(fee.value) : "0", free = price === "0";
+    const data = speed ? readRates() : terms ? {owner, version:plan.version, revision:plan.revision, fee:price,
+      end:end.value.replaceAll("-", ""), graceCode:free ? "6" : String(Number(whole(grace.value))+1),
       blocked:blocked.checked ? "1" : "0", forced:forced.checked ? "1" : "0"} : device ? {owner, version:profile.version, device:device.id, previous:device.mac,
-      next:address.replace(/[:-]/g, "")} : {owner, version:profile.version, name:name.value.trim(), phone:phone.value.trim(),
-      cap:cap.value, fee:creating ? fee.value : "0", end:creating ? end.value.replaceAll("-", "") : "0",
-      grace:creating ? (fee.value==="0" ? "5" : grace.value) : "0"};
+      next:address.replace(/[:-]/g, "")} : {owner, version:profile.version, name:name.value.trim(), phone:plain(phone.value).trim(),
+      cap:whole(cap.value), fee:price, end:creating ? end.value.replaceAll("-", "") : "0",
+      grace:creating ? (free ? "5" : whole(grace.value)) : "0"};
     if (speed && (!data.down || !data.up)) {
-      info.textContent = "Enter 1 to 9999 Mbps or choose Unlimited.";
-      return;
-    }
-    if (!speed && !terms && !device && (!data.name || new TextEncoder().encode(data.name).length>128 || data.phone.includes(","))) {
-      info.textContent = "Check the name (128 bytes maximum) and phone.";
+      info.textContent = (data.down ? "Upload" : "Download") + ": enter 1 to 9999 Mbps or choose Unlimited.";
       return;
     }
     save.disabled = true;
@@ -538,34 +569,46 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
           (creating ? " · ৳" + data.fee + " · " + end.value + " · Grace " + data.grace : "");
         save.textContent = "Confirm";
         back.hidden = false;
+        // The router forgets a review after a minute. Take the button away before that.
+        expiry = setTimeout(() => {
+          if (attempt!==serial || current!==editing || busy) return;
+          invalidate();
+          info.textContent = "Review expired. Review again.";
+        }, 55000);
       } catch (error) {
         if (attempt===serial) info.textContent = error.status===409 ? error.message : speed ?
           "Change the speed limits or reopen the latest details." : terms ?
-          "Check the changes, fee and date. Reopen if outdated." : device ?
-          "Check the MAC address, device limit and current binding." : "Check name, phone, limit and date. Reopen if outdated.";
+          "The router did not accept this. Change at least one value. If you did, the plan changed meanwhile: close and open it again." : device ?
+          "Check the MAC address, device limit and current binding." : creating ? "The router did not accept this. Check the name for unusual signs." :
+          "The router did not accept this. The device limit cannot be below the registered devices. If it is not, the details changed meanwhile: close and open them again.";
       } finally {
         if (attempt===serial) save.disabled = false;
       }
       return;
     }
+    clearTimeout(expiry);
     busy = confirming = true;
+    let saved = false;
     for (const el of [...controls,back,cancel]) el.disabled = true;
     try {
       const result = await post("customer-confirm", review);
+      saved = true;
+      if (typeof staleOverview === "function") staleOverview();
       if (result.owner !== review.owner) throw new Error("Customer mismatch");
       closeCollection();
       const row = await post("customers", {after:String(BigInt(result.owner)-1n)});
       if (!row || row.id !== result.owner) throw new Error("Customer changed");
       closeEditor();
-      if (creating && !more.hidden) {
-        message.textContent = customerId(row.id) + " · Saved. Search by ID.";
-        return;
+      // A filter could hide the new customer.
+      if (creating && (find.value || accountState.value)) {
+        find.value = accountState.value = "";
+        changeFilters();
       }
-      if (creating) {
-        cards.append(card(row));
-        cursor = row.id;
+      const index = records.findIndex(item => item.row.id === row.id);
+      if (index < 0) {
+        placeCard(row);
+        if (more.hidden) cursor = row.id;
       } else {
-        const index = records.findIndex(item => item.row.id === row.id);
         const old = records[index].el;
         const fresh = card(row);
         records[index] = records.pop();
@@ -573,9 +616,18 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       }
       filterCards();
       message.textContent = customerId(row.id) + " · Saved";
-    } catch {
-      if (generationAtStart===generation || !csrf)
-        clearSession("Outcome uncertain. Sign in again and check customer details.");
+      if (creating) records.find(item => item.row.id === row.id).el.scrollIntoView({block:"center"});
+    } catch (error) {
+      if (generationAtStart===generation && !saved && [400,404,409].includes(error.status)) {
+        // Refused before anything was written. Keep what was typed.
+        busy = false;
+        for (const el of [...controls,back,cancel]) el.disabled = false;
+        if (fee) fee.oninput();
+        invalidate();
+        info.textContent = error.status===409 ? error.message :
+          "Nothing was saved. The details changed meanwhile. Review again. If that fails, close and open them again.";
+      } else if (generationAtStart===generation || !csrf)
+        leave(error.status===403 && !saved ? "Nothing was saved." : "Outcome uncertain. Sign in again and check customer details.");
     } finally {
       if (generationAtStart===generation) confirming = false;
     }
@@ -730,7 +782,13 @@ portalButton.onclick = async () => {
 function ledgerImpact(frame, extra) {
   const values=(frame.slice(32,368)+extra+frame.slice(368)).match(/.{16}/g).map(value =>
     BigInt("0x"+value).toLocaleString("en-GB"));
-  const rows=[node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+".")];
+  const rows=[], people=(n,text,rest) => {
+    if (n!=="0") rows.push(node("p",text+n+(n==="1" ? " customer who is " : " customers who are ")+rest));
+  };
+  // A deleted customer counts as absent, see backend/impact.c.
+  people(values[0],"Comes back: ","not in your list now, for example deleted. Name, phone and devices return.");
+  people(values[1],"Goes away: ","in your list now but not in this copy.");
+  rows.push(node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"."));
   const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
   names.forEach((name,i) => {
     const line=node("p","");

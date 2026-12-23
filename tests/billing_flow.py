@@ -199,9 +199,197 @@ def write(page, origin, password):
     print("PASS packaged writer: customer, device, rates and payment")
 
 
+def signed_out(page, origin, password):
+    """Whoever is sent back to the sign-in page reads why. A newer sign-in in the same browser goes on."""
+    ended = "You were signed out. The session ended, or another device or tab signed in. Please sign in again."
+    message = page.locator("#message")
+    page.goto(origin)
+    page.locator("#password").fill(password[::-1])
+    page.get_by_role("button", name="Sign in").click()
+    expect(message).to_have_text("Password not accepted.")
+    with page.context.browser.new_context(viewport=page.viewport_size) as context:
+        first, second = context.new_page(), context.new_page()
+        for tab in (first, second):
+            sign_in(tab, origin, password, 1)
+        go(first, "Billing")
+        expect(first.locator("#login")).to_be_visible()
+        expect(first.locator("#message")).to_have_text(ended)
+        go(second, "Billing")
+        expect(second.locator(".receipts")).to_contain_text("KH-001 · #")
+        # Another browser. The form that cannot open does not replace the reason.
+        sign_in(page, origin, password, 1)
+        go(second, "Customers")
+        manage(second.locator("article"), "Edit profile")
+        expect(second.locator("#login")).to_be_visible()
+        expect(second.locator("#message")).to_have_text(ended)
+        sign_out(page)
+
+    answer = lambda status: lambda route: route.fulfill(status=status, content_type="application/json", body="{}")
+    sign_in(page, origin, password, 1)
+    card, dialog = page.locator("article"), page.locator("dialog")
+    page.route("**/api/profile", lambda route: route.abort())
+    manage(card, "Edit profile")
+    expect(message).to_have_text("No answer from the router. Check the connection and try again.")
+    page.unroute("**/api/profile")
+    manage(card, "Edit profile")
+    dialog.get_by_role("button", name="Review details").click()
+    page.route("**/api/customer-confirm", answer(403))
+    dialog.get_by_role("button", name="Confirm", exact=True).click()
+    expect(message).to_have_text(ended + " Nothing was saved.")
+    page.unroute("**/api/customer-confirm")
+    sign_in(page, origin, password, 1)
+    page.route("**/api/billing", answer(503))
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    expect(message).to_have_text("You were signed out. Admin service unavailable. Please sign in when it returns.")
+    page.unroute("**/api/billing")
+    sign_in(page, origin, password, 1)
+    sign_out(page)
+    print("PASS every sign-out with its reason, two tabs of one browser, wrong password and no answer")
+
+
+def typed(page, origin, password):
+    """Numbers as people type them, the wrong field by its name, and a review that ends before its approval."""
+    page.clock.install()
+    sign_in(page, origin, password, 1)
+    expect(page.locator("#accountState option").first).to_have_text("All states (1)")
+    card, box = page.locator("article"), page.locator("dialog")
+    review, status = box.get_by_role("button", name="Review details"), box.get_by_role("status")
+    confirmed = box.get_by_role("button", name="Confirm", exact=True)
+    page.get_by_role("button", name="Add customer").click()
+    good = {"Full name":" " + NAME + " ", "Phone (optional)":"০১৭১১\u00a0১২৩৪৫৬", "Device limit":" ২", "Monthly fee":"১,০০০ ",
+            "Paid through":"2030-01-31", "Grace days":"\u00a0৭"}
+    for label, wrong, text in (("Full name", " ", "enter a name"), ("Full name", "a" * 53, "too long. Remove 3 letters"),
+                               ("Full name", "ক" * 43, "too long. Remove 1 letter or more"), ("Phone (optional)", "01711, 2", "use only"),
+                               ("Phone (optional)", "1" * 25, "The most is 24"), ("Device limit", "1000", "from 0 to 999"),
+                               ("Device limit", "", "from 0 to 999"), ("Monthly fee", "10,00", "whole taka"), ("Monthly fee", "500.50", "whole taka"),
+                               ("Paid through", "", "choose a date"), ("Grace days", "-2", "or -1 for unlimited")):
+        for name, value in good.items():
+            box.get_by_label(name).fill(wrong if name == label else value)
+        review.click()
+        expect(status).to_contain_text(label.split(" (")[0] + ": ")
+        expect(status).to_contain_text(text)
+        expect(confirmed).to_have_count(0)
+    for name, value in good.items():
+        box.get_by_label(name).fill(value)
+    review.click()
+    expect(status).to_contain_text(NAME + " · 01711 123456 · Devices 2 · ৳1000 · 2030-01-31 · Grace 7")
+    # An approval is good for a minute. The button is gone before that.
+    page.clock.fast_forward(56000)
+    expect(status).to_have_text("Review expired. Review again.")
+    expect(confirmed).to_have_count(0)
+    expect(box.get_by_label("Full name")).to_have_value(good["Full name"])
+    review.click()
+    page.route("**/api/customer-confirm", lambda route: route.fulfill(status=400, content_type="application/json", body="{}"))
+    confirmed.click()
+    expect(status).to_contain_text("Nothing was saved.")
+    expect(box.get_by_label("Full name")).to_have_value(good["Full name"])
+    expect(box.get_by_label("Full name")).to_be_enabled()
+    page.unroute("**/api/customer-confirm")
+    assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
+    box.get_by_role("button", name="Close").click()
+    manage(card, "Plan and access")
+    box.get_by_label("Monthly fee").fill("২,০০০")
+    review.click()
+    expect(status).to_contain_text("Fee ৳500 → ৳2000")
+    box.get_by_role("button", name="Close").click()
+    manage(card, "Speed limits")
+    box.get_by_label("Upload", exact=True).select_option("custom")
+    box.get_by_label("Upload · Custom Mbps").fill("0")
+    review.click()
+    expect(status).to_contain_text("Upload: enter 1 to 9999")
+    box.get_by_label("Upload · Custom Mbps").fill(" ১,২০০")
+    review.click()
+    expect(status).to_contain_text("Upload 1200 Mbps")
+    box.get_by_role("button", name="Close").click()
+    card.get_by_role("button", name="Billing history", exact=True).click()
+    amount, note = card.get_by_label("Amount", exact=True), card.locator(".quote [role=status]")
+    for value, text in (("1,00", "Amount: enter whole taka"), ("60500", "more than 120 months"), ("১,০০,০০০", "120 months are ৳"),
+                        (" ১,৫০০\u00a0", "Payment · ৳1500")):
+        amount.fill(value)
+        card.get_by_role("button", name="Review payment", exact=True).click()
+        expect(note).to_contain_text(text)
+    sign_out(page)
+    print("PASS typed numbers and phones, named fields, the limit of 120 months and an ended review")
+
+
+def menu(page, origin, password):
+    """The menu of a phone keeps the focus, leads to the backups, and a cancelled file picker leaves them open."""
+    sign_in(page, origin, password, 1)
+    more, views = page.get_by_role("button", name="More", exact=True), page.locator("#views")
+    more.click()
+    for _ in range(2 * views.locator("button").count()):
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.activeElement === document.body || document.querySelector('#views').contains(document.activeElement)")
+    page.keyboard.press("Escape")
+    expect(views).to_be_hidden()
+    expect(more).to_be_focused()
+    more.click()
+    views.get_by_role("button", name="Backups", exact=True).click()
+    box = page.locator("dialog")
+    expect(box.get_by_role("button", name="Review backup 1")).to_be_visible()
+    expect(views).to_be_hidden()
+    box.get_by_role("button", name="Import file").click()
+    box.get_by_label("File passphrase").fill(PASSPHRASE)
+    box.get_by_label("Backup file").evaluate("el => el.dispatchEvent(new Event('cancel', {bubbles:true}))")
+    expect(box.get_by_label("File passphrase")).to_have_value(PASSPHRASE)
+    page.keyboard.press("Escape")
+    expect(box).to_have_count(0)
+    go(page, "Customers")
+    # A window that becomes wide shows the menu beside a page that works.
+    size = page.viewport_size
+    more.click()
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.get_by_role("button", name="Add customer").click()
+    box.get_by_role("button", name="Close").click()
+    page.set_viewport_size(size)
+    sign_out(page)
+    print("PASS phone menu with focus, backups entry and a cancelled file picker")
+
+
+def crowd(page, origin, password):
+    """More customers than one page: a new one is shown at once, counted at once, and found by any way to write its phone."""
+    page.goto(origin)
+    page.locator("#password").fill(password)
+    page.get_by_role("button", name="Sign in").click()
+    total = page.locator("#overview .tile", has_text="All customers").locator("b")
+    expect(total).to_have_text(re.compile(r"^\d+$"))
+    before = int(total.text_content())
+    go(page, "Customers")
+    expect(page.locator("#cards > article")).to_have_count(9)
+    # Nine cards say nothing about the number of all customers in a state.
+    assert not any("(" in text for text in page.locator("#accountState option").all_text_contents())
+    page.locator("#accountState").select_option("Blocked")
+    expect(page.locator("#matches")).to_have_text("1 customer found")
+    page.get_by_role("button", name="Add customer").click()
+    box = page.locator("dialog")
+    box.get_by_label("Full name").fill("Crowd Lab")
+    box.get_by_label("Phone (optional)").fill("+880 1511-987 654")
+    confirm(page)
+    expect(page.locator("#message")).to_have_text("KH-1301 · Saved")
+    fresh = page.locator("article", has_text="Crowd Lab")
+    expect(fresh).to_be_in_viewport()
+    expect(page.locator("#accountState")).to_have_value("")
+    go(page, "Overview")
+    expect(total).to_have_text(str(before + 1), timeout=5000)
+    sign_out(page)
+    page.locator("#password").fill(password)
+    page.get_by_role("button", name="Sign in").click()
+    go(page, "Customers")
+    expect(page.locator("#more")).to_be_enabled()
+    seen = page.locator("#cards > article:visible h2")
+    for query in ("01511987654", "01511-987654", "০১৫১১৯৮৭৬৫৪", "+8801511 987", "crowd lab"):
+        page.locator("#find").fill(query)
+        expect(seen).to_have_text(["Crowd Lab"])
+        expect(page.locator("#matches")).to_have_text("1 customer found")
+        page.locator("#find").fill("")
+        expect(seen).not_to_have_count(1)
+    sign_out(page)
+    print("PASS new customer beyond the first page: shown, counted and found by phone")
+
+
 def open_backups(page):
     go(page, "Billing")
-    page.get_by_role("button", name="Backups", exact=True).click()
+    page.locator("#billing").get_by_role("button", name="Backups", exact=True).click()
     box = page.locator("dialog")
     expect(box.get_by_role("button", name="Create backup")).to_be_enabled()
     return box
@@ -369,7 +557,7 @@ def several(page, origin, password):
     expect(box).to_contain_text("These accounts close for good.")
     assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
     box.get_by_role("button", name="Delete 2 customers", exact=True).click()
-    expect(page.locator("#message")).to_have_text("2 customers deleted. Backup 1 holds the earlier records.")
+    expect(page.locator("#message")).to_have_text("2 customers deleted. Backup 1 holds the earlier records. Open backups")
     expect(cards).to_have_count(0)
     undo_deletion(page, origin, password, 2)
     # Leave only the first customer for the later steps.
@@ -403,7 +591,7 @@ def cleanup(page, origin, password):
     expect(history.locator(".receipt")).to_have_count(1)
     remove.click()
     box.get_by_role("button", name="Delete 1 receipt").click()
-    expect(page.locator("#message")).to_have_text("1 receipt deleted. Backup 1 holds the earlier records.")
+    expect(page.locator("#message")).to_have_text("1 receipt deleted. Backup 1 holds the earlier records. Open backups")
     expect(history).to_contain_text("No matching receipts.")
     expect(remove).to_be_disabled()
     go(page, "Customers")
@@ -440,8 +628,14 @@ def cleanup(page, origin, password):
     page.unroute("**/api/record-delete")
     box.get_by_role("button", name="Review", exact=True).click()
     box.get_by_role("button", name="Delete customer", exact=True).click()
-    expect(page.locator("#message")).to_have_text("Customer deleted. Backup 1 holds the earlier records.")
+    expect(page.locator("#message")).to_have_text("Customer deleted. Backup 1 holds the earlier records. Open backups")
     expect(card).to_have_count(0)
+    page.locator("#message").get_by_role("button", name="Open backups").click()
+    box.get_by_role("button", name="Review backup 1").click()
+    expect(box).to_contain_text("Comes back: 1 customer who is not in your list now")
+    expect(box).to_contain_text("CustomersAdded 1 · Removed 0 · Changed 0")
+    box.get_by_role("button", name="Close").click()
+    expect(page.locator("#message")).to_be_empty()
     go(page, "Billing")
     expect(history.locator(".receipt strong")).to_have_text("KH-001 · #1")
     undo_deletion(page, origin, password)

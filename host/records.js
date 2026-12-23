@@ -189,7 +189,6 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
       summary.scrollIntoView({block:"nearest"});
     } catch (error) {
       if (current === editing) reset(error.status === 409 ? error.message : "Could not review this. The records may have changed. Reopen and try again.");
-      else if (!csrf && !message.textContent) message.textContent = error.message;
     } finally { if (current === editing) lock(false); }
   };
   async function confirmDelete(token) {
@@ -205,6 +204,11 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
       message.textContent = usage ? "Data usage of " + recordCount(parseInt(reply.slice(2),16),"day") + " deleted." :
         (reply === "0200000001" ? "Customer deleted." :
         recordCount(parseInt(reply.slice(2),16),reply.startsWith("02") ? "customer" : "receipt") + " deleted.") + " Backup 1 holds the earlier records.";
+      if (!usage) {
+        const open = node("button","Open backups");
+        open.onclick = () => backupButton.click();
+        message.append(" ",open);
+      }
       done();
     } catch (error) {
       const text = {400:"Nothing was deleted. The records or backups changed. Review again.", 409:error.message,
@@ -214,7 +218,8 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
         lock(false);
         reset(text);
       } else if (session === generation || !csrf)
-        clearSession("Outcome uncertain. Sign in again and check the records before deleting more.");
+        leave(error.status === 403 ? "Nothing was deleted." :
+          "Outcome uncertain. Sign in again and check the records before deleting more.");
     } finally { if (session === generation) confirming = false; }
   }
   close.onclick = () => { if (!busy) closeEditor(); };
@@ -247,7 +252,7 @@ function deleteCustomers(chosen) {
       }
       closeCollection();
       filterCards();
-      overviewAt = 0;
+      staleOverview();
     }});
 }
 
