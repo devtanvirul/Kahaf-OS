@@ -30,7 +30,7 @@ const switchResults = ["", "The change was refused.", "The setting had already c
   byId("directory").before(system);
   addView("System", system, () => {
     loadSystem();
-    askRestart(11).then(() => askKeep(14)).then(() => askConsole(20));
+    askRestart(11).then(() => askKeep(14)).then(() => askConsole(20)).then(() => askLine(24));
   });
 }
 
@@ -132,6 +132,7 @@ function closeSystem() {
   closeRestart();
   closeConsole();
   closeKeep();
+  closeLine();
   systemBusy = systemRefresh.ariaDisabled = false;
   systemStatus.textContent = "";
   systemList.replaceChildren();

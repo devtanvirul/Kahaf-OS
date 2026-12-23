@@ -597,7 +597,8 @@ static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned ch
     encode(out+3,4,state.allowed);
     encode(out+7,4,state.denied);
     encode(out+11,4,state.day);
-    return 15;
+    out[15]=(unsigned char)state.share;
+    return 16;
 }
 
 static size_t copy_state(const CopyState *copy,unsigned char *out)
@@ -888,7 +889,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return cleanup(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==5 || in[1]==6 || in[1]==45))
         return usage(w,in,n,out,&now,&wall);
-    if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN) || in[1]==SWITCH_KEEP || in[1]==SWITCH_UPLINK || in[1]==SWITCH_RADIO))
+    if (n>=2 && in[0]==1 && (in[1]==SWITCH_READ || (in[1]>=SWITCH_SET && in[1]<=SWITCH_PLAN) || in[1]==SWITCH_KEEP || in[1]==SWITCH_UPLINK || in[1]==SWITCH_RADIO || in[1]==SWITCH_LINE))
         return switches_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PREVIEW)
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));

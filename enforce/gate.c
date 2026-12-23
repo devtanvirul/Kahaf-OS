@@ -13,7 +13,7 @@
  *
  * A customer with a speed limit gets one token bucket per direction, shared by
  * all of the customer's devices. Packets above the rate are dropped, which
- * makes TCP slow down. There is no queue and no priority between customers.
+ * makes TCP slow down. The order between customers is in share.c.
  * Traffic with the router itself is not limited.
  *
  * With a notice page, a plain web request (TCP port 80) of a blocked device is
@@ -46,11 +46,11 @@ bool gate_valid(const GateRequest *r,size_t bytes)
         const Pass *p=&r->rows[i];
         if (!p->key || p->key>INT64_MAX || !p->group || p->group>INT64_MAX ||
             p->down>GATE_RATE || p->up>GATE_RATE || (p->mac[0]&1) || !memcmp(p->mac,none,6) ||
-            memcmp(p->zero,none,6)) return false;
+            memcmp(p->zero,none,5) || p->priority>2) return false;
         for (size_t j=0;j<i;j++) {
             const Pass *q=&r->rows[j];
             if (q->key==p->key || !memcmp(q->mac,p->mac,6) ||
-                (q->group==p->group && (q->down!=p->down || q->up!=p->up))) return false;
+                (q->group==p->group && (q->down!=p->down || q->up!=p->up || q->priority!=p->priority))) return false;
         }
     }
     return true;

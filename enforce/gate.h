@@ -12,14 +12,14 @@ enum { GATE_MAX=2048, GATE_RATE=9999 };
 typedef struct {
     uint64_t key,group;
     uint16_t down,up;
-    unsigned char mac[6],zero[6];
+    unsigned char mac[6],zero[5],priority; /* Normal, High, Low as in policy/rates.h */
 } Pass;
 
 /* LOST: the table or the interface is not the one we created. */
 enum GateResult { GATE_OK, GATE_LOST, GATE_FAILED };
 enum GateOp { GATE_SET=1, GATE_CHECK };
 typedef struct { uint32_t op,count; Pass rows[GATE_MAX]; } GateRequest;
-typedef struct { uint32_t result,offload; } GateReply;
+typedef struct { uint32_t result,offload,share,unused; } GateReply;
 
 typedef struct {
     char device[16];
