@@ -1,0 +1,84 @@
+#!/bin/sh /etc/rc.common
+# Only inside the emulated machine of openwrt/lab/image.sh, never in an image.
+START=99
+fail() { say "FAILED $1"; ps w; logread | tail -40; poweroff -f; exit 1; }
+say() { echo "KAHAF_IMAGE_$*" >/dev/console; }
+worker() {
+	ubus -t 2 call service list '{"name":"kahaf"}' | jsonfilter -e '@.kahaf.instances.*.pid'
+}
+ready() {
+	local count=0
+	until [ -n "$(worker)" ] && /probe "$(worker)"; do
+		count=$((count + 1))
+		[ "$count" -lt 40 ] || fail worker
+		sleep 1
+	done
+}
+check() {
+	local mode program count
+	exec >/dev/console 2>&1
+	mode=$(sed -n 's/.*kahaf_check=\([a-z]*\).*/\1/p' /proc/cmdline)
+	say "START $mode"
+	mount | grep -E ' / | /overlay '
+	grep -q '^kahaf:' /etc/passwd && grep -q '^kahaf:' /etc/group || fail account
+	for program in /usr/libexec/kahaf/* /usr/libexec/rpcd/kahaf /usr/bin/zerotier-one /usr/sbin/zerotier-one; do
+		[ -x "$program" ] || continue
+		/lib/ld-musl-aarch64.so.1 --list "$program" >/tmp/libs 2>&1 || { cat "$program" /tmp/libs | head -5; fail "libraries $program"; }
+	done
+	command -v zerotier-one >/dev/null && command -v tc >/dev/null && command -v nft >/dev/null || fail tools
+	count=0
+	until ubus -t 2 call kahaf status >/tmp/status; do
+		count=$((count + 1))
+		[ "$count" -lt 40 ] || fail setup_page
+		sleep 1
+	done
+	count=0
+	until uclient-fetch -q -O /tmp/setup.js http://127.0.0.1/luci-static/resources/view/kahaf/setup.js; do
+		count=$((count + 1))
+		[ "$count" -lt 40 ] || fail luci
+		sleep 1
+	done
+	cmp /tmp/setup.js /www/luci-static/resources/view/kahaf/setup.js || fail luci
+	if pidof zerotier-one; then fail zerotier_running; fi
+	if [ "$mode" = fresh ]; then
+		for one in enabled https remote billing portal traffic policy control network; do
+			[ "$(uci -q get kahaf.main.$one)" = 0 ] || fail "switch $one"
+		done
+		[ -z "$(worker)" ] && [ ! -e /etc/kahaf/state ] || fail early
+		mkdir -p -m 700 /etc/kahaf && chown kahaf:kahaf /etc/kahaf || fail folder
+		head -c 24 /dev/urandom | hexdump -ve '1/1 "%02x"' | /probe bootstrap || fail bootstrap
+		/probe tls-init || fail certificate
+		uci set kahaf.main.enabled=1 && uci set kahaf.main.billing=1 && uci commit kahaf || fail option
+		uci set system.@system[0].hostname=kept-name && uci commit system || fail hostname
+		/etc/init.d/kahaf start || fail start
+		ready
+		/etc/init.d/kahaf stop
+		sleep 2
+		sysupgrade -b /tmp/saved.tgz || fail save
+		dd if=/tmp/saved.tgz of="$(other)" bs=64k conv=fsync 2>/dev/null || fail copy
+		say "SAVED $(wc -c </tmp/saved.tgz)"
+	else
+		[ "$(uci -q get kahaf.main.enabled)" = 1 ] && [ "$(uci -q get system.@system[0].hostname)" = kept-name ] || fail kept_options
+		# Nobody starts it by hand after an upgrade.
+		ready
+		[ "$(readlink "/proc/$(worker)/exe")" = /usr/libexec/kahaf/billing ] || fail program
+		[ "$(ls -ld /etc/kahaf/state | awk '{print $3}')" = kahaf ] || fail owner
+	fi
+	say "LEDGER $(sha256sum </etc/kahaf/state/billing.db)"
+	say "VERIFIER $(sha256sum </etc/kahaf/state/admin.verifier)"
+	say "KEY $(sha256sum </etc/kahaf/tls/server.key)"
+	say "PASS $mode"
+	sync
+	poweroff -f
+}
+# The disk that is not the root file system: it has exactly 8 MiB.
+other() {
+	local one
+	for one in vda vdb; do
+		[ "$(cat /sys/block/$one/size)" = 16384 ] && echo "/dev/$one"
+	done
+}
+boot() {
+	check &
+}
+start() { boot; }

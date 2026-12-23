@@ -17,6 +17,9 @@ void backups_list(BackupInfo out[BACKUP_COUNT]);
 int backup_check(int slot);
 /* Also requires the live layout, so the copy could be restored now. */
 int backup_usable(sqlite3 *live,int slot);
+/* Removes one stored copy for good, whichever slot. The saving time must still
+ * match, so a copy that moved into the slot meanwhile stays. */
+int backup_delete(int slot,int64_t saved);
 /* The next backup removes the oldest one. */
 bool backups_full(void);
 int backup_create(sqlite3 *live,const char *path);

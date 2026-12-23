@@ -40,6 +40,8 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | D3, 0.36.1 | The owner set speed limits for the test phone and reports that they work. No numbers were given. |
 | 2026-12-23 | D4, start | 125.33 of 233.95 MiB memory available, 3.79 of 44.24 MiB disk used. After about half an hour of use on two phones 125.16 and 3.91 MiB, without a complaint about speed. |
 | 2026-12-23 | A1 and A2 again, 0.38.0 | Signed build [51368972058](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51368972058) installed. A reload keeps the sign-in. The package zerotier was installed from LuCI and the network number saved. Line 5 of the LuCI page showed "[object HTMLButtonElement]" instead of its buttons, see REMOTE-BUTTONS in BUGS.md. |
+| 2026-12-23 | D4, after 0.38.0 and a restart | 124.82 MiB memory available, 5.44 MiB disk used. |
+| 2026-12-23 | Panel from outside, 0.38.1 | The router joined the owner's ZeroTier network and line 5 says "Running at". On mobile data the sign-in page opened on the phone, but "Sign in" did nothing. See SLOW-LINK in BUGS.md. The repair in 0.38.2 is not on the router yet. |
 
 The end of D4 is still open.
 

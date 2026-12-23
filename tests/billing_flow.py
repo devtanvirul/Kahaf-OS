@@ -537,6 +537,58 @@ def open_backups(page):
     return box
 
 
+def delete_copies(page, box):
+    """One copy after a second click, a cancelled one stays, and all others at once from the Database page."""
+    box.get_by_role("button", name="Delete imported file").click()
+    expect(box).to_contain_text("is deleted for good. Your live records do not change.")
+    box.get_by_role("button", name="Cancel", exact=True).click()
+    expect(box.get_by_role("button", name="Review imported file")).to_be_visible()
+    box.get_by_role("button", name="Delete imported file").click()
+    box.locator("section .danger").click()
+    expect(box.get_by_role("status")).to_have_text("Copy deleted.")
+    expect(box.get_by_role("button", name="Review imported file")).to_have_count(0)
+
+
+def database(page):
+    """Storage, copies and every way to clear records in one place."""
+    go(page, "Database")
+    section = page.locator("#database")
+    expect(section).to_contain_text(re.compile(r"[0-9.]+ [KMGT]?B of [0-9.]+ [KMGT]?B used, [0-9.]+ [KMGT]?B free"))
+    expect(section).to_contain_text(re.compile(r"[1-5] cop(y|ies) · [0-9.]+ KB"))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box = page.locator("dialog")
+    for button, title in (("Delete receipts by date", "Delete receipts by date"), ("Delete usage by date", "Delete data usage by date")):
+        section.get_by_role("button", name=button).click()
+        expect(box.get_by_role("heading", name=title)).to_be_visible()
+        box.get_by_role("button", name="Close").click()
+    section.get_by_role("button", name="Select customers to delete").click()
+    tools = page.locator("#directory .receipt-tools")
+    tools.get_by_role("button", name="Stop selecting").click()
+    go(page, "Database")
+    section.get_by_role("button", name="Limit the history").click()
+    expect(page.locator("#system")).to_be_visible()
+    go(page, "Database")
+    section.get_by_role("button", name="Manage backups").click()
+    expect(box.get_by_role("button", name="Create backup")).to_be_enabled()
+    if not box.get_by_role("button", name="Delete all copies").count():
+        box.get_by_role("button", name="Create backup").click()
+        expect(box.get_by_role("status")).to_have_text("Backup saved.")
+    box.get_by_role("button", name="Delete all copies").click()
+    box.locator("section .danger").click()
+    expect(box).to_contain_text("No backups yet.")
+    expect(box.get_by_role("status")).to_have_text("Copies deleted.")
+    expect(section).to_contain_text("No backups yet.")
+    # A copy that moved meanwhile is refused.
+    answer = page.evaluate("""async () => (await fetch('/api/ledger-delete', {method:'POST', body:'010000000000000001',
+        headers:{'Content-Type':'application/octet-stream', 'X-Kahaf-CSRF':csrf}})).status""")
+    assert answer == 400, answer
+    box.get_by_role("button", name="Create backup").click()
+    expect(box.get_by_role("button", name="Delete backup 1")).to_be_visible()
+    box.get_by_role("button", name="Close").click()
+    go(page, "Customers")
+    print("PASS Database page: storage, copies deleted one by one and together, other cleanups")
+
+
 def restore(page, origin, password, label, ledger, status):
     """Cancel once, restore, then require a new sign-in and the copied records."""
     box = open_backups(page)
@@ -645,6 +697,8 @@ def transfer(page, origin, password):
     expect(box.get_by_role("button", name="Review imported file")).to_be_visible()
     attempt(good[:-1] + bytes([good[-1] ^ 1]), PASSPHRASE, damaged, replace=True)
     attempt(good, PASSPHRASE, "File imported.", replace=True)
+    delete_copies(page, box)
+    attempt(good, PASSPHRASE, "File imported.")
     assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
     box.get_by_role("button", name="Close").click()
     # Until the restore is confirmed the live records keep the reversal.
@@ -794,6 +848,7 @@ def cleanup(page, origin, password):
     undo_deletion(page, origin, password)
     several(page, origin, password)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    database(page)
     sign_out(page)
     print("PASS customer deletion, stale review, lost answer and restore")
 

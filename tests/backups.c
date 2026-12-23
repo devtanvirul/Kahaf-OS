@@ -135,6 +135,41 @@ int main(int argc,char **argv)
         }
         assert(before && after>1);
     }
+    /* Delete each kind of slot. The others stay, also after a stop. */
+    for (int which=1;which<=4;which++) {
+        for (int stop=1,finished=0;!finished;stop++) {
+            assert(stop<20);
+            assert(system("rm -rf case && cp -a base case")==0 && !chdir("case"));
+            backups_list(info);
+            int64_t saved=info[which-1].saved;
+            assert(backup_delete(which,saved+1)==BAD_INPUT && slot(which));
+            pid_t pid=fork();
+            if (!pid) { countdown=stop; _exit(backup_delete(which,saved)==OK ? 0 : 1); }
+            int status;
+            assert(waitpid(pid,&status,0)==pid && WIFEXITED(status));
+            finished=!WEXITSTATUS(status);
+            assert(finished || WEXITSTATUS(status)==9);
+            assert(backups_settle());
+            clean();
+            const int whole[]={4,3,2,2};
+            assert(people(LIVE)==5);
+            for (int i=1;i<=4;i++) {
+                /* rotate() may close no gap: a deletion never renames a copy. */
+                int left=slot(i);
+                assert(left==whole[i-1] || (i==which && !left));
+                assert(left || access(i==4 ? "before-restore" : i==1 ? "backup-1" : i==2 ? "backup-2" : "backup-3",F_OK));
+            }
+            if (finished) {
+                assert(!slot(which) && backup_delete(which,saved)==BAD_INPUT);
+                /* The next backup uses the gap and drops nothing. */
+                assert(run(0,0)==OK && slot(1)==5);
+                if (which<4) assert(slot(2)==(which==1 ? 3 : 4) && slot(3)==(which==3 ? 3 : 2));
+            }
+            assert(!chdir(".."));
+            total++;
+        }
+    }
+    assert(backup_delete(0,1)==BAD_INPUT && backup_delete(6,1)==BAD_INPUT);
     /* A foreign file blocks removal. Never delete what we did not create. */
     assert(!chdir("case") && !mkdir("restore-next",0700));
     FILE *f=fopen("restore-next/unknown","w");
