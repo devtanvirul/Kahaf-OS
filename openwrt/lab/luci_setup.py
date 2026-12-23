@@ -11,6 +11,15 @@ def field(page, name):
     return page.locator(f'[id="widget.cbid.kahaf.main.{name}"]')
 
 
+def switch_on(page, name):
+    """LuCI gives its checkboxes random ids. The row around them has a fixed one."""
+    box = page.locator(f'[id="cbi-kahaf-main-{name}"] input[type="checkbox"]')
+    expect(box).to_have_count(1)
+    expect(page.locator(f'[id="cbi-kahaf-main-{name}"]')).to_be_visible()
+    box.evaluate("box => { if (!box.checked) box.click(); }")
+    expect(box).to_be_checked()
+
+
 def refused(page, base):
     """Without a LuCI session the helper answers nobody."""
     body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
@@ -27,9 +36,20 @@ def refused(page, base):
 
 
 def run(browser, chrome, ip, root, chosen):
-    base, panel = f"http://{ip}", f"https://{ip}:8443/"
     context = browser.new_context(viewport={"width": 390, "height": 844})
     page = context.new_page()
+    try:
+        walk(page, chrome, ip, root, chosen)
+    except BaseException:
+        # The names on the page, for the next attempt. Never a value or the code.
+        print("LuCI at", page.url.split("?")[0], page.evaluate(
+            "[...document.querySelectorAll('[id],.modal,.alert-message')].map(e => e.tagName + '#' + e.id + '.' + e.className).join(' ')"))
+        raise
+    context.close()
+
+
+def walk(page, chrome, ip, root, chosen):
+    base, panel = f"http://{ip}", f"https://{ip}:8443/"
     page.set_default_timeout(30000)
     refused(page, base)
     page.goto(base + "/cgi-bin/luci/admin/services/kahaf")
@@ -41,8 +61,8 @@ def run(browser, chrome, ip, root, chosen):
     expect(steps.get_by_role("button", name="Set owner password")).to_be_disabled()
     field(page, "address").select_option(ip)
     field(page, "customer_address").select_option("10.23.2.1")
-    field(page, "enabled").set_checked(True, force=True)
-    field(page, "billing").set_checked(True, force=True)
+    switch_on(page, "enabled")
+    switch_on(page, "billing")
     page.locator(".cbi-page-actions .cbi-button-apply").click()
     # LuCI applies, asks the router again and reloads the page.
     expect(steps).to_contain_text(f"Panel at {ip}. Customers on eth1.", timeout=60000)
@@ -78,5 +98,4 @@ def run(browser, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    context.close()
     print("PASS first setup from LuCI: networks, certificate, one-time code, password and running panel")
