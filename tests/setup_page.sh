@@ -19,6 +19,6 @@ place=(-DHOME_DIR="\"$tmp/private\"" -DADMIN="\"$tmp/programs/admin\"")
     -DWINDOW_FILE="\"$tmp/window\"" -DUCI="\"$tmp/uci\"" -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex \
     "$src"/setup/main.c "$src"/control/tool.c tests/portal/clock.c -lcrypto -o "$tmp/setup" &
 for job in $(jobs -p); do wait "$job"; done
-run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/setup_page.py "$tmp" "$(readlink /proc/self/ns/net)")
+run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/setup_page.py "$tmp" "$(id -u):$(id -g)" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"

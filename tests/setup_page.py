@@ -1,4 +1,5 @@
 """Owner setup from LuCI: certificate, one-time code, password and recovery."""
+import atexit
 import hashlib
 import json
 import os
@@ -13,7 +14,9 @@ import time
 from pathlib import Path
 
 tmp = Path(sys.argv[1])
-assert os.geteuid() == 0 and os.readlink("/proc/self/ns/net") != sys.argv[2]
+assert os.geteuid() == 0 and os.readlink("/proc/self/ns/net") != sys.argv[3]
+# The shell that called this removes the folder, without root rights in CI.
+atexit.register(subprocess.run, ["chown", "-R", sys.argv[2], tmp], check=True)
 ADDRESS = "10.23.1.1"
 private, calls, clock = tmp / "private", tmp / "calls", tmp / "clock"
 nobody = pwd.getpwnam("nobody")
