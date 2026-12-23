@@ -540,7 +540,7 @@ await_replaced() {
             settled="$(cat /tmp/programs)"
         fi
         count=$((count + 1))
-        [ "$count" -lt 20 ] || { cat /tmp/programs; ls -l /proc/[0-9]*/exe | grep kahaf; fail "$1"; }
+        [ "$count" -lt 20 ] || { cat /tmp/programs; ls -l /proc/[0-9]*/exe 2>/dev/null | grep kahaf; fail "$1"; }
         sleep 3
     done
     cat /tmp/programs
@@ -561,7 +561,7 @@ check_replace() {
     for one in "${version%-r1}-r2" "$version"; do
         pkg add "kahaf-admin=$one" || fail replace_package
         await_replaced replace_programs
-        if ls -l /proc/[0-9]*/exe | grep 'kahaf.*(deleted)'; then fail replace_deleted; fi
+        if ls -l /proc/[0-9]*/exe 2>/dev/null | grep 'kahaf.*(deleted)'; then fail replace_deleted; fi
         cmp /tmp/commands.first /tmp/commands || fail replace_commands
     done
     cp /tmp/kahaf.gates /etc/config/kahaf || fail replace_restore
