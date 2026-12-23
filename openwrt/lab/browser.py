@@ -255,7 +255,7 @@ with open("console", "wb") as out:
         browser_test()
         # The guest still restarts, checks what an upgrade keeps and removes the
         # package. install.sh limits the whole run.
-        assert guest.wait(timeout=60) == 0
+        assert guest.wait(timeout=120) == 0  # The last package steps took 56 seconds in CI.
     finally:
         if guest.poll() is None:
             guest.kill()
