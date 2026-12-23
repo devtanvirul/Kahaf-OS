@@ -156,7 +156,7 @@ function usageReport(customer) {
         amounts.className = "legend";
         amounts.append(node("strong", usageGB(b.total)), node("small", "↓ Download " + usageGB(b.down)),
                        node("small", "↑ Upload " + usageGB(b.up)));
-        box.append(amounts, node("small", "Exact bytes · ↓ " + b.down + " · ↑ " + b.up));
+        box.append(amounts, node("small", b.total + " bytes · ↓ " + b.down + " · ↑ " + b.up));
       } else box.append(node("div", b.elapsed ? "No recorded data" : "Not elapsed"));
       if (status.length) box.append(node("span", status.join(" · ")));
       output.append(box);
