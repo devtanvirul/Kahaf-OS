@@ -19,9 +19,9 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
-| 1 Setup and overview | First setup, password reset and certificate renewal from LuCI (0.23.0), sign-in, overview with router, links and account counts, themes (0.9.0), health lines (0.17.0) | | Port setup | Setup steps |
+| 1 Setup and overview | First setup, password reset and certificate renewal from LuCI (0.23.0), sign-in, overview with router, links and account counts, themes (0.9.0), health lines (0.17.0), reminder before the certificate ends (0.24.0) | | Port setup | Setup steps |
 | 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0), portal preview and deletion of selected customers (0.12.0), default off | | | Physical test |
-| 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0), last seen of registered devices (0.16.0) | IPv6 observation | AP filter, wired or Wi-Fi | Wired or Wi-Fi |
+| 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0), last seen of registered devices (0.16.0), cable or Wi-Fi with port and filter (0.24.0) | IPv6 observation | | Physical test |
 | 4 Billing | Payment, correction, reversal, credit, grace, history, clock check, access enforcement (0.9.0, default off) | | | Physical test |
 | 5 Traffic | Counters, daily store, reports, charts (0.8.0), history limit (0.12.0), deletion by date and customer (0.14.0), all customers together (0.17.0), two-hour parts of the last eight days (0.22.0), default off | | | Physical test |
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off), fair sharing of the line with priority (0.20.0, default off, needs tc and HTB) | | | Physical test, packages in the image |

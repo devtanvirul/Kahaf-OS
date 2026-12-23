@@ -62,7 +62,16 @@ def peer(name, i):
                           stdout=subprocess.PIPE)
     processes.append(ns)
     assert ns.stdout.readline() == b"ready\n"
-    ip("link", "add", name, "type", "veth", "peer", "name", "uplink", "netns", str(ns.pid))
+    port = name
+    if i == 2:
+        # As on the router: a bridge with one socket and one radio.
+        port = "lan3"
+        ip("link", "add", name, "type", "bridge")
+        ip("link", "add", "phy0-ap0", "type", "veth", "peer", "name", "air")
+        ip("link", "set", "phy0-ap0", "master", name, "up")
+    ip("link", "add", port, "type", "veth", "peer", "name", "uplink", "netns", str(ns.pid))
+    if port != name:
+        ip("link", "set", port, "master", name, "up")
     ip("addr", "add", f"10.23.{i}.1/24", "dev", name)
     ip("link", "set", name, "up")
     ip("link", "set", "lo", "up", ns=ns)
@@ -414,6 +423,11 @@ def nearby():
                                 ("10.23.2.53", "00:11:22:33:44:53", "stale"), ("10.23.2.54", "00:11:22:33:44:54", "failed")):
         add(address, mac, state)
     add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
+    for mac, port in (("00:11:22:33:44:52", "phy0-ap0"), ("00:11:22:33:44:51", "lan3"), ("00:11:22:33:44:55", "phy0-ap0")):
+        subprocess.run(["bridge", "fdb", "replace", mac, "dev", port, "master", "static"], check=True, timeout=10)
+    (build / "radio").mkdir(exist_ok=True)
+    (build / "radio").chmod(0o755)
+    (build / "radio/phy0-ap0").touch()
     now = int(time.time())
     (build / "leases").write_text(f"""{now + 900} 00:11:22:33:44:52 10.23.2.52 Rahim-Phone 01:00
 {now + 900} 00:11:22:33:44:51 10.23.2.51 <img/src=x> *
@@ -427,21 +441,22 @@ nonsense
     ticket, rows, after = login(), {}, bytes(6)
     while True:
         reply = ask(b"\x01\x2f" + ticket + after)
-        assert len(reply) == 207 and reply[:2] == b"\x00\x01" and reply[2] <= 4, reply
+        assert len(reply) == 204 and reply[:2] == b"\x00\x01" and reply[2] <= 3, reply
         for i in range(reply[2]):
-            row = reply[3 + 51 * i:54 + 51 * i]
+            row = reply[3 + 67 * i:70 + 67 * i]
             assert row[:6] > after
             after = row[:6]
             rows[after.hex(":")] = (row[6], socket.inet_ntoa(row[7:11]), int.from_bytes(row[11:19], "big"),
-                                    row[19:].rstrip(b"\0").decode())
-        assert not any(reply[3 + 51 * reply[2]:])
-        if reply[2] < 4:
+                                    row[19:51].rstrip(b"\0").decode(), row[51], row[52:].rstrip(b"\0").decode())
+        assert not any(reply[3 + 67 * reply[2]:])
+        if reply[2] < 3:
             break
     # Traffic may have moved the live station from reachable to stale.
-    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "")
-    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, ""),
-                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone"), "00:11:22:33:44:53": (2, "10.23.2.53", 0, ""),
-                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31)}, rows
+    assert rows.pop(station)[1:] == ("10.23.2.2", 0, "", 1, "lan3")
+    assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, "", 0, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, "", 1, "lan3"),
+                    "00:11:22:33:44:52": (1, "10.23.2.52", 0, "Rahim-Phone", 2, "phy0-ap0"),
+                    "00:11:22:33:44:53": (2, "10.23.2.53", 0, "", 0, ""),
+                    "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31, 2, "phy0-ap0")}, rows
     assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
     seen = b"\x01\x3e" + ticket
     assert ask(b"\x01\x3e" + bytes(70)) == b"\2" and ask(seen) == b"\4" and ask(seen + b"\xff" * 6) == b"\0\1" + bytes(133)
