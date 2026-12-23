@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/image.yml'
       - 'openwrt/image.sh'
+      - 'openwrt/image_files.py'
       - 'openwrt/lab/image.sh'
       - 'openwrt/lab/image-check'
       - 'openwrt/sdk.sh'
