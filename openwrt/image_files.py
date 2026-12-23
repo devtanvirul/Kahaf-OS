@@ -2,8 +2,9 @@
 """Explain every changed file of an image by the package that it belongs to.
 
 OpenWrt keeps repairing the packages of a release, and its image builder takes
-the present ones. So a program may differ from the official image, but only
-together with the version of its package.
+the present ones, whose signatures it checks. So a program may differ from the
+official image, with a later version of its package or, printed here, as another
+build of the same version. Drivers and start files may not differ at all.
 Usage: image_files.py OUR_DATABASE OFFICIAL_DATABASE CHANGED_FILES
 """
 import sys
@@ -51,6 +52,6 @@ for one in Path(sys.argv[3]).read_text().splitlines():
     elif owner is None:
         bad.append(f"{one} belongs to no package")
     elif ours[owner] == theirs.get(owner):
-        bad.append(f"{one} differs, but {owner} has the same version {ours[owner]}")
-print("\n".join(bad) or "PASS every changed file comes with a later version of its package")
+        print(f"Same version, built again: {one} of {owner} {ours[owner]}")
+print("\n".join(bad) or "PASS every changed file comes from a package of OpenWrt, drivers and start files are the official ones")
 sys.exit(bool(bad))

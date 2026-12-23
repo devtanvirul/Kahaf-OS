@@ -32,6 +32,8 @@ if [[ -n ${BUILDER_ARCHIVE:-} ]]; then cp "$builder" "$BUILDER_ARCHIVE"; fi
 mkdir builder
 tar --zstd -xf "$builder" --strip-components=1 -C builder
 rm "$builder"
+# Packages of OpenWrt are taken with a valid signature only.
+grep -qx 'CONFIG_SIGNATURE_CHECK=y' builder/.config
 
 # The same as the official image with LuCI, the parts Kahaf OS needs, and the
 # two optional ones: ZeroTier for the panel from outside, and fair sharing.
