@@ -15,7 +15,7 @@ Keep v7.3 as the detailed interaction reference. UI version and firmware release
 
 ## Delivery matrix
 
-Updated 2026-12-22 from the source tree and package recipe. "Packaged" means present in the installable APK. "Lab" means tested only in disposable builds. Nothing here is verified on hardware.
+Updated 2026-12-23 from the source tree and package recipe. "Packaged" means present in the installable APK. "Lab" means tested only in disposable builds. Nothing here is verified on hardware.
 
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off), fair sharing of the line with priority (0.20.0, default off, needs tc and HTB) | | | Physical test, packages in the image |
 | 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off), opens by itself for blocked devices (0.18.0) | | IPv6 listener | Test with real phones |
 | 7 Network | Customer Wi-Fi name, security, password and state with automatic return (0.10.0, default off), channel, mode and power of its radios and separated devices (0.19.0), guest Wi-Fi with its own network (0.21.0, default off), customer DHCP range and lease (0.11.0, default off), internet connection by DHCP, PPPoE or fixed address (0.13.0, default off), MAC address for the provider (0.27.0) | Mode transitions | VLAN of the WAN, port profiles | Physical test |
-| 8 System | Password recovery, sessions, service control (0.10.0, default off), planned restart (0.11.0, default off), Kahaf and plain OpenWrt mode (0.15.0) | Mode switch with queues | Optional ZeroTier | ZeroTier review |
+| 8 System | Password recovery, sessions, service control (0.10.0, default off), planned restart (0.11.0, default off), Kahaf and plain OpenWrt mode (0.15.0) | Mode switch with queues | Optional ZeroTier, see [the review](REMOTE-ACCESS.md) | Owner's decision |
 | 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo, receipt deletion (default off), kept by OpenWrt upgrades (0.28.0) | Paired traffic backup | | Decide if traffic needs a backup |
 | 10 Router tests | Connection check of one device with real evidence (0.25.0) | Namespace and guest tests | Physical tests | Task 04 |
 | 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |
