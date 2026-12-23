@@ -586,6 +586,8 @@ EOF
         sleep 1
     done
     cat /tmp/status
+    mask="$(sed -n 's/^Umask:[^0-9]*//p' "/proc/$(pidof rpcd | cut -d' ' -f1)/status")"
+    [ -n "$mask" ] && echo "rpcd umask $mask" || fail setup_mask
     [ "$(jsonfilter -i /tmp/status -e '@.owner')" = false ] && [ "$(jsonfilter -i /tmp/status -e '@.clock')" = true ] &&
         [ ! -e /etc/kahaf/tls ] || fail setup_status
     echo KAHAF_BROWSER_LUCI
@@ -616,7 +618,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.34.0-r1
+version=0.34.1-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -682,14 +684,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.34.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.34.1-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.34.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.34.1-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -770,6 +772,13 @@ echo KAHAF_KEEP_PASS
 listener="$(tls_pid)"
 case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
 [ "$listener" -gt 1 ] && kill -0 "$listener" && kill -0 "$running" || fail inactive
+# sysupgrade refuses to write a backup in this guest, which runs from memory.
+# The archive is made as it does on flash: its own list of files, the same tar.
+if [ "$mode" = fresh ]; then
+    while read -r one; do [ ! -f "/${one#/}" ] || echo "${one#/}"; done </tmp/kept >/tmp/kept.files
+    tar -c -C / -T /tmp/kept.files | gzip >/tmp/router.tar.gz || fail restored_copy
+    tar -tzf /tmp/router.tar.gz | grep -q '^etc/kahaf/state/billing\.db$' || fail restored_list
+fi
 pkg del kahaf-admin || fail uninstall
 sleep 7
 if kill -0 "$running" 2>/dev/null || kill -0 "$listener" 2>/dev/null; then fail live_process; fi
@@ -808,11 +817,64 @@ if [ "$mode" = fresh ]; then
     [ "$settings" = "$(ls -l /etc/config /etc/apk/keys)" ] || fail upload_settings
     mv /tmp/key.pem "$key" && cp /lab-keys/lab-key.pem.pub /etc/apk/keys/ &&
         echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_feed
+    # A reset router whose own backup was restored first: settings, records and
+    # certificate are back, the switches are on, the package is not there yet.
+    # Installing it must bring the panel back without a restart or a click. The
+    # backup has no folders, so the restore makes them for root.
+    mv /etc/kahaf /tmp/kahaf.before && rm -f /etc/config/kahaf || fail restored_reset
+    # LuCI starts the restore from rpcd, with its umask.
+    (umask "$mask"; sysupgrade --restore-backup /tmp/router.tar.gz) || fail restored_archive
+    ls -ld /etc/kahaf /etc/kahaf/*
+    [ "$(ls -ld /etc/kahaf/state | awk '{print $3}')" = root ] || fail restored_owner
+    [ "$before" = "$(fingerprint)" ] || fail restored_files
+    uci set kahaf.main.enabled=1 &&
+        uci set kahaf.main.https=1 && uci set kahaf.main.billing=1 && uci commit kahaf || fail restored_config
+    rm -rf /var/run/kahaf-admin
+    # The system log, as LuCI shows it.
+    /sbin/logd -S 64 &
+    count=0
+    until logread >/dev/null 2>&1 && [ -e /dev/log ]; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || fail restored_log
+        sleep 1
+    done
     page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
     pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
     [ "$before" = "$(fingerprint)" ] || fail upload_state
+    [ "$(uci -q get kahaf.main.enabled)" = 1 ] && [ "$(uci -q get kahaf.main.address)" = 10.23.1.1 ] || fail restored_lost
+    await_ready 0
+    count=0
+    until [ "$(readlink "/proc/$(tls_pid)/exe")" = /usr/libexec/kahaf/httpsd-billing ] &&
+        grep -qi ':20FB .* 0A ' /proc/net/tcp; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail restored_listener
+        sleep 1
+    done
+    [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/billing ] || fail restored_worker
+    [ "$(ls -ld /etc/kahaf /etc/kahaf/tls /etc/kahaf/state | awk '{print $1, $3}' | sort -u)" = 'drwx------ kahaf' ] || fail restored_modes
+    [ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail restored_key
+    [ "$before" = "$(fingerprint)" ] || fail restored_state
+    logread | grep 'Private folder given back' || { logread; fail restored_note; }
+    # A program that cannot start says why.
+    chmod 644 /etc/kahaf/tls/server.key && /etc/init.d/kahaf-https restart || fail restored_open
+    count=0
+    until logread | grep 'kahaf-https.*Not started: the private key'; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || { logread; fail restored_reason; }
+        sleep 1
+    done
+    # The next start of the service closes the key again.
+    /etc/init.d/kahaf restart && /etc/init.d/kahaf-https restart || fail restored_again
+    count=0
+    until grep -qi ':20FB .* 0A ' /proc/net/tcp; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || { logread; fail restored_closed; }
+        sleep 1
+    done
+    echo KAHAF_RESTORED_INSTALL_PASS
     page remove kahaf-admin || { cat /tmp/page; fail upload_remove; }
     if pkg info -e kahaf-admin; then fail upload_left; fi
+    gone
     echo KAHAF_UPLOAD_SIGNED_PASS
 fi
 echo "KAHAF_INSTALL_PASS $mode"

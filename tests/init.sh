@@ -7,7 +7,12 @@ grep -q "option billing '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf.init"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g" "$dir/kahaf.init" > "$tmp/init"
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/libexec/rpcd/kahaf|$tmp/helper|g" "$dir/kahaf.init" > "$tmp/init"
+# The root helper takes the private folder over before anything starts.
+printf '#!/bin/sh\n[ "$*" = repair ] || exit 9\ncat "%s"\nexit "$(cat "%s")"\n' "$tmp/says" "$tmp/code" > "$tmp/helper"
+chmod 755 "$tmp/helper"
+: > "$tmp/says"; echo 0 > "$tmp/code"; : > "$tmp/log"
+logger() { echo "$*" >> "$tmp/log"; }
 config_load() { test "$1" = kahaf; }
 config_get_bool() {
     case "$*" in
@@ -43,6 +48,14 @@ grep -Fx "command /usr/libexec/kahaf/admin service $tmp/state $tmp/run" "$tmp/ca
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+test ! -s "$tmp/log"
+echo 'given back' > "$tmp/says"
+start_service > "$tmp/calls"
+grep -Fx -- '-t kahaf given back' "$tmp/log"
+echo 1 > "$tmp/code"
+start_service > "$tmp/calls"
+grep -Fx -- '-t kahaf -p daemon.err Cannot take over /etc/kahaf' "$tmp/log"
+: > "$tmp/says"; echo 0 > "$tmp/code"
 writer=1
 start_service > "$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run" "$tmp/calls"

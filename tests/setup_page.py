@@ -233,4 +233,60 @@ call("cancel")
 os.chown(private, 0, 0)
 assert call("renew") == {"error": "failed"} and "certificate" in call("status")
 assert "unexpected" not in calls.read_text()
+
+
+# What a restored OpenWrt backup leaves behind: files as they were, folders of root.
+def repair(code=0):
+    r = subprocess.run([helper, "repair"], capture_output=True, text=True, timeout=10)
+    assert r.returncode == code and not r.stderr, r
+    return r.stdout
+
+
+def private_now():
+    return all(one.stat().st_uid == nobody.pw_uid and not one.stat().st_mode & 0o077 for one in (private, *private.rglob("*")))
+
+
+files = {one: one.read_bytes() for one in private.rglob("*") if one.is_file()}
+worker = [tmp / "programs/admin", "service", state, tmp / "run"]
+(tmp / "run").mkdir(mode=0o700)
+os.chown(tmp / "run", nobody.pw_uid, nobody.pw_gid)
+who = {"user": nobody.pw_uid, "group": nobody.pw_gid, "extra_groups": []}
+listen = [tmp / "programs/httpsd", "own", "client", ADDRESS]
+for mode in (0o755, 0o700):
+    for one in (private, private / "state", private / "tls"):
+        os.chown(one, 0, 0)
+        one.chmod(mode)
+    # Both programs end at once, as on the router.
+    assert subprocess.run(worker, **who, timeout=10).returncode != 0
+    if mode == 0o700:
+        assert subprocess.run(listen, **who, timeout=10).returncode != 0
+    assert "3 entries" in repair() and private_now() and repair() == ""
+    running = [subprocess.Popen(one, **who) for one in (worker, listen)]
+    waits(lambda: call("status")["serving"] and (tmp / "run/control.sock").exists(), "started")
+    for one in running:
+        assert one.poll() is None
+        one.terminate()
+        one.wait()
+# Another account number, open modes. Names that lead outside are left alone.
+outside = tmp / "outside"
+outside.write_text("not ours")
+outside.chmod(0o644)
+os.symlink(outside, private / "state/link")
+os.link(outside, private / "state/second")
+for one in files:
+    os.chown(one, 4242, 4242)
+    one.chmod(0o644)
+assert f"{len(files)} entries" in repair()
+assert outside.stat().st_uid == 0 and outside.stat().st_mode & 0o777 == 0o644 and outside.read_text() == "not ours"
+(private / "state/link").unlink()
+(private / "state/second").unlink()
+assert private_now() and files == {one: one.read_bytes() for one in files}
+moved = private.rename(tmp / "moved")
+assert repair() == "" and not private.exists()
+private.symlink_to(moved)
+os.chown(moved, 0, 0)
+repair(1)
+assert moved.stat().st_uid == 0
+assert subprocess.run([helper, "repair"], capture_output=True, timeout=10, **who).returncode != 0
+print("PASS setup page: a restored private folder is taken over, links are not followed")
 print("PASS setup page: renewal, a taken port, parallel requests and a foreign folder")
