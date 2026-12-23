@@ -1,26 +1,26 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.35.0
+## Current checkpoint · Package 0.36.0
 
-State on 2026-12-23, 12:15 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-23, 13:00 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.34.3, merge 2aed9f1 (#137), 15 of 15 checks passed |
-| 0.35.0 | Pull request #139, branch claude/project-thread-3rxpg5. It contains #138 (claude/project-thread-4ko4ws) completely. Merge only when every check passed on its last commit. |
-| Reviewed | The joined change was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |
-| Checked locally | tests/check.sh, tests/init.sh, policy_service, traffic_service and portal_service in full. fq_codel, flow tables and IPv6 are not in that kernel, the hosted jobs have them. |
+| main | 0.35.0 (#139, which contains #138). Look at the checks of its merge commit. |
+| 0.36.0 | Collect bill, Pay, search and Approve on Devices, colons in the MAC form. Branch claude/project-thread-3rxpg5, its own pull request. Merge only when every check passed on its last commit. |
+| Reviewed | The joined change of 0.35.0 was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |
+| Checked locally | 0.36.0: tests/check.sh and tests/billing_panel.sh in full. 0.35.0: tests/check.sh, tests/init.sh, policy_service, traffic_service and portal_service in full. fq_codel, flow tables and IPv6 are not in that kernel, the hosted jobs have them. |
 
 ### On the owner's router
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The installed version is not confirmed, at least 0.34.0. Not run: Usage (D1), customer page and access by plan (D2), speed limits (D3), one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
-1. Get pull request #139 green, merge it, check main.
-2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed only for the step to 0.35.0 or when 0.34.3 or older is installed over a running version.
+1. Get the pull request of 0.36.0 green, merge it, check main.
+2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed when 0.34.3 or older is installed over a running version.
 3. Look which version LuCI shows under System → Software. Remove the hand-written chown line from System → Startup → Local Startup, but only with 0.34.1 or later.
 4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
-5. Work without the router: v7.3 controls that the panel does not have yet, which are Collect bill and Pay on the Billing page and on the customer card, a search box and Approve on Devices, automatic colons and earlier devices in the MAC form. Then the open rows of BUGS.md.
+5. Work without the router: the open rows of BUGS.md (LUCI-UNSAVED, LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
 
 ### Working lessons
 - Owner: write in Bengali, short, one click at a time with the exact button names. Admin panel in English, customer page in Bengali. The owner works in a browser only. When something fails on the router, repair and test it here first. Do not ask for more trial steps there, and never suggest deleting records.

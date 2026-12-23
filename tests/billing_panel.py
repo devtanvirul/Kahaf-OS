@@ -1430,13 +1430,19 @@ def finds():
         assert call("x" * 120) == b"\4" and call("a\0b") == b"\4" and call("x" * 119) == ([], False)
         assert call()[1] and call()[0][0] == 1
         for text, wanted in (("kh-1234", [1234]), ("#1234", [1234]), ("LOAD 1234", [1234]), ("kh-001", [1]), ("load 1299", []),
+                             ("KH-1234", [1234]), ("kh-01234", [1234]), ("kh-", None), ("kh-12340", []), ("kh-1234x", []),
                              ("মা" + letter + "া", [1250, 1251]), (unicodedata.normalize("NFD", letter), [1250, 1251]),
                              ("renée", [1252]), ("RENÉE", [1252]), ("0181", [1252]), ("02:cd:00:ab", [1280]), ("ab-12-8", [1280]),
                              ("02cd00ff1281", [1281]), ("02cd00ff", []), ("%", []), ("' OR 1=1", []),
                              ("01711123456", [1253]), ("01711-123456", [1253]), ("০১৭১১১২৩৪৫৬", [1253]), ("01711\u00a0123", [1253]),
                              ("+880 1912 345", [1254]), ("8801912345678", [1254]), ("load ১২৩৪", [1234]), ("01711%123456", []),
                              ("0171112345x", []), ("9" * 119, []), ("০" * 39, [])):
+            if wanted is None:
+                assert len(call(text)[0]) == 25 and call(text)[1], text
+                continue
             assert call(text) == (wanted, False), (text, call(text))
+        # The short form finds the customer, next to the numbers that begin with it.
+        assert call("kh-1")[0][0] == 1 and 1 in call("kh-01")[0]
         assert call(state=2) == (expired[:25], True) and call(state=2, after=expired[24]) == (expired[25:], False)
         assert call(state=6) == (sorted(expired + [1262])[:25], True) and call("kh-1262", 5) == ([1262], False)
         assert call(state=1) == ([1260], False) and call(state=3) == ([1261], False) and call("kh-1234", 2) == ([], False)
@@ -1448,7 +1454,7 @@ def finds():
         if conn.in_transaction:
             conn.execute("ROLLBACK")
         conn.execute("PRAGMA foreign_keys=OFF")
-        for table, id in (("audit", "owner"), ("device", "owner"), ("customer", "id"), ("ledger", "id")):
+        for table, id in (("payment_note", "id"), ("audit", "owner"), ("device", "owner"), ("customer", "id"), ("ledger", "id")):
             conn.execute(f"DELETE FROM {table} WHERE {id}>1000")
         assert not conn.execute("PRAGMA foreign_key_check").fetchall()
         conn.close()

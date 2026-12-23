@@ -256,7 +256,7 @@ function billingHistory(owner) {
   output.setAttribute("aria-live", "polite");
   toggle.setAttribute("aria-expanded", "false");
   const date = n => n.replace(/(....)(..)(..)/, "$3/$2/$1");
-  let version = 0;
+  let version = 0, paying = false;
   async function read(before) {
     const current = ++version;
     output.textContent = "Loading…";
@@ -292,7 +292,15 @@ function billingHistory(owner) {
       if (before === "0" && entry.fee !== "0" && (typeof packaged === "undefined" || !packaged)) output.append(paymentPreview(owner, rev));
       if (before === "0" && entry.fee !== "0" && typeof paymentActions === "function")
         output.append(paymentActions(owner, entry));
-      heading.focus();
+      const amount = paying && output.querySelector(".quote [aria-label=Amount]");
+      if (amount) {
+        amount.focus({preventScroll:true});
+        amount.closest(".quote").scrollIntoView({block:"center"});
+      } else {
+        if (paying) output.append(node("p", "This plan is free, so there is nothing to collect."));
+        heading.focus();
+      }
+      paying = false;
     } catch {
       if (current === version) output.textContent = "Billing history unavailable. Reopen to retry.";
     }
@@ -301,8 +309,15 @@ function billingHistory(owner) {
     const closing = toggle.getAttribute("aria-expanded") === "true";
     toggle.setAttribute("aria-expanded", String(!closing));
     version++;
+    paying = false;
     output.replaceChildren();
     if (!closing) read("0");
+  };
+  // Straight to the payment form below the latest entry.
+  area.pay = () => {
+    toggle.setAttribute("aria-expanded", "true");
+    paying = true;
+    read("0");
   };
   area.append(toggle, output);
   return area;

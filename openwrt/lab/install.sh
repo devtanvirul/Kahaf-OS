@@ -55,7 +55,7 @@ cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 # The very files that a person would get for the hardware test.
-bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.35.0-r1.apk "$apk" extra/signed
+bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.36.0-r1.apk "$apk" extra/signed
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
     sudo unshare --net -- bash "$lab/network.sh" timeout 660s "$(command -v python3)" -u \

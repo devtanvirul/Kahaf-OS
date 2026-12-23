@@ -196,10 +196,14 @@ article code{display:block;padding:8px 0}
 .customer .plan{margin:2px 0 4px;color:var(--label)}
 .customer button{justify-content:center;text-align:center;font-size:13px;padding:7px 8px}
 .customer>button{grid-column:auto}
-.customer:has(.usage-area[hidden]) .manage-open{grid-column:1/-1}
+.customer:has(.usage-area[hidden]):not(:has(>.pay)) .manage-open,.customer:has(>.pay):not(:has(.usage-area[hidden])) .manage-open{grid-column:1/-1}
 .manage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;order:3;padding:10px;background:var(--inset);border-radius:13px}
 .manage-open[aria-expanded=true]{color:var(--deep);background:var(--rose)}
 .remove{color:var(--deep)}
+.picker-list{display:grid;gap:8px;margin:10px 0}
+.customer-editor .picker-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;margin:0;padding:10px 12px;text-align:left;color:var(--ink);background:var(--inset);border:1px solid var(--line)}
+.picker-list strong{overflow-wrap:anywhere}
+.picker-list small{grid-column:1/-1;font-size:12px;color:var(--gray)}
 @media(max-width:1010px){
 .tiles,.tiles.more{grid-template-columns:repeat(2,minmax(0,1fr))}
 .meters{grid-template-columns:1fr 1fr;gap:22px 0}
