@@ -127,6 +127,7 @@
   - [ ] Check with real phones that the notice page opens by itself.
   - [x] 0.35.0: joined review fixes (#139).
   - [x] Collect a bill from Billing and the customer card, search and approve on Devices, colons in the MAC form (0.36.0).
+  - [x] Unsaved changes of LuCI sessions are seen by the panel (0.36.1).
   - [ ] Earlier devices in the MAC form. v7.3 shows them, but the router keeps no record of an unregistered device after it leaves. This needs a decision on storing such addresses first.
   - [x] Kahaf and plain OpenWrt mode from the browser (0.15.0).
   - [x] Delete data usage by date and customer (0.14.0).
