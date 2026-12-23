@@ -15,7 +15,7 @@ Only `kahaf-os-…-cudy_wr3000s-v1-sysupgrade.bin` from the Actions page, "Image
 ## What was checked
 
 openwrt/image.sh and openwrt/lab/image.sh, on every change:
-- Model check, version, kernel, device tree and file layout equal the official file of the release, whose checksum is pinned. Drivers and start files too. Any other file may differ only when its package has a later version.
+- Model check, version, kernel, device tree and file layout equal the official file of the release, whose checksum is pinned. Drivers and start files too. Any other file may differ only when it comes from a signed package of OpenWrt that was repaired or built again, and the log names each one.
 - No file of OpenWrt is missing. Every Kahaf file equals the checked package. All switches are off, ZeroTier is off, and there is no key, password or record inside.
 - The file system starts in an emulated machine: LuCI and the setup page answer, all programs find their libraries, the owner account and the record program work. It then starts a second time with the settings saved by the first, as after an upgrade that keeps them: records, owner account and certificate are identical and the program runs by itself.
 
