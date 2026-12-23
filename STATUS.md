@@ -22,6 +22,8 @@ Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG
 # Phase 10 · Last seen
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
 
+PR #123 passed 17/17 at 5a159563395ebeac3823a45bee87b99860a03875, including KAHAF_LINE_PASS on the installed package, and merged at d97add2910e9ad7a78db8831052f1b381d5ade81.
+
 PR #122 passed 17/17 at ba4c4a1e2f2d193fdc93dc4400ef2364a4d30657 and merged at 5632f4871df9ad5c12e1ead83dffb7d00c5216a4.
 
 PR #121 passed 17/17 at 8512cfd7e9dd9c5698303fc5bc1775ef86268470, including the notice rules on the installed package, and merged at 377de240f5ec5651234860234bad4e32f47f9c44.
