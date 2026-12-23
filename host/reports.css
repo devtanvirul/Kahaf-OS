@@ -8,11 +8,12 @@
 .customer>div:not([class])>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
 .customer>div:not([class]) code{grid-column:1/-1;padding:0}
 .usage:not(:empty){margin-top:12px}
-.usage>div:first-child{display:flex;gap:4px;flex-wrap:wrap}
-.usage select{min-height:44px;flex:1;min-width:82px;padding:8px 2px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.usage>div:first-child{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.usage>div:first-child select:nth-child(3){grid-column:1/-1}
+.usage select{min-height:44px;width:100%;min-width:0;padding:8px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .usage [aria-live]>div{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-.usage [aria-live]>div:first-child b{color:var(--deep)}
-.usage span{color:var(--gray);font-size:13px}
+.usage [aria-live]>div>b{font-size:14px;color:var(--ink)}
+.usage span{display:inline-block;margin-top:6px;padding:3px 9px;color:var(--label);background:var(--inset);border-radius:99px;font-size:11.5px;font-weight:600}
 .usage button{min-height:44px}
 .usage [aria-live] button{font-size:14px;text-align:center;background:var(--inset)}
 .device-link{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:var(--inset);color:var(--ink);min-height:44px;margin-top:5px}
@@ -20,8 +21,9 @@
 .device-link span{font-size:13px;color:var(--deep)}
 .usage small{display:block;margin-top:5px;font-size:12px;font-weight:550;letter-spacing:0;color:var(--gray)}
 .usage .legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
-.usage .legend strong{flex-basis:100%;font-size:24px;letter-spacing:-.7px}
-.usage>div:first-child button{flex:1 1 44%;text-align:center;font-size:14px;background:var(--inset);padding:6px}
+.usage .legend strong{flex-basis:100%;font-size:17px;letter-spacing:-.4px}
+.usage [aria-live]>div:first-child .legend strong{font-size:24px;letter-spacing:-.7px}
+.usage>div:first-child button{margin:0;text-align:center;font-size:14px;background:var(--inset);padding:6px}
 .usage figure{margin:12px 0 0}
 .usage svg{display:block;width:100%}
 .usage text{font-size:11px;fill:var(--gray);text-anchor:middle}
@@ -32,12 +34,17 @@
 .billing [aria-live]:not(:empty){padding:12px;background:var(--inset);border-radius:10px}
 .billing button{min-height:44px}
 .billing [aria-live] button{margin-top:8px;color:var(--deep)}
-.quote{margin-top:12px}
+.billing .quote{margin:14px 0 0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.quote h3{margin:0 0 4px;font-size:15px}
+.quote label{display:block;margin-top:10px;font-size:12.5px;font-weight:550;color:var(--label)}
+.quote label select,.quote label input{margin-top:4px}
+.billing .quote>button{width:100%;margin-top:14px}
+.billing .quote .primary{color:#fff}
 .quote select,.quote input{font:inherit;font-size:16px;display:block;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:100%;padding:8px;min-height:44px;margin-top:6px}
 .quote output{display:block;margin-top:8px}
 .quote [hidden]{display:none}
-.month-options{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.billing .month-options button{padding:4px;text-align:center;font-size:13px}
+.month-options{display:grid;grid-template-columns:repeat(4,auto);gap:5px;margin-top:10px}
+.billing .month-options button{margin:0;padding:4px 2px;text-align:center;font-size:12px;white-space:nowrap}
 .receipt-find{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;margin:16px 0}
 .receipt-find>*{width:100%}
 .collection-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:18px 0;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}

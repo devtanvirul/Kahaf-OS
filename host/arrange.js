@@ -59,6 +59,8 @@ card = function arrangedCard(...given) {
   }
   for (const [text, look] of [["Billing history","wallet"], ["Data usage","chart"]])
     [...article.querySelectorAll("button")].find(el => el.textContent === text)?.prepend(icon(look));
+  for (const button of buttons.values())
+    if (button.textContent.startsWith("Devices ·")) button.prepend(icon("devices"));
   if (manage.childElementCount) {
     const open = iconButton("gear", "Manage", () => {
       manage.hidden = !manage.hidden;

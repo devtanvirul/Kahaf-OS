@@ -26,6 +26,7 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | A2, setup page | Services → Kahaf OS opens in the real LuCI and says "Not running". Every switch is off, no network is chosen. The owner reports that internet, Wi-Fi and LAN4 work as before. |
 | 2026-12-23 | B, customer network | Created from LuCI as a new Wi-Fi without a socket. The owner reports: a phone on it has internet, the router's admin page does not open there, the wired network works as before. |
 | 2026-12-23 | C1, panel and billing | Certificate created, owner password set through the one-time window, admin panel and billing switched on. The owner signed in to the panel on the own network. |
+| 2026-12-23 | C2, payment | An invented customer with a fee of ৳500 started with a plan paid through 22/01/2027. A payment of ৳1000 added two months, to 22/03/2027 with ৳0 credit. The reversal brought back 22/01/2027. Backup, delete, import and restore are still open. |
 
 Usage, customer page and access by plan have not run yet.
 
