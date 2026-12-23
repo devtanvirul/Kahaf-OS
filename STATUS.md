@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.39.0, Database page and first image
+Asked for by the owner on 2026-12-23: delete backups, clear records from one page, and one .bin file. The image is compared with the official file and started in an emulator, see [IMAGE](docs/IMAGE.md). It has not been written to a real router, and D4 is still running.
+
 # Phase 11 · Package 0.38.2, sign-in over a slow link
 On the owner's phone over ZeroTier the sign-in page did nothing: on a slow link its script was cut off after 12 seconds, see SLOW-LINK in BUGS. Reproduced and repaired here, not yet confirmed on the phone.
 

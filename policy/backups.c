@@ -94,6 +94,12 @@ bool backups_settle(void)
             if (!discard(PRIOR)) return false;
         } else if (!discard(UNDO) || !move(PRIOR,UNDO)) return false;
     }
+    /* A deletion that was cut off leaves an empty slot. Others are not empty. */
+    for (int i=1;i<=BACKUP_COUNT;i++) {
+        char path[64];
+        snprintf(path,sizeof path,"%s/ledger.db",names[i]);
+        if (!absent(names[i]) && absent(path)) (void)rmdir(names[i]);
+    }
     return discard(NEXT) && receive() && rotate() && sweep();
 }
 
@@ -168,6 +174,15 @@ int backup_restore(sqlite3 **live,const char *path,int slot)
     if (!backups_settle()) rc=DB_ERROR;
     if (guard>=0) close(guard);
     return rc;
+}
+
+int backup_delete(int slot,int64_t saved)
+{
+    char path[64];
+    struct stat st;
+    if (!backups_settle()) return DB_ERROR;
+    if (!backup_path(slot,path) || lstat(path,&st) || st.st_mtime!=saved) return BAD_INPUT;
+    return discard(names[slot]) ? OK : DB_ERROR;
 }
 
 int backup_check(int slot)

@@ -246,6 +246,7 @@ function closeOverview() {
   if (typeof closeTotals === "function") closeTotals();
   if (typeof closeToday === "function") closeToday();
   if (typeof closeSystem === "function") closeSystem();
+  if (typeof closeDatabase === "function") closeDatabase();
   if (typeof closeWifi === "function") closeWifi();
   if (typeof closePreview === "function") closePreview();
   overviewWarning.hidden = true;

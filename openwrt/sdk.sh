@@ -219,3 +219,7 @@ python3 "$repo/tests/service.py" "$work/service" qemu-aarch64 -L "$root" "$binar
 bash "$repo/openwrt/lab/run.sh" "$payload" "$root" "$work/lab/state"
 # After every check above. The folder is temporary unless a person asked for it.
 bash "$repo/openwrt/offer.sh" "$apk" "$PWD/staging_dir/host/bin/apk" "${OFFER_DIR:-$work/offer}"
+# The whole image, only where it is asked for. It starts from this very package.
+if [[ -n ${IMAGE_DIR:-} ]]; then
+  bash "$repo/openwrt/image.sh" "$apk" "$work/$image" "$work/profiles.json" "$IMAGE_DIR"
+fi

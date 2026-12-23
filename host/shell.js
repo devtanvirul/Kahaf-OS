@@ -132,7 +132,7 @@ dock.append(moreTab);
   title.after(path);
   exit.replaceChildren(icon("exit"), node("span", "Sign out"));
 
-  const studio = block("studio", node("span", "KAHAF OS / LOCAL ADMINISTRATION"), node("p", "Your network. One console."),
+  const studio = block("studio", node("span", "KAHAF OS / LOCAL ADMINISTRATION"), node("p", "Your network.\nOne console."),
     routerArt(), block("studio-line", node("b", location.hostname), node("span", "Private connection")));
   login.querySelector("small").textContent = "WELCOME BACK";
   const entry = block("entry", studio);

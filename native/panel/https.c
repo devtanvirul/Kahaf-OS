@@ -228,6 +228,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #ifdef PANEL_BILLING
     if (!strcmp(r.line,"POST /api/ledger-restore HTTP/1.1")) route="/api/ledger-restore";
     if (!strcmp(r.line,"POST /api/ledger-list HTTP/1.1")) route="/api/ledger-list";
+    if (!strcmp(r.line,"POST /api/ledger-delete HTTP/1.1")) route="/api/ledger-delete";
     if (!strcmp(r.line,"POST /api/backup-export HTTP/1.1")) route="/api/backup-export";
     if (!strcmp(r.line,"POST /api/backup-read HTTP/1.1")) route="/api/backup-read";
     if (!strcmp(r.line,"POST /api/backup-import HTTP/1.1")) route="/api/backup-import";
