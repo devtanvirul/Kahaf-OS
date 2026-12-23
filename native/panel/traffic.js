@@ -9,7 +9,7 @@ let trafficSession = -1, trafficStored = false;
 function describeTraffic(mode, stored, recording, mismatched, excess, stamp) {
   const devices = n => n + (n === 1 ? " device" : " devices");
   const lines = [[
-    "Data usage collection is not running. It is off unless main.traffic is enabled on the router.",
+    "Data usage collection is not running. Turn it on from the System page.",
     "Collecting data usage for " + devices(recording) + ".",
     "Data usage collection is waiting for the router clock to synchronize.",
     "Data usage collection is stopped. Flow offloading is on, so counts would be too low.",
