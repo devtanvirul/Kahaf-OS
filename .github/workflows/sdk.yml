@@ -28,6 +28,7 @@ on:
       - 'host/overview.js'
       - 'host/nearby.js'
       - 'host/check.js'
+      - 'host/find.js'
       - 'host/system.js'
       - 'host/totals.js'
       - 'host/hours.js'

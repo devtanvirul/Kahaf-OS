@@ -1395,6 +1395,62 @@ def previews():
     print("PASS portal preview: active, blocked, grace and expired page, read only")
 
 
+def finds():
+    """Search in several hundred accounts at once, then take them out again."""
+    ticket = login()
+    today = time.time() + 6 * 3600
+    day = [int(time.strftime("%Y%m%d", time.gmtime(today + 86400 * i))) for i in (-1, 30)]
+    conn = sqlite3.connect(db, isolation_level=None)
+
+    def call(text="", state=0, after=0, ticket=ticket):
+        r = ask(b"\x01\x45" + ticket + after.to_bytes(8, "big") + bytes([state]) + text.encode())
+        if len(r) == 1:
+            return r
+        assert len(r) == 203 and r[0] == 0 and r[1] <= 25 and r[2] <= 1 and not any(r[3 + 8 * r[1]:])
+        return [int.from_bytes(r[i:i + 8], "big") for i in range(3, 3 + 8 * r[1], 8)], bool(r[2])
+
+    def account(id, name="", phone="", until=day[1], grace=0, fee=500, blocked=0):
+        conn.execute("INSERT INTO ledger VALUES(?,0,0,0,0,0,0,0,0,?,31,?,?,0,?,0)", (id, until, grace, fee, blocked))
+        conn.execute("INSERT INTO customer(id,name,phone,cap) VALUES(?,?,?,2)", (id, name or f"Load {id}", phone))
+    letter = "\u09df"  # The same Bengali letter, as one sign or as two.
+    try:
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("BEGIN IMMEDIATE")
+        for id in range(1001, 1301):
+            special = {1250: {"name": "মা" + letter + "া"}, 1251: {"name": unicodedata.normalize("NFD", "মা" + letter + "া")},
+                       1252: {"name": "RENÉE 01700", "phone": "+8801811"}, 1260: {"blocked": 1}, 1261: {"fee": 0},
+                       1262: {"until": day[0], "grace": 5}}
+            account(id, **special.get(id, {"until": day[0]} if id % 10 == 0 else {}))
+        conn.execute("UPDATE customer SET retired=1 WHERE id=1299")
+        conn.executemany("INSERT INTO device(owner,mac) VALUES(?,?)", [(1280, "02CD00AB1280"), (1280, "02CD00AB1281"), (1281, "02CD00FF1281")])
+        conn.execute("COMMIT")
+        before = db.read_bytes()
+        expired = [id for id in range(1010, 1301, 10) if id not in (1250, 1260)]
+        assert call(ticket=bytes(64)) == b"\2" and call(state=7) == b"\4" and call(after=2**63) == b"\4"
+        assert call("x" * 120) == b"\4" and call("a\0b") == b"\4" and call("x" * 119) == ([], False)
+        assert call()[1] and call()[0][0] == 1
+        for text, wanted in (("kh-1234", [1234]), ("#1234", [1234]), ("LOAD 1234", [1234]), ("kh-001", [1]), ("load 1299", []),
+                             ("মা" + letter + "া", [1250, 1251]), (unicodedata.normalize("NFD", letter), [1250, 1251]),
+                             ("renée", [1252]), ("RENÉE", [1252]), ("0181", [1252]), ("02:cd:00:ab", [1280]), ("ab-12-8", [1280]),
+                             ("02cd00ff1281", [1281]), ("02cd00ff", []), ("%", []), ("' OR 1=1", [])):
+            assert call(text) == (wanted, False), (text, call(text))
+        assert call(state=2) == (expired[:25], True) and call(state=2, after=expired[24]) == (expired[25:], False)
+        assert call(state=6) == (sorted(expired + [1262])[:25], True) and call("kh-1262", 5) == ([1262], False)
+        assert call(state=1) == ([1260], False) and call(state=3) == ([1261], False) and call("kh-1234", 2) == ([], False)
+        assert db.read_bytes() == before
+        browse("find")
+        assert db.read_bytes() == before
+    finally:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        conn.execute("PRAGMA foreign_keys=OFF")
+        for table, id in (("device", "owner"), ("customer", "id"), ("ledger", "id")):
+            conn.execute(f"DELETE FROM {table} WHERE {id}>1000")
+        assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+        conn.close()
+    print("PASS search in 300 accounts: name, number, phone, MAC part, state, pages, read only")
+
+
 def services():
     """The root helper: who may ask, what it may change, and when it refuses."""
     # A stand-in for uci with one file per option. The guest uses the real one.
@@ -1566,6 +1622,7 @@ try:
     nearby()
     probes()
     previews()
+    finds()
     services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
         assert conn.execute("SELECT op,amount FROM ledger WHERE id=1 ORDER BY rev").fetchall() == [
