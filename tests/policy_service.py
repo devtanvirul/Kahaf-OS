@@ -732,8 +732,13 @@ try:
     until(lambda: "map lane" in listing("netdev kahaf_share"), "classes repaired")
     ip("route", "del", "default")
     until(lambda: sharing() == 4 and queues() == ["br-customer"], "no line")
+    ip("link", "set", "wan", "txqueuelen", "3")  # As on PPPoE.
     ip("route", "add", "default", "via", SERVER, "dev", "wan")
     until(lambda: sharing() == 1 and queues() == ["br-customer", "wan"], "line back")
+    # Personal traffic has no class. It must not wait in a queue of three packets.
+    direct = subprocess.check_output(["tc", "qdisc", "show", "dev", "wan", "root"], timeout=10).decode()
+    assert "direct_qlen 1000" in direct, direct
+    ip("link", "set", "wan", "txqueuelen", "1000")
     rules = listing()
     kill()
     assert listing() == rules and queues() == ["br-customer", "wan"]
