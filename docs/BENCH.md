@@ -18,7 +18,18 @@ All owner steps use a browser. Never write down or send passwords, keys, serial 
 | Does the label match the model that LuCI shows, and which partition layout does the device have? | A recovery file for another layout can make the router unusable. |
 | Which bootloader does it have, the one from Cudy or a changed one (OpenWrt calls that layout ubootmod)? | Cudy publishes a [recovery over TFTP](https://www.cudy.com/en-th/blogs/faq/how-to-recovery-the-cudy-router-from-openwrt-firmware-to-cudy-official-firmware?page=7) with their own firmware. A forum user quotes Cudy support that this [cannot bring back a changed bootloader](https://forum.openwrt.org/t/cudy-wr3000p-unusable-after-25-12-2-update-what-went-wrong/249774). Keep the original one, and never use a file with ubootmod in its name on it. |
 | How does the package reach the browser? | CI builds the package and deletes it. Offering it as a download is a publication and needs the owner's approval. |
-| Does LuCI's software page accept this package, and are its dependencies available there? | OpenWrt 25.12 [signs only the package list](https://forum.openwrt.org/t/apk-untrusted-signature-errors-with-packages-compiled-with-sdk/249479), not single files. Installation is tested so far only with a private test repository in a guest. |
+| Does the owner accept a public key on the test router? | LuCI's software page refuses the package without one, see below. |
+
+## Installing from LuCI
+
+Tested in the guest with the software page helper of the real OpenWrt 25.12.6 image:
+
+- An unsigned package file is refused. LuCI does not pass on the option that would accept it, and that check must not be weakened.
+- A signed file installs once the router has the public key. The key can arrive through System → Backup / Flash Firmware → Restore, as an archive that holds only this key file. No other setting changed. LuCI restarts the router after a restore.
+- Use a new key pair for every offered build and destroy the private half in the same CI job. Then the key on the router can never approve another file. Nobody has to keep a secret.
+- The dependencies came from the test repository. That the router finds libopenssl and libsqlite3 in OpenWrt's own list is unverified until step 2. Press "Update lists" before the upload.
+
+No signed build is offered yet.
 
 ## Steps
 
@@ -27,7 +38,7 @@ Stop at the first result that differs. Note what the page said and do not try to
 | # | Do | Expect |
 | --- | --- | --- |
 | 1 | Status → Overview in LuCI. Compare model, target and release with the label and with the build. | WR3000S v1, mediatek/filogic, the release the package was built for. |
-| 2 | Install the package. Restart once. | Internet, Wi-Fi and LuCI work as before. Services → Kahaf OS says "Not running". Every switch is off. |
+| 2 | Restore the archive with the public key, press "Update lists", upload the signed package. Restart once. | Internet, Wi-Fi and LuCI work as before. Services → Kahaf OS says "Not running". Every switch is off. |
 | 3 | Create customer network, one socket that no computer uses. | The page answers within 90 seconds. A phone or computer on that socket gets an address and internet, but reaches neither LuCI nor the panel. |
 | 4 | Choose both networks, Save & Apply, create the certificate, set the owner password, switch on Admin panel and Billing. | The fingerprint in the browser equals the one in LuCI. The panel opens on the own network only. |
 | 5 | Add two invented customers with one phone each, take a payment, reverse it. | Balance and dates as in the review. |
