@@ -209,15 +209,10 @@ int guard_pending(int *seconds)
 bool guard_keep(void) { return pending && forget(); }
 bool guard_undo(void) { return pending && attempt(); }
 
-/* Somebody has edits that are not saved, or this cannot be read. */
 static bool editing(int which)
 {
-    char changes[64];
     bool found=false;
-    EACH(f,which) {
-        char *const args[]={UCI,"-q","changes",(char *)files[f].name,NULL};
-        found=found || !run(args,NULL,changes,sizeof changes) || changes[0];
-    }
+    EACH(f,which) found=found || unsaved(files[f].name);
     return found;
 }
 

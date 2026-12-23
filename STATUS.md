@@ -1,3 +1,6 @@
+# Phase 11 · Package 0.36.1, unsaved changes in LuCI
+The panel makes no change to a configuration while an open LuCI session has unsaved changes to it, see LUCI-UNSAVED in BUGS. Not tested on the owner's router.
+
 # Phase 11 · Package 0.36.0, collecting a bill and approving a device
 The controls of v7.3 for daily work now exist in the panel: Collect bill and Pay, search and Approve on Devices, automatic colons in the MAC form. Tested with the packaged worker and Chrome on a disposable machine, not on the owner's router. Earlier devices in the MAC form are left out, see TASKS.
 

@@ -17,9 +17,9 @@
 enum ControlResult setting_save(const char *option,const char *value)
 {
     char key[64],script[160],now[64];
-    char *const changes[]={UCI,"-q","changes","kahaf",NULL};
-    /* A commit would also save changes that somebody else has prepared. */
-    if (!run(changes,NULL,now,sizeof now) || now[0]) return CONTROL_WAITING;
+    /* A commit would also save changes that somebody else has prepared, and
+     * edits in LuCI could later take this one back. */
+    if (unsaved("kahaf")) return CONTROL_WAITING;
     snprintf(key,sizeof key,"kahaf.main.%s",option);
     snprintf(script,sizeof script,"%s=%s",key,value);
     char *const set[]={UCI,"-q","set",script,NULL},*const commit[]={UCI,"-q","commit","kahaf",NULL};

@@ -67,15 +67,12 @@ static bool usable(int option)
 
 static void state(unsigned char out[CONTROL_REPLY])
 {
-    char changes[64];
-    char *const args[]={UCI,"-q","changes","kahaf",NULL};
     out[2]=out[3]=0;
     for (int i=0;i<CONTROL_OPTIONS;i++) {
         if (enabled(names[i])) out[2]|=(unsigned char)(1<<i);
         if (usable(i)) out[3]|=(unsigned char)(1<<i);
     }
-    /* If this cannot be read, assume that somebody is editing. */
-    out[4]=!run(args,NULL,changes,sizeof changes) || changes[0];
+    out[4]=unsaved("kahaf");
 }
 
 static enum ControlResult change(int option,bool on,bool seen)
