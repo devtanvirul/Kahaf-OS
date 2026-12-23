@@ -15,6 +15,7 @@ const todayPanels = block("overview-columns",
 function openDevices(which) {
   showView(nearby);
   nearbyShow.value = which;
+  nearbyFind.value = "";
   loadNearby();
 }
 

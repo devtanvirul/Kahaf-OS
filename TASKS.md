@@ -125,8 +125,9 @@
   - [x] Usage of all customers together with shares (0.17.0).
   - [x] Lead web requests of blocked devices to the notice page (0.18.0).
   - [ ] Check with real phones that the notice page opens by itself.
-  - [ ] 0.35.0: joined review fixes are read. Pass all checks, merge (see HANDOFF).
-  - [ ] v7.3 controls still missing: collect a bill from Billing and the customer card, search and approve on Devices, colons and earlier devices in the MAC form.
+  - [x] 0.35.0: joined review fixes (#139).
+  - [x] Collect a bill from Billing and the customer card, search and approve on Devices, colons in the MAC form (0.36.0).
+  - [ ] Earlier devices in the MAC form. v7.3 shows them, but the router keeps no record of an unregistered device after it leaves. This needs a decision on storing such addresses first.
   - [x] Kahaf and plain OpenWrt mode from the browser (0.15.0).
   - [x] Delete data usage by date and customer (0.14.0).
   - [x] Internet connection with automatic return (0.13.0). Test with a real provider on isolated hardware.

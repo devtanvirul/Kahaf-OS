@@ -24,8 +24,10 @@ const directory = byId("directory");
     dress(portalButton, "phone");
     dress(backupButton, "db");
     showReceipts.remove();
+    const collect = iconButton("plus", "Collect bill", () => pickCustomer("Collect bill", {due:true, chosen:payCustomer}));
+    collect.classList.add("primary");
     billingPage.append(pageHead(billingPage, "Billing", node("p", "Payments of all customers. Dates follow Dhaka time."),
-      portalButton, backupButton), receipts);
+      portalButton, backupButton, collect), receipts);
     directory.after(billingPage);
     addView("Billing", billingPage, () => {
       if (!receipts.hasChildNodes()) showReceipts.onclick();
@@ -58,6 +60,11 @@ card = function arrangedCard(...given) {
     button.prepend(icon(look));
     if (text === "Delete customer") button.classList.add("remove");
     manage.append(button);
+  }
+  const pay = buttons.get("Pay");
+  if (pay) {
+    pay.prepend(icon("wallet"));
+    pay.classList.add("primary");
   }
   for (const [text, look] of [["Billing history","wallet"], ["Data usage","chart"]])
     [...article.querySelectorAll("button")].find(el => el.textContent === text)?.prepend(icon(look));

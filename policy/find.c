@@ -74,6 +74,15 @@ static bool matches(sqlite3_stmt *q,const char *want,const char *number)
     if (size<0 || (size_t)size>=sizeof line) return false;
     fold(line,plain);
     if (strstr(plain,want)) return true;
+    /* KH-1 names the customer KH-001. */
+    if (!strncmp(want,"kh-",3) && want[3]) {
+        const char *rest=want+3;
+        size_t size=strspn(rest,"0123456789");
+        while (*rest=='0' && size>1) rest++,size--;
+        char own[24];
+        snprintf(own,sizeof own,"%lld",id);
+        if (!rest[size] && !strcmp(rest,own)) return true;
+    }
     if (!*number || !phone) return false;
     /* 01711123456 also finds +880 1711-123 456, and the other way round. */
     fold(phone,plain);

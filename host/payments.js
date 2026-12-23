@@ -58,7 +58,18 @@ card = function paymentCard(customer) {
   const speed = node("button", "Speed limits");
   speed.onclick = () => editCustomer(customer.id, {speed:true});
   article.append(edit, terms, speed);
-  article.append(billingHistory(customer.id));
+  const history = billingHistory(customer.id);
+  if (packaged && customer.state !== "Free") {
+    const pay = node("button", "Pay");
+    pay.className = "pay";
+    pay.onclick = () => {
+      if (confirming) return;
+      discardPayment();
+      history.pay();
+    };
+    article.append(pay);
+  }
+  article.append(history);
   return article;
 };
 
@@ -205,7 +216,13 @@ function paymentActions(owner, entry) {
           message.textContent = "Payment saved · Customer #" + owner + " · Receipt #" + receipt.revision;
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
         } catch (error) {
-          if (session === generation || !csrf)
+          // The router refused before it wrote anything, or took it back as a whole.
+          if (session === generation && !saved && [400,404,409].includes(error.status)) {
+            for (const field of [op, money, basis, method, reference]) field.disabled = false;
+            reset();
+            details.textContent = "The payment was not saved. " + (error.status === 409 ? error.message :
+              "The account changed or the review is too old. Close the billing history and open it again.");
+          } else if (session === generation || !csrf)
             leave(error.status === 403 && !saved ? "The payment was not saved." :
               "Outcome uncertain. Sign in again and check the ledger before retrying payment.");
         } finally {
@@ -404,7 +421,22 @@ function rateControls(modal, controls, rates) {
   return () => ({...rates,down:down(),up:up(),priority:priority.value});
 }
 
-async function editCustomer(owner, {device,detach,terms,speed} = {}) {
+// Colons while typing or pasting. The cursor stays behind the same digit. Text
+// that cannot be an address stays as it is, so that the check can say so.
+function macField(input) {
+  input.addEventListener("input", event => {
+    if (event.isComposing || !/^[0-9a-f:. -]*$/i.test(input.value)) return;
+    const digits = text => text.replace(/[^0-9a-f]/gi, "");
+    const all = digits(input.value).toUpperCase(), before = digits(input.value.slice(0, input.selectionStart)).length;
+    if (all.length > 12) return;
+    input.value = (all.match(/..?/g) || []).join(":");
+    const at = before + Math.floor(Math.max(0, before - 1) / 2);
+    input.setSelectionRange(at, at);
+  });
+}
+
+// address fills in a new device. With owner 0 it is offered after the customer is saved.
+async function editCustomer(owner, {device,detach,terms,speed,address:known = ""} = {}) {
   if (confirming) return;
   discardPayment();
   const current = editing, creating = owner === "0";
@@ -451,11 +483,15 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
     modal.append(node("p", profile.name + (device.mac ? " · " + device.mac.match(/../g).join(":") : "")));
     if (detach) modal.append(node("p", "Previous usage history will be retained."));
     else {
-      mac = field("New MAC address", "", "text", 17);
+      mac = field("New MAC address", known, "text", 17);
+      mac.autocomplete = "off";
+      mac.spellcheck = false;
+      macField(mac);
       // A failed list never gets in the way of typing the address.
       if (typeof nearbyPicker === "function") nearbyPicker(mac).catch(() => {});
     }
   } else {
+    if (creating && known) modal.append(node("p", "First the customer, then the device " + known + "."));
     // Room for more than is allowed, so that the check can say what is wrong.
     name = field("Full name", profile.name, "text", 200);
     phone = field("Phone (optional)", profile.phone, "tel", 40);
@@ -617,6 +653,11 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
       filterCards();
       message.textContent = customerId(row.id) + " · Saved";
       if (creating) records.find(item => item.row.id === row.id).el.scrollIntoView({block:"center"});
+      if (device && typeof nearby !== "undefined" && !nearby.hidden) loadNearby();
+      if (creating && known) {
+        confirming = false;
+        editCustomer(row.id, {device:{id:"0",mac:""}, address:known});
+      }
     } catch (error) {
       if (generationAtStart===generation && !saved && [400,404,409].includes(error.status)) {
         // Refused before anything was written. Keep what was typed.
