@@ -161,6 +161,29 @@ static bool private_ip(const struct in_addr *a)
     return n>>24==10 || n>>20==0xac1 || n>>16==0xc0a8;
 }
 
+static bool present(const char *device,const struct in_addr *want)
+{
+    struct ifaddrs *all=NULL;
+    bool found=false;
+    if (getifaddrs(&all)) return false;
+    for (struct ifaddrs *i=all;i && !found;i=i->ifa_next)
+        found=i->ifa_addr && i->ifa_addr->sa_family==AF_INET && (i->ifa_flags&IFF_UP) &&
+            !strcmp(i->ifa_name,device) &&
+            ((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr==want->s_addr;
+    freeifaddrs(all);
+    return found;
+}
+
+/* A listener can outlive its address. Then nobody reaches it there. */
+static bool serving(uid_t mine)
+{
+    char device[64],address[64];
+    struct in_addr want;
+    get("kahaf.main.management",device);
+    get("kahaf.main.address",address);
+    return inet_pton(AF_INET,address,&want)==1 && present(device,&want) && listening(mine);
+}
+
 /* The saved choice, and only while the router really has it. */
 static bool place(Place *p)
 {
@@ -170,15 +193,7 @@ static bool place(Place *p)
     get("kahaf.main.address",p->address);
     if (!plain(p->management) || !plain(p->customer) || !strcmp(p->management,p->customer) ||
         inet_pton(AF_INET,p->address,&want)!=1 || !private_ip(&want) || !if_nametoindex(p->customer)) return false;
-    struct ifaddrs *all=NULL;
-    bool found=false;
-    if (getifaddrs(&all)) return false;
-    for (struct ifaddrs *i=all;i && !found;i=i->ifa_next)
-        found=i->ifa_addr && i->ifa_addr->sa_family==AF_INET && (i->ifa_flags&IFF_UP) &&
-            !strcmp(i->ifa_name,p->management) &&
-            ((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr==want.s_addr;
-    freeifaddrs(all);
-    return found;
+    return present(p->management,&want);
 }
 
 /* The lock lasts as long as the window. The text is "PID recovery end", and
@@ -249,7 +264,7 @@ static int status(void)
     bool known=fd>=0 && window_read(fd,&pid,&what,&end);
     long left=open && known && end>now() ? end-now() : 0;
     printf("{\"clock\":%s,\"owner\":%s,\"serving\":%s",clock_ready() ? "true" : "false",
-           owner() ? "true" : "false",!open && pw && listening(pw->pw_uid) ? "true" : "false");
+           owner() ? "true" : "false",!open && pw && serving(pw->pw_uid) ? "true" : "false");
     printf(",\"window\":\"%s\",\"left\":%ld",open ? "open" : known && !pid ? (what ? "done" : "closed") : "",left);
     if (identity(&id))
         printf(",\"certificate\":{\"fingerprint\":\"%s\",\"address\":\"%s\",\"until\":%ld,\"valid\":%s}",
