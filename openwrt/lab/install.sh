@@ -33,7 +33,7 @@ gzip -dc rootfs.cpio.gz >ramdisk
 mkdir image official
 (cd image; cpio -id --quiet --no-absolute-filenames <../ramdisk 2>/dev/null || true; ls etc/apk/keys)
 # The setup page is tested in the LuCI that comes with this image.
-ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/usr/libexec/rpcd
+ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/sbin/rpcd
 release=https://downloads.openwrt.org/releases/25.12.6
 curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json
 echo '7bde6bd0c4255c17cd9628d407a2d0bd2a5e3000d131bba0b5f46faaa646a733  profiles.json' | sha256sum -c -
