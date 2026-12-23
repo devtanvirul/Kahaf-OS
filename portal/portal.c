@@ -24,8 +24,12 @@
 #include <unistd.h>
 
 #define STORE "billing.db"
-enum { CLIENTS=16, PER_PEER=4, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
+enum { CLIENTS=48, PER_PEER=8, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
        REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
+#define BUSY_AGAIN 30 /* seconds */
+#ifndef NOTICE_AGAIN /* Shorter only in tests/portal_service.sh. */
+#define NOTICE_AGAIN 60 /* A new page folds the payment details, so leave time to read them. */
+#endif
 
 typedef struct {
     int fd;
@@ -67,11 +71,12 @@ static int64_t ticks(void)
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
 
-/* Fixed wording. It makes no statement about an account or the internet. */
+/* Fixed wording. It makes no statement about an account or the internet.
+ * After a restart the router knows a phone only when it asks for an address again. */
 static const struct { int status; const char *reason,*title,*text; } plain[]={
     {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
     {400,"Bad Request","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
-    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
+    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
     {404,"Not Found","পাতাটি পাওয়া যায়নি","ঠিকানাটি সঠিক নয়।"},
     {405,"Method Not Allowed","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
     {409,"Conflict","পাতাটি পুরোনো হয়ে গেছে","বর্তমান তথ্য দেখতে পাতাটি আবার খুলুন।"},
@@ -79,23 +84,25 @@ static const struct { int status; const char *reason,*title,*text; } plain[]={
     {503,"Service Unavailable","একটু পরে আবার চেষ্টা করুন","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।"}
 };
 
-static void head(FILE *f,int status,const char *reason,size_t size)
+static void head(FILE *f,int status,const char *reason,size_t size,int again)
 {
     fprintf(f,"HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\n"
         "Connection: close\r\nCache-Control: no-store\r\n"
         "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
         "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n",status,reason,size);
+    if (again) fprintf(f,"Refresh: %d; url=/\r\n",again);
     if (status==302) fprintf(f,"Location: http://%s/\r\n",portal.host);
     fprintf(f,"%s\r\n",status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
         status==405 ? "Allow: GET, POST\r\n" : "");
 }
 
-static void finish(Client *c,int status,const char *reason,const char *body,size_t size)
+/* With again the browser asks for the notice once more after so many seconds. */
+static void finish(Client *c,int status,const char *reason,const char *body,size_t size,int again)
 {
     FILE *f=open_memstream(&c->out,&c->size);
     if (f) {
-        head(f,status,reason,size);
+        head(f,status,reason,size,again);
         fwrite(body,1,size,f);
         if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
     }
@@ -115,7 +122,8 @@ static void neutral(Client *c,int status)
         "border-radius:12px;color:#173626;background:#dff5e7;text-decoration:none}</style>"
         "<main><h1>%s</h1><p>%s</p><a href=/>আবার খুলুন</a></main></html>",
         plain[i].title,plain[i].title,plain[i].text);
-    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0);
+    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0,
+        status==503 ? BUSY_AGAIN : 0);
 }
 
 static bool private_store(struct stat *st)
@@ -258,7 +266,8 @@ static int show(Client *c)
         memcpy(p->mac,w.mac,6);
         memcpy(p->token,token,sizeof token);
     }
-    finish(c,200,"OK",body,size);
+    /* A payment then shows by itself. Not on a page with a form, which would lose its token. */
+    finish(c,200,"OK",body,size,notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0);
     free(body);
     return 0;
 }
@@ -295,8 +304,8 @@ static int acknowledge(Client *c,const char *body)
 static void answer(Client *c,int status,bool ack)
 {
     if (status==200) status=ack ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c);
-    if (status==303) finish(c,303,"See Other","",0);
-    else if (status==302) finish(c,302,"Found","",0);
+    if (status==303) finish(c,303,"See Other","",0,0);
+    else if (status==302) finish(c,302,"Found","",0,0);
     else if (status) neutral(c,status);
 }
 
@@ -345,6 +354,27 @@ static void discard(Client *c)
     if (!n || (n<0 && errno!=EAGAIN && errno!=EINTR)) drop(c);
 }
 
+static int held(uint32_t peer)
+{
+    int count=0;
+    for (Client *c=clients;c<clients+CLIENTS;c++) count+=c->fd>=0 && c->peer==peer;
+    return count;
+}
+
+/* Phones open connections in advance and may never use them. The oldest of
+ * those makes room for its own device, or for one that holds at least two
+ * fewer. So nobody loses the only connection to another device. */
+static Client *unused(uint32_t peer,bool own)
+{
+    Client *oldest=NULL;
+    int count=held(peer);
+    for (Client *c=clients;c<clients+CLIENTS;c++) {
+        if (c->fd<0 || c->state!=READING || c->used || (oldest && c->opened>=oldest->opened)) continue;
+        if (c->peer==peer || (!own && held(c->peer)>count+1)) oldest=c;
+    }
+    return oldest;
+}
+
 static void admit(int64_t now)
 {
     struct sockaddr_in from={0};
@@ -353,15 +383,14 @@ static void admit(int64_t now)
     if (fd<0) return;
     uint32_t peer=ntohl(from.sin_addr.s_addr);
     Client *free_slot=NULL;
-    int count=0;
-    for (Client *c=clients;c<clients+CLIENTS;c++) {
-        if (c->fd<0) free_slot=c;
-        else if (c->peer==peer) count++;
-    }
-    if (!free_slot || count>=PER_PEER || size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip) {
+    bool full=held(peer)>=PER_PEER;
+    for (Client *c=clients;c<clients+CLIENTS && !full;c++) if (c->fd<0) free_slot=c;
+    if (size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip ||
+        (!free_slot && !(free_slot=unused(peer,full)))) {
         close(fd);
         return;
     }
+    if (free_slot->fd>=0) drop(free_slot);
     free_slot->fd=fd;
     free_slot->peer=peer;
     free_slot->opened=now;
@@ -402,7 +431,9 @@ static int run(void)
             int64_t left=c->opened+(c->state==READING ? REQUEST_MS : TOTAL_MS)-now;
             if (left<wait) wait=left>0 ? (int)left : 0;
         }
-        p[CLIENTS]=(struct pollfd){.fd=busy<CLIENTS ? portal.listener : -1,.events=POLLIN};
+        /* Without room for a new device, which holds none like the router
+         * itself, everybody waits in the queue of the listener. */
+        p[CLIENTS]=(struct pollfd){.fd=busy<CLIENTS || unused(portal.ip,false) ? portal.listener : -1,.events=POLLIN};
         if (poll(p,CLIENTS+1,wait)<0) {
             if (errno==EINTR) continue;
             return 1;

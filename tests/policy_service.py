@@ -389,7 +389,7 @@ try:
     chains = re.findall(r"hook (\w+) device \"([\w-]+)\" priority ([^;]+); policy (\w+);", rules)
     assert chains == [(h, "br-customer", "filter - 10", "accept") for h in ("ingress", "egress")], rules
     assert not re.search(r"\b(reject|queue|mark|[sd]nat|masquerade|redirect|dup|fwd|goto|jump|notrack)\b", rules)
-    assert listing("inet fw4") == protected and rules.count(" drop") == 4
+    assert listing("inet fw4") == protected and rules.count(" drop") == 6
     parent, worker = status(process.pid), status(child(process.pid))
     assert parent["Uid"].split() == ["65534"] * 4 and parent["Groups"].strip() == ""
     assert all(int(parent[k], 16) == 1 << 12 for k in ("CapEff", "CapPrm", "CapInh", "CapBnd", "CapAmb"))
@@ -401,21 +401,24 @@ try:
     print("PASS two unprivileged processes, one table and an unchanged firewall")
 
     # Frames that carry a VLAN tag belong to another interface, never to this one.
+    # With VLAN ID 0 they belong to this one, and the kernel routes them.
     nft('table netdev probe {\n chain c { type filter hook ingress device "br-customer" priority -5; policy accept;\n'
-        "  ether type 8021q counter\n  ether type ip ether saddr %s counter\n }\n}\n" % MAC["stranger"])
+        "  ether type { 8021q, 8021ad } counter\n  ether type ip ether saddr %s counter\n }\n}\n" % MAC["stranger"])
     target = re.search(r"link/ether ([0-9a-f:]{17})", subprocess.check_output(
         ["ip", "link", "show", "br-customer"]).decode())[1].replace(":", "")
     raw = ("import socket\ns=socket.socket(socket.AF_PACKET,socket.SOCK_RAW)\ns.bind(('eth0',0))\n"
            "head=bytes.fromhex('%s%s')\n"
            "body=bytes.fromhex('0800450000200000400040110000')+bytes.fromhex('0a420010c0000202')+bytes(8)+bytes(30)\n"
            "s.send(head+bytes.fromhex('8100000a')+body)\ns.send(head+body)\n"
+           "for tag in ('81000000','8100e000','88a80000','8100000081000000','88a8000081000000'): "
+           "s.send(head+bytes.fromhex(tag)+body)\n"
            % (target, MAC["stranger"].replace(":", "")))
     subprocess.run([*inside(people["stranger"]), sys.executable, "-c", raw], check=True, timeout=10)
     time.sleep(.3)
     counted = re.findall(r"counter packets (\d+)", listing("netdev probe"))
     nft("delete table netdev probe\n")
     assert counted == ["1", "0"], counted
-    print("PASS a tagged frame passes, the same untagged frame does not")
+    print("PASS a tagged frame passes, the same frame without a tag or with VLAN ID 0 does not")
 
     # A block, a payment and an expiry act on the connections that exist.
     def cut(change, source=0, limit=4):
@@ -544,7 +547,7 @@ try:
         if "ruleset" in change:
             nft(firewall)
         assert listing() != old
-        until(lambda: listing().count(" drop") == 4 and MAC["paid"] in listing() and MAC["stranger"] not in listing(),
+        until(lambda: listing().count(" drop") == 6 and MAC["paid"] in listing() and MAC["stranger"] not in listing(),
               change)
         assert not reaches(people["stranger"], SERVER, 2) and reaches(people["paid"], SERVER)
     print("PASS removed, flushed and edited table is repaired")
@@ -683,7 +686,7 @@ try:
     assert visit(people["blocked"], SERVER) is None
     print("PASS blocked devices get the notice page for any web address, nothing else opens, nothing is counted")
     meter.terminate()
-    assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 4
+    assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 6
     print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")
 
     # Customers share the line in equal parts, however many connections they open.
@@ -703,7 +706,7 @@ try:
     ip("route", "add", "default", "via", SERVER, "dev", "wan")
     process = start("policy", GATEWAY, "8080", "share", "16", "12")
     until(lambda: sharing() == 1 and mode()[:2] == (ACTIVE, 1), "shared line")
-    assert queues() == ["br-customer", "wan"] and listing().count(" drop") == 4 and "chain answer" in listing()
+    assert queues() == ["br-customer", "wan"] and listing().count(" drop") == 6 and "chain answer" in listing()
     access("paid", "grace", "expired", "free")
     for up, total in ((False, 16), (True, 12)):
         *many, one, own = race(up, "paid", "paid", "paid", "grace", "home")
@@ -732,8 +735,13 @@ try:
     until(lambda: "map lane" in listing("netdev kahaf_share"), "classes repaired")
     ip("route", "del", "default")
     until(lambda: sharing() == 4 and queues() == ["br-customer"], "no line")
+    ip("link", "set", "wan", "txqueuelen", "3")  # As on PPPoE.
     ip("route", "add", "default", "via", SERVER, "dev", "wan")
     until(lambda: sharing() == 1 and queues() == ["br-customer", "wan"], "line back")
+    # Personal traffic has no class. It must not wait in a queue of three packets.
+    direct = subprocess.check_output(["tc", "qdisc", "show", "dev", "wan", "root"], timeout=10).decode()
+    assert "direct_qlen 1000" in direct, direct
+    ip("link", "set", "wan", "txqueuelen", "1000")
     rules = listing()
     kill()
     assert listing() == rules and queues() == ["br-customer", "wan"]

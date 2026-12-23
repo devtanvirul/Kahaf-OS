@@ -39,7 +39,7 @@ int main(void)
     assert(!times("policy accept") && !strstr(text,"element"));
 
     share_queue("wan",20,lanes,2,text,sizeof text);
-    assert(strstr(text,"qdisc add dev wan root handle 4b41: htb default 0\n") &&
+    assert(strstr(text,"qdisc add dev wan root handle 4b41: htb default 0 direct_qlen 1000\n") &&
         strstr(text,"classid 4b41:ff00 htb rate 20000kbit") &&
         strstr(text,"classid 4b41:1 htb rate 5000kbit ceil 20000kbit cburst 8200b prio 0 ") &&
         strstr(text,"classid 4b41:2 htb rate 5000kbit ceil 20000kbit cburst 8200b prio 3 "));
@@ -59,6 +59,7 @@ int main(void)
 
     assert(!share_root("") && !share_root("qdisc noqueue 0: root refcnt 2 \n") &&
         !share_root("qdisc mq 0: root \nqdisc fq_codel 0: parent :1 limit 10240p\n"));
+    assert(share_root("qdisc htb 4b41: root refcnt 2 r2q 10 default 0 direct_packets_stat 0 direct_qlen 1000\n")==1);
     assert(share_root("qdisc htb 4b41: root refcnt 2 r2q 10 default 0\nqdisc fq_codel 8001: parent 4b41:1\n")==1);
     assert(share_root("qdisc cake 8003: root refcnt 2 bandwidth 90Mbit\n")==-1 && share_root("qdisc htb 1: root \n")==-1);
 
