@@ -524,6 +524,58 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
+services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy'
+# Until every service runs a program file that exists, in a new process.
+await_replaced() {
+    count=0
+    while :; do
+        for one in $services; do
+            number="$(ubus -t 2 call service list "{\"name\":\"$one\"}" | jsonfilter -e "@['$one'].instances.*.pid")"
+            echo "$one $number $(readlink "/proc/$number/exe")"
+        done >/tmp/programs
+        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 6 ] &&
+            ! grep -Fqxf /tmp/programs.old /tmp/programs; then
+            # Not one that ends at once and is started again and again.
+            [ "$settled" != "$(cat /tmp/programs)" ] || break
+            settled="$(cat /tmp/programs)"
+        fi
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || { cat /tmp/programs; ls -l /proc/[0-9]*/exe | grep kahaf; fail "$1"; }
+        sleep 3
+    done
+    cat /tmp/programs
+    cp /tmp/programs /tmp/programs.old
+    while read -r one number _; do echo "$one $(tr '\0' ' ' <"/proc/$number/cmdline")"; done </tmp/programs >/tmp/commands
+}
+# An update that changes no command line. The running programs have to go, or
+# the router would use the old ones until its next restart.
+check_replace() {
+    cp /etc/config/kahaf /tmp/kahaf.gates || fail replace_config
+    for one in billing control portal traffic policy; do uci set "kahaf.main.$one=1" || fail replace_config; done
+    uci set kahaf.main.customer_address=10.23.2.1 && uci commit kahaf || fail replace_config
+    for one in $services; do "/etc/init.d/$one" start || fail replace_start; done
+    echo none >/tmp/programs.old
+    await_replaced replace_running
+    cp /tmp/commands /tmp/commands.first
+    # Back again at the end: everything else is about the first package.
+    for one in "${version%-r1}-r2" "$version"; do
+        pkg add "kahaf-admin=$one" || fail replace_package
+        await_replaced replace_programs
+        if ls -l /proc/[0-9]*/exe | grep 'kahaf.*(deleted)'; then fail replace_deleted; fi
+        cmp /tmp/commands.first /tmp/commands || fail replace_commands
+    done
+    cp /tmp/kahaf.gates /etc/config/kahaf || fail replace_restore
+    for one in $services; do "/etc/init.d/$one" reload || fail replace_restore; done
+    count=0
+    while pidof portal traffic policy control billing httpsd-billing >/dev/null; do
+        count=$((count + 1))
+        [ "$count" -lt 30 ] || fail replace_stop
+        sleep 1
+    done
+    rm -f /etc/kahaf/state/usage.db /etc/kahaf/state/hours.db
+    await_ready 0
+    echo KAHAF_REPLACE_PASS
+}
 # The owner's first setup in the LuCI of this image, on an empty private folder.
 gone() {
     count=0
@@ -772,6 +824,8 @@ if [ "$mode" = fresh ]; then
     echo KAHAF_BROWSER_READONLY
     expect_ack READONLY
     [ "$before" = "$(fingerprint)" ] || fail billing_readonly
+    check_replace
+    [ "$before" = "$(fingerprint)" ] || fail replace_state
     check_setup
     [ "$before" = "$(fingerprint)" ] || fail setup_foreign
     echo KAHAF_BILLING_PASS

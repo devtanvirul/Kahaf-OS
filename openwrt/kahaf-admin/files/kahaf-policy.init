@@ -56,6 +56,8 @@ start_service() {
 	procd_open_instance
 	# Starts as root and drops privileges itself. See openwrt/SERVICE.md.
 	procd_set_param command /usr/libexec/kahaf/policy "$@"
+	# A new package restarts it, also when the command stays the same.
+	procd_set_param file /usr/libexec/kahaf/policy
 	# The rules outlive a crash. Never give up, or payments would stop working.
 	procd_set_param respawn 3600 5 0
 	procd_set_param term_timeout 15
