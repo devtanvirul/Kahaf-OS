@@ -1644,6 +1644,7 @@ try:
     processes.append(writer)
     browse("keep")
     browse("signed_out")
+    browse("stay")
     browse("typed")
     browse("menu")
     browse("overview")

@@ -31,6 +31,9 @@ int main(int argc, char **argv)
     CustomerView row={0};
     const char *pw="fixture only for host tests";
     assert(admin_provision("short",&v)==BAD_INPUT);
+    assert(!admin_provision("258013",&v) && !admin_login(&a,&v,"258013",0,&t));
+    a=(Admin){0};
+    t=(Ticket){0};
     assert(!admin_provision(pw,&v));
     assert(admin_next_customer(&a,&t,1,db,0,&row)==FORBIDDEN);
     assert(admin_login(&a,&v,"wrong fixture password",2,&bad)==FORBIDDEN);
@@ -58,20 +61,39 @@ int main(int argc, char **argv)
     old=t;
     assert(!admin_login(&a,&v,pw,63,&t));
     assert(admin_next_customer(&a,&old,63,db,0,&row)==FORBIDDEN);
-    assert(!admin_next_customer(&a,&t,962,db,0,&row));
-    assert(admin_next_customer(&a,&t,963,db,0,&row)==FORBIDDEN && !row.profile.id);
-    assert(!admin_login(&a,&v,pw,970,&t));
-    assert(admin_next_device(&a,&t,969,db,1,0,&b)==FORBIDDEN);
-    assert(admin_next_device(&a,&t,970,db,1,0,&b)==FORBIDDEN);
-    assert(!admin_login(&a,&v,pw,980,&t));
+    /* An hour without a request ends it. Foreign requests do not count. */
+    assert(!admin_next_customer(&a,&t,3662,db,0,&row));
+    assert(admin_next_customer(&a,&old,7200,db,0,&row)==FORBIDDEN);
+    assert(!admin_next_customer(&a,&t,7261,db,0,&row));
+    assert(admin_next_customer(&a,&t,10861,db,0,&row)==FORBIDDEN && !row.profile.id);
+    /* Use postpones the end, but never beyond 12 hours. */
+    assert(!admin_login(&a,&v,pw,20000,&t));
+    for (int64_t now=20000;now<63200;now+=3000) assert(!admin_next_customer(&a,&t,now,db,0,&row));
+    assert(!admin_next_customer(&a,&t,63199,db,0,&row));
+    assert(admin_next_customer(&a,&t,63200,db,0,&row)==FORBIDDEN);
+    assert(!admin_login(&a,&v,pw,63210,&t));
+    assert(admin_next_device(&a,&t,63209,db,1,0,&b)==FORBIDDEN);
+    assert(admin_next_device(&a,&t,63210,db,1,0,&b)==FORBIDDEN);
+    /* Every further five wrong passwords double the pause, up to 16 minutes. */
+    int64_t at=70000;
+    for (int round=0;round<7;round++) {
+        int64_t pause=60LL<<(round<4 ? round : 4);
+        for (int i=0;i<5;i++) assert(admin_login(&a,&v,"",at,&bad)==FORBIDDEN);
+        assert(admin_login(&a,&v,pw,at+pause-1,&bad)==THROTTLED);
+        at+=pause;
+    }
+    assert(!admin_login(&a,&v,pw,at,&t));
+    for (int i=0;i<5;i++) assert(admin_login(&a,&v,"",at,&bad)==FORBIDDEN);
+    assert(!admin_login(&a,&v,pw,at+60,&t));
+    const int64_t now=at+60;
     Admin restarted={0};
-    assert(admin_next_customer(&restarted,&t,980,db,0,&row)==FORBIDDEN);
+    assert(admin_next_customer(&restarted,&t,now,db,0,&row)==FORBIDDEN);
     assert(!sqlite3_exec(db,"PRAGMA query_only=OFF; DROP TABLE audit; ALTER TABLE customer RENAME TO unavailable",NULL,NULL,NULL));
-    assert(admin_next_customer(&a,&t,980,db,0,&row)==DB_ERROR && !row.profile.id);
-    assert(admin_billing_entry(&a,&t,980,db,1,0,&entry)==DB_ERROR && !entry.account.id);
+    assert(admin_next_customer(&a,&t,now,db,0,&row)==DB_ERROR && !row.profile.id);
+    assert(admin_billing_entry(&a,&t,now,db,1,0,&entry)==DB_ERROR && !entry.account.id);
     assert(sqlite3_get_autocommit(db));
-    assert(!admin_logout(&a,&t,980));
-    assert(admin_next_customer(&a,&t,980,db,0,&row)==FORBIDDEN);
+    assert(!admin_logout(&a,&t,now));
+    assert(admin_next_customer(&a,&t,now,db,0,&row)==FORBIDDEN);
     assert(!sqlite3_close(db));
     puts("Admin authentication, throttling, rotation, expiry, private reads and failures passed");
 }

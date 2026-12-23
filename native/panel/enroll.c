@@ -93,7 +93,7 @@ static int commit_password(int recovery,const char *password,size_t len)
 
 int enrollment_submit(Enrollment *g,const char *code,char *password,size_t len)
 {
-    if (len<12 || len>256 || memchr(password,0,len)) return 400;
+    if (len<6 || len>256 || memchr(password,0,len)) return 400;
     int valid=strlen(code)==32 && !CRYPTO_memcmp(code,g->code,32);
     /* Every request child shares one deadline and attempt counter. Claim
      * before touching storage. A failed write also consumes the grant. */

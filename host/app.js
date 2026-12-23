@@ -60,7 +60,7 @@ async function post(route, data) {
     clearSession((csrf ? "You were signed out. " : "") + "Admin service unavailable. Please sign in when it returns.");
   if (res.status === 403 && csrf)
     clearSession("You were signed out. The session ended, or another device or tab signed in. Please sign in again.");
-  if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Try again in one minute." :
+  if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Too many wrong passwords. Wait a minute and try again. The wait grows up to 16 minutes." :
     res.status === 409 ? "Nothing was saved. The router clock is not reliable yet." :
     current !== generation ? message.textContent :
     res.status === 403 ? route === "login" ? "Password not accepted." : "Please sign in again." :
@@ -248,19 +248,23 @@ find.onkeydown = e => {
   if (e.key === "Enter" && !e.isComposing && !scan.hidden) scan.click();
 };
 
+async function enter(token) {
+  message.textContent = "";
+  csrf = token;
+  timer = setTimeout(() => clearSession("Session expired."), 900000);
+  login.hidden = true;
+  exit.hidden = more.hidden = byId("directory").hidden = false;
+  if (typeof openOverview === "function") openOverview();
+  await more.onclick();
+}
+
 login.onsubmit = async e => {
   e.preventDefault();
   const submit = login.querySelector("button");
   submit.disabled = true;
   try {
     const result = await post("login", {password:byId("password").value});
-    message.textContent = "";
-    csrf = result.csrf;
-    timer = setTimeout(() => clearSession("Session expired."), 900000);
-    login.hidden = true;
-    exit.hidden = more.hidden = byId("directory").hidden = false;
-    if (typeof openOverview === "function") openOverview();
-    await more.onclick();
+    await enter(result.csrf);
   } catch (e) { message.textContent = e.message; }
   finally { login.reset(); submit.disabled = false; }
 };
@@ -269,4 +273,7 @@ exit.onclick = async () => {
   try { await post("logout", {}); clearSession(); }
   catch { if (csrf) clearSession("Could not confirm server logout. Close this browser session."); }
 };
-window.addEventListener("pagehide", () => clearSession(csrf ? "You were signed out because you left this page." : ""));
+function leavePage() {
+  clearSession(csrf ? "You were signed out because you left this page." : "");
+}
+window.addEventListener("pagehide", () => leavePage());

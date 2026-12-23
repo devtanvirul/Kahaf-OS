@@ -206,7 +206,11 @@ def browser_test():
           'X-Kahaf-CSRF':'0'.repeat(64)}})).status""")
         # The refusal leaves the cookie, which may belong to a newer sign-in. Alone it opens nothing.
         assert status == 403 and [one["value"] for one in page.context.cookies()] == [kept["value"]]
+        # The reload of the tab stays signed in. Then a new sign-in with the password.
         page.reload()
+        expect(page.locator("#login")).to_be_hidden()
+        expect(page.locator("article h2").first).to_have_text("নাদিয়া <img src=x>")
+        page.locator("#exit").click()
         login()
         print("PASS invalid CSRF denied with real session, whose cookie stays")
         ack("READY")

@@ -31,7 +31,7 @@ admin files, verifier, database or credentials directory should exist.
 
 1. Reject the feed without its test key. Resolve dependencies by package name
    using the isolated signed repository. Confirm both UCI gates are off.
-2. Test a fresh 0.36.2-r1 install and a separate 0.5.0-r1 to 0.36.2-r1 upgrade.
+2. Test a fresh 0.37.0-r1 install and a separate 0.5.0-r1 to 0.37.0-r1 upgrade.
    Bootstrap a private empty database via the existing password pipe. Reject
    short and repeated setup. Preserve the verifier, database and custom
    management setting across the disabled upgrade.
