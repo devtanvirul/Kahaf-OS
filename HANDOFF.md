@@ -3,12 +3,13 @@ Read AGENTS.md and the linked project documents. Confirm the branch, git status,
 
 ## Current checkpoint · Package 0.38.1
 
-State on 2026-12-23, 15:50 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-23, 18:00 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.38.0 (#145, merge 7508f6e). All 15 checks passed on the merge commit. |
-| 0.38.1 | Repairs the buttons of line 5, see REMOTE-BUTTONS in BUGS. Branch claude/project-thread-3rxpg5, its own pull request. The owner needs a new signed build of it to go on with ZeroTier. |
+| main | 0.38.1 (#146, merge b025c2b). All 15 checks passed on the merge commit. |
+| 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Branch claude/project-thread-3rxpg5, its own pull request. |
+| 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
 | 0.38.0 | Panel from outside through ZeroTier. On the router since 2026-12-23, signed build [51368972058](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51368972058). The package zerotier is installed, the network is saved, the router has not joined it. The owner chose the paid ZeroTier plan. |
 | 0.37.0 | A reload keeps the sign-in, longer sessions, passwords from 6 characters. Asked for by the owner. On the router with 0.38.0. The owner confirms that a reload keeps the sign-in. |
 | Reviewed | The joined change of 0.35.0 was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |

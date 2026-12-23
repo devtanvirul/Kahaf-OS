@@ -1,5 +1,6 @@
 """Owner setup from LuCI: certificate, one-time code, password and recovery."""
 import atexit
+import gzip
 import hashlib
 import json
 import os
@@ -316,6 +317,43 @@ assert not call("status")["serving"]
 panel = subprocess.Popen([tmp / "programs/httpsd", "own", "client", ADDRESS], **who)
 atexit.register(panel.kill)
 waits(lambda: call("status")["serving"], "both")
+
+
+def fetch(path, encoding="", pause=0.0):
+    """One file through the tunnel's listener, as slowly as a bad mobile link."""
+    context = ssl.create_default_context(cadata=(private / "remote/tls/server.crt").read_text())
+    with socket.socket() as raw:
+        raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+        raw.settimeout(20)
+        raw.connect((FAR, 8443))
+        with context.wrap_socket(raw, server_hostname=FAR) as tls:
+            tls.sendall(f"GET {path} HTTP/1.1\r\nHost: {FAR}:8443\r\n{encoding}\r\n".encode())
+            answer = b""
+            while part := tls.recv(8192):
+                answer += part
+                time.sleep(pause)
+    head, body = answer.split(b"\r\n\r\n", 1)
+    return head.decode().lower() + "\r\n", body
+
+
+# The owner's phone got half of the script and a page that did nothing.
+script = (tmp / "pkg/src/billing/app.js").read_bytes()
+(tmp / "pkg/src/panel/app.js").write_bytes(script)
+(tmp / "pkg/src/panel/app.js.gz").write_bytes((tmp / "pkg/src/billing/app.js.gz").read_bytes())
+Path("/proc/sys/net/ipv4/tcp_wmem").write_text("4096 16384 32768")  # Of this namespace. A real link holds less than veth.
+began = time.monotonic()
+head, body = fetch("/app.js", pause=.45)
+assert body == script, f"{len(body)} of {len(script)}"
+assert f"content-length: {len(script)}\r\n" in head and "content-encoding" not in head
+assert time.monotonic() - began > 14, "not slow enough to show anything"
+for encoding in ("Accept-Encoding: gzip, deflate, br\r\n", "Accept-Encoding: br,GZIP\r\n"):
+    head, body = fetch("/app.js", encoding)
+    assert "content-encoding: gzip\r\n" in head and f"content-length: {len(body)}\r\n" in head
+    assert gzip.decompress(body) == script and len(body) * 3 < len(script)
+for encoding in ("Accept-Encoding: br\r\n", "Accept-Encoding: gzip;q=0\r\n", "Accept-Encoding: xgzip\r\n"):
+    head, body = fetch("/app.js", encoding)
+    assert body == script and "content-encoding" not in head
+print("PASS setup page: a slow link gets the whole script, packed where the browser takes it")
 second.kill()
 second.wait()
 state = call("status")
