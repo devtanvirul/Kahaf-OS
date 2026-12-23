@@ -1,3 +1,8 @@
+## Phase 10 · Today on the Overview 0.34.0-r1
+- The Overview of the billing panel shows how many devices are online now and how many are not registered. A tap opens the Devices page with that filter, which has "Online now" as a new choice.
+- When data usage is collected, the Overview also shows today's data with its chart, a link to it in the router card, and the five customers who used most today.
+- These figures are read when the page opens and on Refresh, not by the timer. An open page still signs out after the usual time.
+
 ## Phase 10 · One payment form 0.33.1-r1
 - Billing history has one form for a payment, with a visible name on every field and the month buttons first. The separate "Preview payment" calculator is gone from the packaged panel, because Review payment shows the same result before anything is saved.
 - Data usage shows gigabytes first and the exact bytes in small print below. The period fields and buttons are aligned, and "3 periods ago" is no longer cut off.

@@ -44,7 +44,7 @@ async function readTotals(period, offset) {
   return {series, summary};
 }
 
-async function readShares(period, offset, skip) {
+async function readShares(period, offset, skip, most = 8) {
   const {frame} = await post("usage-totals", {frame:[[period, 1], [-offset, 2], [skip, 2]]
     .map(([n, size]) => n.toString(16).padStart(2 * size, "0")).join("")});
   if (typeof frame !== "string" || !/^[0-9a-f]{404}$/.test(frame)) throw new Error("Invalid totals");
@@ -52,7 +52,7 @@ async function readShares(period, offset, skip) {
   const count = Number(at(0, 1));
   if (count > 8 || at(1, 1) > 1n) throw new Error("Invalid totals");
   const rows = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < Math.min(count, most); i++) {
     const owner = at(10 + 24 * i, 8).toString(), up = at(18 + 24 * i, 8), down = at(26 + 24 * i, 8);
     // The directory answers with the next existing record, so compare the ID.
     const known = await post("customers", {after:(BigInt(owner) - 1n).toString()});
@@ -69,14 +69,7 @@ function shareRow({owner, up, down, name}, total) {
   row.append(node("h2", (name === null ? "Deleted customer" : name) + " · " + customerId(owner)), bar,
     node("p", usageGB(used) + " · " + percent.toFixed(1) + "% of all"),
     node("p", "↓ Download " + usageGB(down) + " · ↑ Upload " + usageGB(up)));
-  if (name !== null) row.append(overviewButton("Show customer", () => {
-    showView(byId("directory"));
-    find.value = customerId(owner);
-    accountState.value = "";
-    changeFilters();
-    if (!scan.hidden) scan.click();
-    find.focus();
-  }));
+  if (name !== null) row.append(overviewButton("Show customer", () => showCustomer(owner)));
   return row;
 }
 

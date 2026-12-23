@@ -543,6 +543,39 @@ def hours(page, origin, password):
     print("PASS daily chart in measured two-hour parts")
 
 
+def today(page, text, up, down):
+    """The Overview shows today only. The records of yesterday stand in for it."""
+    go(page, "Overview")
+    panel, kinds = page.locator("#overview"), re.compile("/api/usage(-totals)?$")
+    refresh = panel.get_by_role("button", name="Refresh")
+    refresh.click()
+    expect(panel).to_contain_text("Nothing counted yet")
+    expect(panel).to_contain_text("No customer has used data today.")
+    expect(panel.locator(".hero-links")).to_be_hidden()
+
+    def yesterday(route):
+        body = route.request.post_data
+        if route.request.url.endswith("usage"):
+            parts = body.split(",")
+            body = ",".join(parts[:4] + ["1"] + parts[5:])
+        else:
+            body = body[:2] + "0001" + body[6:]
+        route.continue_(post_data=body)
+    page.route(kinds, yesterday)
+    refresh.click()
+    expect(panel.locator(".hero-links button")).to_have_text(text(up + down) + " today")
+    expect(panel).to_contain_text(f"↓ Download {text(down)}↑ Upload {text(up)}")
+    expect(panel.locator(".top-list button")).to_have_count(1)
+    expect(panel.locator(".top-list button")).to_contain_text("KH-001")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.unroute(kinds)
+    panel.locator(".top-list button").click()
+    expect(page.locator("#find")).to_have_value("KH-001")
+    go(page, "Overview")
+    panel.locator(".hero-links button").click()
+    expect(page.locator("#totals select")).to_have_value("Daily")
+
+
 def totals(page, origin, password, up=1234567890, down=9876543210):
     """All customers together, their shares, and a way to the customer."""
     sign_in(page, origin, password, 1)
@@ -581,8 +614,10 @@ def totals(page, origin, password, up=1234567890, down=9876543210):
     expect(page.locator("#find")).to_have_value("KH-001")
     expect(page.locator("#cards > article:visible")).to_have_count(1)
     expect(panel).to_be_hidden()
+    today(page, text, up, down)
     sign_out(page)
     expect(panel.locator("article")).to_have_count(0)
+    expect(page.locator("#overview .top-list button")).to_have_count(0)
     print("PASS usage of all customers: exact totals, shares and customer link")
 
 
@@ -767,8 +802,18 @@ def away(page, origin, password):
 def nearby(page, origin, password):
     """Find, filter and register a device that the router sees."""
     sign_in(page, origin, password, 1)
+    go(page, "Overview")
+    tiles, section = page.locator("#overview .tile"), page.locator("#nearby")
+    expect(tiles.filter(has_text="Not registered").locator("b")).to_have_text("5")
+    tiles.filter(has_text="Online now").click()
+    expect(section.get_by_role("status")).to_have_text("6 devices, 5 not registered.")
+    expect(section.locator("article")).to_have_count(3)
+    go(page, "Overview")
+    expect(tiles.filter(has_text="Online now").locator("b")).to_have_text("3")
+    tiles.filter(has_text="Not registered").click()
+    expect(section.locator("article")).to_have_count(5)
+    section.locator("select").select_option("")
     go(page, "Devices")
-    section = page.locator("#nearby")
     status = section.get_by_role("status")
     expect(status).to_have_text("6 devices, 5 not registered.")
     expect(page.locator("#directory")).to_be_hidden()

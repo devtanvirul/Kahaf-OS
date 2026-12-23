@@ -21,7 +21,7 @@ const overviewWarning = node("p", "");
 overviewWarning.className = "overview-warning";
 overviewWarning.hidden = true;
 const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(true));
-// The dark card at the top. Its buttons are links that other pages add.
+// The dark card at the top. host/today.js adds a link.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
 
 function overviewRow(list, key, label, metered) {
@@ -39,6 +39,18 @@ function overviewRow(list, key, label, metered) {
   }
   row.append(node("dt", label), value);
   list.append(row);
+}
+
+function overviewTile(label, look, color, action) {
+  const tile = action ? overviewButton("", action) : document.createElement("div");
+  const count = node("b", ""), badge = node("i", ""), text = node("span", "");
+  tile.className = "tile";
+  badge.className = color;
+  badge.append(icon(look));
+  text.append(count, " ", node("span", label));
+  tile.append(badge, text);
+  if (action) tile.append(icon("right"));
+  return {tile, count};
 }
 
 function overviewPanel(title, note, ...rows) {
@@ -62,21 +74,14 @@ function overviewPanel(title, note, ...rows) {
       ["expired","Expired","wallet","bad","Expired"], ["devices","Registered devices","devices","plain"],
       ["free","Free","users","blue","Free"], ["blocked","Blocked","lock","plain","Blocked"],
       ["attention","Needs attention","bell","warn","Needs attention"]]) {
-    const tile = state === undefined ? document.createElement("div") : overviewButton("", () => {
+    const {tile, count} = overviewTile(label, look, color, state === undefined ? null : () => {
       showView(byId("directory"));
       find.value = "";
       accountState.value = state;
       changeFilters();
       accountState.focus();
     });
-    const count = node("b", ""), badge = node("i", ""), text = node("span", "");
     overviewTiles.set(key, count);
-    tile.className = "tile";
-    badge.className = color;
-    badge.append(icon(look));
-    text.append(count, " ", node("span", label));
-    tile.append(badge, text);
-    if (state !== undefined) tile.append(icon("right"));
     tiles.append(tile);
   }
 
@@ -99,13 +104,8 @@ function overviewPanel(title, note, ...rows) {
     healthPanel, columns);
   byId("directory").before(overview);
 }
-addView("Overview", overview, null, "home", "Workspace", true);
+addView("Overview", overview, () => { if (typeof loadToday === "function") loadToday(); }, "home", "Workspace", true);
 addView("Customers", byId("directory"), null, "users", "Workspace", true);
-
-function heroLink(look, text, action) {
-  heroLinks.hidden = false;
-  heroLinks.append(iconButton(look, text, action));
-}
 
 // Poll only while the overview is on screen. Refresh at once when it is stale.
 function scheduleOverview() {
@@ -227,6 +227,7 @@ async function refreshOverview(manual) {
 function openOverview() {
   showShell(true);
   showView(overview);
+  if (typeof loadToday === "function") loadToday();
 }
 
 function closeOverview() {
@@ -237,6 +238,7 @@ function closeOverview() {
   for (const {section} of views) section.hidden = true;
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeTotals === "function") closeTotals();
+  if (typeof closeToday === "function") closeToday();
   if (typeof closeSystem === "function") closeSystem();
   if (typeof closeWifi === "function") closeWifi();
   if (typeof closePreview === "function") closePreview();

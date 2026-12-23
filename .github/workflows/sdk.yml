@@ -34,6 +34,7 @@ on:
       - 'host/system.js'
       - 'host/totals.js'
       - 'host/hours.js'
+      - 'host/today.js'
       - 'host/wifi.js'
       - 'host/dhcp.js'
       - 'host/uplink.js'
