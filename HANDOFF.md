@@ -7,8 +7,8 @@ State on 2026-12-23, 18:30 UTC. Check it against main, the open pull requests an
 
 | Part | State |
 | --- | --- |
-| main | 0.38.2 (#147, merge 8b380b2). All 15 checks passed on the merge commit. |
-| 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. #148, branch claude/project-thread-3rxpg5. |
+| main | 0.39.0 (#148, merge c6493c7). All 18 checks passed on the last commit of the pull request. |
+| 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner starts the build with the file on main personally. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
