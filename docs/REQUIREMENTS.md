@@ -29,5 +29,5 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 | 7 Network | Customer Wi-Fi name, security, password and state with automatic return (0.10.0, default off), channel, mode and power of its radios and separated devices (0.19.0), guest Wi-Fi with its own network (0.21.0, default off), customer DHCP range and lease (0.11.0, default off), internet connection by DHCP, PPPoE or fixed address (0.13.0, default off) | Mode transitions | VLAN and MAC address of the WAN, port profiles | Physical test |
 | 8 System | Password recovery, sessions, service control (0.10.0, default off), planned restart (0.11.0, default off), Kahaf and plain OpenWrt mode (0.15.0) | Mode switch with queues | Optional ZeroTier | ZeroTier review |
 | 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo, receipt deletion (default off) | Paired traffic backup | | Decide if traffic needs a backup |
-| 10 Router tests | | Namespace and guest tests | Physical tests | Task 04 |
+| 10 Router tests | Connection check of one device with real evidence (0.25.0) | Namespace and guest tests | Physical tests | Task 04 |
 | 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |

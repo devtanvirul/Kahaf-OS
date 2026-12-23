@@ -1,3 +1,6 @@
+# Phase 10 · Connection check
+Package 0.25.0 adds the check of one device, see CHANGELOG. The tests use a stand-in for the DNS service and never ask a real server. No hardware evidence.
+
 # Phase 10 · Cable or Wi-Fi, and a certificate reminder
 Package 0.24.0, see CHANGELOG. The tests use a real kernel bridge with a socket and a stand-in for a radio. How the WR3000S names its ports, and whether its switch chip reports every wired device to the bridge, is unverified. No hardware evidence.
 

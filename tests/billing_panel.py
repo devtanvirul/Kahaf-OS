@@ -14,6 +14,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 
@@ -472,6 +473,70 @@ nonsense
     add("10.23.2.50", "02:ab:00:00:00:21", "reachable")
     print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
     browse("nearby")
+
+
+class Resolver(threading.Thread):
+    """Stands in for the DNS service of the router. Never asks anybody."""
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.how, self.asked = "outside", []
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.socket.bind(("127.0.0.1", 53))
+        self.start()
+
+    def run(self):
+        while True:
+            question, peer = self.socket.recvfrom(512)
+            if question == b"stop":
+                return
+            self.asked.append(question)
+            if self.how == "forged":
+                # Another number, another name, then no reply bit.
+                self.socket.sendto(bytes([question[0] ^ 1]) + question[1:2] + b"\x81\x80" + question[4:], peer)
+                self.socket.sendto(question[:2] + b"\x81\x80" + question[4:13] + bytes([question[13] ^ 1]) + question[14:], peer)
+                self.socket.sendto(question, peer)
+            elif self.how != "silent":
+                code = {"outside": 3, "refused": 5}[self.how]
+                self.socket.sendto(question[:2] + bytes([0x81, 0x80 | code]) + question[4:], peer)
+
+    def close(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as one:
+            one.sendto(b"stop", ("127.0.0.1", 53))
+        self.join(5)
+        self.socket.close()
+
+
+def probes():
+    """The internet check of the router, and the page that explains one device."""
+    ticket = login()
+
+    def check():
+        begin = time.monotonic()
+        r = ask(b"\x01\x44" + ticket + b"\1")
+        assert len(r) == 5 and r[0] == 0 and time.monotonic() - begin < 2.5, r
+        return r[1], r[2], int.from_bytes(r[3:], "big")
+    assert ask(b"\x01\x44" + bytes(64) + b"\1") == b"\2" and ask(b"\x01\x44" + ticket) == ask(b"\x01\x44" + ticket + b"\2") == b"\4"
+    assert check()[:2] == (0, 3)  # No route and nobody on the port.
+    routes = build / "uplink-routes"
+    head = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+    routes.write_text(head + "customer\t0002170A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n")
+    routes.chmod(0o644)
+    resolver = Resolver()
+    assert check()[:2] == (0, 1)
+    routes.write_text(routes.read_text() + "wan\t00000000\t010200C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n")
+    first = check()
+    assert first[:2] == (1, 1) and first[2] < 1000, first
+    names = {one[12:] for one in resolver.asked}
+    assert len(names) == 2 and all(one[0] == 16 and one[17:] == b"\7example\3com\0\0\1\0\1" for one in names), names
+    for how, answer in (("refused", 2), ("silent", 0), ("forged", 0)):
+        resolver.how = how
+        route, dns, took = check()
+        assert (route, dns) == (1, answer) and (took >= 1400) == (answer == 0), (how, dns, took)
+    resolver.how = "outside"
+    browse("check")
+    resolver.close()
+    routes.unlink()
+    print("PASS internet check of the router: route, fresh question, refused, silent and forged answers")
 
 
 # Moves the boot clock of the program that it becomes, in a time namespace.
@@ -1462,6 +1527,7 @@ try:
     browse("access")
     link_totals()
     nearby()
+    probes()
     previews()
     services()
     with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:

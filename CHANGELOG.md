@@ -1,3 +1,9 @@
+## Phase 10 · Connection check 0.25.0-r1
+- "Check connection" on the Devices page says why one device has no internet. It follows the way from the internet to the account: does a server outside answer the router, does the router see the device, has it an address that nobody else uses, is it registered and is its plan open. The first fault is named.
+- Everything shown is measured or read at that moment. The approved design only simulated this screen. The page says what the router cannot see: the device's own settings, faults behind another router, and page speed.
+- An expired or unregistered device is only called a fault while access is really enforced.
+- The internet check asks the router's own DNS service for a random name below example.com, which proves a fresh answer from outside. It runs only when the owner presses the button, and waits 1.5 seconds at most.
+
 ## Phase 10 · Cable or Wi-Fi, and a certificate reminder 0.24.0-r1
 - The Devices page shows for each device whether it is on cable or Wi-Fi and on which port or access point, and can list only one kind. It comes from the bridge table of the kernel, read without root. A device behind a separate access point counts as cable. A device the bridge does not know shows nothing.
 - The Overview shows until when the panel certificate is valid. From 14 days before the end it says so at the top, and where to renew it.

@@ -775,6 +775,51 @@ def nearby(page, origin, password):
     print("PASS nearby devices: filter, customer link and address picker")
 
 
+def check(page, origin, password):
+    """What the router knows about one device, and what stands in its way."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Devices", exact=True).click()
+    page.locator("#nearby").get_by_role("button", name="Check connection of Rahim-Phone").click()
+    box = page.locator("#check")
+    result, lines = box.get_by_role("status"), box.locator(".check-steps > div")
+    expect(result).to_have_text("No clear fault. One point is not certain.")
+    expect(lines).to_have_count(4)
+    expect(lines.nth(0)).to_contain_text("A server outside answered the router in ")
+    expect(lines.nth(1)).to_contain_text("On Wi-Fi, phy0-ap0.")
+    expect(lines.nth(2)).to_contain_text("10.23.2.52")
+    expect(lines.nth(3)).to_contain_text("Not registered to a customer. Access is not enforced now")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Check again").click()
+    expect(result).to_have_text("No clear fault. One point is not certain.")
+    box.get_by_role("button", name="Close").click()
+    expect(box).to_have_count(0)
+    # Every other verdict, from the same function.
+    row = {"mac": "AA", "state": 1, "address": "10.0.0.2", "owner": "1", "name": "", "via": 1, "port": "lan1"}
+    fine = {"probe": {"route": True, "dns": 1, "took": 9}, "rows": [row], "row": row, "account": {"state": "Active"}, "access": 1}
+    for change, text, verdict in (
+            ({}, "KH-001 · Active", "Nothing on the router"),
+            ({"account": {"state": "Expired"}}, "KH-001 is expired.", "first: account"),
+            ({"account": {"state": "Blocked"}, "access": 0}, "is blocked. Access is not enforced now", "not certain"),
+            ({"account": {"state": "Blocked"}, "access": None}, "not certain", "not certain"),
+            ({"account": None}, "could not be read", "not certain"),
+            ({"row": {**row, "owner": "0"}}, "Not registered", "first: account"),
+            ({"row": {**row, "state": 3}}, "does not see this device", "first: connection"),
+            ({"row": None}, "does not see this device", "first: connection"),
+            ({"row": {**row, "address": ""}}, "has no address", "first: address"),
+            ({"rows": [row, {**row, "mac": "BB"}]}, "also used by BB", "first: address"),
+            ({"probe": None}, "Could not be checked", "not certain"),
+            ({"probe": {"route": False, "dns": 0, "took": 0}}, "no internet route", "first: internet"),
+            ({"probe": {"route": True, "dns": 0, "took": 0}}, "provider may be down", "first: internet"),
+            ({"probe": {"route": True, "dns": 2, "took": 0}}, "usable answer", "first: internet"),
+            ({"probe": {"route": True, "dns": 3, "took": 0}}, "not running", "first: internet")):
+        one = {**fine, **change}
+        steps, said = page.evaluate("""x => { if (x.row && x.rows[0].mac === x.row.mac) x.rows[0] = x.row;
+            const s = checkSteps(x); return [s.map(one => one.text).join(" "), checkResult(s)]; }""", one)
+        assert text in steps and verdict in said, (change, steps, said)
+    sign_out(page)
+    print("PASS connection check of one device: evidence, order of faults and no claim without enforcement")
+
+
 def open_system(page):
     page.get_by_role("button", name="System", exact=True).click()
     section = page.locator("#system")
