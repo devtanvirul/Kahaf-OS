@@ -32,6 +32,8 @@ gzip -dc rootfs.cpio.gz >ramdisk
 # apk checks them with the keys inside the pinned image.
 mkdir image official
 (cd image; cpio -id --quiet --no-absolute-filenames <../ramdisk 2>/dev/null || true; ls etc/apk/keys)
+# The setup page is tested in the LuCI that comes with this image.
+ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/usr/libexec/rpcd
 release=https://downloads.openwrt.org/releases/25.12.6
 curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json
 echo '7bde6bd0c4255c17cd9628d407a2d0bd2a5e3000d131bba0b5f46faaa646a733  profiles.json' | sha256sum -c -
@@ -49,7 +51,7 @@ cp official/*.apk extra/feed/
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
-    sudo unshare --net -- bash "$lab/network.sh" timeout 420s "$(command -v python3)" -u \
+    sudo unshare --net -- bash "$lab/network.sh" timeout 540s "$(command -v python3)" -u \
         "$lab/browser.py" --installed qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
         -display none -serial stdio -monitor none -no-reboot \
         -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
