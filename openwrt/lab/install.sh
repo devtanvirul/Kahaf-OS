@@ -37,6 +37,7 @@ ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/sbi
 # What its pages do with an uploaded package and an uploaded backup.
 grep -n 'backup' image/www/luci-static/resources/view/system/flash.js || true
 grep -n -A4 'CONF_RESTORE' image/sbin/sysupgrade || true
+grep -n -A50 '^create_backup_archive' image/sbin/sysupgrade || true
 grep -n 'upload\|untrusted' image/www/luci-static/resources/view/package-manager.js
 release=https://downloads.openwrt.org/releases/25.12.6
 curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json

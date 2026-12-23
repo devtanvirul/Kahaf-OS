@@ -586,6 +586,8 @@ EOF
         sleep 1
     done
     cat /tmp/status
+    mask="$(sed -n 's/^Umask:[^0-9]*//p' "/proc/$(pidof rpcd | cut -d' ' -f1)/status")"
+    [ -n "$mask" ] && echo "rpcd umask $mask" || fail setup_mask
     [ "$(jsonfilter -i /tmp/status -e '@.owner')" = false ] && [ "$(jsonfilter -i /tmp/status -e '@.clock')" = true ] &&
         [ ! -e /etc/kahaf/tls ] || fail setup_status
     echo KAHAF_BROWSER_LUCI
@@ -770,7 +772,13 @@ echo KAHAF_KEEP_PASS
 listener="$(tls_pid)"
 case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
 [ "$listener" -gt 1 ] && kill -0 "$listener" && kill -0 "$running" || fail inactive
-[ "$mode" != fresh ] || sysupgrade --create-backup /tmp/router.tar.gz || fail restored_copy
+# sysupgrade refuses to write a backup in this guest, which runs from memory.
+# The archive is made as it does on flash: its own list of files, the same tar.
+if [ "$mode" = fresh ]; then
+    while read -r one; do [ ! -f "/${one#/}" ] || echo "${one#/}"; done </tmp/kept >/tmp/kept.files
+    tar -c -C / -T /tmp/kept.files | gzip >/tmp/router.tar.gz || fail restored_copy
+    tar -tzf /tmp/router.tar.gz | grep -q '^etc/kahaf/state/billing\.db$' || fail restored_list
+fi
 pkg del kahaf-admin || fail uninstall
 sleep 7
 if kill -0 "$running" 2>/dev/null || kill -0 "$listener" 2>/dev/null; then fail live_process; fi
@@ -814,7 +822,8 @@ if [ "$mode" = fresh ]; then
     # Installing it must bring the panel back without a restart or a click. The
     # backup has no folders, so the restore makes them for root.
     mv /etc/kahaf /tmp/kahaf.before && rm -f /etc/config/kahaf || fail restored_reset
-    sysupgrade --restore-backup /tmp/router.tar.gz || fail restored_archive
+    # LuCI starts the restore from rpcd, with its umask.
+    (umask "$mask"; sysupgrade --restore-backup /tmp/router.tar.gz) || fail restored_archive
     ls -ld /etc/kahaf /etc/kahaf/*
     [ "$(ls -ld /etc/kahaf/state | awk '{print $3}')" = root ] || fail restored_owner
     [ "$before" = "$(fingerprint)" ] || fail restored_files
