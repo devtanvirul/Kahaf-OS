@@ -174,11 +174,13 @@ return view.extend({
 	render: function(data) {
 		const state = data[0];
 		const addresses = state.addresses || [];
+		const outside = customers.outside();
 		const networks = (s, name, device, title, text) => {
 			const o = s.option(form.ListValue, name, title, text);
 			const saved = uci.get('kahaf', 'main', name);
 			o.value('', _('-- choose --'));
-			addresses.forEach(one => o.value(one.address, '%s (%s)'.format(one.address, one.device)));
+			addresses.filter(one => !outside.includes(one.device) || one.address === saved)
+				.forEach(one => o.value(one.address, '%s (%s)'.format(one.address, one.device)));
 			if (/^[0-9.]+$/.test(saved || '') && !addresses.some(one => one.address === saved))
 				o.value(saved, _('%s (not on this router now)').format(saved));
 			o.write = (id, value) => {
