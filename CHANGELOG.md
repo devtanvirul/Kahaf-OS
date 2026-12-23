@@ -1,3 +1,9 @@
+## Phase 11 · Sign-in over a slow link 0.38.2-r1
+- The panel opens over a slow mobile link. Its files go out compressed to browsers that accept it, 69 KB instead of 259 KB for the largest, with their length, and may take up to 90 seconds as long as they move. Before, the connection ended after 12 seconds, and "Sign in" then did nothing.
+- "Sign in" works only once the page is complete. If a part does not arrive, the page says so.
+- "Add customer" has a field for the first device, as in v7.3. The device keeps its own review and confirmation after the customer.
+- In the list of customers for "Approve" and "Collect bill" the first row no longer has the colour of the main button, which hid its text.
+
 ## Phase 11 · Buttons of the panel from outside 0.38.1-r1
 - LuCI, Services, Kahaf OS, line 5 shows its buttons. In 0.38.0 it said "[object HTMLButtonElement]" from the step "Connect" on, so ZeroTier could not be switched on.
 

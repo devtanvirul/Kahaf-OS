@@ -12,6 +12,12 @@
   };
   let mode = "system";
   try { mode = apply(localStorage.getItem(key)); } catch { /* Storage can be blocked. */ }
+  // Without the main script the page would stay silent. Say so.
+  window.addEventListener("error", event => {
+    if (event.target instanceof HTMLScriptElement) document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("message").textContent = "The page did not load completely. The connection may be slow. Reload the page.";
+    });
+  }, true);
   document.addEventListener("DOMContentLoaded", () => {
     const group = document.createElement("div"), buttons = new Map();
     const show = () => { for (const [value, button] of buttons) button.setAttribute("aria-pressed", String(value === mode)); };
