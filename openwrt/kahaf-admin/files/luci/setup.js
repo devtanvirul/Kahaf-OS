@@ -182,7 +182,7 @@ return view.extend({
 		const until = cert ? new Date(cert.until * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
 		const row = (title, text, control) => E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, title),
-			E('div', { 'class': 'cbi-value-field' }, [ E('div', { 'style': 'margin-bottom:.5em' }, [].concat(text)), control || '' ])
+			E('div', { 'class': 'cbi-value-field' }, [ E('div', { 'style': 'margin-bottom:.5em' }, [].concat(text)) ].concat(control || ''))
 		]);
 		const rows = [
 			row(_('1. Networks'), chosen ?
