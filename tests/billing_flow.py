@@ -869,10 +869,10 @@ def radio(page, origin, password):
     expect(box).to_contain_text("country of the router (BD)")
     expect(box).to_contain_text("Your other Wi-Fi networks on this radio change too.")
     for label, kept in (("Channel", "Keep: 100"), ("Mode", "Keep: Wi-Fi 6 (ax), 160 MHz"), ("Power", "Keep: 23 dBm")):
-        expect(box.get_by_label(label, exact=True).locator("option:checked")).to_have_text(kept)
+        expect(box.get_by_label(label).locator("option:checked")).to_have_text(kept)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    box.get_by_label("Channel", exact=True).select_option(label="44")
-    box.get_by_label("Mode", exact=True).select_option(label="Wi-Fi 6 (ax), 80 MHz")
+    box.get_by_label("Channel").select_option(label="44")
+    box.get_by_label("Mode").select_option(label="Wi-Fi 6 (ax), 80 MHz")
     box.get_by_role("button", name="Apply").click()
     expect(pending).to_contain_text("seconds left")
     expect(cards.nth(1)).to_contain_text("Channel: 44")
@@ -1155,7 +1155,7 @@ def guest_radio(page, pending):
     expect(card).to_contain_text("Power: 23 dBm")
     card.get_by_role("button").click()
     for label, choice in (("Channel", "6"), ("Mode", "Wi-Fi 6 (ax), 40 MHz"), ("Power", "High, as much as allowed")):
-        box.get_by_label(label, exact=True).select_option(label=choice)
+        box.get_by_label(label).select_option(label=choice)
     box.get_by_role("button", name="Apply").click()
     expect(pending).to_be_visible(timeout=45000)
     expect(card).to_contain_text("Channel: 6")
