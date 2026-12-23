@@ -91,8 +91,8 @@ return view.extend({
 				E('li', {}, [ _('Open'), ' ', E('a', {
 					'href': this.panel(reply.address), 'target': '_blank', 'rel': 'noreferrer noopener'
 				}, this.panel(reply.address)), '. ',
-					_('The browser does not know this router yet and shows a warning. Look at the certificate there and continue only when its SHA-256 fingerprint is the same as this one:') ]),
-				E('li', { 'style': 'list-style:none;word-break:break-all' }, E('code', {}, print)),
+					_('The browser does not know this router yet and shows a warning. Look at the certificate there and continue only when its SHA-256 fingerprint is the same as this one:'), E('br'),
+					E('code', { 'style': 'word-break:break-all' }, print) ]),
 				E('li', {}, [ _('Enter this code there. It works once:'), E('br'),
 					E('code', { 'id': 'kahaf-code', 'style': 'font-size:120%;word-break:break-all' }, reply.code) ]),
 				E('li', {}, _('Choose the password there, not here.'))
