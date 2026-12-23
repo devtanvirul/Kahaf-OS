@@ -25,8 +25,9 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | A2, package lists and upload in LuCI | 11,159 packages listed. libopenssl3 3.5.10-r1, libpthread 1.2.5-r5, libsqlite3-0 3.53.1-r1 and kahaf-admin 0.32.1-r1 installed without an error. |
 | 2026-12-23 | A2, setup page | Services → Kahaf OS opens in the real LuCI and says "Not running". Every switch is off, no network is chosen. The owner reports that internet, Wi-Fi and LAN4 work as before. |
 | 2026-12-23 | B, customer network | Created from LuCI as a new Wi-Fi without a socket. The owner reports: a phone on it has internet, the router's admin page does not open there, the wired network works as before. |
+| 2026-12-23 | C1, panel and billing | Certificate created, owner password set through the one-time window, admin panel and billing switched on. The owner signed in to the panel on the own network. |
 
-The services of the package have not run yet.
+Usage, customer page and access by plan have not run yet.
 
 ## Evidence required before release
 
