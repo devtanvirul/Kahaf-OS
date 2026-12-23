@@ -29,7 +29,6 @@ if (typeof panelBody === "function") {
 const packaged = typeof packagedBilling !== "undefined";
 if (packaged) {
   login.querySelector("p").textContent = "Manage customers, payments, plans and registered devices.";
-  byId("directory").querySelector("small").textContent = "BILLING · DHAKA TIME";
 }
 let activePayment = null;
 let confirming = false;
@@ -255,7 +254,11 @@ showReceipts.onclick = () => {
   const next = node("button", "Older receipts");
   const date = n => String(n).replace(/(....)(..)(..)/, "$3/$2/$1");
   const inputs = [owner, query, filter, search];
-  receipts.append(summary, ...inputs, list, next);
+  const fields = node("div", "");
+  fields.className = "receipt-find";
+  list.className = "receipt-list";
+  fields.append(...inputs);
+  receipts.append(summary, fields, list, next);
   if (typeof receiptTools === "function") receipts.append(receiptTools(() => load()));
   async function load(token = "") {
     next.hidden = true;
@@ -281,20 +284,25 @@ showReceipts.onclick = () => {
         if (!list.isConnected) return;
         names.set(row.owner, customer?.id === row.owner ? customer.name : "");
       }
-      summary.append(node("strong", "All accounts · " + date(page.today)),
-                     node("div", "Collected this month ৳" + page.collected),
-                     node("div", "Due accounts " + page.due + " · Free plans " + page.free),
-                     node("div", "Credit balance ৳" + page.credit));
+      const sum = (text, value) => {
+        const cell = node("div", text + " ");
+        cell.append(node("b", value));
+        return cell;
+      };
+      summary.append(node("strong", "All accounts · " + date(page.today)), sum("Collected this month", "৳" + page.collected),
+                     sum("Due accounts", page.due), sum("Free plans", page.free), sum("Credit balance", "৳" + page.credit));
       list.replaceChildren();
       for (const row of page.rows) {
         const item = document.createElement("section");
-        item.className = "receipt";
+        item.className = row.reversed ? "receipt reversed" : "receipt";
         const label = names.get(row.owner);
+        const paid = sum("Amount paid", "৳" + row.amount);
+        paid.append(" · Months " + row.months);
         item.append(node("strong", (label ? label + " · " : "") + customerId(row.owner) +
                            " · #" + row.revision),
                     node("small", (row.reversed ? "Reversed" : "Recorded") +
                          (row.op === 2 ? " · Correction" : "") + " · " + date(row.day)),
-                    node("div", "Amount paid ৳" + row.amount + " · Months " + row.months),
+                    paid,
                     node("div", "New end " + date(row.end) + " · Credit ৳" + row.credit));
         if (row.note.method) item.append(node("div", row.note.method +
           (row.note.reference ? " · " + row.note.reference : "")));

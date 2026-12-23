@@ -24,6 +24,8 @@ on:
       - 'host/clock.js'
       - 'host/records.js'
       - 'host/theme.js'
+      - 'host/shell.js'
+      - 'host/arrange.js'
       - 'host/health.js'
       - 'host/overview.js'
       - 'host/nearby.js'

@@ -42,10 +42,26 @@ def sign_in(page, origin, password, customers):
     overview = page.locator("#overview")
     expect(overview).to_contain_text("Last updated")
     expect(overview.get_by_role("button", name=f"{customers} All customers", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Customers", exact=True).click()
+    go(page, "Customers")
     expect(page.locator("#directory")).to_be_visible()
     expect(page.locator("article")).to_have_count(customers)
     expect(page.locator("#more")).to_be_hidden()
+
+
+def go(page, name):
+    """Open a page as an owner would. On a phone some pages are behind More."""
+    expect(page.locator("#exit")).to_be_visible()
+    tab = page.get_by_role("button", name=name, exact=True)
+    if not tab.count():
+        page.get_by_role("button", name="More", exact=True).click()
+    tab.click()
+
+
+def manage(card, name):
+    """The rare actions of a customer are behind Manage."""
+    if card.get_by_role("button", name="Manage").get_attribute("aria-expanded") == "false":
+        card.get_by_role("button", name="Manage").click()
+    card.get_by_role("button", name=name).click()
 
 
 def sign_out(page):
@@ -76,11 +92,11 @@ def clock(page, origin, password):
     expect(dialog).to_contain_text("Nothing was saved. The router clock is not reliable yet.")
     expect(dialog.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
     dialog.get_by_role("button", name="Close").click()
+    go(page, "Billing")
     page.get_by_role("button", name="Billing portal").click()
     dialog.get_by_role("button", name="Preview and review").click()
     expect(dialog).to_contain_text("The router clock is not reliable yet.")
     dialog.get_by_role("button", name="Close").click()
-    page.get_by_role("button", name="Payment history").click()
     expect(page.locator(".receipts")).to_contain_text("No matching receipts.")
     expect(page.locator("article")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -116,13 +132,13 @@ def write(page, origin, password):
     expect(card).to_have_count(1)
     expect(card.locator("h2")).to_have_text(NAME)
     expect(card).to_contain_text("Active")
-    card.get_by_role("button", name="Add device").click()
+    manage(card, "Add device")
     dialog.get_by_label("New MAC address").fill(MAC)
     confirm(page)
     card.get_by_role("button", name="Devices · 1 / 2").click()
     expect(card.locator("code")).to_have_text(MAC)
     expect(card.get_by_text("View usage")).to_have_count(0)
-    card.get_by_role("button", name="Speed limits").click()
+    manage(card, "Speed limits")
     expect(dialog).to_contain_text("Limits take effect while access enforcement is on")
     dialog.get_by_label("Download", exact=True).select_option("20")
     confirm(page)
@@ -150,6 +166,7 @@ def write(page, origin, password):
 
 
 def open_backups(page):
+    go(page, "Billing")
     page.get_by_role("button", name="Backups", exact=True).click()
     box = page.locator("dialog")
     expect(box.get_by_role("button", name="Create backup")).to_be_enabled()
@@ -172,7 +189,7 @@ def restore(page, origin, password, label, ledger, status):
     card = page.locator("article")
     card.get_by_role("button", name="Billing history", exact=True).click()
     expect(card.locator(".billing")).to_contain_text(ledger)
-    page.get_by_role("button", name="Payment history").click()
+    go(page, "Billing")
     expect(page.locator(".receipt small")).to_contain_text(status)
 
 
@@ -181,7 +198,7 @@ def reverse(page, origin, password):
     sign_in(page, origin, password, 1)
     card = page.locator("article")
     expect(card.locator("h2")).to_have_text(NAME)
-    card.get_by_role("button", name="Speed limits").click()
+    manage(card, "Speed limits")
     expect(page.locator("dialog").get_by_label("Download", exact=True)).to_have_value("20")
     page.locator("dialog").get_by_role("button", name="Close").click()
     card.get_by_role("button", name="Billing history", exact=True).click()
@@ -190,7 +207,7 @@ def reverse(page, origin, password):
     card.get_by_role("button", name="Review payment", exact=True).click()
     card.get_by_role("button", name="Confirm", exact=True).click()
     expect(page.locator("#message")).to_contain_text("Receipt #2")
-    page.get_by_role("button", name="Payment history").click()
+    go(page, "Billing")
     receipts = page.locator(".receipts")
     expect(receipts).to_contain_text("Reversed")
     expect(receipts).to_contain_text("bKash · TEST-1")
@@ -267,6 +284,7 @@ def transfer(page, origin, password):
     assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
     box.get_by_role("button", name="Close").click()
     # Until the restore is confirmed the live records keep the reversal.
+    go(page, "Customers")
     card = page.locator("article")
     card.get_by_role("button", name="Billing history", exact=True).click()
     expect(card.locator(".billing")).to_contain_text("Reversal · #2")
@@ -321,7 +339,7 @@ def several(page, origin, password):
     expect(cards).to_have_count(0)
     undo_deletion(page, origin, password, 2)
     # Leave only the first customer for the later steps.
-    cards.filter(has_text="Second Lab").get_by_role("button", name="Delete customer").click()
+    manage(cards.filter(has_text="Second Lab"), "Delete customer")
     box.get_by_role("button", name="Delete customer", exact=True).click()
     expect(page.locator("#message")).to_contain_text("Customer deleted.")
     expect(cards).to_have_count(1)
@@ -331,7 +349,7 @@ def several(page, origin, password):
 def cleanup(page, origin, password):
     """Delete one receipt and one customer, each reviewed and then restored."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Payment history").click()
+    go(page, "Billing")
     history = page.locator(".receipts")
     remove = history.get_by_role("button", name="Delete selected")
     expect(remove).to_be_disabled()
@@ -354,6 +372,7 @@ def cleanup(page, origin, password):
     expect(page.locator("#message")).to_have_text("1 receipt deleted. Backup 1 holds the earlier records.")
     expect(history).to_contain_text("No matching receipts.")
     expect(remove).to_be_disabled()
+    go(page, "Customers")
     card = page.locator("article")
     card.get_by_role("button", name="Billing history", exact=True).click()
     billing = card.locator(".billing")
@@ -362,6 +381,7 @@ def cleanup(page, origin, password):
     expect(billing).to_contain_text("Receipt deleted · #1")
     expect(billing).to_contain_text("The payment details were deleted.")
     expect(billing).not_to_contain_text("৳1000")
+    go(page, "Billing")
     history.get_by_role("button", name="Delete by date").click()
     box.get_by_role("button", name="Review", exact=True).click()
     expect(box).to_contain_text("Choose a date up to today.")
@@ -371,11 +391,12 @@ def cleanup(page, origin, password):
     expect(box).to_contain_text("There is nothing to delete.")
     box.get_by_role("button", name="Close").click()
     undo_deletion(page, origin, password)
-    page.get_by_role("button", name="Payment history").click()
+    go(page, "Billing")
     expect(history).to_contain_text("bKash · TEST-1")
     print("PASS receipt deletion with impact, history entry and restore")
+    go(page, "Customers")
 
-    card.get_by_role("button", name="Delete customer").click()
+    manage(card, "Delete customer")
     expect(box).to_contain_text("Removed: name, phone and 1 registered device.")
     expect(box).to_contain_text("Stays under the number KH-001: 1 receipt")
     # The reviewed state changed behind the open dialog.
@@ -387,11 +408,11 @@ def cleanup(page, origin, password):
     box.get_by_role("button", name="Delete customer", exact=True).click()
     expect(page.locator("#message")).to_have_text("Customer deleted. Backup 1 holds the earlier records.")
     expect(card).to_have_count(0)
-    page.get_by_role("button", name="Payment history").click()
+    go(page, "Billing")
     expect(history.locator(".receipt strong")).to_have_text("KH-001 · #1")
     undo_deletion(page, origin, password)
     expect(card.locator("h2")).to_have_text(NAME)
-    card.get_by_role("button", name="Delete customer").click()
+    manage(card, "Delete customer")
     # The answer is lost after the writer finished. Never claim a failure.
     page.evaluate("""() => { const send = window.fetch; window.fetch = async (...args) => {
         const reply = await send(...args);
@@ -410,13 +431,13 @@ def cleanup(page, origin, password):
 def health(page, panel):
     """Percentages and speeds from real readings, and no speed without two close ones."""
     tile = lambda label: panel.locator("#health .meters > div").filter(has_text=label)
-    expect(tile("Memory")).to_contain_text(re.compile(r"\d+%(Normal|Busy|High) · highest \d+%"))
+    expect(tile("Memory")).to_contain_text(re.compile(r"(Normal|Busy|High)\d+%[\d.]+ [KMGT]?B of [\d.]+ [KMGT]?B · highest \d+%"))
     expect(tile("Internet (WAN)")).to_contain_text("Unavailable")
-    expect(tile("Internet (WAN)").locator("path[d^=M]")).to_have_count(0)
+    expect(tile("Internet (WAN)").locator(".plot path:not(.area)[d^=M]")).to_have_count(0)
     page.wait_for_timeout(5500)
     panel.get_by_role("button", name="Refresh").click()
     expect(tile("Customer network")).to_contain_text(re.compile(r"Received [\d.]+ Mbps · sent [\d.]+ Mbps"))
-    expect(tile("Customer network").locator("path[d^=M]")).to_have_count(1)
+    expect(tile("Customer network").locator(".plot path:not(.area)[d^=M]")).to_have_count(1)
     speeds = page.evaluate("""() => {
         const at = (received, sent, name = 'br0') => ({received, sent, name});
         return [healthSpeed(at('2000000', '1000000'), at('1000000', '1000000'), 1000),
@@ -437,7 +458,7 @@ def health(page, panel):
 def overview(page, origin, password):
     """Real link state and totals for the two lab links and a missing WAN."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Overview", exact=True).click()
+    go(page, "Overview")
     panel = page.locator("#overview")
     panel.get_by_role("button", name="Refresh").click()
     expect(panel.locator("[role=status]")).to_have_text("Status updated.")
@@ -496,7 +517,7 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
 def hours(page, origin, password):
     """The daily chart shows measured two-hour parts where the router has them."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Usage", exact=True).click()
+    go(page, "Usage")
     panel = page.locator("#totals")
     panel.locator("select").select_option("Daily")
     expect(panel.locator("figure")).not_to_contain_text("Two-hour parts")  # None today.
@@ -512,7 +533,7 @@ def hours(page, origin, password):
     expect(parts.nth(11).locator("title")).to_have_text("10 PM – 12 AM · ↓ 13 · ↑ 1234000007 bytes")
     expect(parts.nth(11).locator("text")).to_have_text("10p")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.get_by_role("button", name="Customers", exact=True).click()
+    go(page, "Customers")
     card = page.locator("#cards > article").first
     card.get_by_role("button", name="Data usage").click()
     report = card.locator(".usage")
@@ -525,7 +546,7 @@ def hours(page, origin, password):
 def totals(page, origin, password, up=1234567890, down=9876543210):
     """All customers together, their shares, and a way to the customer."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Usage", exact=True).click()
+    go(page, "Usage")
     panel = page.locator("#totals")
     expect(panel.locator("select")).to_have_value("Monthly")
     expect(panel.locator("figure svg")).to_be_visible()
@@ -589,15 +610,17 @@ CONTRAST = """() => {
 def theme(page, origin, password):
     """System, light and dark on every screen. The choice stays in the browser."""
     back = "getComputedStyle(document.body).backgroundColor"
-    light, dark = "rgb(246, 247, 249)", "rgb(16, 21, 28)"
+    light, dark = "rgb(245, 246, 248)", "rgb(16, 18, 22)"
     page.emulate_media(color_scheme="light")
     page.goto(origin)
-    choice = page.get_by_label("Theme")
-    expect(choice).to_have_value("system")
+    choice = lambda name: page.get_by_role("group", name="Theme").get_by_role("button", name=name + " theme")
+    expect(choice("System")).to_have_attribute("aria-pressed", "true")
     assert page.evaluate(back) == light
     page.emulate_media(color_scheme="dark")
     assert page.evaluate(back) == dark
-    choice.select_option("light")
+    choice("Light").click()
+    expect(choice("Light")).to_have_attribute("aria-pressed", "true")
+    expect(choice("System")).to_have_attribute("aria-pressed", "false")
     assert page.evaluate(back) == light
     # The saved theme is in place before the main script has even arrived.
     page.route("**/app.js", lambda route: route.abort())
@@ -606,11 +629,11 @@ def theme(page, origin, password):
     page.unroute("**/app.js")
     page.evaluate("localStorage.setItem('kahaf.theme', 'other')")
     page.reload()
-    expect(choice).to_have_value("system")
+    expect(choice("System")).to_have_attribute("aria-pressed", "true")
     billing = page.get_by_text("Manage customers, payments").count()
     for name in ("light", "dark"):
         page.emulate_media(color_scheme="dark" if name == "light" else "light")
-        choice.select_option(name)
+        choice(name.title()).click()
         assert page.evaluate("Object.entries({...localStorage}).join()") == "kahaf.theme," + name
 
         def check(place):
@@ -621,12 +644,13 @@ def theme(page, origin, password):
         check("sign in")
         sign_in(page, origin, password, 1)
         check("customers")
-        page.get_by_role("button", name="Overview", exact=True).click()
+        go(page, "Overview")
         check("overview")
-        page.get_by_role("button", name="Customers", exact=True).click()
+        go(page, "Customers")
         if billing:
-            page.get_by_role("button", name="Payment history").click()
+            go(page, "Billing")
             expect(page.locator(".receipt")).to_have_count(1)
+            go(page, "Customers")
             page.get_by_role("button", name="Data usage", exact=True).click()
             report = page.locator(".usage [aria-live]")
             report.get_by_role("button", name="View timeline for device #1").click()
@@ -640,7 +664,8 @@ def theme(page, origin, password):
             expect(box).to_contain_text("Restoring replaces the live records")
             check("backups")
             box.get_by_role("button", name="Close").click()
-            page.get_by_role("button", name="Delete customer").click()
+            go(page, "Customers")
+            manage(page.locator("article"), "Delete customer")
             expect(box).to_contain_text("Backup 1")
             check("deletion")
             box.get_by_role("button", name="Close").click()
@@ -726,7 +751,7 @@ def access(page, origin, password):
 
 def away(page, origin, password):
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Devices", exact=True).click()
+    go(page, "Devices")
     section = page.locator("#nearby")
     expect(section.get_by_role("status")).to_have_text("5 devices, 5 not registered. 1 registered but not here now.")
     section.locator("select").select_option("away")
@@ -742,7 +767,7 @@ def away(page, origin, password):
 def nearby(page, origin, password):
     """Find, filter and register a device that the router sees."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Devices", exact=True).click()
+    go(page, "Devices")
     section = page.locator("#nearby")
     status = section.get_by_role("status")
     expect(status).to_have_text("6 devices, 5 not registered.")
@@ -763,7 +788,7 @@ def nearby(page, origin, password):
     expect(page.locator("#find")).to_have_value("KH-001")
     card = page.locator("article:visible")
     expect(card).to_have_count(1)
-    card.get_by_role("button", name="Add device").click()
+    manage(card, "Add device")
     dialog = page.locator("dialog")
     dialog.get_by_label("Unregistered devices on the network").select_option("00:11:22:33:44:52")
     expect(dialog.get_by_label("New MAC address")).to_have_value("00:11:22:33:44:52")
@@ -780,7 +805,7 @@ def find(page, origin, password):
     page.goto(origin)
     page.locator("#password").fill(password)
     page.get_by_role("button", name="Sign in").click()
-    page.get_by_role("button", name="Customers", exact=True).click()
+    go(page, "Customers")
     cards, seen, term = page.locator("#cards > article"), page.locator("#cards > article:visible"), page.locator("#find")
     state, found, more = page.locator("#accountState"), page.locator("#matches"), page.locator("#more")
     expect(cards).to_have_count(9)
@@ -830,7 +855,7 @@ def find(page, origin, password):
 def check(page, origin, password):
     """What the router knows about one device, and what stands in its way."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Devices", exact=True).click()
+    go(page, "Devices")
     page.locator("#nearby").get_by_role("button", name="Check connection of Rahim-Phone").click()
     box = page.locator("#check")
     result, lines = box.get_by_role("status"), box.locator(".check-steps > div")
@@ -873,7 +898,7 @@ def check(page, origin, password):
 
 
 def open_system(page):
-    page.get_by_role("button", name="System", exact=True).click()
+    go(page, "System")
     section = page.locator("#system")
     expect(page.locator("#directory")).to_be_hidden()
     return section
@@ -919,7 +944,7 @@ def system(page, origin, password):
     expect(section.get_by_text("Setting: off")).to_have_count(3)
     switch(page, section, label)
     expect(section.get_by_text("Setting: on")).to_have_count(1)
-    page.get_by_role("button", name="Overview", exact=True).click()
+    go(page, "Overview")
     expect(section).to_be_hidden()
     open_system(page)
     expect(section.get_by_role("button", name="Turn off access and speed limit enforcement")).to_be_enabled()
@@ -931,8 +956,7 @@ def system(page, origin, password):
 def wifi(page, origin, password):
     """An owner keeps a change, lets one expire and sees what cannot be used."""
     sign_in(page, origin, password, 1)
-    tab = page.get_by_role("button", name="Network", exact=True)
-    tab.click()
+    go(page, "Network")
     section, state = page.locator("#wifi"), page.locator("#wifi > [role=status]").first
     cards, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(cards).to_have_count(2)
@@ -977,7 +1001,7 @@ def wifi(page, origin, password):
 def wifi_apart(page, origin, password):
     """The rest of a network stays as it is when only this box is ticked."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending = page.locator("#wifi > .nearby-list article").first, page.locator(".wifi-pending")
     expect(card).to_contain_text("can reach each other")
     card.get_by_role("button").click()
@@ -995,7 +1019,7 @@ def wifi_apart(page, origin, password):
 
 def radio(page, origin, password):
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     cards, pending = page.locator("#radio article"), page.locator(".wifi-pending")
     expect(cards).to_have_count(2)
     expect(cards.nth(0)).to_contain_text("Channel: Automatic")
@@ -1027,7 +1051,7 @@ def radio(page, origin, password):
 
 def visitors(page, origin, password):
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     part, pending, box = page.locator("#guest"), page.locator(".wifi-pending"), page.locator("#guestEditor")
     card = part.locator("article")
     expect(card).to_contain_text("No guest Wi-Fi yet")
@@ -1103,7 +1127,7 @@ def restart(page, origin, password):
 def preview(page, origin, password):
     """The owner reads the customer's page. Text stays text."""
     sign_in(page, origin, password, 1)
-    page.locator("article").get_by_role("button", name="Portal preview").click()
+    manage(page.locator("article"), "Portal preview")
     box = page.locator("#portalPreview")
     shown = box.locator(".portal-page")
     expect(shown).to_contain_text("মাসিক বিল")
@@ -1212,7 +1236,7 @@ def history(page, origin, password):
 
 def dhcp(page, origin, password):
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
     expect(card).to_have_count(1)
     expect(card).to_contain_text("Router 10.66.4.1/23")
@@ -1241,7 +1265,7 @@ def dhcp(page, origin, password):
 
 def uplink(page, origin, password):
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending, status = page.locator("#uplink article"), page.locator(".wifi-pending"), page.locator("#uplinkStatus")
     expect(card).to_contain_text("Automatic (DHCP)")
     expect(card).to_contain_text("Has an address: 100.64.7.9")
@@ -1296,7 +1320,7 @@ def uplink(page, origin, password):
 def guest_uplink(page, origin, password):
     """In the guest: the real uci. The network reload is recorded."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending = page.locator("#uplink article"), page.locator(".wifi-pending")
     expect(card).to_contain_text("DNS: 9.9.9.9")
     box = page.locator("#uplinkEditor")
@@ -1322,7 +1346,7 @@ def guest_uplink(page, origin, password):
 def guest_dhcp(page, origin, password):
     """In the guest: the real uci. The dnsmasq reload is recorded."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending = page.locator("#dhcpList article"), page.locator(".wifi-pending")
     expect(card).to_have_count(1)
     expect(card).to_contain_text("Router 10.23.2.1/24")
@@ -1359,7 +1383,7 @@ def guest_radio(page, pending):
 def guest_visitors(page, origin, password):
     """In the guest: the real uci. The services only record their reload."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     card, pending = page.locator("#guest article"), page.locator(".wifi-pending")
     expect(card).to_contain_text("Possible · 2.4 GHz")
     for name, key, answer in (("অতিথি", 'visitor "$(id)"', "Keep new settings"), ("Unwanted", "", "Go back now")):
@@ -1381,7 +1405,7 @@ def guest_visitors(page, origin, password):
 def guest_wifi(page, origin, password):
     """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Network", exact=True).click()
+    go(page, "Network")
     section = page.locator("#wifi")
     card, pending = section.locator(".nearby-list").first.locator("article"), section.locator(".wifi-pending")
     expect(card).to_have_count(1)
@@ -1419,7 +1443,7 @@ def readonly(page, origin, password):
     expect(card.locator("h2")).to_have_text(NAME)
     card.get_by_role("button", name="Devices · 1 / 2").click()
     expect(card.locator("code")).to_have_text(MAC)
-    expect(page.locator("#directory")).to_contain_text("READ ONLY")
+    expect(page.locator("#directory")).to_contain_text("Read only.")
     expect(page.get_by_role("button", name="Add customer")).to_have_count(0)
     assert page.evaluate("""async () => (await fetch('/api/customer-review', {method:'POST',
         body:'0,0,0,500,20300101,5,,x', headers:{'Content-Type':'application/octet-stream'}})).status""") == 400

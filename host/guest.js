@@ -50,7 +50,7 @@ function renderGuest(row) {
   const card = document.createElement("article"), button = overviewButton(row.name ? "Edit" : "Set up", openGuest), problem = guestProblem(row);
   button.setAttribute("aria-label", row.name ? "Edit guest Wi-Fi" : "Set up guest Wi-Fi");
   button.disabled = row.left > 0 || Boolean(problem);
-  card.append(node("h2", row.name || "No guest Wi-Fi yet"));
+  card.append(cardTop("users", row.name && row.on ? "good" : "plain", node("h2", row.name || "No guest Wi-Fi yet")));
   if (problem) card.append(node("p", problem));
   else card.append(node("p", (row.name ? row.on ? "On" : "Off" : "Possible") + " · " + guestBands(row.radios)));
   if (row.address) card.append(node("p", "Network " + row.address.replace(/\d+$/, "0") + "/24"));
