@@ -87,7 +87,7 @@ static void edit(enum Change op,int owner,int version,int device,const char *mac
 {
     sqlite3 *w=NULL;
     assert(!store_open("billing.db",access("billing.db",F_OK)!=0,&w) && !registry_upgrade(w));
-    ChangeSet c={op,owner,version,version+1,device,20261201,"Lab","01700",mac,300,
+    ChangeSet c={op,owner,version,version+1,device,20261201,"Lab","01700",mac,METER_MAX+50,
                  {20261231,31,5,500,0,false,false}};
     assert(!registry_change(w,&c));
     assert(!sqlite3_close(w));
@@ -333,9 +333,9 @@ int main(int argc,char **argv)
     puts("PASS clean stop and restart");
 
     /* The limit of one batch. Existing devices keep their place. */
-    for (int i=0;i<255;i++) {
+    for (int i=0;i<METER_MAX-1;i++) {
         char mac[13];
-        snprintf(mac,sizeof mac,"02ABCE0000%02X",i);
+        snprintf(mac,sizeof mac,"02ABCE%06X",(unsigned)i&0xffffff);
         edit(ATTACH,2,4+i,1+(i<10 ? i : 100+i),mac);
     }
     advance(70);
@@ -344,11 +344,11 @@ int main(int argc,char **argv)
     base=writes();
     advance(301);
     assert(writes()==base+1);
-    edit(RETIRE,2,259,0,NULL);
+    edit(RETIRE,2,METER_MAX+3,0,NULL);
     advance(70);
     assert(rows==2 && !r.state.excess);
     recorder_stop(&r);
-    puts("PASS 256 device limit and account closure");
+    puts("PASS 1024 device limit and account closure");
 
     /* History goes only when the owner set a limit, whole months at a time. */
     int today=(int)scalar("SELECT max(day) FROM usage_daily"),year=today/10000,month=today/100%100;

@@ -9,7 +9,7 @@
 typedef struct {
     sqlite3_int64 stamp;
     size_t count;
-    Counter rows[256];
+    Counter rows[USAGE_BATCH];
 } Snapshot;
 typedef int (*UsageSource)(void *context,sqlite3_int64 requested,Snapshot *out);
 

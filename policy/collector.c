@@ -81,7 +81,7 @@ int collector_schema(sqlite3 *ledger)
 int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
                     const Counter *batch,size_t count,enum BindingCheck check)
 {
-    if (!count || count>256 || sqlite3_get_autocommit(ledger) ||
+    if (!count || count>USAGE_BATCH || sqlite3_get_autocommit(ledger) ||
         sqlite3_get_autocommit(registry)) return SQLITE_MISUSE;
     /* Fixed UTC+06 for the modern lab window. Independent of host TZ. */
     if (end<1577836800 || end>=4102444800LL) return SQLITE_RANGE;
@@ -89,7 +89,7 @@ int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
     struct tm t;
     if ((sqlite3_int64)local!=end+21599 || !gmtime_r(&local,&t)) return SQLITE_RANGE;
     int day=(t.tm_year+1900)*10000+(t.tm_mon+1)*100+t.tm_mday;
-    DeviceReading rows[256];
+    DeviceReading rows[USAGE_BATCH];
     sqlite3_stmt *owner=NULL,*last=NULL,*save=NULL;
     int rc=collector_schema(ledger);
     if (!rc) rc=sqlite3_prepare_v2(registry,lookup,-1,&owner,NULL);
@@ -112,7 +112,7 @@ int collector_write(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
 int collect_usage(sqlite3 *ledger,sqlite3 *registry,sqlite3_int64 end,
                   const Counter *batch,size_t count)
 {
-    if (!ledger || !registry || !batch || !count || count>256 ||
+    if (!ledger || !registry || !batch || !count || count>USAGE_BATCH ||
         !sqlite3_get_autocommit(ledger) || !sqlite3_get_autocommit(registry) ||
         sqlite3_db_readonly(registry,"main")!=1) return SQLITE_MISUSE;
     int rc=exec(registry,"BEGIN");

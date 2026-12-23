@@ -2,6 +2,9 @@
 #define KAHAF_USAGE_H
 #include <stdint.h>
 
+/* Devices in one batch. The collector counts no more than these. */
+enum { USAGE_BATCH=1024 };
+
 /* One stream per stable customer. The collector must issue a greater epoch
  * when the counters are recreated. Units are forwarded network-layer bytes. */
 typedef struct { uint64_t customer,epoch,sequence,up,down; } UsageSample;

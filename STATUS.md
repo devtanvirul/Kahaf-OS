@@ -1,3 +1,6 @@
+# Phase 9 · Larger customer networks
+Package 0.31.0, see CHANGELOG. The limits are tested with simulated counters and once with 1,024 real nftables counters. Speed and memory with that many devices on the WR3000S are unverified. No hardware evidence.
+
 # Phase 10 · VLAN of the provider
 Package 0.30.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether tagged packets leave the WR3000S port is unverified. No hardware evidence.
 

@@ -70,7 +70,7 @@ static int record(sqlite3_stmt *read,sqlite3_stmt *save,sqlite3_stmt *add,
 
 int rollup_write(sqlite3 *db,int day,const DeviceReading *rows,size_t count)
 {
-    if (!db || !rows || !count || count>256 || sqlite3_get_autocommit(db))
+    if (!db || !rows || !count || count>USAGE_BATCH || sqlite3_get_autocommit(db))
         return SQLITE_MISUSE;
     for (size_t i=0;i<count;i++)
         for (size_t j=0;j<i;j++)
