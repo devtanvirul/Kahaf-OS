@@ -679,14 +679,14 @@ config interface 'kahaf_guest'
     unanswered()
     stop(helper, 0)
     settled(kept)
-    helper = again()
+    helper = again(lambda: call(26)[1] == 0)
     unanswered()
     helper.kill()
     helper.wait()
     # A power cut after the first file came back must not leave a mix.
     (keep / "after").unlink()
     (base / "config/network").write_text((keep / "network").read_text())
-    helper = again()
+    helper = again(lambda: call(26)[1] == 0)
     settled(kept)
     # Settled just before a power cut: the copies are leftovers, not a way back.
     unanswered()
@@ -694,7 +694,7 @@ config interface 'kahaf_guest'
     helper.wait()
     newer = files()
     keep.rename(build / "keep.done")
-    helper = again()
+    helper = again(lambda: call(26)[1] == 0)
     settled(newer)
     put(kept)
     # Another change to one of the files leaves all of them alone.
@@ -813,11 +813,11 @@ def wireless(option, log, helper):
     stop(helper, 0)
     assert live.read_text() == changed and not keep.exists()
 
-    def again():
+    def again(ready=lambda: call(3)[1] == 0):
         one = subprocess.Popen([build / "control-helper", state], env=env)
         processes.append(one)
         end = time.monotonic() + 10
-        while call(3)[1] != 0:
+        while not ready():
             assert one.poll() is None and time.monotonic() < end
             time.sleep(.05)
         return one
