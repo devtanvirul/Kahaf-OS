@@ -725,7 +725,8 @@ try:
     # Repair, a lost line and other people's queues. Access never depends on it.
     until(lambda: sharing() == 1, "normal again")
     subprocess.run(["tc", "qdisc", "del", "dev", "br-customer", "root"], check=True, timeout=10)
-    until(lambda: queues() == ["br-customer", "wan"], "queue repaired")
+    # The repair ends with the class table, after the queues.
+    until(lambda: queues() == ["br-customer", "wan"] and "map lane" in listing("netdev kahaf_share"), "queue repaired")
     nft("delete table netdev kahaf_share\n")
     until(lambda: "map lane" in listing("netdev kahaf_share"), "classes repaired")
     ip("route", "del", "default")

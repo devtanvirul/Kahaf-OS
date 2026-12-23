@@ -30,7 +30,7 @@ password = Path("extra/lab-password").read_text()
 
 def wait_for(stage):
     marker = "KAHAF_BROWSER_" + stage
-    until = time.monotonic() + 60
+    until = time.monotonic() + 120  # Several checks run in the guest between two stages.
     while time.monotonic() < until:
         data = Path("console").read_text(errors="replace")
         if marker in data:
