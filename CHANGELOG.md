@@ -1,3 +1,9 @@
+## Phase 10 · Guest Wi-Fi 0.21.0-r1
+- The Network page sets up one Wi-Fi for visitors, on both bands. Guests reach the internet, but not the router's pages, the personal network or the customers. They are not billed. A password is required.
+- It has its own subnet (from 10.77.0.0/16, checked against the networks and routes of the router), firewall zone and address pool. Nothing that exists is changed, and settings of somebody else under the same names are left alone.
+- The way back now covers several files. Network, firewall, addresses and Wi-Fi change together, and return together without an answer, after a crash or a power cut. Never a mix.
+- Still behind `main.network`, default off.
+
 ## Phase 9 · Fair sharing of the internet line 0.20.0-r1
 - The owner can set the speed that all customers share. When the line is full, every customer gets an equal part, however many connections each one opens. The saved priority now works: High goes first, Low last, and everybody keeps a small guaranteed part.
 - Off by default. It needs access enforcement and two packages that are not dependencies: `kmod-sched-core` and `tc-tiny`. The panel says when they are missing.

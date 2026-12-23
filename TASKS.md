@@ -111,6 +111,7 @@
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
   - [x] Channel, mode and power of customer radios, separated devices (0.19.0). Test on isolated hardware: no guest has a radio.
+  - [x] Guest Wi-Fi with its own network and firewall zone (0.21.0). Test on isolated hardware that visitors reach the internet and nothing else.
   - [x] Planned and requested restart (0.11.0).
   - [x] Last seen time of registered devices (0.16.0).
   - [x] Router health lines on the Overview (0.17.0).

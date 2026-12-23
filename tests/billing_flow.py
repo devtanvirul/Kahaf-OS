@@ -887,6 +887,47 @@ def radio(page, origin, password):
     print("PASS radio settings: present values kept, changed and taken back")
 
 
+def visitors(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    part, pending, box = page.locator("#guest"), page.locator(".wifi-pending"), page.locator("#guestEditor")
+    card = part.locator("article")
+    expect(card).to_contain_text("No guest Wi-Fi yet")
+    expect(card).to_contain_text("2.4 GHz, 5 GHz (radio switched off)")
+    card.get_by_role("button", name="Set up guest Wi-Fi").click()
+    box.get_by_label("Wi-Fi name").fill("Visitors")
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_have_text("A guest Wi-Fi needs a password.")
+    box.get_by_label("Password", exact=True).fill("visitor password")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_contain_text("seconds left")
+    expect(card).to_contain_text("Visitors")
+    expect(card).to_contain_text("Network 10.77.0.0/24")
+    expect(card.get_by_role("button")).to_be_disabled()
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(part.get_by_role("status")).to_have_text("The new settings are kept.")
+    expect(pending).to_be_hidden()
+    # A change to another part of the page does not make this one stale.
+    edit = page.locator("#wifi > .nearby-list article").first
+    edit.get_by_role("button").click()
+    page.locator("#wifiEditor").get_by_label("Wi-Fi name").fill("Shop")
+    page.locator("#wifiEditor").get_by_role("button", name="Apply").click()
+    expect(edit).to_contain_text("Shop")
+    pending.get_by_role("button", name="Go back now").click()
+    expect(pending).to_be_hidden()
+    card.get_by_role("button", name="Edit guest Wi-Fi").click()
+    box.get_by_label("Wi-Fi name").fill("Visitors 2")
+    box.get_by_label("Guest Wi-Fi is on").uncheck()
+    box.get_by_role("button", name="Apply").click()
+    expect(card).to_contain_text("Off")
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(pending).to_be_hidden()
+    sign_out(page)
+    expect(card).to_have_count(0)
+    print("PASS guest Wi-Fi: set up, password required, kept and switched off")
+
+
 def plan_restart(page):
     block, status = page.locator("#restart"), page.locator("#restartStatus")
     expect(block).to_be_visible()
@@ -1162,6 +1203,28 @@ def guest_radio(page, pending):
     expect(card).to_contain_text("High, as much as allowed")
     pending.get_by_role("button", name="Keep new settings").click()
     expect(pending).to_be_hidden()
+
+
+def guest_visitors(page, origin, password):
+    """In the guest: the real uci. The services only record their reload."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#guest article"), page.locator(".wifi-pending")
+    expect(card).to_contain_text("Possible · 2.4 GHz")
+    for name, key, answer in (("অতিথি", 'visitor "$(id)"', "Keep new settings"), ("Unwanted", "", "Go back now")):
+        card.get_by_role("button").click()
+        box = page.locator("#guestEditor")
+        box.get_by_label("Wi-Fi name").fill(name)
+        box.get_by_label("Password", exact=True).fill(key)
+        box.get_by_role("button", name="Apply").click()
+        expect(pending).to_be_visible(timeout=45000)
+        expect(card).to_contain_text(name)
+        expect(card).to_contain_text("Network 10.77.0.0/24")
+        pending.get_by_role("button", name=answer).click()
+        expect(pending).to_be_hidden(timeout=45000)
+    expect(card).to_contain_text("অতিথি")
+    sign_out(page)
+    print("PASS guest Wi-Fi set up from the browser")
 
 
 def guest_wifi(page, origin, password):

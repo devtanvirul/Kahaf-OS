@@ -32,6 +32,7 @@ on:
       - 'host/dhcp.js'
       - 'host/uplink.js'
       - 'host/radio.js'
+      - 'host/guest.js'
       - 'host/line.js'
       - 'host/restart.js'
       - 'host/preview.js'

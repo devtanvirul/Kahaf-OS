@@ -171,6 +171,17 @@ The page also sets `channel`, `htmode` and `txpower` of each radio (`wifi-device
 
 Names and passwords cannot hold an apostrophe or control characters. A reload can interrupt every network on the same radio for some seconds. `wifi reload` reports only that the request was accepted. Whether devices can connect is what the owner confirms.
 
+### Guest Wi-Fi
+With `main.network=1` the Network page also sets up one Wi-Fi for visitors on the first radio of each band.
+
+- It writes only sections of its own: `kahaf_guest` and `kahaf_guest_dev` in network, `kahaf_guest`, `_wan`, `_dhcp` and `_dns` in firewall, `kahaf_guest` in dhcp, `kahaf_guest2` and `kahaf_guest5` in wireless. If one of these names is already used for something else, it refuses.
+- The firewall zone rejects everything except address requests and DNS to the router, and forwards only to the zone named `wan`. Without that zone it refuses. The rules are loaded before the network exists.
+- The subnet is the first free /24 in 10.77.0.0/16. Networks and routes that the router knows are skipped. It then stays the same. IPv4 only.
+- A password is required (WPA2 / WPA3). Devices on one band are kept apart. Nobody has checked on a router whether that also holds between the two bands.
+- Guests are not billed, limited or counted. A customer with the password uses the internet without a plan. Their traffic is outside the shared speed of `main.line`.
+- The four files change as one. After a crash or a power cut either all old files return or all new ones stay. If somebody else changes one of them during the two minutes, all are left alone.
+- Switching it off keeps the network and the password. Every save writes the zone and its rules again. Package removal leaves the guest Wi-Fi in place. To remove it, delete the sections above.
+
 ### Customer DHCP
 The same page changes `start`, `limit`, `leasetime` and `ignore` of a `dhcp` section whose `interface` has `main.customer` as its `device`. It uses the same copy, check, confirmation and return, with `/etc/config/dhcp` and `dnsmasq reload`. Only one change, Wi-Fi or DHCP, can wait for an answer at a time.
 
