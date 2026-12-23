@@ -1607,6 +1607,7 @@ try:
     processes.append(panel)
     browse("clock")
     status.write_text(disciplined)
+    browse("from_luci")
     browse("write")
     assert not (state / "payments-lab.db").exists() and not (state / "ledger-copy").exists()
     assert (state / "backup-1/ledger.db").stat().st_mode & 0o777 == 0o600

@@ -48,6 +48,40 @@ def sign_in(page, origin, password, customers):
     expect(page.locator("#more")).to_be_hidden()
 
 
+def from_luci(page, origin, password):
+    """The owner follows the link of the setup page. LuCI has another scheme and
+    port, so the browser calls this a visit from another site."""
+    luci = "http://" + origin.removeprefix("https://").split(":")[0] + "/cgi-bin/luci"
+    page.context.add_cookies([{"name": "sysauth_http", "value": "0" * 32, "url": luci}])
+    page.route(luci, lambda route: route.fulfill(content_type="text/html", body=f"""
+        <a href="{origin}/" target="_blank" rel="noreferrer noopener">panel</a>
+        <a id="app" href="{origin}/app.js">file</a><iframe src="{origin}/"></iframe>"""))
+    page.goto(luci)
+    with page.context.expect_page() as opened:
+        page.get_by_role("link", name="panel").click()
+    panel = opened.value
+    with panel.expect_response(origin + "/") as again:
+        panel.reload()
+    assert again.value.status == 200 and again.value.request.all_headers()["sec-fetch-site"] == "cross-site"
+    expect(panel.locator("#login")).to_be_visible()
+    sign_in(panel, origin, password, 0)
+    sign_out_beside(panel)
+    panel.close()
+    # Only the page itself opens from outside: no frame and no other file.
+    assert not any(frame.locator("#login").count() for frame in page.frames[1:])
+    with page.expect_response(origin + "/app.js") as refused:
+        page.locator("#app").click()
+    assert refused.value.status == 400
+    page.context.clear_cookies()
+
+
+def sign_out_beside(page):
+    """Sign out while the browser also holds the cookie of LuCI."""
+    page.locator("#exit").click()
+    expect(page.locator("#login")).to_be_visible()
+    assert [one["name"] for one in page.context.cookies()] == ["sysauth_http"]
+
+
 def go(page, name):
     """Open a page as an owner would. On a phone some pages are behind More."""
     expect(page.locator("#exit")).to_be_visible()
