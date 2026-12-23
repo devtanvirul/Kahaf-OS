@@ -71,6 +71,51 @@ return baseclass.extend({
 		return null;
 	},
 
+	/* Writes the sockets of one bridge. LuCI cannot save an empty list. */
+	give: function(section, ports) {
+		if (ports.length)
+			uci.set('network', section, 'ports', ports);
+		else
+			uci.unset('network', section, 'ports');
+	},
+
+	/* The sockets of an existing customer network and the ones that could join
+	 * it. A socket that leaves goes to the bridge of the owner's network. */
+	present: function() {
+		const own = list(uci.get('network', name + '_dev', 'ports')), others = this.ports();
+		const home = this.bridgeOf(uci.get('kahaf', 'main', 'management')) || this.bridgeOf((others[0] || {}).bridge) || this.bridgeOf('br-lan');
+		return { own: own, others: others, home: home && home.name !== bridge ? home : null };
+	},
+
+	/* Whether customers can still arrive without any socket. */
+	wireless: function() {
+		return uci.sections('wireless', 'wifi-iface').some(one => list(one.network).includes(name) && one.disabled !== '1');
+	},
+
+	move: function(now, wanted) {
+		if (!wanted.length && !this.wireless())
+			return _('Choose at least one socket. This network has no Wi-Fi.');
+		const back = now.own.filter(port => !wanted.includes(port)), taken = now.others.filter(one => wanted.includes(one.port));
+		if (!back.length && !taken.length)
+			return _('Nothing was changed.');
+		if (back.length && !now.home)
+			return _('No bridge of your own network was found for the socket. Change it under Network → Interfaces.');
+		if (taken.length && taken.length === now.others.length && !back.length)
+			return _('Leave at least one socket for your own network.');
+		taken.forEach(one => this.give(one.section, list(uci.get('network', one.section, 'ports')).filter(port => port !== one.port)));
+		if (back.length)
+			this.give(now.home['.name'], list(uci.get('network', now.home['.name'], 'ports')).concat(back));
+		this.give(name + '_dev', now.own.filter(port => wanted.includes(port)).concat(taken.map(one => one.port)));
+		return null;
+	},
+
+	apply: function() {
+		return uci.save().then(() => {
+			ui.hideModal();
+			ui.changes.apply(true);
+		});
+	},
+
 	/* Only new sections, and the chosen sockets leave their old bridge. */
 	stage: function(choice) {
 		const add = (config, type, section, options) => {
@@ -78,11 +123,7 @@ return baseclass.extend({
 			Object.keys(options).forEach(key => uci.set(config, section, key, options[key]));
 		};
 		choice.ports.forEach(chosen => {
-			const left = list(uci.get('network', chosen.section, 'ports')).filter(port => port !== chosen.port);
-			if (left.length)
-				uci.set('network', chosen.section, 'ports', left);
-			else
-				uci.unset('network', chosen.section, 'ports');
+			this.give(chosen.section, list(uci.get('network', chosen.section, 'ports')).filter(port => port !== chosen.port));
 		});
 		add('network', 'device', name + '_dev', Object.assign({ name: bridge, type: 'bridge', bridge_empty: '1' },
 			choice.ports.length ? { ports: choice.ports.map(one => one.port) } : {}));
@@ -117,13 +158,38 @@ return baseclass.extend({
 		return null;
 	},
 
+	box: function(port, on) {
+		return E('input', { 'type': 'checkbox', 'data-port': port, 'checked': on ? '' : null });
+	},
+
+	/* The sockets of the network that exists already. */
+	edit: function() {
+		const now = this.present(), names = now.own.concat(now.others.map(one => one.port)).sort();
+		const boxes = names.map(port => this.box(port, now.own.includes(port)));
+		const info = E('p', { 'id': 'kahaf-customer-info', 'role': 'status' });
+		const save = () => {
+			const wrong = this.move(now, names.filter((port, i) => boxes[i].checked));
+			info.replaceChildren(wrong || '');
+			return wrong ? undefined : this.apply();
+		};
+		ui.showModal(_('Change customer sockets'), [
+			E('p', {}, _('A ticked socket belongs to the customers. The others belong to your own network.')),
+			E('div', {}, names.map((port, i) => E('label', { 'style': 'display:block' }, [ boxes[i], ' ', port ]))),
+			E('p', {}, _('Do not tick the socket that this computer uses. A device on a socket that returns to your network can reach your own devices.')),
+			E('p', {}, _('If this page cannot reach the router afterwards, the router goes back to the present settings after 90 seconds.')),
+			info,
+			E('div', { 'class': 'right' }, [ E('button', { 'class': 'btn', 'type': 'button', 'click': () => ui.hideModal() }, _('Back')), ' ',
+				E('button', { 'class': 'btn cbi-button-positive', 'type': 'button', 'click': ui.createHandlerFn(this, save) }, _('Apply')) ])
+		]);
+	},
+
 	open: function(addresses) {
 		const refusal = this.refusal();
 		const back = E('button', { 'class': 'btn', 'type': 'button', 'click': () => ui.hideModal() }, _('Back'));
 		if (refusal)
 			return ui.showModal(_('Create customer network'), [ E('p', {}, [ refusal ]), E('div', { 'class': 'right' }, back) ]);
 		const all = this.ports(), radios = this.radios(), address = this.vacant(addresses);
-		const boxes = all.map(one => E('input', { 'type': 'checkbox', 'data-port': one.port }));
+		const boxes = all.map(one => this.box(one.port, false));
 		const ssid = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'maxlength': '32', 'id': 'kahaf-customer-ssid', 'autocomplete': 'off' });
 		const key = E('input', { 'type': 'password', 'class': 'cbi-input-text', 'maxlength': '63', 'id': 'kahaf-customer-key', 'autocomplete': 'new-password' });
 		const info = E('p', { 'id': 'kahaf-customer-info', 'role': 'status' });
@@ -135,10 +201,7 @@ return baseclass.extend({
 				return;
 			this.stage(choice);
 			key.value = '';
-			return uci.save().then(() => {
-				ui.hideModal();
-				ui.changes.apply(true);
-			});
+			return this.apply();
 		};
 		ui.showModal(_('Create customer network'), [
 			E('p', {}, _('Customers get their own network. They reach the internet, but not your network, this page or the admin panel.')),

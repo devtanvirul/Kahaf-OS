@@ -1,3 +1,6 @@
+## Phase 5 · Change customer sockets 0.29.0-r1
+- The LuCI page can move sockets between your own and the customer network later, in both directions, with the same way back after 90 seconds. One socket always stays yours, and a customer network without Wi-Fi keeps at least one.
+
 ## Phase 9 · Records survive an OpenWrt upgrade 0.28.0-r1
 - Fixed: an OpenWrt upgrade that keeps settings would have deleted all customers, payments, backups, the owner account and the certificate. OpenWrt only keeps listed files, and /etc/kahaf was not on the list. Now it is, and the list keeps itself, so records also survive a second upgrade before the package is installed again.
 - For the same reason these files are now inside the backup that LuCI makes under System → Backup. Treat that file like the customer records themselves.

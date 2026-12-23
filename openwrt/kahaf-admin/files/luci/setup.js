@@ -144,7 +144,7 @@ return view.extend({
 			row(_('1. Networks'), chosen ?
 				_('Panel at %s. Customers on %s.').format(saved, uci.get('kahaf', 'main', 'customer')) :
 				_('Choose the two networks below, then Save & Apply.'),
-				customers.exists() ? '' : button(_('Create customer network'), '', busy, () => customers.open(state.addresses || []))),
+				customers.exists() ? button(_('Change customer sockets'), '', busy, () => customers.edit()) : button(_('Create customer network'), '', busy, () => customers.open(state.addresses || []))),
 			row(_('2. Certificate'), !cert ? _('The panel only works over HTTPS. Create its certificate for the address above.') : [
 				cert.valid ? '' : E('strong', {}, _('Expired.') + ' '),
 				cert.address === saved || !saved ? '' : E('strong', {}, _('It belongs to %s. Renew it.').format(cert.address) + ' '),

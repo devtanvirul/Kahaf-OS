@@ -82,6 +82,24 @@ const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 	assert.deepEqual(config.kahaf.main, { '.type': 'service', customer: 'br-kcustomer', customer_address: '10.66.0.1' });
 	assert(page.exists() && page.refusal());
 	assert.deepEqual(page.ports().map(one => one.port), [ 'lan1', 'lan4' ]);
+	// Later: lan4 joins the customers and lan2 returns home.
+	config.kahaf.main.management = 'br-lan';
+	const rest = structuredClone(config);
+	assert.equal(typeof page.move(page.present(), [ 'lan3', 'lan2' ]), 'string');
+	assert.equal(typeof page.move(page.present(), [ 'lan1', 'lan2', 'lan3', 'lan4' ]), 'string');
+	assert.deepEqual(config, rest);
+	assert.equal(page.move(page.present(), [ 'lan3', 'lan4' ]), null);
+	assert.deepEqual([ config.network.cfg1.ports, config.network.kahaf_customer_dev.ports ], [ [ 'lan1', 'lan2' ], [ 'lan3', 'lan4' ] ]);
+	// All sockets can leave as long as there is a Wi-Fi that is on.
+	config.wireless.kahaf_customer2.disabled = '1';
+	assert.equal(typeof page.move(page.present(), []), 'string');
+	delete config.wireless.kahaf_customer2.disabled;
+	assert.equal(page.move(page.present(), []), null);
+	assert.deepEqual([ config.network.cfg1.ports, config.network.kahaf_customer_dev.ports ], [ [ 'lan1', 'lan2', 'lan3', 'lan4' ], undefined ]);
+	assert.equal(page.move(page.present(), [ 'lan3' ]), null);
+	for (const section of [ 'cfg1', 'kahaf_customer_dev' ])
+		delete config.network[section].ports, delete rest.network[section].ports;
+	assert.deepEqual(config, rest);
 }
 {
 	const { config, page } = router(one => { one.kahaf.main.portal_port = '8090'; });

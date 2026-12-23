@@ -56,6 +56,16 @@ def customer_network(page, steps):
     expect(make).to_have_count(0, timeout=60000)
     expect(field(page, "customer_address")).to_have_value("10.66.1.1", timeout=60000)
     page.wait_for_load_state("networkidle")
+    steps.get_by_role("button", name="Change customer sockets").click()
+    expect(dialog.locator('[data-port="lan2"]')).to_be_checked()
+    dialog.locator('[data-port="lan1"]').check(force=True)
+    dialog.locator('[data-port="lan2"]').uncheck(force=True)
+    dialog.get_by_role("button", name="Apply").click()
+    expect(dialog.locator("[data-port]")).to_have_count(0)
+    # The page comes back without the dialog when the router has answered.
+    page.wait_for_event("load", timeout=60000)
+    expect(steps).to_contain_text("Networks", timeout=60000)
+    page.wait_for_load_state("networkidle")
     print("PASS customer network from LuCI: one socket and one Wi-Fi moved, applied and confirmed")
 
 

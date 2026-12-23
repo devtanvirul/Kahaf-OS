@@ -587,7 +587,7 @@ EOF
         [ "$(uci get kahaf.main.customer)" = eth1 ] && [ "$(uci get kahaf.main.enabled)" = 1 ] &&
         [ "$(uci get kahaf.main.https)" = 1 ] && [ "$(uci get kahaf.main.billing)" = 1 ] || fail setup_saved
     [ "$(uci -q get kahaf.main.policy)" != 1 ] && [ "$(uci -q get kahaf.main.portal)" != 1 ] || fail setup_extra
-    [ "$(uci get network.@device[0].ports)" = 'lan1 lan3' ] && [ "$(uci get network.kahaf_customer_dev.ports)" = lan2 ] &&
+    [ "$(uci get network.@device[0].ports)" = 'lan3 lan2' ] && [ "$(uci get network.kahaf_customer_dev.ports)" = lan1 ] &&
         [ "$(uci get network.kahaf_customer.ipaddr)" = 10.66.1.1 ] && [ "$(uci get dhcp.kahaf_customer.interface)" = kahaf_customer ] &&
         [ "$(uci get firewall.kahaf_customer.input)" = REJECT ] && [ "$(uci get firewall.kahaf_customer_wan.dest)" = wan ] &&
         [ "$(uci get wireless.kahaf_customer2.key)" = 'long "enough" 1' ] && [ "$(uci get wireless.radio1.disabled)" = 1 ] &&
@@ -608,7 +608,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.28.0-r1
+version=0.29.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -653,14 +653,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.28.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.29.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.28.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.29.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
