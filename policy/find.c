@@ -4,8 +4,9 @@
 #include <string.h>
 
 /* The same letter can be stored in two ways. Bring Bengali letters to the form
- * that browsers send (Unicode NFC) and make Latin letters small. The result is
- * at most twice as long. */
+ * that browsers send (Unicode NFC) and make Latin letters small. Bengali digits
+ * and non-breaking spaces become the usual ones. The result is at most twice as
+ * long. */
 static void fold(const char *in,char *out)
 {
     static const struct { const char *from,*to; } same[]={
@@ -14,6 +15,7 @@ static void fold(const char *in,char *out)
         {"\xE0\xA7\x9F","\xE0\xA6\xAF\xE0\xA6\xBC"}, /* yya */
         {"\xE0\xA7\x87\xE0\xA6\xBE","\xE0\xA7\x8B"}, /* vowel sign o */
         {"\xE0\xA7\x87\xE0\xA7\x97","\xE0\xA7\x8C"}, /* vowel sign au */
+        {"\xC2\xA0"," "}, {"\xE2\x80\xAF"," "},
     };
     while (*in) {
         size_t i=0,count=sizeof same/sizeof *same;
@@ -23,6 +25,9 @@ static void fold(const char *in,char *out)
             memcpy(out,same[i].to,size);
             out+=size;
             in+=strlen(same[i].from);
+        } else if (!strncmp(in,"\xE0\xA7",2) && (unsigned char)in[2]>=0xA6 && (unsigned char)in[2]<=0xAF) {
+            *out++=(char)('0'+(unsigned char)in[2]-0xA6);
+            in+=3;
         } else if ((unsigned char)*in==0xC3 && (unsigned char)in[1]>=0x80 && (unsigned char)in[1]<=0x9E &&
                    (unsigned char)in[1]!=0x97) {
             *out++=*in++;
@@ -49,7 +54,18 @@ static bool address(const char *text,char out[13])
     return count==12 || (parted && count>1);
 }
 
-static bool matches(sqlite3_stmt *q,const char *want)
+/* The digits of a phone number. Empty if the search text holds anything else. */
+static void digits(const char *in,char *out,bool search)
+{
+    char *start=out;
+    for (;*in;in++) {
+        if (*in>='0' && *in<='9') *out++=*in;
+        else if (search && !strchr(" +().-",*in)) { out=start; break; }
+    }
+    *out=0;
+}
+
+static bool matches(sqlite3_stmt *q,const char *want,const char *number)
 {
     const char *name=(const char *)sqlite3_column_text(q,1),*phone=(const char *)sqlite3_column_text(q,2);
     char line[256],plain[2*sizeof line];
@@ -57,7 +73,12 @@ static bool matches(sqlite3_stmt *q,const char *want)
     int size=snprintf(line,sizeof line,"%s #%lld KH-%03lld %s",name ? name : "",id,id,phone ? phone : "");
     if (size<0 || (size_t)size>=sizeof line) return false;
     fold(line,plain);
-    return strstr(plain,want)!=NULL;
+    if (strstr(plain,want)) return true;
+    if (!*number || !phone) return false;
+    /* 01711123456 also finds +880 1711-123 456, and the other way round. */
+    fold(phone,plain);
+    digits(plain,line,false);
+    return strstr(line,number) || (!strncmp(number,"8801",4) && strstr(line,number+2));
 }
 
 size_t find_request(Admin *admin,sqlite3 *db,const unsigned char *in,size_t n,
@@ -73,10 +94,11 @@ size_t find_request(Admin *admin,sqlite3 *db,const unsigned char *in,size_t n,
     uint64_t after=0;
     for (int i=0;i<8;i++) after=after<<8|in[66+i];
     int state=in[74];
-    char text[FIND_TEXT+1]={0},want[2*sizeof text],mac[13];
+    char text[FIND_TEXT+1]={0},want[2*sizeof text],number[2*sizeof text],mac[13];
     memcpy(text,in+75,n-75);
     if (after>INT64_MAX || state>FIND_ATTENTION || strlen(text)!=n-75) return 1;
     fold(text,want);
+    digits(want,number,true);
     bool device=address(want,mac);
     memset(out,0,FIND_REPLY);
     /* The last receipt holds the account of today, as in the overview. */
@@ -90,7 +112,7 @@ size_t find_request(Admin *admin,sqlite3 *db,const unsigned char *in,size_t n,
         sqlite3_bind_int64(q,1,(sqlite3_int64)after) ||
         (device && sqlite3_bind_text(q,2,mac,-1,SQLITE_STATIC)) ? SQLITE_ERROR : SQLITE_ROW;
     while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
-        if (*want && !sqlite3_column_int(q,3) && !matches(q,want)) continue;
+        if (*want && !sqlite3_column_int(q,3) && !matches(q,want,number)) continue;
         if (state) {
             Plan p={sqlite3_column_int(q,4),sqlite3_column_int(q,5),sqlite3_column_int(q,6),
                     sqlite3_column_int64(q,7),sqlite3_column_int64(q,8),

@@ -74,15 +74,29 @@ function node(tag, text) {
   return el;
 }
 
+// Bengali digits and non-breaking spaces count as the usual ones.
+function plain(text) {
+  return text.replace(/[০-৯]/g, digit => digit.charCodeAt(0) - 0x9e6).replace(/[\u00a0\u202f]/g, " ");
+}
+
+// A whole number as people type it: spaces around it and 1,000 or 1,00,000.
+function whole(text) {
+  const number = plain(text).trim();
+  return /^\d{1,3}(,\d{2,3})*,\d{3}$/.test(number) ? number.replaceAll(",", "") : number;
+}
+
 function customerId(id) {
   return "KH-" + String(id).padStart(3, "0");
 }
 
 function filterCards() {
-  const text = find.value.trim().normalize().toLowerCase(), state = accountState.value;
+  const text = plain(find.value).trim().normalize().toLowerCase(), state = accountState.value;
   const compact = text.replace(/[:-]/g, "");
   const mac = /^[0-9a-f]{12}$/.test(compact) ||
     (/[:-]/.test(text) && /^[0-9a-f]{2,11}$/.test(compact)) ? compact : "";
+  // A phone number matches with and without spaces, dashes and 880. As in policy/find.c.
+  const digits = /^[\d +().-]+$/.test(text) ? text.replace(/\D/g, "") : "";
+  const called = phone => digits && (phone.includes(digits) || (digits.startsWith("8801") && phone.includes(digits.slice(2))));
   const counts = new Map();
   let shown = 0, pending;
   for (const item of records) {
@@ -91,7 +105,7 @@ function filterCards() {
     counts.set(row.state, (counts.get(row.state) || 0) + 1);
     if (attention) counts.set("Needs attention", (counts.get("Needs attention") || 0) + 1);
     const eligible = !state || row.state === state || (state === "Needs attention" && attention);
-    const match = !text || item.index.includes(text) || hits.has(row.id) ||
+    const match = !text || item.index.includes(text) || hits.has(row.id) || called(item.phone) ||
       (mac && devices.some(d => d.mac.toLowerCase().includes(mac)));
     el.hidden = !(eligible && match);
     if (!el.hidden) shown++;
@@ -99,7 +113,8 @@ function filterCards() {
   }
   for (const option of accountState.options) {
     const key = option.value;
-    option.textContent = (key || "All states") + " (" + (key ? counts.get(key) || 0 : records.length) + ")";
+    // Without all cards the numbers would be too low.
+    option.textContent = (key || "All states") + (more.hidden ? " (" + (key ? counts.get(key) || 0 : records.length) + ")" : "");
   }
   const active = Boolean(text || state);
   const complete = active && found === filterVersion;
@@ -151,8 +166,8 @@ function card(row, renderDevice) {
   button.append(label);
   const list = document.createElement("div");
   button.disabled = !Number(row.devices);
-  const item = {row, el, devices:[], complete:!Number(row.devices),
-    index:[row.name, "#" + row.id, customerId(row.id), row.phone].join(" ").normalize().toLowerCase()};
+  const item = {row, el, devices:[], complete:!Number(row.devices), phone:plain(row.phone).replace(/\D/g, ""),
+    index:plain([row.name, "#" + row.id, customerId(row.id), row.phone].join(" ")).normalize().toLowerCase()};
   records.push(item);
   let visible = 0;
   button.onclick = async () => {
