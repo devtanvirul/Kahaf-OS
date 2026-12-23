@@ -67,6 +67,18 @@ int main(int argc,char **argv)
     assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
     assert(v.current_taka==500 && !v.candidate_taka && v.ledger.changed==1 &&
            v.receipts.removed==1 && !v.receipts.added);
+    /* A deleted customer comes back with the copy. One deleted in the copy
+     * goes, and one that is deleted on both sides or known only as deleted is
+     * neither. */
+    sql(db,"PRAGMA foreign_keys=OFF;INSERT INTO customer(id,name,phone,cap) VALUES(2,'Later','',2),(3,'Gone','',2)");
+    sql(db,"UPDATE customer SET name='',phone='',retired=1 WHERE id IN (1,3)");
+    ledger_review_close(r);
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.customers.added==1 && v.customers.removed==1 && v.customers.changed==1);
+    ledger_review_close(r);
+    sql(candidate,"UPDATE customer SET name='',phone='',retired=1 WHERE id=1");
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(!v.customers.added && v.customers.removed==1 && v.customers.changed==1);
     assert(!sqlite3_close(candidate));
     assert(!rename(path,"restore/moved"));
     assert(ledger_review_check(r)==STALE);

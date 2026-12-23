@@ -243,7 +243,12 @@ backupButton.onclick = () => {
   const choose = node("button","Import file");
   choose.onclick = importForm;
   close.onclick = () => { if (!busy) closeEditor(); };
-  modal.oncancel = event => { event.preventDefault(); close.click(); };
+  modal.oncancel = event => {
+    // Closing the file picker without a file sends this event too. Ignore that.
+    if (event.target !== modal) return;
+    event.preventDefault();
+    close.click();
+  };
   modal.append(node("h2","Billing backups"),
     node("p","Keeps the 3 newest copies on this router. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
     create,choose,info,list,summary,close);
