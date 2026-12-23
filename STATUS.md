@@ -17,7 +17,7 @@ Package 0.25.0 adds the check of one device, see CHANGELOG. The tests use a stan
 Package 0.24.0, see CHANGELOG. The tests use a real kernel bridge with a socket and a stand-in for a radio. How the WR3000S names its ports, and whether its switch chip reports every wired device to the bridge, is unverified. No hardware evidence.
 
 # Phase 5 · First setup from LuCI
-Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence.
+Package 0.23.0 adds the setup page in LuCI, see CHANGELOG. The helper is tested with the real certificate, listener and store programs in a namespace. The guest test clicks through the real LuCI of the image: networks, Save & Apply, certificate, code, password and the running panel. No hardware evidence. PR #124 passed 17 of 17 checks at 654487d6f03036a336c481ddd70224214e6f5b4d and was merged as dc4332ddc2191c6a12c09fb3716835951b41b215.
 
 # Phase 9 · Usage by the time of day
 Package 0.22.0 records usage in two-hour parts for the last eight days, see CHANGELOG. Local results: the collector suite passed with a simulated clock and with real nftables in a namespace. No hardware evidence.
