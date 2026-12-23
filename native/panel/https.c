@@ -8,6 +8,8 @@
 #include <sys/mman.h>
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <net/if.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include <signal.h>
@@ -28,6 +30,11 @@
 #define TLS_DIR "/etc/kahaf/tls/"
 #endif
 #define PORT 8443
+#define SESSIONS 4
+
+static struct { const char *own,*other,*ip; int port,fd; unsigned index; } panel;
+static pid_t sessions[SESSIONS];
+
 static void reject(SSL *tls)
 {
     const char msg[]="HTTP/1.1 400 Bad Request\r\n" SECURITY "Content-Length: 0\r\n\r\n";
@@ -289,6 +296,49 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     free(response);
 }
 
+static int64_t ticks(void)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t)) abort();
+    return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
+}
+
+static const char *reason(int error)
+{
+    if (!error) return NULL;
+    if (!if_nametoindex(panel.own)) return "the own network is not there";
+    if (!if_nametoindex(panel.other)) return "the customer network is not there";
+    if (error==EADDRNOTAVAIL) return "the address is not on the own network";
+    if (error==EADDRINUSE) return "the port is taken";
+    return "the own network cannot be used";
+}
+
+/* A network reload can create the device again or take its address away. Follow
+ * only by opening a fresh socket, which repeats every address and interface
+ * check. Loopback stays. Returns 0 or the error. */
+static int attach(int enrolling)
+{
+    unsigned index=if_nametoindex(panel.own);
+    if (panel.fd>=0 && (!panel.other || (index==panel.index && management_address(panel.own,panel.ip)))) return 0;
+    if (panel.fd>=0) {
+        close(panel.fd);
+        panel.fd=-1;
+        /* Never cut off a password that is being saved. Such a session ends by
+         * its own alarm. */
+        for (int i=0;i<SESSIONS;i++) if (sessions[i] && !enrolling) kill(sessions[i],SIGTERM);
+    }
+    int error=0,fd=management_socket(panel.own,panel.other,panel.ip,panel.port);
+    /* Without waiting in accept, a connection that is gone again holds up nothing. */
+    if (fd<0 || listen(fd,8) || fcntl(fd,F_SETFL,O_NONBLOCK)) error=errno;
+    else if (if_nametoindex(panel.own)!=index) error=ENODEV;
+    if (error && fd>=0) close(fd);
+    if (!error) {
+        panel.index=index;
+        panel.fd=fd;
+    }
+    return error;
+}
+
 int main(int argc,char **argv)
 {
     if ((argc!=4 && argc!=5) || !geteuid() || !getegid()) return 1;
@@ -326,6 +376,11 @@ int main(int argc,char **argv)
         if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
         alarm(0);
     }
+    panel.own=argv[1];
+    panel.other=argv[2];
+    panel.ip=ip;
+    panel.port=PORT;
+    panel.fd=-1;
 #if defined(PANEL_REPORT_LAB) && defined(REPORT_GUEST)
 #ifdef PANEL_MODE_LAB
     const char *address="10.23.1.3";
@@ -333,42 +388,45 @@ int main(int argc,char **argv)
     const char *address="10.23.1.1";
 #endif
     if (gate || strcmp(argv[1],"eth0") || strcmp(argv[2],"eth1") || strcmp(ip,address)) return 1;
-    int listener=management_socket(argv[1],argv[2],ip,PORT);
 #elif defined(PANEL_REPORT_LAB)
     if (gate || strcmp(argv[1],"lo") || strcmp(argv[2],"-") || strcmp(ip,"127.0.0.1")) return 1;
+    panel.other=NULL;
 #if defined(PANEL_PAYMENT_LAB) || defined(PANEL_MODE_LAB)
     /* The preceding report lab can still have loopback connections in
      * TIME_WAIT. Let the kernel allocate a distinct loopback port. */
-    int listener=management_socket("lo",NULL,ip,0);
+    panel.port=0;
     struct sockaddr_in bound={0};
     socklen_t length=sizeof bound;
-    if (listener<0 || getsockname(listener,(struct sockaddr *)&bound,&length) ||
+    if (attach(0) || getsockname(panel.fd,(struct sockaddr *)&bound,&length) ||
         length!=sizeof bound || bound.sin_family!=AF_INET || !bound.sin_port) return 1;
     snprintf(origin,sizeof origin,"https://%s:%u",ip,(unsigned)ntohs(bound.sin_port));
-#else
-    int listener=management_socket("lo",NULL,ip,PORT);
 #endif
-#else
-    int listener=management_socket(argv[1],argv[2],ip,PORT);
 #endif
-    if (listener<0 || listen(listener,8))
+    int error=attach(gate!=NULL);
+    /* The panel waits for a network. Nobody waits for the others, and nothing
+     * makes wrong arguments right. */
+    if (error && (gate || !panel.other || error==EINVAL))
         return refuse("kahaf-https","the own network, the customer network or the address is not there, or the port is taken");
 #ifdef PANEL_REPORT_LAB
     puts(origin);
     fflush(stdout);
 #endif
+    const char *said=NULL;
+    waiting("kahaf-https",&said,reason(error));
     signal(SIGPIPE,SIG_IGN);
     pid_t parent=getpid();
     unsigned active=0;
+    int64_t checked=ticks();
     for (;;) {
         while (active) {
-            pid_t done=waitpid(-1,NULL,active>=4?0:WNOHANG);
+            pid_t done=waitpid(-1,NULL,active>=SESSIONS?0:WNOHANG);
             if (!done) break;
             if (done<0) { if (errno==EINTR) continue; return 1; }
+            for (int i=0;i<SESSIONS;i++) if (sessions[i]==done) sessions[i]=0;
             active--;
         }
         if (gate && enrollment_status(gate)<=0) {
-            close(listener);
+            if (panel.fd>=0) close(panel.fd);
             for (;;) {
                 pid_t pid=waitpid(-1,NULL,0);
                 if (pid<0 && errno!=EINTR) break;
@@ -378,18 +436,22 @@ int main(int argc,char **argv)
             munmap(gate,sizeof *gate);
             return ok?0:1;
         }
-        struct pollfd p={.fd=listener,.events=POLLIN};
-        int ready=poll(&p,1,gate?200:active?1000:-1);
+        if (ticks()-checked>=2000) {
+            waiting("kahaf-https",&said,reason(attach(gate!=NULL)));
+            checked=ticks();
+        }
+        struct pollfd p={.fd=panel.fd,.events=POLLIN};
+        int ready=poll(&p,1,gate?200:active?1000:2000);
         if (!ready || (ready<0 && errno==EINTR)) continue;
         if (ready<0) return 1;
-        int fd=accept4(listener,NULL,NULL,SOCK_CLOEXEC);
+        int fd=accept4(panel.fd,NULL,NULL,SOCK_CLOEXEC);
         if (fd<0) {
-            if (errno==EINTR || errno==ECONNABORTED || errno==EPROTO) continue;
+            if (errno==EINTR || errno==EAGAIN || errno==ECONNABORTED || errno==EPROTO) continue;
             return 1;
         }
         pid_t pid=fork();
         if (!pid) {
-            close(listener);
+            close(panel.fd);
             if (prctl(PR_SET_PDEATHSIG,SIGTERM,0,0,0) || getppid()!=parent) _exit(1);
             alarm(12);
             SSL *tls=SSL_new(ctx);
@@ -401,6 +463,7 @@ int main(int argc,char **argv)
         }
         close(fd);
         if (pid<0) return 1;
+        for (int i=0;i<SESSIONS;i++) if (!sessions[i]) { sessions[i]=pid; break; }
         active++;
     }
 }

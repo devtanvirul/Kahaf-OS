@@ -130,7 +130,7 @@ def enrollment_test(page):
     if mode == "upgrade":
         page.locator("#password").fill(password)
         page.get_by_role("button", name="Sign in").click()
-        expect(page.locator("#message")).to_contain_text("sign in again")
+        expect(page.locator("#message")).to_have_text("Password not accepted.")
         assert not page.context.cookies()
     print("PASS browser", route, "wrong code, password mismatch, single use and return to login")
 
@@ -200,19 +200,23 @@ def browser_test():
             assert cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"] == "Strict"
 
         login()
+        kept, = page.context.cookies()
         status = page.evaluate("""async () => (await fetch('/api/customers', {
           method:'POST', body:'0', headers:{'Content-Type':'application/octet-stream',
           'X-Kahaf-CSRF':'0'.repeat(64)}})).status""")
-        assert status == 403 and not page.context.cookies()
+        # The refusal leaves the cookie, which may belong to a newer sign-in. Alone it opens nothing.
+        assert status == 403 and [one["value"] for one in page.context.cookies()] == [kept["value"]]
         page.reload()
         login()
-        print("PASS invalid CSRF denied with real session and cookie cleared")
+        print("PASS invalid CSRF denied with real session, whose cookie stays")
         ack("READY")
         wait_for("RECOVERED")
         button.click()
         expect(page.locator("#message")).to_contain_text("sign in again")
-        assert not page.context.cookies() and not page.locator("article").count()
+        stale, = page.context.cookies()
+        assert not page.locator("article").count()
         login()
+        assert page.context.cookies()[0]["value"] != stale["value"]
         button.click()
         expect(page.locator("code")).to_have_text("02:AB:00:00:00:11")
         page.locator("#exit").click()
@@ -255,7 +259,7 @@ with open("console", "wb") as out:
         browser_test()
         # The guest still restarts, checks what an upgrade keeps and removes the
         # package. install.sh limits the whole run.
-        assert guest.wait(timeout=60) == 0
+        assert guest.wait(timeout=120) == 0  # The last package steps took 56 seconds in CI.
     finally:
         if guest.poll() is None:
             guest.kill()

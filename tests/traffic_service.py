@@ -277,6 +277,20 @@ try:
     assert totals() == {11: tuple(a), 21: tuple(b)}
     print("PASS exact bytes in both directions for two customers, router and local traffic excluded")
 
+    # The kernel routes a frame with VLAN ID 0 like one without a tag. Other tags belong to another interface.
+    link = subprocess.check_output(["ip", "link", "show", "br-customer"]).decode()
+    head = bytes.fromhex((re.search(r"link/ether (\S+)", link)[1] + A).replace(":", ""))
+    frames = [head + bytes.fromhex(tag) + b"\x08\0" + bytes.fromhex("450003e80000400040110000") +
+              socket.inet_aton("10.66.0.11") + socket.inet_aton(to) + bytes(980)
+              for tag, to in (("81000000", SERVER), ("88a80000", SERVER), ("81000000", GATEWAY), ("8100000a", SERVER))]
+    subprocess.run(["nsenter", "-t", str(one.pid), "-n", sys.executable, "-c", "import socket, sys\n"
+                    "s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)\ns.bind(('eth0', 0))\n"
+                    "for frame in sys.argv[1:]: s.send(bytes.fromhex(frame))", *(f.hex() for f in frames)],
+                   check=True, timeout=10)
+    a[0] += 2000
+    expect(11, *a)
+    print("PASS uploads with VLAN ID 0 are counted, those of another VLAN are not")
+
     if IPV6:
         got = send(one, 20, 800, 1100, SERVER6)
         a = [a[i] + got[i] for i in range(2)]

@@ -136,4 +136,114 @@ const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 		assert.equal(typeof router(change).page.refusal(), 'string');
 	assert.deepEqual(router(one => { delete one.wireless; }).page.radios(), []);
 }
+/* A browser tab. It keeps its own copy of the settings and sends only what it
+ * changed, as LuCI does. */
+function tab(disk) {
+	const memory = {}, shown = {}, applied = [];
+	let writes = [];
+	const change = (config, name, section, option, value) => {
+		if (option === undefined) config[name][section] = { '.type': value };
+		else if (value === undefined) delete config[name][section][option];
+		else config[name][section][option] = value;
+	};
+	const write = (...all) => { change(memory, ...all); writes.push(all); };
+	const uci = {
+		load: async name => {
+			if (disk.broken) throw new Error('no answer');
+			if (!memory[name] && disk[name]) memory[name] = structuredClone(disk[name]);
+		},
+		unload: names => names.forEach(name => { delete memory[name]; writes = writes.filter(one => one[0] !== name); }),
+		sections: (name, type) => Object.entries(memory[name] || {}).filter(one => !type || one[1]['.type'] === type).map(one => ({ ...one[1], '.name': one[0] })),
+		get: (name, section, option) => ((found) => (option ? (found || {})[option] : found) ?? null)((memory[name] || {})[section]),
+		add: (name, type, section) => write(name, section, undefined, type),
+		set: (name, section, option, value) => write(name, section, option, value),
+		unset: (name, section, option) => write(name, section, option, undefined),
+		save: async () => { writes.forEach(one => change(disk, ...one)); writes = []; }
+	};
+	const E = (name, attributes, children) => ({ name, attributes, children, value: '', checked: attributes.checked === '',
+		replaceChildren(...all) { this.children = all; } });
+	const ui = { showModal: (title, nodes) => { shown.nodes = nodes; }, hideModal: () => { delete shown.nodes; },
+		createHandlerFn: (self, work) => work, changes: { apply: () => applied.push(1) } };
+	const page = new Function('baseclass', 'uci', 'ui', '_', 'E', 'L', 'TextEncoder', source)(
+		{ extend: one => one }, uci, ui, text => text, E, { resolveDefault: one => Promise.resolve(one).catch(() => null) }, TextEncoder);
+	const all = (node, found = []) => {
+		if (Array.isArray(node)) node.forEach(one => all(one, found));
+		else if (node) { found.push(node); all(node.children, found); }
+		return found;
+	};
+	const press = async (text, ports) => {
+		const nodes = all(shown.nodes), go = nodes.find(one => one.name === 'button' && one.children === text);
+		if (!go) return null;
+		nodes.filter(one => (one.attributes || {})['data-port']).forEach(one => { one.checked = ports.includes(one.attributes['data-port']); });
+		await go.attributes.click();
+		return all(shown.nodes).filter(one => (one.attributes || {}).id === 'kahaf-customer-info').map(one => one.children.join('')).join('');
+	};
+	return { page, press, applied, start: () => Promise.all(Object.keys(disk).map(name => uci.load(name))),
+		words: () => all(shown.nodes).filter(one => typeof one === 'string').join(' ') };
+}
+
+async function tabs() {
+	const create = 'Create and apply', change = 'Apply', sockets = disk => [ disk.network.cfg1.ports, (disk.network.kahaf_customer_dev || {}).ports ];
+	const two = async disk => {
+		const both = [ tab(disk), tab(disk) ];
+		for (const one of both) await one.start();
+		return both;
+	};
+	{
+		// Both pages are older than the change of the first one.
+		const disk = router().config, [ a, b ] = await two(disk);
+		await a.page.open(seen);
+		await a.press(create, [ 'lan1' ]);
+		assert.deepEqual([ sockets(disk), a.applied ], [ [ [ 'lan2', 'lan3', 'lan4' ], [ 'lan1' ] ], [ 1 ] ]);
+		await b.page.open(seen);
+		await b.press(create, [ 'lan2' ]);
+		assert.deepEqual([ sockets(disk), b.applied ], [ [ [ 'lan2', 'lan3', 'lan4' ], [ 'lan1' ] ], [] ]);
+		assert(b.words().includes('exists already'));
+		// The next changes start from what is there now, also in the older page.
+		await b.page.edit();
+		await b.press(change, [ 'lan1', 'lan2' ]);
+		await a.page.edit();
+		await a.press(change, [ 'lan1', 'lan3' ]);
+		assert.deepEqual(sockets(disk), [ [ 'lan4', 'lan2' ], [ 'lan1', 'lan3' ] ]);
+	}
+	{
+		// Both windows are open before the first one saves.
+		const disk = router().config, [ a, b ] = await two(disk);
+		await a.page.open(seen);
+		await b.page.open(seen);
+		await a.press(create, [ 'lan1' ]);
+		let kept = structuredClone(disk);
+		for (let turn = 0; turn < 2; turn++)
+			assert((await b.press(create, [ 'lan2' ])).includes('open it again'));
+		assert.deepEqual([ disk, b.applied ], [ kept, [] ]);
+		await a.page.edit();
+		await b.page.edit();
+		await a.press(change, [ 'lan1', 'lan2' ]);
+		kept = structuredClone(disk);
+		assert((await b.press(change, [ 'lan1', 'lan3' ])).includes('open it again'));
+		// Without an answer of the router nothing is known, so nothing is saved.
+		await b.page.edit();
+		disk.broken = true;
+		assert((await b.press(change, [ 'lan3' ])).includes('open it again'));
+		await assert.rejects(b.page.edit());
+		delete disk.broken;
+		assert.deepEqual([ disk, b.applied ], [ kept, [] ]);
+	}
+	{
+		// The network was removed elsewhere.
+		const disk = router().config, [ a, b ] = await two(disk);
+		await a.page.open(seen);
+		await a.press(create, [ 'lan1' ]);
+		await b.page.edit();
+		delete disk.network.kahaf_customer;
+		const kept = structuredClone(disk);
+		await b.page.edit();
+		assert.equal(await b.press(change, [ 'lan2' ]), null);
+		assert(b.words().includes('not there any more'));
+		assert.deepEqual(disk, kept);
+	}
+	console.log('PASS an older LuCI tab reads the settings again and saves nothing after a change elsewhere');
+}
+
 console.log('PASS the LuCI page only adds the customer network, moves the chosen sockets and leaves radios and other settings alone');
+tabs().catch(error => { console.error(error); process.exitCode = 1; });

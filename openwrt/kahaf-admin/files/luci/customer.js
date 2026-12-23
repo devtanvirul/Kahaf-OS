@@ -21,6 +21,26 @@ function list(value) {
 }
 
 return baseclass.extend({
+	/* The settings as the router has them now, for a later comparison. The page
+	 * can be hours old, and another tab may have moved a socket meanwhile. A
+	 * list written from old settings would put it back into the owner's network. */
+	fresh: function() {
+		const configs = [ 'network', 'firewall', 'dhcp', 'wireless', 'kahaf' ];
+		uci.unload(configs);
+		return Promise.all(configs.map(one => one === 'wireless' ? L.resolveDefault(uci.load(one)) : uci.load(one)))
+			.then(() => JSON.stringify(configs.map(one => uci.sections(one))));
+	},
+
+	/* Runs work and saves, only while the router still has these settings. */
+	unchanged: function(settings, info, work) {
+		return this.fresh().catch(() => null).then(now => {
+			const wrong = now === settings ? work() :
+				_('The settings were changed somewhere else, or could not be read. Nothing was saved. Close this window and open it again.');
+			info.replaceChildren(wrong || '');
+			return wrong ? undefined : this.apply();
+		});
+	},
+
 	exists: function() {
 		return uci.get('network', name) != null;
 	},
@@ -169,16 +189,23 @@ return baseclass.extend({
 		return E('input', { 'type': 'checkbox', 'data-port': port, 'checked': on ? '' : null });
 	},
 
-	/* The sockets of the network that exists already. */
+	refuse: function(title, why) {
+		ui.showModal(title, [ E('p', {}, [ why ]), E('div', { 'class': 'right' },
+			E('button', { 'class': 'btn', 'type': 'button', 'click': () => ui.hideModal() }, _('Back'))) ]);
+	},
+
 	edit: function() {
+		return this.fresh().then(settings => this.showEdit(settings));
+	},
+
+	/* The sockets of the network that exists already. */
+	showEdit: function(settings) {
+		if (!this.exists())
+			return this.refuse(_('Change customer sockets'), _('The customer network is not there any more. Reload this page.'));
 		const now = this.present(), names = now.own.concat(now.others.map(one => one.port)).sort();
 		const boxes = names.map(port => this.box(port, now.own.includes(port)));
 		const info = E('p', { 'id': 'kahaf-customer-info', 'role': 'status' });
-		const save = () => {
-			const wrong = this.move(now, names.filter((port, i) => boxes[i].checked));
-			info.replaceChildren(wrong || '');
-			return wrong ? undefined : this.apply();
-		};
+		const save = () => this.unchanged(settings, info, () => this.move(now, names.filter((port, i) => boxes[i].checked)));
 		ui.showModal(_('Change customer sockets'), [
 			E('p', {}, _('A ticked socket belongs to the customers. The others belong to your own network.')),
 			E('div', {}, names.map((port, i) => E('label', { 'style': 'display:block' }, [ boxes[i], ' ', port ]))),
@@ -191,10 +218,14 @@ return baseclass.extend({
 	},
 
 	open: function(addresses) {
+		return this.fresh().then(settings => this.showOpen(settings, addresses));
+	},
+
+	showOpen: function(settings, addresses) {
 		const refusal = this.refusal();
-		const back = E('button', { 'class': 'btn', 'type': 'button', 'click': () => ui.hideModal() }, _('Back'));
 		if (refusal)
-			return ui.showModal(_('Create customer network'), [ E('p', {}, [ refusal ]), E('div', { 'class': 'right' }, back) ]);
+			return this.refuse(_('Create customer network'), refusal);
+		const back = E('button', { 'class': 'btn', 'type': 'button', 'click': () => ui.hideModal() }, _('Back'));
 		const all = this.ports(), radios = this.radios(), address = this.vacant(addresses);
 		const boxes = all.map(one => this.box(one.port, false));
 		const ssid = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'maxlength': '32', 'id': 'kahaf-customer-ssid', 'autocomplete': 'off' });
@@ -203,12 +234,12 @@ return baseclass.extend({
 		const create = () => {
 			const choice = { address: address, ports: all.filter((one, i) => boxes[i].checked), ssid: ssid.value, key: key.value };
 			const wrong = this.check(choice, all);
-			info.replaceChildren(wrong || '');
 			if (wrong)
-				return;
-			this.stage(choice);
-			key.value = '';
-			return this.apply();
+				return info.replaceChildren(wrong);
+			return this.unchanged(settings, info, () => {
+				this.stage(choice);
+				key.value = '';
+			});
 		};
 		ui.showModal(_('Create customer network'), [
 			E('p', {}, _('Customers get their own network. They reach the internet, but not your network, this page or the admin panel.')),

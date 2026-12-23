@@ -399,7 +399,7 @@ check_line() {
         tc qdisc show dev "$link" | grep -q '^qdisc fq_codel .* parent 4b41:1 ' || fail line_leaf
         tc class show dev "$link" | grep -q '^class htb 4b41:1 parent 4b41:ff00 ' || fail line_class
     done
-    [ "$(nft list table netdev kahaf_policy | grep -c ' drop')" = 4 ] || fail line_rules
+    [ "$(nft list table netdev kahaf_policy | grep -c ' drop')" = 5 ] || fail line_rules
     ip route del default || fail line_route_back
     line_state 04000000 line_lost
     if tc qdisc show dev eth0 | grep -q 4b41; then fail line_left; fi
@@ -419,7 +419,7 @@ check_policy() {
     await_policy 0 policy_table
     nft -a list table netdev kahaf_policy | tee /tmp/table
     grep -q 'hook ingress device "eth1"' /tmp/table && grep -q 'hook egress device "eth1"' /tmp/table &&
-        [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table &&
+        [ "$(grep -c ' drop' /tmp/table)" = 5 ] && grep -q '10.23.2.1' /tmp/table &&
         grep -qi '02:ab:00:00:00:21' /tmp/table || fail policy_rules
     if grep -qE 'reject|mark|nat|redirect|; policy [^a]|eth0' /tmp/table; then fail policy_verdict; fi
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$enforcer/status" &&
@@ -439,7 +439,7 @@ check_policy() {
     await_policy "$before_notice" notice_policy
     nft -a list table netdev kahaf_policy | tee /tmp/notice
     grep -q 'tcp dport 80 update @origin .* ip daddr set 10.23.2.1 tcp dport set 8080 accept' /tmp/notice &&
-        grep -q 'chain answer' /tmp/notice && [ "$(grep -c ' drop' /tmp/notice)" = 4 ] || fail notice_rules
+        grep -q 'chain answer' /tmp/notice && [ "$(grep -c ' drop' /tmp/notice)" = 5 ] || fail notice_rules
     uci set kahaf.main.portal=0 && uci -q delete kahaf.main.customer_address
     uci commit kahaf || fail notice_disable
     before_notice="$enforcer"
@@ -523,6 +523,58 @@ check_disabled() {
     ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
+}
+services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy'
+# Until every service runs a program file that exists, in a new process.
+await_replaced() {
+    count=0
+    while :; do
+        for one in $services; do
+            number="$(ubus -t 2 call service list "{\"name\":\"$one\"}" | jsonfilter -e "@['$one'].instances.*.pid")"
+            echo "$one $number $(readlink "/proc/$number/exe")"
+        done >/tmp/programs
+        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 6 ] &&
+            ! grep -Fqxf /tmp/programs.old /tmp/programs; then
+            # Not one that ends at once and is started again and again.
+            [ "$settled" != "$(cat /tmp/programs)" ] || break
+            settled="$(cat /tmp/programs)"
+        fi
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || { cat /tmp/programs; ls -l /proc/[0-9]*/exe 2>/dev/null | grep kahaf; fail "$1"; }
+        sleep 3
+    done
+    cat /tmp/programs
+    cp /tmp/programs /tmp/programs.old
+    while read -r one number _; do echo "$one $(tr '\0' ' ' <"/proc/$number/cmdline")"; done </tmp/programs >/tmp/commands
+}
+# An update that changes no command line. The running programs have to go, or
+# the router would use the old ones until its next restart.
+check_replace() {
+    cp /etc/config/kahaf /tmp/kahaf.gates || fail replace_config
+    for one in billing control portal traffic policy; do uci set "kahaf.main.$one=1" || fail replace_config; done
+    uci set kahaf.main.customer_address=10.23.2.1 && uci commit kahaf || fail replace_config
+    for one in $services; do "/etc/init.d/$one" start || fail replace_start; done
+    echo none >/tmp/programs.old
+    await_replaced replace_running
+    cp /tmp/commands /tmp/commands.first
+    # Back again at the end: everything else is about the first package.
+    for one in "${version%-r1}-r2" "$version"; do
+        pkg add "kahaf-admin=$one" || fail replace_package
+        await_replaced replace_programs
+        if ls -l /proc/[0-9]*/exe 2>/dev/null | grep 'kahaf.*(deleted)'; then fail replace_deleted; fi
+        cmp /tmp/commands.first /tmp/commands || fail replace_commands
+    done
+    cp /tmp/kahaf.gates /etc/config/kahaf || fail replace_restore
+    for one in $services; do "/etc/init.d/$one" reload || fail replace_restore; done
+    count=0
+    while pidof portal traffic policy control billing httpsd-billing >/dev/null; do
+        count=$((count + 1))
+        [ "$count" -lt 30 ] || fail replace_stop
+        sleep 1
+    done
+    rm -f /etc/kahaf/state/usage.db /etc/kahaf/state/hours.db /etc/config/kahaf.apk-new
+    await_ready 0
+    echo KAHAF_REPLACE_PASS
 }
 # The owner's first setup in the LuCI of this image, on an empty private folder.
 gone() {
@@ -618,7 +670,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.34.3-r1
+version=0.35.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -689,10 +741,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.34.3-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.34.3-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.35.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.35.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.34.3-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.35.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -709,7 +761,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.34.3-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.35.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -772,6 +824,8 @@ if [ "$mode" = fresh ]; then
     echo KAHAF_BROWSER_READONLY
     expect_ack READONLY
     [ "$before" = "$(fingerprint)" ] || fail billing_readonly
+    check_replace
+    [ "$before" = "$(fingerprint)" ] || fail replace_state
     check_setup
     [ "$before" = "$(fingerprint)" ] || fail setup_foreign
     echo KAHAF_BILLING_PASS

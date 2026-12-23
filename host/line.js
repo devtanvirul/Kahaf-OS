@@ -7,7 +7,7 @@ let lineBusy = false, lineSeen = [0, 0];
 function lineField(text) {
   const label = node("label", text), input = document.createElement("input");
   input.inputMode = "numeric";
-  input.maxLength = 4;
+  input.maxLength = 8;
   input.autocomplete = "off";
   label.append(input);
   return {label, input};
@@ -59,7 +59,7 @@ async function askLine(action, values) {
 
 lineBlock.onsubmit = event => {
   event.preventDefault();
-  const typed = [lineDown, lineUp].map(({input}) => input.value.trim());
+  const typed = [lineDown, lineUp].map(({input}) => whole(input.value));
   if (typed.some(text => !/^[0-9]{1,4}$/.test(text))) lineStatus.textContent = "Use whole numbers from 0 to 9999.";
   else askLine(25, typed.map(Number));
 };

@@ -115,6 +115,12 @@ function scheduleOverview() {
   overviewTimer = setTimeout(() => refreshOverview(false), Math.max(0, wait));
 }
 
+// After a saved change: read again when the page opens, not half a minute later.
+function staleOverview() {
+  overviewAt = 0;
+  if (typeof closeToday === "function") todayAt = 0;
+}
+
 function overviewSize(bytes) {
   let value = Number(bytes), unit = 0;
   for (; value >= 1024 && unit < 5; unit++) value /= 1024;
@@ -214,7 +220,7 @@ async function refreshOverview(manual) {
     if (session === generation) {
       if (!overviewLoaded) blankOverview("Unavailable");
       overviewStatus.textContent = "Could not refresh." + (overviewLoaded ? " The values below are from the last update." : "");
-    } else if (e.message !== "Session changed") message.textContent = e.message;
+    }
   } finally {
     if (session === generation) {
       overviewBusy = overviewRefresh.ariaDisabled = false;

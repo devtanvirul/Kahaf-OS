@@ -55,10 +55,10 @@ cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 # The very files that a person would get for the hardware test.
-bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.34.3-r1.apk "$apk" extra/signed
+bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.35.0-r1.apk "$apk" extra/signed
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
-    sudo unshare --net -- bash "$lab/network.sh" timeout 540s "$(command -v python3)" -u \
+    sudo unshare --net -- bash "$lab/network.sh" timeout 660s "$(command -v python3)" -u \
         "$lab/browser.py" --installed qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
         -display none -serial stdio -monitor none -no-reboot \
         -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
@@ -72,7 +72,7 @@ for mode in fresh upgrade; do
     if [[ "$mode" == fresh ]]; then grep '^WIFI-TOOL' console || echo 'The guest image has no wifi command'; fi
     # One command per marker: set -e ignores a failure inside an && list.
     if [[ "$mode" == fresh ]]; then
-        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING SETUP UPLOAD_SIGNED; do grep "^KAHAF_${marker}_PASS" console; done
+        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING REPLACE SETUP UPLOAD_SIGNED; do grep "^KAHAF_${marker}_PASS" console; done
         grep '^KAHAF_UPLOAD_UNSIGNED_DENIED' console
     fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]

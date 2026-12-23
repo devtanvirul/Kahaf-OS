@@ -67,7 +67,7 @@ backupButton.onclick = () => {
         if (await frame("restore",token,1) !== "01") throw new Error();
       } catch (error) {
         if (error.status === 400) throw error;
-        if (csrf) clearSession("Restore unconfirmed. Sign in and check the records.");
+        leave(error.status === 403 ? "Nothing was restored." : "Restore unconfirmed. Sign in and check the records.");
         return;
       }
       clearSession("Records restored. Sign in again.");
@@ -233,7 +233,6 @@ backupButton.onclick = () => {
       if (current === editing) say(text || "");
     } catch (error) {
       if (current === editing) say(error.shown ? error.message : failure);
-      else if (!csrf && !message.textContent) message.textContent = error.message;
     } finally { if (current === editing) lock(false); }
   }
   create.onclick = () => task(async () => {
@@ -244,7 +243,12 @@ backupButton.onclick = () => {
   const choose = node("button","Import file");
   choose.onclick = importForm;
   close.onclick = () => { if (!busy) closeEditor(); };
-  modal.oncancel = event => { event.preventDefault(); close.click(); };
+  modal.oncancel = event => {
+    // Closing the file picker without a file sends this event too. Ignore that.
+    if (event.target !== modal) return;
+    event.preventDefault();
+    close.click();
+  };
   modal.append(node("h2","Billing backups"),
     node("p","Keeps the 3 newest copies on this router. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
     create,choose,info,list,summary,close);
