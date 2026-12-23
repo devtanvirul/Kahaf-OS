@@ -1,5 +1,5 @@
-# Phase 11 · Package 0.38.0, the panel from outside
-Through the owner's own ZeroTier network, off by default, see [REMOTE-ACCESS](docs/REMOTE-ACCESS.md). Not tested with a real ZeroTier network and not on the router. The owner wants it there after stage D4.
+# Phase 11 · Package 0.38.1, the panel from outside
+Through the owner's own ZeroTier network, off by default, see [REMOTE-ACCESS](docs/REMOTE-ACCESS.md). 0.38.0 is on the router, but its buttons for ZeroTier did not work. 0.38.1 repairs them.
 
 # Phase 10 · Package 0.37.0, fewer sign-ins
 The owner asked for it after the first evening with the panel: a reload keeps the sign-in, sessions last up to 12 hours of use, and passwords have 6 characters or more. Not on the router yet.

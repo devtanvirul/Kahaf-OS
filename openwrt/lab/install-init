@@ -625,6 +625,19 @@ EOF
     printf "config dhcp 'lan'\n\toption interface 'lan'\n\toption ignore '1'\n" >/etc/config/dhcp
     printf "config zone\n\toption name 'lan'\n\tlist network 'lan'\n\nconfig zone\n\toption name 'wan'\n\tlist network 'wan'\n" >/etc/config/firewall
     printf "config wifi-device 'radio0'\n\toption band '2g'\n\nconfig wifi-device 'radio1'\n\toption band '5g'\n\toption disabled '1'\n" >/etc/config/wireless
+    # A stand-in for the package zerotier: the interface comes at once, the
+    # address with the owner's approval, here after a while.
+    cat >/etc/init.d/zerotier <<'EOF'
+#!/bin/sh
+case "$1" in
+    restart)
+        ip link add name ztkahaf type bridge && ip link set ztkahaf up
+        (sleep 20; ip addr add 10.99.0.1/24 dev ztkahaf) >/dev/null 2>&1 & ;;
+    stop) ip link del ztkahaf ;;
+esac
+EOF
+    chmod 755 /etc/init.d/zerotier
+    printf "config zerotier 'global'\n\toption enabled '0'\n\toption secret 'a1b2c3d4e5:0:public:private'\n\nconfig network 'earth'\n\toption id '8056c2e21c000001'\n" >/etc/config/zerotier
     # First-boot steps of LuCI and its web server. This guest skips them.
     for one in /etc/uci-defaults/*; do
         case "$one" in *luci*|*uhttpd*|*rpcd*) (. "$one") >/dev/null 2>&1 ;; esac
@@ -656,7 +669,10 @@ EOF
         ! uci -q get wireless.kahaf_customer5 >/dev/null && [ -z "$(uci changes)" ] || fail setup_customer
     # The way from outside: one device, one port. LuCI, SSH and other networks stay closed.
     [ "$(uci get kahaf.main.remote)" = 0 ] && [ "$(uci get kahaf.main.remote_network)" = 0123456789abcdef ] &&
-        [ ! -e /etc/config/zerotier ] && [ ! -e /etc/kahaf-zerotier ] || fail remote_saved
+        [ "$(uci get kahaf.main.remote_address)" = 10.99.0.1 ] && [ "$(uci get zerotier.global.enabled)" = 0 ] &&
+        ! uci -q get zerotier.kahaf >/dev/null && ! uci -q get zerotier.earth >/dev/null && [ ! -e /sys/class/net/ztkahaf ] &&
+        [ "$(cat /etc/kahaf-zerotier/devicemap)" = 0123456789abcdef=ztkahaf ] && [ -d /var/lib ] || fail remote_saved
+    rm -rf /etc/init.d/zerotier /etc/config/zerotier /etc/kahaf-zerotier
     fw4 print >/tmp/remote.nft || fail remote_fw4
     nft -c -f /tmp/remote.nft || fail remote_rules
     grep kremote /tmp/remote.nft
@@ -690,7 +706,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.38.0-r1
+version=0.38.1-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -761,10 +777,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.38.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.38.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.38.1-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.38.1-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.38.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.38.1-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -781,7 +797,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.38.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.38.1-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
