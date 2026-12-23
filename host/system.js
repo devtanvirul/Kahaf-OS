@@ -12,7 +12,7 @@ const switches = [
   ["Access and speed limit enforcement", "Blocked, expired and unregistered devices lose internet. Saved speed limits apply.",
     "Every device on the customer network gets internet, also blocked and expired customers. Speed limits stop."]];
 const switchResults = ["", "The change was refused.", "The setting had already changed. Check it and try again.",
-  "Other unsaved changes to the Kahaf configuration are waiting on the router. Save or discard them there first.",
+  "Other unsaved changes to the Kahaf configuration are waiting on the router. Save or discard them in LuCI first, or sign out there.",
   "The router configuration is not complete for this service. Set the customer and management interfaces first, and the " +
     "customer address for the notice page.",
   "The change failed or could not be confirmed. Check the system log.",

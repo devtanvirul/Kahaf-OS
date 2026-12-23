@@ -20,7 +20,7 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed when 0.34.3 or older is installed over a running version.
 3. Look which version LuCI shows under System → Software. Remove the hand-written chown line from System → Startup → Local Startup, but only with 0.34.1 or later.
 4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
-5. Work without the router: the open rows of BUGS.md (LUCI-UNSAVED, LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
+5. Work without the router: the open rows of BUGS.md (LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
 
 ### Working lessons
 - Owner: write in Bengali, short, one click at a time with the exact button names. Admin panel in English, customer page in Bengali. The owner works in a browser only. When something fails on the router, repair and test it here first. Do not ask for more trial steps there, and never suggest deleting records.

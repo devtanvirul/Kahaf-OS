@@ -12,7 +12,7 @@ const wifiQuestion = "Check that a customer device can connect. Without an answe
 const wifiCheck = node("p", wifiQuestion);
 const wifiSecurity = {0: "Open, no password", 1: "WPA2 / WPA3", 2: "WPA3", 255: "Other"};
 const wifiResults = ["", "The settings were refused.", "The settings had already changed. Check them and try again.",
-  "Another change to these settings is waiting on the router. Finish it first.", "This security needs a password.",
+  "Another change to these settings is waiting on the router. Finish it first. For unsaved changes in LuCI, save or discard them there, or sign out of LuCI.", "This security needs a password.",
   "The change failed. Check the settings below and the system log.",
   "Network control is not available. Set main.control and main.network to 1 on the router to use it.",
   "Nothing was waiting. The time may have run out and the earlier settings are back."];
