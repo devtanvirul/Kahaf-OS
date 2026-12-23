@@ -306,7 +306,7 @@ size_t status_request(const StatusLinks *links, Admin *admin, sqlite3 *db,
     if (n!=66 || in[0]!=1 || in[1]<STATUS_SYSTEM || in[1]>STATUS_CUSTOMERS) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
-    bool allowed=admin_authorized(admin,&t,now);
+    bool allowed=admin_valid(admin,&t,now);
     OPENSSL_cleanse(&t,sizeof t);
     if (!allowed) { out[0]=2; return 1; }
     if (in[1]==STATUS_SYSTEM) return read_system(out);

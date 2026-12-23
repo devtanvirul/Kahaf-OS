@@ -116,7 +116,7 @@ int main(int argc,char **argv)
     lab->fail_release=false;
     assert(mode_recover(db,&driver)==OK && !lab->held && lab->active==MODE_KAHAF);
     assert(mode_read(db,&a,&t,11,&state)==OK && state.revision==2 && state.mode==MODE_KAHAF);
-    assert(mode_change(db,&a,&t,902,2,MODE_OPENWRT,&driver)==FORBIDDEN);
+    assert(mode_change(db,&a,&t,3611,2,MODE_OPENWRT,&driver)==FORBIDDEN);
     assert(!sqlite3_exec(db,"PRAGMA user_version=2",NULL,NULL,NULL));
     assert(mode_recover(db,&driver)==MODE_RECOVERY_REQUIRED && lab->held);
     assert(!sqlite3_close(db) && mode_open(false,&db)==DB_ERROR);

@@ -36,7 +36,8 @@ static const char *env(const char *key)
  * the request may come from an older tab, and the browser then holds the cookie
  * of a newer sign-in. A cookie that stays opens nothing. The worker keeps one
  * session, checks the cookie and the CSRF value of the same sign-in on every
- * request, and ends it itself on sign-out, a new sign-in and after 15 minutes. */
+ * request, and ends it itself on sign-out, a new sign-in, an hour without a request and after
+ * 12 hours. */
 static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
