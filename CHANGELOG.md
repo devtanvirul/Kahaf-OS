@@ -1,3 +1,10 @@
+## Phase 10 · Collect a bill and approve a device 0.36.0-r1
+- Billing has "Collect bill": customers whose bill is due stand first, others are found by name, number, phone or MAC. A choice opens the payment form of that customer. Customer cards have "Pay" for the same form.
+- When the router refuses a payment before anything is written, the panel says so and the owner stays signed in. An unclear outcome still signs out.
+- Devices has a search box for name, customer, MAC and IP. "Approve" on an unregistered device leads to a customer, or to a new one, and fills in the address. Nothing is saved without the usual confirmation.
+- The MAC field puts the colons in by itself. The search KH-1 also finds KH-001.
+- Records, settings and access rules are unchanged.
+
 ## Phase 11 · Findings of four reviews 0.35.0-r1
 Package:
 - Installing a newer package over a running one now restarts the programs. Before, the old programs kept running until the router restarted. The step to 0.35.0 itself still needs one restart, because the old service files start it.

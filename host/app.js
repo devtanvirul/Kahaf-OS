@@ -97,6 +97,7 @@ function filterCards() {
   // A phone number matches with and without spaces, dashes and 880. As in policy/find.c.
   const digits = /^[\d +().-]+$/.test(text) ? text.replace(/\D/g, "") : "";
   const called = phone => digits && (phone.includes(digits) || (digits.startsWith("8801") && phone.includes(digits.slice(2))));
+  const number = /^kh-0*(\d+)$/.exec(text)?.[1]; // KH-1 is KH-001.
   const counts = new Map();
   let shown = 0, pending;
   for (const item of records) {
@@ -105,7 +106,7 @@ function filterCards() {
     counts.set(row.state, (counts.get(row.state) || 0) + 1);
     if (attention) counts.set("Needs attention", (counts.get("Needs attention") || 0) + 1);
     const eligible = !state || row.state === state || (state === "Needs attention" && attention);
-    const match = !text || item.index.includes(text) || hits.has(row.id) || called(item.phone) ||
+    const match = !text || item.index.includes(text) || hits.has(row.id) || row.id === number || called(item.phone) ||
       (mac && devices.some(d => d.mac.toLowerCase().includes(mac)));
     el.hidden = !(eligible && match);
     if (!el.hidden) shown++;
