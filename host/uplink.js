@@ -63,7 +63,7 @@ function renderUplink(row) {
   button.setAttribute("aria-label", "Edit internet connection");
   button.disabled = row.left > 0 || !row.type;
   const card = document.createElement("article");
-  card.append(node("h2", uplinkTypes[row.type]),
+  card.append(cardTop("globe", !row.known ? "plain" : row.up ? "good" : "warn", node("h2", uplinkTypes[row.type])),
     node("p", !row.known ? "Connection state unknown" : row.up ? "Has an address: " + addressText(row.present) : "No address yet"));
   if (row.type === 2) card.append(node("p", "User name: " + (row.user || (row.longUser ? "too long to show" : "missing"))));
   if (row.type === 3) card.append(node("p", row.address ?

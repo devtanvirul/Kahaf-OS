@@ -3,29 +3,25 @@
 const nearby = document.createElement("section");
 nearby.id = "nearby";
 nearby.hidden = true;
-nearby.setAttribute("aria-labelledby", "nearbyTitle");
 const nearbyList = document.createElement("div"), nearbyStatus = node("p", "");
 const nearbyShow = document.createElement("select");
-const nearbyRefresh = overviewButton("Refresh", () => loadNearby());
+const nearbyRefresh = iconButton("refresh", "Refresh", () => loadNearby());
 let nearbyRows = [], nearbyBusy = false;
 
 {
-  const heading = node("h1", "Devices"), bar = document.createElement("div"), label = node("label", "Show ");
-  heading.id = "nearbyTitle";
-  bar.className = "overview-bar";
+  const label = node("label", "Show ");
   nearbyList.className = "nearby-list";
   nearbyStatus.setAttribute("role", "status");
   for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
   nearbyShow.onchange = () => renderNearby();
   label.append(nearbyShow);
-  bar.append(label, nearbyRefresh);
-  nearby.append(node("small", "CUSTOMER NETWORK"), heading, bar, nearbyStatus, nearbyList,
+  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), label, nearbyRefresh), nearbyStatus, nearbyList,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
       "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."));
   overview.after(nearby);
-  addView("Devices", nearby, () => loadNearby());
+  addView("Devices", nearby, () => loadNearby(), "devices", "Workspace", true);
 }
 
 // Pages of three rows, continued after the last MAC.
@@ -86,7 +82,9 @@ function renderNearby() {
     wifi:row => row.via === 2, cable:row => row.via === 1};
   nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).map(row => {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
-    card.append(node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")), node("code", row.mac),
+    card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
+        node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")),
+        row.owner === "0" ? chip("Not registered", "warn") : null, node("code", row.mac)),
       node("p", state[row.state] + (row.address ? " · " + row.address : "")));
     if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
     if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
@@ -98,15 +96,17 @@ function renderNearby() {
         find.focus();
       });
       open.setAttribute("aria-label", "Show customer " + customerId(row.owner));
+      open.prepend(icon("users"));
       card.append(open);
     } else {
-      card.append(node("p", "Not registered. Use Add device on the customer to register it."));
+      card.append(node("p", "Not registered. Open the customer, then Manage and Add device."));
       if (row.changing) card.append(node("p", "This is a private address and may change. Turn off the private or random " +
         "MAC address for this Wi-Fi on the device first."));
     }
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));
       check.setAttribute("aria-label", "Check connection of " + (row.name || row.mac));
+      check.prepend(icon("pulse"));
       card.append(" ", check);
     }
     return card;

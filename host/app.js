@@ -133,7 +133,8 @@ function card(row, renderDevice) {
     node("h2", row.name || "Unnamed customer"));
   if (row.phone) el.append(node("p", row.phone));
   el.append(node("p", row.fee === "0" ? "Free" : "৳" + row.fee + " / month · Paid through " + date));
-  const button = node("button", "Devices · " + row.devices + " / " + row.cap);
+  const button = node("button", ""), label = node("span", "Devices · " + row.devices + " / " + row.cap);
+  button.append(label);
   const list = document.createElement("div");
   button.disabled = !Number(row.devices);
   const item = {row, el, devices:[], complete:!Number(row.devices),
@@ -152,7 +153,7 @@ function card(row, renderDevice) {
         visible++;
       }
       button.hidden = item.complete && visible === item.devices.length;
-      button.textContent = "More devices";
+      label.textContent = "More devices";
       filterCards();
     } catch (e) { message.textContent = e.message; }
     finally { button.disabled = false; }

@@ -3,9 +3,8 @@
 const wifi = document.createElement("section");
 wifi.id = "wifi";
 wifi.hidden = true;
-wifi.setAttribute("aria-labelledby", "wifiTitle");
 const wifiList = document.createElement("div"), wifiStatus = node("p", ""), wifiPending = document.createElement("div");
-const wifiRefresh = overviewButton("Refresh", () => loadNetwork());
+const wifiRefresh = iconButton("refresh", "Refresh", () => loadNetwork());
 const wifiLeft = node("p", ""), wifiKeep = overviewButton("Keep new settings", () => answerNetwork(true));
 const wifiUndo = overviewButton("Go back now", () => answerNetwork(false));
 let wifiBusy = false, wifiTimer, wifiWaits = false;
@@ -19,20 +18,16 @@ const wifiResults = ["", "The settings were refused.", "The settings had already
   "Nothing was waiting. The time may have run out and the earlier settings are back."];
 
 {
-  const heading = node("h1", "Network"), bar = document.createElement("div");
-  heading.id = "wifiTitle";
-  bar.className = "overview-bar";
   wifiList.className = "nearby-list";
   wifiStatus.setAttribute("role", "status");
   wifiPending.className = "wifi-pending";
   wifiPending.hidden = true;
   wifiPending.append(node("h2", "Keep the new settings?"),
     wifiCheck, wifiLeft, wifiKeep, " ", wifiUndo);
-  bar.append(node("span", "Customer network"), wifiRefresh);
-  wifi.append(node("small", "WI-FI, ADDRESSES AND INTERNET"), heading, bar, wifiPending, node("h2", "Wi-Fi"), wifiStatus, wifiList,
+  wifi.append(pageHead(wifi, "Network", node("p", "Wi-Fi, addresses and internet of the customer network."), wifiRefresh), wifiPending, node("h2", "Wi-Fi"), wifiStatus, wifiList,
     node("p", "Personal and management networks are not listed and cannot be changed here."));
   byId("directory").before(wifi);
-  addView("Network", wifi, () => loadNetwork());
+  addView("Network", wifi, () => loadNetwork(), "router", "Router");
 }
 
 function wifiBytes(text) {
@@ -96,7 +91,7 @@ function renderWifi(rows) {
     const card = document.createElement("article"), button = overviewButton("Edit", () => editWifi(row));
     button.setAttribute("aria-label", "Edit " + row.name);
     button.disabled = row.left > 0;
-    card.append(node("h2", row.name),
+    card.append(cardTop("wifi", row.enabled && !row.radioOff ? "good" : "plain", node("h2", row.name)),
       node("p", (row.band ? (row.band === 2 ? "2.4" : row.band) + " GHz · " : "") + wifiSecurity[row.security]),
       node("p", !row.enabled ? "Off" : row.radioOff ? "On, but this radio is switched off" : "On"),
       node("p", row.isolated ? "Devices on this Wi-Fi are kept apart" : "Devices on this Wi-Fi can reach each other"), button);
