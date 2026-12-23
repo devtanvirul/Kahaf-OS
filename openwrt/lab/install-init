@@ -587,7 +587,7 @@ EOF
     done
     cat /tmp/status
     mask="$(sed -n 's/^Umask:[^0-9]*//p' "/proc/$(pidof rpcd | cut -d' ' -f1)/status")"
-    [ -n "$mask" ] && echo "rpcd umask $mask" || fail setup_mask
+    [ "$mask" = 0077 ] || { echo "rpcd umask $mask"; fail setup_mask; }
     [ "$(jsonfilter -i /tmp/status -e '@.owner')" = false ] && [ "$(jsonfilter -i /tmp/status -e '@.clock')" = true ] &&
         [ ! -e /etc/kahaf/tls ] || fail setup_status
     echo KAHAF_BROWSER_LUCI
@@ -618,7 +618,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.34.2-r1
+version=0.34.3-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -632,7 +632,8 @@ echo KAHAF_UNTRUSTED_FEED_DENIED
 # condition. The cache does not touch the signature check.
 page() {
     mkdir -p /etc/apk/cache
-    /usr/libexec/package-manager-call "$@" >/tmp/page 2>&1
+    # rpcd starts it with this umask. The setup test checks that.
+    (umask 0077; /usr/libexec/package-manager-call "$@") >/tmp/page 2>&1
     rm -rf /etc/apk/cache
     [ "$(jsonfilter -i /tmp/page -e '@.code')" = 0 ]
 }
@@ -688,10 +689,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.34.2-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.34.2-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.34.3-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.34.3-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.34.2-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.34.3-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -708,7 +709,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.34.2-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.34.3-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

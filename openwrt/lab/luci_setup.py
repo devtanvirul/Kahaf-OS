@@ -142,4 +142,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # The setup page sends the owner there when the panel does not start.
+    page.goto(base + "/cgi-bin/luci/admin/status/logs")
+    expect(page.locator("#maincontent")).to_contain_text("System Log")
     print("PASS first setup from LuCI: networks, certificate, one-time code, password and running panel")
