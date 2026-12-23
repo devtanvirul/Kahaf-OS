@@ -1,3 +1,6 @@
+# Phase 11 · Package 0.38.2, sign-in over a slow link
+On the owner's phone over ZeroTier the sign-in page did nothing: on a slow link its script was cut off after 12 seconds, see SLOW-LINK in BUGS. Reproduced and repaired here, not yet confirmed on the phone.
+
 # Phase 11 · Package 0.38.1, the panel from outside
 Through the owner's own ZeroTier network, off by default, see [REMOTE-ACCESS](docs/REMOTE-ACCESS.md). 0.38.0 is on the router, but its buttons for ZeroTier did not work. 0.38.1 repairs them.
 

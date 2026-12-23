@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.38.1
+PKG_VERSION:=0.38.2
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -101,8 +101,10 @@ define Package/kahaf-admin/install
 	$(INSTALL_DIR) $(1)/usr/share/kahaf/panel
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html $(PKG_BUILD_DIR)/panel/app.js $(PKG_BUILD_DIR)/panel/style.css $(PKG_BUILD_DIR)/panel/theme.js $(1)/usr/share/kahaf/panel/
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/enroll.html $(PKG_BUILD_DIR)/panel/enroll.js $(1)/usr/share/kahaf/panel/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/*.gz $(1)/usr/share/kahaf/panel/
 	$(INSTALL_DIR) $(1)/usr/share/kahaf/billing
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html $(PKG_BUILD_DIR)/billing/app.js $(PKG_BUILD_DIR)/billing/style.css $(PKG_BUILD_DIR)/billing/theme.js $(1)/usr/share/kahaf/billing/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html.gz $(PKG_BUILD_DIR)/billing/*.gz $(1)/usr/share/kahaf/billing/
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
 	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
 	$(INSTALL_BIN) ./files/kahaf-https.init $(1)/etc/init.d/kahaf-https

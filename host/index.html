@@ -13,7 +13,7 @@
   <p>View customers, billing status and registered devices.</p>
   <label for="password">Admin password</label>
   <input id="password" type="password" required autocomplete="current-password" maxlength="256">
-  <button class="primary">Sign in</button>
+  <button class="primary" disabled>Sign in</button>
 </form>
 <section id="directory" hidden>
   <small>READ ONLY · DHAKA TIME</small>
@@ -38,7 +38,7 @@
   <div id="cards"></div>
   <button id="more">Show more customers</button>
 </section>
-<p id="message" role="status"></p>
+<p id="message" role="status">Loading…</p>
 </main>
 <footer>Developed by Tanvirul Islam · devtanvirul.com</footer>
 </html>

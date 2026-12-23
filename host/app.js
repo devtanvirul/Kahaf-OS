@@ -268,6 +268,9 @@ login.onsubmit = async e => {
   } catch (e) { message.textContent = e.message; }
   finally { login.reset(); submit.disabled = false; }
 };
+// Until here the page could only have ignored a password.
+message.textContent = "";
+login.querySelector("button").disabled = false;
 
 exit.onclick = async () => {
   try { await post("logout", {}); clearSession(); }

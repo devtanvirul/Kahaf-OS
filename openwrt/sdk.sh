@@ -140,6 +140,9 @@ for asset in app.js style.css theme.js; do
   cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"
 done
 cmp "$payload/usr/share/kahaf/billing/index.html" package/kahaf-admin/src/panel/index.html
+for asset in billing/{index.html,app.js,style.css,theme.js} panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js}; do
+  gzip -dc "$payload/usr/share/kahaf/$asset.gz" | cmp - "$payload/usr/share/kahaf/$asset"
+done
 test ! -e "$payload/etc/kahaf"
 if find "$payload" -type f \( -name "*.key" -o -name "*.crt" -o -name "*.db" -o -name "*.verifier" \) | grep -q .; then exit 1; fi
 readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"
