@@ -11,7 +11,7 @@
 
 typedef struct {
     char section[64],radio[64],name[33],encryption[32];
-    bool enabled,key;
+    bool enabled,key,isolated;
 } Network;
 typedef struct { Network network; int count,index; } Wanted;
 
@@ -34,10 +34,31 @@ static int networks(Network out[ZONES])
             strcpy(w->encryption,"none");
         w->key=option(text,"wireless",w->section,"key",value,sizeof value) && strlen(value)>=8;
         w->enabled=!option(text,"wireless",w->section,"disabled",value,sizeof value) || !strcmp(value,"0");
+        w->isolated=option(text,"wireless",w->section,"isolate",value,sizeof value) && !strcmp(value,"1");
         n++;
     }
     explicit_bzero(text,sizeof text);
     explicit_bzero(value,sizeof value);
+    return n;
+}
+
+int wifi_radios(char out[ZONES][64],bool shared[ZONES])
+{
+    Network list[ZONES];
+    char text[2048],section[64],device[64];
+    int count=networks(list),n=0,rest[ZONES]={0};
+    for (int i=0;i<count;i++) {
+        int r=0;
+        while (r<n && strcmp(out[r],list[i].radio)) r++;
+        if (r==n) strcpy(out[n++],list[i].radio);
+        rest[r]--;
+    }
+    if (!shared) return n;
+    for (int i=0;i<SECTIONS && show("wireless","wifi-iface",i,text,sizeof text,section);i++)
+        if (option(text,"wireless",section,"device",device,sizeof device))
+            for (int r=0;r<n;r++) rest[r]+=!strcmp(device,out[r]);
+    explicit_bzero(text,sizeof text);
+    for (int r=0;r<n;r++) shared[r]=rest[r]>0;
     return n;
 }
 
@@ -63,7 +84,7 @@ static bool applied(const void *wanted)
     Network list[ZONES];
     if (networks(list)!=want->count) return false;
     const Network *b=&list[want->index];
-    return !strcmp(a->name,b->name) && a->enabled==b->enabled &&
+    return !strcmp(a->name,b->name) && a->enabled==b->enabled && a->isolated==b->isolated &&
         !strcmp(a->encryption,b->encryption);
 }
 
@@ -75,7 +96,8 @@ static enum WifiResult change(const unsigned char *in)
     size_t nameSize=in[12],keySize=in[45];
     const unsigned char *name=in+13,*key=in+46;
     if (i>=count) return WIFI_STALE;
-    if (in[10]>1 || (in[11]>WIFI_WPA3 && in[11]!=WIFI_SAME) || !nameSize || nameSize>32 || keySize>63 ||
+    bool on=in[10]&WIFI_ON,isolate=in[10]&WIFI_ISOLATE;
+    if (in[10]>(WIFI_ON|WIFI_ISOLATE) || (in[11]>WIFI_WPA3 && in[11]!=WIFI_SAME) || !nameSize || nameSize>32 || keySize>63 ||
         (keySize && keySize<8) || !plain(name,nameSize,false) || !plain(key,keySize,true)) return WIFI_REFUSED;
     if (guard_busy(GUARD_WIRELESS)) return WIFI_WAITING;
     if (!guard_revision(GUARD_WIRELESS,now) || memcmp(now,in+2,8)) return WIFI_STALE;
@@ -85,7 +107,9 @@ static enum WifiResult change(const unsigned char *in)
     static const char *const modes[]={"none","sae-mixed","sae"};
     char script[1024];
     int n=snprintf(script,sizeof script,"set wireless.%s.ssid='%.*s'\nset wireless.%s.disabled='%d'\n",
-        w->section,(int)nameSize,name,w->section,!in[10]);
+        w->section,(int)nameSize,name,w->section,!on);
+    if (isolate!=w->isolated)
+        n+=snprintf(script+n,sizeof script-(size_t)n,"set wireless.%s.isolate='%d'\n",w->section,isolate);
     if (in[11]!=WIFI_SAME)
         n+=snprintf(script+n,sizeof script-(size_t)n,"set wireless.%s.encryption='%s'\n",w->section,modes[in[11]]);
     if (keySize)
@@ -94,7 +118,8 @@ static enum WifiResult change(const unsigned char *in)
     Wanted want={*w,count,i};
     memcpy(want.network.name,name,nameSize);
     want.network.name[nameSize]=0;
-    want.network.enabled=in[10];
+    want.network.enabled=on;
+    want.network.isolated=isolate;
     if (in[11]!=WIFI_SAME) strcpy(want.network.encryption,modes[in[11]]);
     bool ok=guard_change(GUARD_WIRELESS,script,applied,&want);
     explicit_bzero(script,sizeof script);
@@ -126,7 +151,8 @@ void wifi_request(const unsigned char *in,unsigned char *out)
     out[16]=!strcmp(value,"2g") ? 2 : !strcmp(value,"5g") ? 5 : !strcmp(value,"6g") ? 6 : 0;
     snprintf(key,sizeof key,"wireless.%s.disabled",list[i].radio);
     get(key,value);
-    out[15]=(unsigned char)((list[i].key ? WIFI_HAS_KEY : 0)|(!strcmp(value,"1") ? WIFI_RADIO_OFF : 0));
+    out[15]=(unsigned char)((list[i].key ? WIFI_HAS_KEY : 0)|(!strcmp(value,"1") ? WIFI_RADIO_OFF : 0)|
+        (list[i].isolated ? WIFI_ISOLATED : 0));
     out[17]=(unsigned char)strlen(list[i].name);
     memcpy(out+18,list[i].name,out[17]);
 }

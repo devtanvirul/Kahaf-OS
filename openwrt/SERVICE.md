@@ -158,6 +158,8 @@ Before a change the helper copies `/etc/config/wireless` to `/etc/kahaf-control/
 
 If the file was changed by somebody else in the meantime, the helper leaves it alone and drops its copy. The copy holds the old Wi-Fi password until then. The panel never receives a password. A new one travels over HTTPS and reaches `uci` through a pipe, not through the process list.
 
+The page also sets `channel`, `htmode` and `txpower` of each radio (`wifi-device`) that carries such a network, and `isolate` of the network itself. Offered are channels 1 to 11 and 36 to 48 and 149 to 161, up to 80 MHz. Channels with a radar wait are left out: there a radio can stay silent for longer than the two minutes. The helper cannot tell whether the country allows a channel, and it does not change `country`. Other networks on the same radio change with it, also the owner's. `isolate` works within one network of one radio. It does not separate devices on different networks, radios or cables.
+
 Names and passwords cannot hold an apostrophe or control characters. A reload can interrupt every network on the same radio for some seconds. `wifi reload` reports only that the request was accepted. Whether devices can connect is what the owner confirms.
 
 ### Customer DHCP

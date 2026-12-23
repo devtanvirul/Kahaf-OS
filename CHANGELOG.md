@@ -1,3 +1,9 @@
+## Phase 10 · Wi-Fi radios and separated devices 0.19.0-r1
+- The Network page changes channel, mode, width and power of the radios that carry a customer Wi-Fi. It offers only channels without a radar wait and shows the country, because the country decides what is allowed. A present value that the page does not offer stays unless the owner picks another.
+- Devices on one customer Wi-Fi can be kept apart from each other.
+- Both use the same way back as the other network settings: without an answer the earlier ones return after two minutes. The editor says when the owner's own Wi-Fi shares the radio.
+- Fixed: the editors on the Network page and the restart plan had a large empty space above their fields.
+
 ## Phase 10 · Notice page opens by itself 0.18.0-r1
 - With the notice page and access enforcement both on, plain web requests of blocked devices are answered by the notice page. That is how phones notice it and offer to open it. Encrypted pages just fail to load, as before.
 - The rewrite is part of the enforcement table and happens before routing. Nothing else opens for blocked devices, no NAT or firewall rule is added, and these packets are not counted as usage.

@@ -83,11 +83,11 @@ def main():
                 return print(one[2][option])
         return 1
     elif command == "show":
-        name, kind, index = re.fullmatch(r"(\w+)\.@([\w-]+)\[(\d+)\]", rest[0]).groups()
-        found = [s for s in load(name) if s[0] == kind]
-        if int(index) >= len(found):
+        name, kind, index, wanted = re.fullmatch(r"(\w+)\.(?:@([\w-]+)\[(\d+)\]|(\w+))", rest[0]).groups()
+        found = [s for s in load(name) if s[0] == kind or (wanted and s[1] == wanted)]
+        if int(index or 0) >= len(found):
             return 1
-        _, section, options = found[int(index)]
+        kind, section, options = found[int(index or 0)]
         print(f"{name}.{section}={kind}")
         for key, value in options.items():
             print(f"{name}.{section}.{key}=" + " ".join(map(quote, value if isinstance(value, list) else [value])))
