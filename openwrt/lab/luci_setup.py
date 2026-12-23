@@ -136,6 +136,7 @@ def walk(page, chrome, ip, root, chosen):
     # From LuCI's own page to the panel, as its link does.
     fresh.goto(base + "/cgi-bin/luci")
     fresh.evaluate("address => location.assign(address)", panel)
+    fresh.wait_for_url(panel)  # Until its script has loaded, as goto does.
     fresh.locator("#login #password").fill(chosen)
     fresh.get_by_role("button", name="Sign in").click()
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
