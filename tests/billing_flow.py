@@ -1813,7 +1813,7 @@ def guest_wifi(page, origin, password):
 def system_absent(page, origin, password):
     sign_in(page, origin, password, 1)
     section = open_system(page)
-    expect(section.locator("> [role=status]")).to_contain_text("Service control is not available.")
+    expect(section.locator("> [role=status]")).to_contain_text('In LuCI open Services → Kahaf OS, tick "System page" under "What runs"')
     expect(section.locator("article")).to_have_count(0)
     sign_out(page)
 
