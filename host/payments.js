@@ -3,7 +3,7 @@
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "seen", "usage-totals", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "seen", "usage-totals", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "line", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -409,7 +409,7 @@ async function editCustomer(owner, {device,detach,terms,speed} = {}) {
   let mac, name, phone, cap, blocked, forced, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
-      "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority is saved but not enforced." :
+      "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority counts while customers share the line speed, see the System page." :
       "Lab settings only. No changes will be applied to the router."));
     readRates = rateControls(modal, controls, plan);
   } else if (terms) {

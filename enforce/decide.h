@@ -7,8 +7,8 @@
 
 typedef struct {
     void *context;
-    enum GateResult (*set)(void *,const Pass *,size_t,bool *offload);
-    enum GateResult (*check)(void *,bool *offload);
+    enum GateResult (*set)(void *,const Pass *,size_t,bool *offload,uint32_t *share);
+    enum GateResult (*check)(void *,bool *offload,uint32_t *share);
     bool (*clock)(void *,int64_t *wall,int64_t *boot,bool *synced);
 } GateProbe;
 

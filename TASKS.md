@@ -107,7 +107,7 @@
   - [x] Package access enforcement, record deletion and themes (0.9.0).
   - [x] Package speed limits per customer as nftables token buckets (0.9.0).
   - [x] Show online and unregistered devices on the customer network (0.9.0).
-  - [ ] Package fair queueing and priority. This needs kernel modules in the image.
+  - [x] Package fair queueing and priority (0.20.0). Add kmod-sched-core and tc-tiny to the Phase 12 image and measure on isolated hardware.
   - [x] Turn optional services on and off from the browser (0.10.0).
   - [x] Edit customer Wi-Fi with automatic return to the old settings (0.10.0).
   - [x] Channel, mode and power of customer radios, separated devices (0.19.0). Test on isolated hardware: no guest has a radio.

@@ -1,20 +1,23 @@
 #define _GNU_SOURCE
-/* kahaf policy INTERFACE STATE RUNTIME [ADDRESS PORT]
+/* kahaf policy INTERFACE STATE RUNTIME [ADDRESS PORT] [share DOWN UP]
  *
- * ADDRESS and PORT name the notice page for blocked devices, see gate.c.
+ * ADDRESS and PORT name the notice page for blocked devices, see gate.c. DOWN
+ * and UP are the speeds in Mbit/s that the customers share, see share.c.
  *
  * Started as root by procd. It splits at once:
- * parent  user nobody with CAP_NET_ADMIN only. Runs nft with fixed arguments
- *         and text it generates itself. Never opens a database.
+ * parent  user nobody with CAP_NET_ADMIN only. Runs nft and tc with fixed
+ *         arguments and text it generates itself. Never opens a database.
  * child   the owner of the state directory with no capability. Reads
  *         billing.db and sends keys and MAC bytes only.
  * A clean stop removes the table. After any other end the rules stay, and
  * the next start takes them over without an open moment. */
 #include "decide.h"
+#include "share.h"
 #include "../traffic/split.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -48,7 +51,7 @@ static ssize_t receive(Link *l,int ms)
     return n;
 }
 
-static enum GateResult ask(Link *l,uint32_t op,const Pass *rows,size_t count,bool *offload)
+static enum GateResult ask(Link *l,uint32_t op,const Pass *rows,size_t count,bool *offload,uint32_t *share)
 {
     l->request.op=op;
     l->request.count=(uint32_t)count;
@@ -65,15 +68,19 @@ static enum GateResult ask(Link *l,uint32_t op,const Pass *rows,size_t count,boo
         return GATE_FAILED;
     }
     *offload=l->reply.offload;
+    *share=l->reply.share<SHARE_STATES ? l->reply.share : SHARE_FAILED;
     return l->reply.result;
 }
 
-static enum GateResult set(void *link,const Pass *rows,size_t count,bool *offload)
+static enum GateResult set(void *link,const Pass *rows,size_t count,bool *offload,uint32_t *share)
 {
-    return ask(link,GATE_SET,rows,count,offload);
+    return ask(link,GATE_SET,rows,count,offload,share);
 }
 
-static enum GateResult check(void *link,bool *offload) { return ask(link,GATE_CHECK,NULL,0,offload); }
+static enum GateResult check(void *link,bool *offload,uint32_t *share)
+{
+    return ask(link,GATE_CHECK,NULL,0,offload,share);
+}
 
 static int decide(int fd,const char *state,const char *runtime)
 {
@@ -106,7 +113,7 @@ static int decide(int fd,const char *state,const char *runtime)
     return 0;
 }
 
-static int serve(int fd,pid_t child,const Gate *start)
+static int serve(int fd,pid_t child,const Gate *start,Share *share)
 {
     static Gate gate;
     static GateRequest request;
@@ -117,7 +124,10 @@ static int serve(int fd,pid_t child,const Gate *start)
     sigaddset(&set,SIGINT);
     int signals=signalfd(-1,&set,SFD_CLOEXEC|SFD_NONBLOCK);
     bool stopping=false;
-    if (signals>=0) gate_adopt(&gate);
+    if (signals>=0) {
+        gate_adopt(&gate);
+        share_remove();
+    }
     while (signals>=0) {
         struct pollfd p[]={{fd,POLLIN,0},{signals,POLLIN,0}};
         if (poll(p,2,-1)<0) { if (errno==EINTR) continue; break; }
@@ -131,6 +141,7 @@ static int serve(int fd,pid_t child,const Gate *start)
         if (n<=0 || !gate_valid(&request,(size_t)n)) break; /* The child is gone or broken. */
         GateReply reply={0};
         gate_request(&gate,&request,&reply);
+        if (!reply.result) reply.share=share_step(share,gate.rows,gate.count,request.op==GATE_SET);
         if (send(fd,&reply,sizeof reply,MSG_NOSIGNAL)!=(ssize_t)sizeof reply) break;
     }
     close(fd); /* Ends the child if it is still there. */
@@ -140,6 +151,7 @@ static int serve(int fd,pid_t child,const Gate *start)
         fprintf(stderr,"kahaf-policy: stopped unexpectedly. The last rules stay in place\n");
         return 1;
     }
+    share_remove();
     if (!gate_remove()) {
         fprintf(stderr,"kahaf-policy: nft cannot remove the rules\n");
         return 1;
@@ -147,21 +159,34 @@ static int serve(int fd,pid_t child,const Gate *start)
     return WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : 1;
 }
 
-static bool notice(char **argv,Gate *gate)
+static unsigned number(const char *text)
 {
-    size_t n=strspn(argv[1],"0123456789");
-    gate->port=n && n<6 && !argv[1][n] ? (unsigned)atoi(argv[1]) : 0;
+    size_t n=strspn(text,"0123456789");
+    return n && n<6 && !text[n] ? (unsigned)atoi(text) : UINT_MAX;
+}
+
+static bool options(int argc,char **argv,Gate *gate,Share *share)
+{
+    if (argc>=3 && !strcmp(argv[argc-3],"share")) {
+        share->down=number(argv[argc-2]);
+        share->up=number(argv[argc-1]);
+        if (share->down>GATE_RATE || share->up>GATE_RATE) return false;
+        argc-=3;
+    }
+    if (argc!=2) return !argc;
+    gate->port=number(argv[1]);
     return gate->port>=1024 && gate->port<65536 && inet_pton(AF_INET,argv[0],gate->portal)==1;
 }
 
 int main(int argc,char **argv)
 {
     static Gate gate;
+    static Share share;
     struct stat st;
-    if ((argc!=4 && (argc!=6 || !notice(argv+4,&gate))) || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
+    if (argc<4 || !options(argc-4,argv+4,&gate,&share) || argv[2][0]!='/' || argv[3][0]!='/' || strlen(argv[1])>15 ||
         !strcmp(argv[1],"lo") || geteuid() || !split_private(argv[2],(uid_t)-1,&st) ||
         !st.st_uid || !st.st_gid || st.st_uid==NOBODY || chdir(argv[2])) {
-        fprintf(stderr,"kahaf-policy: needs root, an interface, private state and a valid notice page\n");
+        fprintf(stderr,"kahaf-policy: needs root, an interface, private state and valid options\n");
         return 1;
     }
     umask(0077);
@@ -192,5 +217,6 @@ int main(int argc,char **argv)
         return 1;
     }
     snprintf(gate.device,sizeof gate.device,"%s",argv[1]);
-    return serve(pair[0],child,&gate);
+    memcpy(share.device,gate.device,sizeof share.device);
+    return serve(pair[0],child,&gate,&share);
 }

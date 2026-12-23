@@ -655,6 +655,13 @@ def access(page, origin, password):
     expect(scope).to_contain_text("1 device allowed. 2 registered devices blocked or expired.")
     expect(scope).to_contain_text("Unregistered devices have no internet")
     expect(scope.locator("details")).to_have_count(0)
+    expect(scope).to_contain_text("Priority is saved but not used")
+    for share, text in ((1, "Customers share the line speed fairly, and priority is used."), (2, "Sharing the line speed failed."),
+                        (3, "another program, such as SQM"), (4, "No internet connection was found")):
+        state(1, 1, 1, 2, share)
+        again()
+        expect(scope).to_contain_text(text)
+        expect(scope).to_contain_text("Internet access is enforced.")
     state(2, 1, 5, 0)
     again()
     expect(scope).to_contain_text("the router clock is not reliable yet. Plans are checked against 14/01/2027")
@@ -953,6 +960,26 @@ def console(page, origin, password):
     sign_out(page)
     expect(block).to_be_hidden()
     print("PASS plain OpenWrt mode and back, each after a review")
+
+
+def line(page, origin, password):
+    sign_in(page, origin, password, 1)
+    open_system(page)
+    block = page.locator("#line")
+    down, up, status = block.get_by_label("Download, Mbit/s"), block.get_by_label("Upload, Mbit/s"), block.get_by_role("status")
+    expect(down).to_have_value("0")
+    expect(block.get_by_text("They are not installed.")).to_be_hidden()
+    down.fill("9.5")
+    block.get_by_role("button", name="Save").click()
+    expect(status).to_have_text("Use whole numbers from 0 to 9999.")
+    down.fill("90")
+    up.fill("45")
+    block.get_by_role("button", name="Save").click()
+    expect(status).to_contain_text("Saved. The state is shown above the customer list.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    sign_out(page)
+    expect(block).to_be_hidden()
+    print("PASS speed for all customers saved from the System page")
 
 
 def usage_cleanup(page, origin, password):

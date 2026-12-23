@@ -1,3 +1,6 @@
+# Phase 9 · Fair sharing of the internet line
+Package 0.20.0 moves the per-customer HTB queues from the lab into the package, see CHANGELOG. The namespace test measures real TCP streams through real HTB classes: one customer with three connections against one with a single connection, a customer with high priority, personal traffic beside them, repair, a lost line and another program's queue. It is not a test of the WR3000S: its speed, CPU load, hardware offload and a PPPoE line are unverified. No hardware evidence.
+
 # Phase 10 · Wi-Fi radios and separated devices
 Package 0.19.0 adds radio settings and device separation to the Network page, see CHANGELOG. Local results are in the pull request. The tests use a stand-in for uci, the guest uses the real one, and neither has a radio. Whether the WR3000S accepts each channel, mode and power, and whether separation works on it, is unverified. No hardware evidence.
 
@@ -9,6 +12,8 @@ Package 0.17.0 adds health lines to the Overview and a Usage page, see CHANGELOG
 
 # Phase 10 · Last seen
 Package 0.16.0 shows registered devices that are away, see CHANGELOG. Local results: baseline and the billing panel suite passed with a real kernel neighbour table in a namespace. No hardware evidence.
+
+PR #122 passed 17/17 at ba4c4a1e2f2d193fdc93dc4400ef2364a4d30657 and merged at 5632f4871df9ad5c12e1ead83dffb7d00c5216a4.
 
 PR #121 passed 17/17 at 8512cfd7e9dd9c5698303fc5bc1775ef86268470, including the notice rules on the installed package, and merged at 377de240f5ec5651234860234bad4e32f47f9c44.
 
