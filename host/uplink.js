@@ -1,4 +1,4 @@
-// Packaged billing only. Third part of the Network page: how the router gets
+// Packaged billing only. Fourth part of the Network page: how the router gets
 // its internet connection. The same way back as in wifi.js. A saved password
 // is never sent to the browser.
 const uplinkBlock = document.createElement("div"), uplinkStatus = node("p", ""), uplinkList = document.createElement("div");

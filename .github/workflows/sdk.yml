@@ -31,6 +31,7 @@ on:
       - 'host/wifi.js'
       - 'host/dhcp.js'
       - 'host/uplink.js'
+      - 'host/radio.js'
       - 'host/restart.js'
       - 'host/preview.js'
       - 'host/keep.js'
