@@ -21,13 +21,7 @@ out=$(realpath "$out")
 cd "$work"
 release=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
 builder=openwrt-imagebuilder-25.12.6-mediatek-filogic.Linux-x86_64.tar.zst
-# TEMPORARY until the first hosted run has shown the value: the list of the
-# release that also names the pinned SDK.
-curl -fsSL --retry 3 "$release/sha256sums" -o sums
-grep -F '1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e' sums
-pin=$(awk -v f="*$builder" '$2==f{print $1}' sums)
-[[ "$pin" =~ ^[0-9a-f]{64}$ ]]
-echo "BUILDER_PIN $pin"
+pin=8ce0da1e2fb3d0454ebeb1e3df5705f2145e09ffe6f00d5077c18369719daf83
 if [[ -n ${BUILDER_ARCHIVE:-} && -f "$BUILDER_ARCHIVE" ]]; then
   cp "$BUILDER_ARCHIVE" "$builder"
 else
@@ -41,7 +35,7 @@ rm "$builder"
 
 # The same as the official image with LuCI, the parts Kahaf OS needs, and the
 # two optional ones: ZeroTier for the panel from outside, and fair sharing.
-wanted="luci kahaf-admin zerotier tc-tiny kmod-sched-core"
+wanted="luci luci-ssl luci-app-attendedsysupgrade owut kahaf-admin zerotier tc-tiny kmod-sched-core"
 cp "$package" builder/packages/
 cd builder
 make image PROFILE="$profile" PACKAGES="$wanted" EXTRA_IMAGE_NAME=kahaf BIN_DIR="$work/bin" >"$work/log" 2>&1 || { tail -60 "$work/log"; exit 1; }
@@ -86,9 +80,20 @@ echo "Files that only this image has:"
 comm -23 ours.files theirs.files | grep -v '^lib/apk/' || true
 echo "Files that are missing:"
 comm -13 ours.files theirs.files | tee missing.files
-# Later fixes of OpenWrt can rename a file of LuCI, but nothing that starts the
-# router may be gone, and its modules are the official ones.
-if grep -Ev '^(www/|usr/share/|usr/lib/lua/|lib/apk/|etc/uci-defaults/)' missing.files; then exit 1; fi
+# Later fixes of OpenWrt can rename a file of LuCI or raise the version in the
+# name of a library, but nothing else may be gone.
+gone=0
+while read -r one; do
+  case "$one" in
+    www/*|usr/share/*|lib/apk/*) continue ;;
+    usr/lib/lib*.so.*)
+      plain=${one%%.so.*}
+      if grep -q "^${plain//./\\.}\.so\." ours.files; then echo "Newer version: $(grep "^${plain//./\\.}\.so\." ours.files | tr '\n' ' ')"; continue; fi ;;
+  esac
+  echo "Missing: $one, of: $(sudo grep -rlx "/$one" stock/lib/apk/packages/ | xargs -r -n1 basename | tr '\n' ' ')"
+  gone=1
+done <missing.files
+[[ $gone == 0 ]]
 echo "Files that differ:"
 comm -12 ours.files theirs.files | while read -r one; do
   if [[ ! -L "stock/$one" ]] && ! sudo cmp -s "rootfs/$one" "stock/$one"; then echo "$one"; fi
