@@ -1,3 +1,6 @@
+# Phase 10 · MAC address for the provider
+Package 0.27.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether the WR3000S port takes the address, and whether a provider then answers, is unverified. No hardware evidence.
+
 # Phase 5 · Customer network from LuCI
 Package 0.26.0, see CHANGELOG. A unit test compares every written setting, and the guest test clicks through the real LuCI and its apply with confirmation. The guest has no netifd, radio or firewall service: that the network really comes up, and that LuCI really goes back after a mistake, is unverified. No hardware evidence. Nothing was changed on the owner's router, and LAN4 there stays as it is unless the owner ticks it.
 

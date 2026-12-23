@@ -1001,22 +1001,22 @@ def uplinks(base, keep, log, ticket, option):
     def ip4(text):
         return bytes(map(int, text.split("."))) if text else bytes(4)
 
-    def call(action, revision=bytes(8), kind=1, address="", prefix=0, gateway="", dns=("", ""), user=b"", secret=b"", ticket=ticket):
+    def call(action, revision=bytes(8), kind=1, address="", prefix=0, gateway="", dns=("", ""), user=b"", secret=b"", mac=bytes(6), ticket=ticket):
         r = ask(b"\x01\x3b" + ticket + bytes([action]) + revision + bytes([kind]) + ip4(address) + bytes([prefix]) +
                 ip4(gateway) + ip4(dns[0]) + ip4(dns[1]) + bytes([len(user)]) + user.ljust(48, b"\0") +
-                bytes([len(secret)]) + secret.ljust(48, b"\0"))
-        assert len(r) in (1, 83), r
+                bytes([len(secret)]) + secret.ljust(48, b"\0") + mac)
+        assert len(r) in (1, 95), r
         return r
 
     def rev():
         return call(16)[4:12]
-    assert call(16) == b"\0\6" + bytes(81)  # Not named, so it is off.
+    assert call(16) == b"\0\6" + bytes(93)  # Not named, so it is off.
     for name in ("clients", "personal", "missing", "wan;x"):
         option("uplink", name)
         assert call(16)[1] == 6 and call(17)[1] == 2, name
     option("uplink", "wan")
     first = call(16)
-    assert first == b"\0\0\1\0" + first[4:12] + bytes(9) + ip4("9.9.9.9") + bytes(4 + 1 + 4 + 1 + 48), first
+    assert first == b"\0\0\1\0" + first[4:12] + bytes(9) + ip4("9.9.9.9") + bytes(4 + 1 + 4 + 1 + 48 + 12), first
     state.write_text('{"up":true,"pending":false,"ipv4-address":[{"address":"100.64.7.9","mask":24}]}')
     assert call(16)[29:34] == b"\x18" + ip4("100.64.7.9")
     state.write_text('{"up":false,"pending":true,"ipv4-address":[]}')
@@ -1027,7 +1027,7 @@ def uplinks(base, keep, log, ticket, option):
     fixed = {"kind": 3, "address": "203.0.113.10", "prefix": 24, "gateway": "203.0.113.1", "dns": ("1.1.1.1", "8.8.8.8")}
     before = live.read_text()
     for bad in ({"kind": 0}, {"kind": 4}, {"address": "10.0.0.2"}, {"user": b"x"}, {"dns": ("", "1.1.1.1")}, {"dns": ("127.0.0.1", "")},
-                {"dns": ("224.0.0.1", "")}, {"kind": 2}, {"kind": 2, "user": b"it's"}, {"kind": 2, "user": b"a\nset"},
+                {"dns": ("224.0.0.1", "")}, {"mac": b"\1" + bytes(5)}, {"mac": b"\xff" * 6}, {"kind": 2}, {"kind": 2, "user": b"it's"}, {"kind": 2, "user": b"a\nset"},
                 {"kind": 2, "user": b"x", "secret": b"'"}, {**fixed, "dns": ("", "")}, {**fixed, "prefix": 31}, {**fixed, "prefix": 7},
                 {**fixed, "gateway": "203.0.112.1"}, {**fixed, "gateway": "203.0.113.10"}, {**fixed, "gateway": "203.0.113.255"},
                 {**fixed, "address": "203.0.113.0"}, {**fixed, "address": "127.0.0.2", "gateway": "127.0.0.1"},
@@ -1065,6 +1065,29 @@ def uplinks(base, keep, log, ticket, option):
         assert time.monotonic() < end
         time.sleep(.05)
     assert live.read_text() == text
+    # Another hardware address: a device section of our own, or the one that
+    # exists, whose earlier address returns.
+    (build / "net/wan0").mkdir(parents=True, exist_ok=True)
+    (build / "net/wan0/address").write_text("02:00:00:00:00:aa\n")
+    mine, second = bytes.fromhex("0211223344ff"), bytes.fromhex("021122334400")
+    assert call(16)[83:] == bytes(6) + bytes.fromhex("0200000000aa")
+    r = call(17, rev(), mac=mine)
+    assert r[1] == 0 and r[83:89] == mine and call(18)[1] == 0, r
+    made = live.read_text()
+    assert "config device 'kahaf_uplink'" in made and "option name 'wan0'" in made and "macaddr '02:11:22:33:44:ff'" in made and \
+        "kahaf_mac 'none'" in made and "macaddr '02:00:00:00:00:01'" in made, made
+    r = call(17, rev(), mac=second)
+    assert r[83:89] == second and call(18)[1] == 0 and "kahaf_mac 'none'" in live.read_text()
+    assert call(17, rev())[83:89] == bytes(6) and call(18)[1] == 0 and "kahaf_uplink" not in live.read_text()
+    for old in ("\toption macaddr '02:00:00:00:00:77'\n", ""):
+        live.write_text(NETWORK + WAN + f"config device 'port'\n\toption name 'wan0'\n{old}\toption mtu '1492'\n\n")
+        assert call(16)[83:89] == bytes(6) and call(17, rev(), mac=mine)[83:89] == mine and call(18)[1] == 0
+        made = live.read_text()
+        assert "02:00:00:00:00:77" in made or not old
+        assert "macaddr '02:11:22:33:44:ff'" in made and "mtu '1492'" in made and "kahaf_uplink" not in made, made
+        assert call(17, rev())[83:89] == bytes(6) and call(18)[1] == 0
+        made = live.read_text()
+        assert old in made and "02:11:22" not in made and "kahaf_mac" not in made and "mtu '1492'" in made, made
     # Forms that this page does not write.
     live.write_text(text.replace("home@isp", "x" * 49).replace("proto 'pppoe'", "proto 'pppoe'\n\toption dns '1.1.1.1 2001:db8::1'"))
     r = call(16)
