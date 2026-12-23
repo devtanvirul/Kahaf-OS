@@ -1,3 +1,6 @@
+## Phase 9 · Short request on the customer page 0.32.1-r1
+- Fixed: a very short request line, sent for another site, made the customer page look at up to four bytes in front of its own input. It only compared them, so it could not show or change anything. Found by feeding random requests to the parser.
+
 ## Phase 10 · Search in all customers 0.32.0-r1
 - The customer search and the state filter of the billing panel now look at all accounts on the router and show the matches while you type: name, customer number, phone, a MAC address or a part of it, or a state. Before, the browser read every customer one by one, and each press of the search button went only 36 records further.
 - Matches come in parts of 25. Bengali letters that can be written in two ways are found in both.
