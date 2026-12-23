@@ -18,7 +18,9 @@
 .device-link{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:var(--inset);color:var(--ink);min-height:44px;margin-top:5px}
 .device-link code{letter-spacing:0;font-size:14px}
 .device-link span{font-size:13px;color:var(--deep)}
-.usage small{display:block;margin-top:5px}
+.usage small{display:block;margin-top:5px;font-size:12px;font-weight:550;letter-spacing:0;color:var(--gray)}
+.usage .legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.usage .legend strong{flex-basis:100%;font-size:24px;letter-spacing:-.7px}
 .usage>div:first-child button{flex:1 1 44%;text-align:center;font-size:14px;background:var(--inset);padding:6px}
 .usage figure{margin:12px 0 0}
 .usage svg{display:block;width:100%}
@@ -103,8 +105,6 @@
 #totals meter{display:block;width:100%}
 #totals article p{margin:8px 0;font-size:14px}
 #totals figure{max-width:620px}
-#totals .legend{display:flex;flex-wrap:wrap;gap:6px 18px}
-#totals .legend small{letter-spacing:0;color:var(--gray)}
 @media(max-width:800px){
 .receipt-find{grid-template-columns:1fr 1fr}
 .receipt-find input{grid-column:1/-1}
