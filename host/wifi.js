@@ -14,7 +14,7 @@ const wifiSecurity = {0: "Open, no password", 1: "WPA2 / WPA3", 2: "WPA3", 255: 
 const wifiResults = ["", "The settings were refused.", "The settings had already changed. Check them and try again.",
   "Another change to these settings is waiting on the router. Finish it first. For unsaved changes in LuCI, save or discard them there, or sign out of LuCI.", "This security needs a password.",
   "The change failed. Check the settings below and the system log.",
-  "Network control is not available. Set main.control and main.network to 1 on the router to use it.",
+  "This page is not switched on. In LuCI open Services → Kahaf OS, tick \"System page\" and \"Network page\" under \"What runs\", then press Save & Apply. If both are ticked already, restart the router.",
   "Nothing was waiting. The time may have run out and the earlier settings are back."];
 
 {

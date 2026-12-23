@@ -59,7 +59,7 @@ async function readAccess() {
   if (off) {
     const about = document.createElement("details");
     about.append(node("summary", "Before turning it on"), node("p",
-      "Access and speed limit enforcement starts when main.policy is set to 1 on the router. Every device on the customer network that is not " +
+      "Access and speed limit enforcement starts when it is turned on under System. Every device on the customer network that is not " +
       "registered here then loses internet at once, and so do blocked and expired customers. Register all " +
       "customer devices first, including access points and routers behind this one. Turn off flow offloading. The " +
       "router itself, the customer notice page and other networks stay reachable."));
