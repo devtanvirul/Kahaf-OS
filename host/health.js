@@ -6,28 +6,28 @@ const healthTiles = new Map();
 
 const healthPanel = document.createElement("section");
 {
-  const title = node("h2", "Router health"), tiles = document.createElement("div");
+  const title = node("h2", "Router health"), tiles = block("meters");
   title.id = "healthTitle";
   healthPanel.id = "health";
   healthPanel.className = "panel";
   healthPanel.setAttribute("aria-labelledby", title.id);
-  tiles.className = "meters";
-  const line = "http://www.w3.org/2000/svg";
-  for (const [key, label] of [["memory","Memory"], ["storage","Storage for records"], ["wan","Internet (WAN)"],
-      ["customer","Customer network"]]) {
-    const tile = document.createElement("div"), now = node("b", ""), note = node("span", "");
-    const plot = document.createElementNS(line, "svg"), path = document.createElementNS(line, "path");
-    plot.setAttribute("viewBox", "0 0 200 40");
-    plot.setAttribute("preserveAspectRatio", "none");
-    plot.setAttribute("aria-hidden", "true");
-    plot.append(path);
-    tile.append(node("h3", label), now, plot, note);
+  for (const [key, label, look] of [["memory","Memory","ram"], ["storage","Storage for records","drive"],
+      ["wan","Internet (WAN)","globe"], ["customer","Customer network","port"]]) {
+    const now = node("b", ""), note = node("span", ""), state = chip("", "plain");
+    const path = drawing("path", {}), area = drawing("path", {class:"area"});
+    const plot = drawing("svg", {viewBox:"0 0 200 40", preserveAspectRatio:"none", "aria-hidden":"true", class:"plot"}, area, path);
+    const bar = block("bar", node("i", "")), top = block("meter-top", icon(look), node("h3", label), state);
+    bar.hidden = key === "wan" || key === "customer";
+    const tile = block("", top, plot, now, bar, note);
     tiles.append(tile);
-    healthTiles.set(key, {now, note, path});
+    healthTiles.set(key, {tile, now, note, path, area, state, bar:bar.firstChild});
+    const point = event => pointHealth(key, plot, event);
+    plot.onpointermove = plot.onpointerdown = point;
+    plot.onpointerleave = () => pointHealth(key);
   }
   healthPanel.append(title, tiles, node("p",
-    "Lines cover up to the last 30 minutes while this page is open. A break means no reading. " +
-    "Memory and storage lines run from 0 to 100%. Speed lines run from 0 to the highest speed shown, and speeds are averages between readings."));
+    "The last 30 minutes while this page is open. A break means no reading. Memory and storage run from 0 to 100%: " +
+    "normal below 70, busy from 70, high from 85. Speed runs from 0 to the highest shown and is an average between readings."));
 }
 
 const healthMbps = value => value.toFixed(value < 10 ? 2 : 1) + " Mbps";
@@ -56,14 +56,37 @@ function healthLine(key, now, top) {
   return path;
 }
 
+// The same line closed down to the ground, one shape for each unbroken part.
+const healthArea = line => line.split("M").slice(1).filter(part => part.includes("L")).map(part => {
+  const points = part.replace("h.1", "").split("L").map(one => one.split(" "));
+  return "M" + points[0][0] + " 40L" + points.map(one => one.join(" ")).join("L") + "L" + points.at(-1)[0] + " 40Z";
+}).join("");
+
+const healthText = (key, value) => key === "memory" || key === "storage" ? Math.round(value) + "%" : healthMbps(value);
+
+// Name the reading under the pointer. Without a pointer the note returns.
+function pointHealth(key, plot, event) {
+  const tile = healthTiles.get(key);
+  let near = null;
+  if (plot) {
+    const box = plot.getBoundingClientRect(), last = healthPoints.at(-1);
+    const at = last ? last.at - healthSpan * (1 - (event.clientX - box.left) / box.width) : 0;
+    for (const point of healthPoints)
+      if (point[key] !== null && (!near || Math.abs(point.at - at) < Math.abs(near.at - at))) near = point;
+  }
+  tile.note.textContent = near ? healthText(key, near[key]) + " at " + new Date(Date.now() - performance.now() + near.at)
+    .toLocaleTimeString("en-GB", {timeZone:"Asia/Dhaka"}) : tile.text;
+}
+
 function renderHealth(router, links) {
   const now = performance.now(), last = healthPoints.at(-1);
   if (last && now - last.at < healthSoon) return;
-  const point = {at:now, links:{}}, notes = {};
+  const point = {at:now, links:{}}, notes = {}, looks = {};
   for (const [key, total, free] of [["memory","memory","memoryFree"], ["storage","storage","storageFree"]]) {
     const missing = router[total] === null || router[free] === null || !Number(router[total]);
     point[key] = missing ? null : 100 * (1 - Number(router[free]) / Number(router[total]));
-    notes[key] = missing ? "" : point[key] >= 85 ? "High" : point[key] >= 70 ? "Busy" : "Normal";
+    looks[key] = missing ? "" : point[key] >= 85 ? "High" : point[key] >= 70 ? "Busy" : "Normal";
+    notes[key] = missing ? "" : overviewSize(Number(router[total]) - Number(router[free])) + " of " + overviewSize(router[total]);
   }
   for (const link of links) {
     if (!healthTiles.has(link.role)) continue;
@@ -79,18 +102,29 @@ function renderHealth(router, links) {
   for (const [key, tile] of healthTiles) {
     const percent = key === "memory" || key === "storage", value = point[key];
     const top = Math.max(...healthPoints.map(one => one[key] === null ? 0 : one[key]));
-    const text = one => percent ? Math.round(one) + "%" : healthMbps(one);
-    tile.now.textContent = value === null ? "—" : text(value);
-    tile.note.textContent = notes[key] ? notes[key] + (value === null ? "" : " · highest " + text(top)) : "Unavailable";
-    tile.path.setAttribute("d", healthLine(key, now, percent ? 100 : top));
+    const line = healthLine(key, now, percent ? 100 : top), look = looks[key] || "";
+    tile.now.textContent = value === null ? "—" : healthText(key, value);
+    tile.text = notes[key] ? notes[key] + (value === null ? "" : " · highest " + healthText(key, top)) : "Unavailable";
+    tile.note.textContent = tile.text;
+    tile.state.textContent = look;
+    tile.state.hidden = !look;
+    tile.state.className = "chip " + ({Normal:"good", Busy:"warn", High:"bad"}[look] || "plain");
+    tile.tile.className = look.toLowerCase();
+    tile.bar.style.width = (percent && value !== null ? value : 0) + "%";
+    tile.path.setAttribute("d", line);
+    tile.area.setAttribute("d", healthArea(line));
   }
 }
 
 function clearHealth() {
   healthPoints = [];
-  for (const {now, note, path} of healthTiles.values()) {
-    now.textContent = "—";
-    note.textContent = "Checking…";
-    path.removeAttribute("d");
+  for (const tile of healthTiles.values()) {
+    tile.now.textContent = "—";
+    tile.note.textContent = tile.text = "Checking…";
+    tile.state.hidden = true;
+    tile.tile.className = "";
+    tile.bar.style.width = "0";
+    tile.path.removeAttribute("d");
+    tile.area.removeAttribute("d");
   }
 }

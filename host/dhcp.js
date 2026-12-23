@@ -45,7 +45,7 @@ function renderDhcp(rows) {
     const name = "Router " + dhcpAddress(row, row.address % 2 ** (32 - row.prefix)) + "/" + row.prefix;
     button.setAttribute("aria-label", "Edit addresses, " + name);
     button.disabled = row.left > 0;
-    card.append(node("h2", name),
+    card.append(cardTop("port", row.enabled ? "good" : "plain", node("h2", name)),
       node("p", dhcpAddress(row, row.start) + " to " + dhcpAddress(row, row.start + row.limit - 1) + " · " + row.limit + " addresses"),
       node("p", (row.enabled ? "On" : "Off, new devices get no address") + " · lease " + dhcpLease(row.minutes)), button);
     return card;

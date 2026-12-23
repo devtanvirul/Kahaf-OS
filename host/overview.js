@@ -11,25 +11,18 @@ function overviewButton(text, action) {
   return el;
 }
 
-const viewNav = document.createElement("nav");
-viewNav.id = "views";
-viewNav.setAttribute("aria-label", "Pages");
-viewNav.hidden = true;
-const overviewTab = overviewButton("Overview", () => showView(overview));
-const customersTab = overviewButton("Customers", () => showView(byId("directory")));
-viewNav.append(overviewTab, customersTab);
-
 const overview = document.createElement("section");
 overview.id = "overview";
 overview.hidden = true;
-overview.setAttribute("aria-labelledby", "overviewTitle");
-const overviewUpdated = node("span", "");
+const overviewUpdated = node("p", "");
 const overviewStatus = node("p", "");
 overviewStatus.setAttribute("role", "status");
 const overviewWarning = node("p", "");
 overviewWarning.className = "overview-warning";
 overviewWarning.hidden = true;
-const overviewRefresh = overviewButton("Refresh", () => refreshOverview(true));
+const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(true));
+// The dark card at the top. Its buttons are links that other pages add.
+const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
 
 function overviewRow(list, key, label, metered) {
   const row = document.createElement("div"), value = document.createElement("dd");
@@ -61,20 +54,14 @@ function overviewPanel(title, note, ...rows) {
 }
 
 {
-  const heading = node("h1", "Overview"), bar = document.createElement("div");
-  heading.id = "overviewTitle";
-  bar.className = "overview-bar";
-  bar.append(overviewUpdated, overviewRefresh);
-
-  const customers = document.createElement("section"), title = node("h2", "Customers");
-  const tiles = document.createElement("div");
-  title.id = "overviewCustomers";
-  customers.className = "panel";
-  customers.setAttribute("aria-labelledby", title.id);
-  tiles.className = "tiles";
-  for (const [key, label, state] of [["total","All customers",""], ["active","Active","Active"],
-      ["grace","Grace","Grace"], ["expired","Expired","Expired"], ["free","Free","Free"],
-      ["blocked","Blocked","Blocked"], ["devices","Registered devices"]]) {
+  const tiles = block("tiles");
+  tiles.setAttribute("role", "group");
+  tiles.setAttribute("aria-label", "Customers");
+  for (const [key, label, look, color, state] of [["total","All customers","users","blue",""],
+      ["active","Active","check","good","Active"], ["grace","Grace","clock","warn","Grace"],
+      ["expired","Expired","wallet","bad","Expired"], ["devices","Registered devices","devices","plain"],
+      ["free","Free","users","blue","Free"], ["blocked","Blocked","lock","plain","Blocked"],
+      ["attention","Needs attention","bell","warn","Needs attention"]]) {
     const tile = state === undefined ? document.createElement("div") : overviewButton("", () => {
       showView(byId("directory"));
       find.value = "";
@@ -82,14 +69,16 @@ function overviewPanel(title, note, ...rows) {
       changeFilters();
       accountState.focus();
     });
-    const count = node("b", "");
+    const count = node("b", ""), badge = node("i", ""), text = node("span", "");
     overviewTiles.set(key, count);
     tile.className = "tile";
-    tile.append(count, " ", node("span", label));
+    badge.className = color;
+    badge.append(icon(look));
+    text.append(count, " ", node("span", label));
+    tile.append(badge, text);
+    if (state !== undefined) tile.append(icon("right"));
     tiles.append(tile);
   }
-  customers.append(title, tiles,
-    node("p", "Account records for today in Dhaka. Registered devices are saved MAC addresses, not devices online."));
 
   const links = [["management","Management"], ["customer","Customer network"], ["wan","Internet (WAN)"]];
   const columns = document.createElement("div");
@@ -103,25 +92,19 @@ function overviewPanel(title, note, ...rows) {
       "Totals count all traffic on each interface since it was created, usually at startup. " +
       "They are not customer usage. Link state does not test internet access.",
       ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
-  overview.append(node("small", "ROUTER STATUS · DHAKA TIME"), heading, bar, overviewStatus, overviewWarning, customers, healthPanel, columns);
-  byId("directory").before(viewNav, overview);
+  heroLinks.hidden = true;
+  overview.append(pageHead(overview, "Overview", overviewUpdated, overviewRefresh), overviewStatus, overviewWarning,
+    block("hero", block("hero-text", heroState, heroName, heroNote, heroLinks), routerArt()), tiles,
+    node("p", "Accounts are counted for today in Dhaka. Registered devices are saved MAC addresses, not devices online."),
+    healthPanel, columns);
+  byId("directory").before(overview);
 }
+addView("Overview", overview, null, "home", "Workspace", true);
+addView("Customers", byId("directory"), null, "users", "Workspace", true);
 
-const views = [[overviewTab, overview], [customersTab, byId("directory")]];
-
-function addView(name, section, opened) {
-  const tab = overviewButton(name, () => { showView(section); opened(); });
-  viewNav.append(tab);
-  views.push([tab, section]);
-}
-
-function showView(section) {
-  for (const [tab, one] of views) {
-    one.hidden = one !== section;
-    if (one === section) tab.setAttribute("aria-current", "page");
-    else tab.removeAttribute("aria-current");
-  }
-  scheduleOverview();
+function heroLink(look, text, action) {
+  heroLinks.hidden = false;
+  heroLinks.append(iconButton(look, text, action));
 }
 
 // Poll only while the overview is on screen. Refresh at once when it is stale.
@@ -170,6 +153,14 @@ function renderCertificate({certificate, clock}) {
 
 function renderOverview({router, links, customers}) {
   renderHealth(router, links);
+  const wan = links.find(link => link.role === "wan")?.state;
+  heroState.textContent = {up:"Internet link up", down:"Internet link down", missing:"Internet link not found",
+    unset:"Internet link not set"}[wan] || "Internet link unknown";
+  heroState.className = "chip " + ({up:"good", down:"bad", missing:"bad"}[wan] || "plain");
+  heroName.textContent = router.model || "Router";
+  heroNote.textContent = [router.release, location.hostname].filter(Boolean).join(" · ");
+  customers = {...customers, attention:customers.grace === null || customers.expired === null ? null :
+    String(Number(customers.grace) + Number(customers.expired))};
   for (const [key, count] of overviewTiles) {
     count.textContent = customers[key] === null ? "Unavailable" : customers[key];
     count.classList.toggle("missing", customers[key] === null);
@@ -201,6 +192,10 @@ function renderOverview({router, links, customers}) {
 function blankOverview(text) {
   for (const el of [...overviewText.values(), ...overviewTiles.values()]) el.textContent = text;
   for (const bar of overviewMeters.values()) bar.hidden = true;
+  heroState.textContent = "Internet link unknown";
+  heroState.className = "chip plain";
+  heroName.textContent = "Router";
+  heroNote.textContent = location.hostname;
 }
 
 async function refreshOverview(manual) {
@@ -230,7 +225,7 @@ async function refreshOverview(manual) {
 }
 
 function openOverview() {
-  viewNav.hidden = false;
+  showShell(true);
   showView(overview);
 }
 
@@ -238,8 +233,8 @@ function closeOverview() {
   clearTimeout(overviewTimer);
   overviewBusy = overviewRefresh.ariaDisabled = overviewLoaded = false;
   overviewAt = 0;
-  viewNav.hidden = true;
-  for (const [, section] of views) if (section !== byId("directory")) section.hidden = true;
+  showShell(false);
+  for (const {section} of views) section.hidden = true;
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeTotals === "function") closeTotals();
   if (typeof closeSystem === "function") closeSystem();

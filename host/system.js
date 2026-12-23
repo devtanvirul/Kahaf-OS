@@ -3,9 +3,8 @@
 const system = document.createElement("section");
 system.id = "system";
 system.hidden = true;
-system.setAttribute("aria-labelledby", "systemTitle");
 const systemList = document.createElement("div"), systemStatus = node("p", "");
-const systemRefresh = overviewButton("Refresh", () => loadSystem());
+const systemRefresh = iconButton("refresh", "Refresh", () => loadSystem());
 let systemBusy = false;
 const switches = [
   ["Data usage collection", "Counts download and upload per registered device.", "Usage since the last saved reading may be lost."],
@@ -20,18 +19,14 @@ const switchResults = ["", "The change was refused.", "The setting had already c
   "Service control is not available. Set main.control to 1 on the router to use it."];
 
 {
-  const heading = node("h1", "System"), bar = document.createElement("div");
-  heading.id = "systemTitle";
-  bar.className = "overview-bar";
   systemList.className = "nearby-list";
   systemStatus.setAttribute("role", "status");
-  bar.append(node("span", "Optional services on this router"), systemRefresh);
-  system.append(node("small", "ROUTER SERVICES"), heading, bar, systemStatus, systemList);
+  system.append(pageHead(system, "System", node("p", "Optional services on this router."), systemRefresh), systemStatus, systemList);
   byId("directory").before(system);
   addView("System", system, () => {
     loadSystem();
     askRestart(11).then(() => askKeep(14)).then(() => askConsole(20)).then(() => askLine(24));
-  });
+  }, "gear", "Router");
 }
 
 function readSwitches({frame}) {
@@ -48,7 +43,9 @@ function renderSystem({result, on, ready, waiting}) {
     const button = overviewButton(active ? "Turn off" : "Turn on", () => reviewSwitch(i, active));
     button.setAttribute("aria-label", (active ? "Turn off " : "Turn on ") + name.toLowerCase());
     button.disabled = Boolean(waiting) || (!active && !(ready & 1 << i));
-    card.append(node("h2", name), node("p", about), node("p", active ? "Setting: on" : "Setting: off"), button);
+    if (!active) button.className = "primary";
+    card.append(cardTop(["chart", "phone", "lock"][i], active ? "good" : "plain", node("h2", name),
+      chip(active ? "Setting: on" : "Setting: off", active ? "good" : "plain")), node("p", about), button);
     if (!active && !(ready & 1 << i)) card.append(node("p", switchResults[4]));
     return card;
   })));

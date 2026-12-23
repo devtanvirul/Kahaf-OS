@@ -42,7 +42,7 @@ async function readTraffic() {
   if (session !== generation) return;
   trafficSession = session;
   trafficStored = stored;
-  const again = node("button", "Check again");
+  const again = iconButton("refresh", "Check again");
   again.setAttribute("aria-label", "Check data usage status again");
   again.onclick = async () => { again.disabled = true; await readTraffic(); };
   trafficNote.replaceChildren(...lines.map(text => node("p", text)));
