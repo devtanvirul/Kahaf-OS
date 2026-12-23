@@ -80,7 +80,7 @@ def customer_network(page, steps):
 
 
 def outside(page, steps):
-    """The way through ZeroTier, as far as it goes without that package."""
+    """The way through ZeroTier. A stand-in plays that package, see install-init."""
     dialog = page.locator("#modal_overlay .modal")
     steps.get_by_role("button", name="Set up").click()
     network = page.locator("#kahaf-remote-network")
@@ -89,13 +89,22 @@ def outside(page, steps):
     expect(page.locator("#kahaf-remote-info")).to_contain_text("16 characters")
     network.fill("0123456789ABCDEF")
     dialog.get_by_role("button", name="Save and apply").click()
-    expect(steps).to_contain_text("The package zerotier is not installed.", timeout=60000)
+    connect = steps.get_by_role("button", name="Connect")
+    expect(connect).to_be_visible(timeout=60000)
     page.wait_for_load_state("networkidle")
+    expect(steps).not_to_contain_text("[object")
+    connect.click()
+    expect(page.locator("#kahaf-remote-node")).to_have_text("a1b2c3d4e5")
+    # The owner approves, the address comes.
+    steps.get_by_role("button", name="Create certificate").click(timeout=60000)
+    expect(page.locator("#kahaf-remote")).to_have_attribute("href", "https://10.99.0.1:8443/", timeout=30000)
+    expect(steps).not_to_contain_text("Not running yet", timeout=60000)
+    expect(steps).not_to_contain_text("[object")
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
     steps.get_by_role("button", name="Turn off").click()
     expect(steps.get_by_role("button", name="Set up")).to_be_visible(timeout=60000)
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
-    print("PASS panel from outside in LuCI: wrong number refused, zone applied, package asked for, turned off")
+    print("PASS panel from outside in LuCI: wrong number refused, zone applied, connected, approved, certificate, running, turned off")
 
 
 def run(browser, chrome, ip, root, chosen):

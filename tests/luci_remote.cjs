@@ -50,20 +50,28 @@ assert(module({ mine: { '.type': 'zone', name: 'kremote' } }).page.refusal());
 
 // The last line of the page, step by step.
 function line(options, state, busy) {
-	const main = { remote: '1', remote_network: id, remote_address: '10.99.0.1', ...options };
+	const main = { address: '10.23.1.1', remote: '1', remote_network: id, remote_address: '10.99.0.1', ...options };
 	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', 'outside', '_', 'E', 'L', 'window', read('setup.js'))(
-		{}, {}, { declare: () => () => null }, { get: (config, section, option) => main[option] }, { createHandlerFn: () => null },
-		{ extend: one => one }, {}, {}, text => text, (name, attributes, children) => ({ name, attributes, children }), {}, {});
+		{}, {}, { declare: () => () => null }, { get: (config, section, option) => option ? main[option] : main }, { createHandlerFn: () => null },
+		{ extend: one => one }, { exists: () => true }, {}, text => text, (name, attributes, children) => ({ name, attributes, children }), { url: String }, { location: { protocol: 'https:' } });
 	const text = [], buttons = [], links = [];
 	const walk = one => {
-		if (Array.isArray(one)) return one.forEach(walk);
+		if (Array.isArray(one)) return one.forEach(inner => {
+			// LuCI would show such a list as "[object HTMLButtonElement], ,...".
+			assert(!Array.isArray(inner), 'a list inside a list of children');
+			walk(inner);
+		});
 		if (typeof one === 'string') return void text.push(one);
 		if (!one) return;
 		if (one.name === 'button') return void buttons.push(one.children + (one.attributes.disabled ? ' (off)' : ''));
 		if (one.name === 'a') links.push(one.attributes.href);
 		walk(one.children);
 	};
-	walk(page.outside(state, busy));
+	const rows = [];
+	page.place = { replaceChildren: (...all) => rows.push(...all) };
+	// Through the whole page, as LuCI gets it.
+	page.draw({ clock: true, window: busy ? 'open' : '', ...state });
+	walk(rows.at(-1).children[1]);
 	return { text: text.join(''), buttons, links };
 }
 const cert = { address: '10.99.0.1', valid: true, fingerprint: 'AA:BB' };
