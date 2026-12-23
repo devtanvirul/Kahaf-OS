@@ -12,7 +12,7 @@ enum ControlResult { CONTROL_OK, CONTROL_REFUSED, CONTROL_STALE, CONTROL_WAITING
                      CONTROL_NOT_READY, CONTROL_FAILED, CONTROL_ABSENT };
 
 /* Wi-Fi of the customer interface. Every request has WIFI_REQUEST bytes:
- * action, index, revision (8), enabled, security, name length, name (32), key
+ * action, index, revision (8), switches, security, name length, name (32), key
  * length, key (63). Only a change uses the fields after the index. An empty
  * key keeps the saved one. A reply never holds a key. Its bytes: zero,
  * result, networks, index, seconds left to confirm, revision (8), enabled,
@@ -20,7 +20,18 @@ enum ControlResult { CONTROL_OK, CONTROL_REFUSED, CONTROL_STALE, CONTROL_WAITING
 enum { WIFI_READ=3, WIFI_SET=4, WIFI_KEEP=5, WIFI_UNDO=6, WIFI_REQUEST=109, WIFI_REPLY=50 };
 enum WifiSecurity { WIFI_OPEN, WIFI_MIXED, WIFI_WPA3, WIFI_SAME=255 };
 enum WifiResult { WIFI_OK, WIFI_REFUSED, WIFI_STALE, WIFI_WAITING, WIFI_NEEDS_KEY, WIFI_FAILED, WIFI_ABSENT, WIFI_NOTHING };
-enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2 };
+enum { WIFI_ON=1, WIFI_ISOLATE=2 };
+enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2, WIFI_ISOLATED=4 };
+/* The radios of those networks, with WifiResult. WIFI_KEEP and WIFI_UNDO
+ * answer for a radio too: both live in the same file. A request has
+ * RADIO_REQUEST bytes: action, index, revision (8), channel (0 for automatic),
+ * Wi-Fi generation, width in MHz, power in dBm (0 for the maximum). RADIO_SAME
+ * leaves one alone, generation and width only together. A reply: zero, result,
+ * radios, index, seconds left, revision (8), band, channel, generation, width,
+ * power, flags, country (2, zero when it is not set). RADIO_SAME there means
+ * a value that is not shown. */
+enum { RADIO_READ=22, RADIO_SET=23, RADIO_REQUEST=14, RADIO_REPLY=21, RADIO_SAME=255 };
+enum { RADIO_OFF=1, RADIO_SHARED=2 };
 /* Address assignment on the customer interface, with the same results. A
  * request has DHCP_REQUEST bytes: action, index, revision (8), enabled, first
  * address and number of addresses, counted from the start of the subnet (2

@@ -44,7 +44,7 @@ function wifiFrame(action, index = 0, change) {
   if (!change) return start.padEnd(218, "0");
   const name = wifiBytes(change.name), key = wifiBytes(change.key);
   const hex = n => n.toString(16).padStart(2, "0");
-  return start + change.revision + (change.enabled ? "01" : "00") + hex(change.security) + hex(name.length / 2) +
+  return start + change.revision + hex((change.enabled ? 1 : 0) | (change.isolated ? 2 : 0)) + hex(change.security) + hex(name.length / 2) +
     name.padEnd(64, "0") + hex(key.length / 2) + key.padEnd(126, "0");
 }
 
@@ -55,6 +55,7 @@ async function askWifi(frame) {
   const bytes = Uint8Array.from(reply.match(/../g), v => parseInt(v, 16));
   const row = {result:bytes[0], count:bytes[1], index:bytes[2], left:bytes[3], revision:reply.slice(8, 24),
     enabled:bytes[12] === 1, security:bytes[13], hasKey:Boolean(bytes[14] & 1), radioOff:Boolean(bytes[14] & 2),
+    isolated:Boolean(bytes[14] & 4),
     band:bytes[15], name:new TextDecoder().decode(bytes.slice(17, 17 + bytes[16]))};
   if (row.result > 7 || row.count > 8 || bytes[16] > 32 || !(row.security in wifiSecurity)) throw new Error("Invalid Wi-Fi reply");
   return row;
@@ -63,6 +64,7 @@ async function askWifi(frame) {
 // All parts of the page share the question. The router allows one at a time.
 async function loadNetwork() {
   await loadWifi();
+  await loadRadios();
   await loadDhcp();
   await loadUplink();
 }
@@ -95,7 +97,8 @@ function renderWifi(rows) {
     button.disabled = row.left > 0;
     card.append(node("h2", row.name),
       node("p", (row.band ? (row.band === 2 ? "2.4" : row.band) + " GHz · " : "") + wifiSecurity[row.security]),
-      node("p", !row.enabled ? "Off" : row.radioOff ? "On, but this radio is switched off" : "On"), button);
+      node("p", !row.enabled ? "Off" : row.radioOff ? "On, but this radio is switched off" : "On"),
+      node("p", row.isolated ? "Devices on this Wi-Fi are kept apart" : "Devices on this Wi-Fi can reach each other"), button);
     return card;
   }));
 }
@@ -141,13 +144,15 @@ async function answerWifi(action) {
   } catch { /* The next read shows what really happened. */ }
   if (session !== generation) return;
   wifiBusy = wifiKeep.disabled = wifiUndo.disabled = false;
-  loadWifi(message);
+  await loadWifi(message);
+  loadRadios();
 }
 
 function editWifi(row) {
   if (wifiBusy || !csrf || document.querySelector("dialog")) return;
   const session = generation, box = document.createElement("dialog"), form = document.createElement("form");
   const name = document.createElement("input"), key = document.createElement("input"), on = document.createElement("input");
+  const apart = document.createElement("input"), apartLabel = document.createElement("label");
   const security = document.createElement("select"), info = node("p", ""), apply = node("button", "Apply");
   const cancel = overviewButton("Cancel", () => box.close());
   const field = (text, input) => {
@@ -173,13 +178,17 @@ function editWifi(row) {
   security.value = row.security;
   const keyLabel = field("Password", key), onLabel = document.createElement("label");
   onLabel.append(on, "Network is on");
+  apart.type = "checkbox";
+  apart.checked = row.isolated;
+  apartLabel.append(apart, "Keep devices on this Wi-Fi apart");
   const changed = () => {
     keyLabel.hidden = security.value === "0";
     key.placeholder = row.hasKey ? "Leave empty to keep the current one" : "8 to 63 characters";
   };
   security.onchange = changed;
   changed();
-  form.append(node("h2", "Edit " + row.name), field("Wi-Fi name", name), field("Security", security), keyLabel, onLabel,
+  form.append(node("h2", "Edit " + row.name), field("Wi-Fi name", name), field("Security", security), keyLabel, onLabel, apartLabel,
+    node("p", "Devices that are kept apart still reach the internet. This covers this Wi-Fi only, not other Wi-Fi names or cables."),
     node("p", "Devices on this Wi-Fi disconnect. Other networks on the same radio can drop for a few seconds. " +
       "You then have two minutes to confirm, otherwise the earlier settings return."), info, apply, " ", cancel);
   box.append(form);
@@ -200,13 +209,14 @@ function editWifi(row) {
     info.textContent = "Changing the Wi-Fi…";
     let message = "The answer was lost. The settings below were read again.";
     try {
-      const {result} = await askWifi(wifiFrame(4, row.index, {revision:row.revision, enabled:on.checked,
+      const {result} = await askWifi(wifiFrame(4, row.index, {revision:row.revision, enabled:on.checked, isolated:apart.checked,
         security:Number(security.value), name:name.value, key:secret}));
       message = wifiResults[result];
     } catch { /* The next read shows what really happened. */ }
     if (session !== generation) return;
     box.close();
-    loadWifi(message);
+    await loadWifi(message);
+    loadRadios();
   };
   document.body.append(box);
   box.showModal();
@@ -214,6 +224,7 @@ function editWifi(row) {
 
 function closeWifi() {
   clearInterval(wifiTimer);
+  closeRadio();
   closeDhcp();
   closeUplink();
   wifiWaits = wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;

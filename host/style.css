@@ -78,7 +78,7 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 #wifi article h2,.wifi-pending h2{margin-top:0}
 #restart,#keep,#console{margin:14px 0;border-radius:18px;border:1px solid var(--line);background:var(--paper);padding:20px}
 #restart h2,#keep h2,#console h2{margin-top:0}
-#restart form{border:0;padding:0;display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#restart form{max-width:none;margin:0;border:0;padding:0;display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 #restart label[hidden]{display:none}
 #restart select,#restart input,#keep select{display:block;min-height:46px;max-width:100%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;border-radius:10px;padding:8px}
 #restart button,#keep button,#console button{min-height:44px}

@@ -1,4 +1,4 @@
-// Packaged billing only. Second part of the Network page: which addresses the
+// Packaged billing only. Third part of the Network page: which addresses the
 // router hands out to customer devices. The same way back as in wifi.js.
 const dhcpList = document.createElement("div"), dhcpStatus = node("p", "");
 let dhcpBusy = false, dhcpWaits = false;

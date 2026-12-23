@@ -1,3 +1,6 @@
+# Phase 10 · Wi-Fi radios and separated devices
+Package 0.19.0 adds radio settings and device separation to the Network page, see CHANGELOG. Local results are in the pull request. The tests use a stand-in for uci, the guest uses the real one, and neither has a radio. Whether the WR3000S accepts each channel, mode and power, and whether separation works on it, is unverified. No hardware evidence.
+
 # Phase 10 · Notice page opens by itself
 Package 0.18.0 leads web requests of blocked devices to the notice page, see CHANGELOG. Local results: baseline, init, portal and access enforcement suites passed with real nftables and forwarded packets in namespaces. No phone has been tested: whether and how each model offers the page needs real devices. No hardware evidence.
 

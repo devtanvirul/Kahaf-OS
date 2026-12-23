@@ -301,6 +301,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/usage-keep")) op=58;
     if (op==5 && !strcmp(route,"/api/mode")) op=58;
     if (op==5 && !strcmp(route,"/api/uplink")) op=59;
+    if (op==5 && !strcmp(route,"/api/radio")) op=64;
 #else
     if (op==5 && !strcmp(route,"/api/ledger-stage")) op=27;
 #endif
@@ -347,7 +348,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=125) || !unhex(body,packet+66,size)) return error_reply(out,400);
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=125) || (op==64 && size!=14) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
