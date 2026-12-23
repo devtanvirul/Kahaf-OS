@@ -292,8 +292,14 @@ def stay(page, origin, password):
     page.context.add_cookies(cookies)
     page.evaluate("""kept => sessionStorage.setItem('kahaf.session',
         JSON.stringify({csrf:JSON.parse(kept).csrf, until:Date.now() + 60000}))""", kept)
+    before = page.evaluate("[Date.now(), sessionStorage['kahaf.session']]"), time.time()
     page.reload()
-    expect(page.locator("#message")).to_contain_text("You were signed out.")
+    try:
+        expect(page.locator("#message")).to_contain_text("You were signed out.")
+    except AssertionError:
+        # Failed once on a hosted machine, as if a minute had passed. See STAY-CLOCK in BUGS.md.
+        print("Page clock and system clock:", before, page.evaluate("Date.now()"), time.time(), flush=True)
+        raise
     for broken in ("{", "null", "{}", '{"csrf":"x","until":1}'):
         page.evaluate("text => sessionStorage.setItem('kahaf.session', text)", broken)
         page.reload()
