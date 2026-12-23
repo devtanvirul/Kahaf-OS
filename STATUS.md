@@ -1,3 +1,6 @@
+# Phase 9 · Installing the package from LuCI
+No package change. The guest now uploads the package through the software page helper of the real image: refused without a signature, installed with one after the public key came through a restore. See docs/BENCH.md. Neither the browser upload itself nor a real router was used. A timing fault in the guest Wi-Fi test is fixed, see TEST-SETTLED in BUGS.
+
 # Phase 9 · Random input for the parsers
 Package 0.32.1, see CHANGELOG. libFuzzer with the address and undefined-behaviour sanitizers ran 40 to 60 seconds on the request parsers of the customer page and the panel, both readers of the DHCP lease file, the kernel's device table and the customer search. It found PORTAL-SHORT, see BUGS. After the fix 12 million requests passed. A short run is no proof that nothing is left. The encrypted import and the answers of the router's own tools were not covered. No hardware evidence.
 
