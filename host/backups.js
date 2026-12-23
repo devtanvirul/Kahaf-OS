@@ -38,6 +38,7 @@ backupButton.onclick = () => {
     const data = await frame("list","01",80);
     list.replaceChildren();
     imported = "";
+    const stored = [];
     for (let slot=1; slot<=5; slot++) {
       const saved = parseInt(data.slice((slot-1)*32,(slot-1)*32+16),16);
       const bytes = parseInt(data.slice((slot-1)*32+16,slot*32),16);
@@ -45,14 +46,25 @@ backupButton.onclick = () => {
       const when = new Date(saved*1000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
       const row = node("div",""), open = node("button","Review");
       const label = slot===5 ? "Imported file" : slot===4 ? "Before last restore" : "Backup " + slot;
-      const download = node("button","Download");
+      const download = node("button","Download"), remove = node("button","Delete");
+      const key = "0" + slot + data.slice((slot-1)*32,(slot-1)*32+16);
+      stored.push(key);
       if (slot===5) imported = when;
       open.setAttribute("aria-label","Review " + label.toLowerCase());
       open.onclick = () => task(() => review(slot,label));
       download.setAttribute("aria-label","Download " + label.toLowerCase());
       download.onclick = () => exportForm(slot,label);
-      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),open,download);
+      remove.setAttribute("aria-label","Delete " + label.toLowerCase());
+      remove.onclick = () => deleteForm("Delete " + label.toLowerCase(),"The copy from " + when + " is deleted for good.",[key]);
+      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),open,download,remove);
       list.append(row);
+    }
+    if (stored.length>1) {
+      const all = node("button","Delete all copies");
+      all.onclick = () => deleteForm("Delete all copies","All " + stored.length + " copies on this router are deleted for good.",stored);
+      const last = node("div","");
+      last.append(all);
+      list.append(last);
     }
     if (!list.childElementCount) list.append(node("p","No backups yet."));
   }
@@ -77,6 +89,21 @@ backupButton.onclick = () => {
       ...ledgerImpact(data,extra),
       node("p","The current records are kept as \"Before last restore\"."),restore,cancel);
     summary.scrollIntoView({block:"start"});
+  }
+  // Slot and saving time name the copy, so a newer one in its place stays.
+  function deleteForm(title,text,keys) {
+    const ui = form(title,text + " Your live records do not change. Without a copy, a later mistake cannot be undone. " +
+      "Files that you downloaded are not affected.",title);
+    if (!ui) return;
+    ui.start.className = "danger";
+    ui.start.onclick = () => task(async () => {
+      try { for (const key of keys) await frame("delete",key,1); }
+      finally { await load(); }
+      if (typeof loadDatabase === "function" && !database.hidden) loadDatabase();
+      return keys.length>1 ? "Copies deleted." : "Copy deleted.";
+    },"Not everything was deleted. The list shows what is left.");
+    summary.append(ui.start,ui.cancel);
+    summary.scrollIntoView({block:"nearest"});
   }
   function field(label,type) {
     const wrapper = node("label",label), input = document.createElement("input");

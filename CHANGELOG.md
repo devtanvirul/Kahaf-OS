@@ -1,3 +1,9 @@
+## Phase 12 · Database page and image 0.39.0-r1
+- Every backup on the router can be deleted, one by one or all together, each after a second click. Saving time and place must match, so a newer copy is never deleted by mistake.
+- New page "Database": used and free storage, number and size of the backups, and every way to clear records in one place: backups, receipts, data usage with its time limit, customers.
+- The sign-in page is closer to v7.3.
+- A first image for the Cudy WR3000S V1, only on request and not written to a router yet, see docs/IMAGE.md.
+
 ## Phase 11 · Sign-in over a slow link 0.38.2-r1
 - The panel opens over a slow mobile link. Its files go out compressed to browsers that accept it, 69 KB instead of 259 KB for the largest, with their length, and may take up to 90 seconds as long as they move. Before, the connection ended after 12 seconds, and "Sign in" then did nothing.
 - "Sign in" works only once the page is complete. If a part does not arrive, the page says so.

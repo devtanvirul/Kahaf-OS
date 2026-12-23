@@ -1,0 +1,57 @@
+# Builds and checks the image for the Cudy WR3000S V1. A pull request only
+# checks. The download exists only when a person starts this on the Actions
+# page. It needs a GitHub login and disappears after three days.
+name: Image for the Cudy WR3000S V1
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/image.yml'
+      - 'openwrt/image.sh'
+      - 'openwrt/lab/image.sh'
+      - 'openwrt/lab/image-check'
+      - 'openwrt/sdk.sh'
+      - 'openwrt/kahaf-admin/**'
+  workflow_dispatch:
+    inputs:
+      confirmed:
+        description: I am the owner, my router shows "Cudy WR3000S v1" in LuCI, I have a fresh backup and I follow docs/IMAGE.md
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  image:
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.confirmed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/filogic-sdk.tar.zst
+          key: sdk-filogic-1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/filogic-builder.tar.zst
+          key: builder-filogic-25.12.6
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential qemu-user qemu-system-arm squashfs-tools cpio zstd gawk gettext libncurses-dev libelf-dev libssl-dev libsqlite3-dev python3-setuptools rsync unzip file iproute2 iputils-ping jq
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Build, check and start in an emulator
+        env:
+          SDK_ARCHIVE: ${{ runner.temp }}/filogic-sdk.tar.zst
+          BUILDER_ARCHIVE: ${{ runner.temp }}/filogic-builder.tar.zst
+          IMAGE_DIR: ${{ runner.temp }}/kahaf-image
+        run: bash openwrt/sdk.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: kahaf-image-cudy-wr3000s-v1
+          path: ${{ runner.temp }}/kahaf-image
+          if-no-files-found: error
+          retention-days: 3
