@@ -52,7 +52,7 @@ async function readAccess() {
   scopeSession = session;
   lines.push(limits + " Checked at " + new Date().toLocaleTimeString("en-GB",
     {timeZone:"Asia/Dhaka", timeStyle:"short"}) + ".");
-  const again = node("button", "Check again");
+  const again = iconButton("refresh", "Check again");
   again.setAttribute("aria-label", "Check internet access status again");
   again.onclick = async () => { again.disabled = true; await readAccess(); };
   scopeNote.replaceChildren(...lines.map(text => node("p", text)));

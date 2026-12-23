@@ -58,7 +58,7 @@ function renderRadios(rows) {
     const card = document.createElement("article"), button = overviewButton("Edit", () => editRadio(row));
     button.setAttribute("aria-label", "Edit " + radioName(row));
     button.disabled = row.left > 0 || !radioChoices[row.band];
-    card.append(node("h2", radioName(row)), node("p", "Channel: " + radioChannel(row.channel)),
+    card.append(cardTop("pulse", "blue", node("h2", radioName(row))), node("p", "Channel: " + radioChannel(row.channel)),
       node("p", "Mode: " + radioMode(row)), node("p", "Power: " + radioPower(row.power)),
       node("p", "Country: " + (row.country || "not set") + (row.off ? " · switched off" : "")), button);
     return card;

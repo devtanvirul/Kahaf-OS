@@ -1,3 +1,12 @@
+## Phase 10 · The panel in the approved design 0.33.0-r1
+- The panel now has the look of the approved v7.3 reference: side menu with groups and icons, a bottom bar on phones, a dark router card, coloured account cards, and the same colours in light and dark. All values still come from the router, no example data is included.
+- New page Billing with the month's collection, due accounts, credit and receipts. Billing portal and Backups moved there from the Customers page. Payment history no longer has a button, the page opens it.
+- A customer card shows the initial, number, phone and state at a glance. Devices, Billing history and Data usage stay in sight. Edit profile, Plan and access, Speed limits, Add device, Portal preview and Delete customer are behind Manage.
+- Overview: new count Needs attention (grace and expired). The health lines are filled, coloured by state, and name the reading under the finger or pointer.
+- The theme is chosen with three buttons. A saved choice is kept.
+- Messages such as "Payment saved" stay on the screen while you scroll and disappear with a tap or on the next page.
+- Records, settings and requests to the router are unchanged.
+
 ## Phase 5 · Internet side not offered in the setup 0.32.2-r1
 - The setup page in LuCI no longer offers the internet connection as your own network or as the customer network. Behind another router it has a private address and stood first in the list, seen in the first test on a real router. The firewall already kept the panel closed there.
 

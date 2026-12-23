@@ -3,27 +3,24 @@
 const totals = document.createElement("section");
 totals.id = "totals";
 totals.hidden = true;
-totals.setAttribute("aria-labelledby", "totalsTitle");
 const totalsStatus = node("p", ""), totalsView = document.createElement("div"), totalsPeriod = document.createElement("select");
 const totalsEarlier = overviewButton("← Previous period", () => moveTotals(-1));
 const totalsLater = overviewButton("Next period →", () => moveTotals(1));
 let totalsBusy = false, totalsBack = 0;
 
 {
-  const heading = node("h1", "Data usage"), bar = document.createElement("div"), label = node("label", "Period ");
-  heading.id = "totalsTitle";
-  bar.className = "overview-bar";
+  const label = node("label", "Period ");
   totalsStatus.setAttribute("role", "status");
   ["Daily", "Weekly", "Monthly", "Yearly"].forEach(text => totalsPeriod.add(new Option(text)));
   totalsPeriod.selectedIndex = 2;
   totalsPeriod.onchange = () => { totalsBack = 0; loadTotals(); };
   label.append(totalsPeriod);
-  bar.append(label, totalsEarlier, totalsLater);
-  totals.append(node("small", "ALL CUSTOMERS · DHAKA TIME"), heading, bar, totalsStatus, totalsView,
+  totals.append(pageHead(totals, "Data usage", node("p", "All customers together. Dates follow Dhaka time."),
+    label, totalsEarlier, totalsLater), totalsStatus, totalsView,
     node("p", "Traffic of registered devices through the router. It is not the total of the internet provider: " +
       "the router's own traffic and unregistered devices are not in it."));
   nearby.after(totals);
-  addView("Usage", totals, () => loadTotals());
+  addView("Usage", totals, () => loadTotals(), "chart", "Insights");
 }
 
 function moveTotals(step) {
@@ -69,7 +66,7 @@ function shareRow({owner, up, down, name}, total) {
   const percent = total ? Number(used * 1000n / total) / 10 : 0, bar = document.createElement("meter");
   Object.assign(bar, {min:0, max:100, value:percent});
   bar.setAttribute("aria-hidden", "true");
-  row.append(node("h3", (name === null ? "Deleted customer" : name) + " · " + customerId(owner)), bar,
+  row.append(node("h2", (name === null ? "Deleted customer" : name) + " · " + customerId(owner)), bar,
     node("p", usageGB(used) + " · " + percent.toFixed(1) + "% of all"),
     node("p", "↓ Download " + usageGB(down) + " · ↑ Upload " + usageGB(up)));
   if (name !== null) row.append(overviewButton("Show customer", () => {
