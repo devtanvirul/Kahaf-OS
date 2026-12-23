@@ -109,6 +109,7 @@
   - [x] Show online and unregistered devices on the customer network (0.9.0).
   - [x] Usage in two-hour parts of the day (0.22.0).
   - [x] First setup, password reset and certificate renewal from LuCI, without a terminal (0.23.0). See openwrt/ENROLLMENT.md.
+  - [x] VLAN of the internet provider (0.30.0).
   - [x] Move sockets between the two networks from LuCI (0.29.0).
   - [x] Keep records, owner account and certificate across an OpenWrt upgrade (0.28.0).
   - [x] MAC address for the internet provider (0.27.0).

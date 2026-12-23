@@ -1,9 +1,10 @@
 #define _GNU_SOURCE
 /* How the router gets its internet connection. Only the one interface that
  * main.uplink names, and only DHCP, PPPoE or a fixed IPv4 address. guard.c
- * keeps the way back. VLAN, IPv6 and MTU are left as they are. Some providers
+ * keeps the way back. IPv6 and MTU are left as they are. Some providers
  * only accept one hardware address, so another one can be set for its device.
- * The option kahaf_mac next to it remembers what was there before. */
+ * The option kahaf_mac next to it remembers what was there before. A VLAN of
+ * the provider is part of the device name, wan.35 for example. */
 #include "uplink.h"
 #include "control.h"
 #include "guard.h"
@@ -12,6 +13,7 @@
 #include <arpa/inet.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifndef UBUS_TOOL
@@ -23,7 +25,8 @@
 #define DEVICE "kahaf_uplink"
 
 typedef struct {
-    char section[64],user[UPLINK_TEXT+1],device[64];
+    char section[64],user[UPLINK_TEXT+1],device[64],base[64];
+    unsigned vlan; /* 0 for none. device is base with it, or the same. */
     char holder[64],before[20]; /* The device section, and its address before ours. */
     unsigned char proto;
     uint32_t address,gateway,dns[2];
@@ -96,12 +99,24 @@ static void find_mac(Uplink *u)
 {
     char text[2048],name[64],value[20];
     for (int i=0;i<SECTIONS && show("network","device",i,text,sizeof text,name);i++) {
-        if (!option(text,"network",name,"name",value,sizeof value) || strcmp(value,u->device)) continue;
+        if (!option(text,"network",name,"name",value,sizeof value) || strcmp(value,u->base)) continue;
         strcpy(u->holder,name);
         if (!option(text,"network",name,"kahaf_mac",u->before,sizeof u->before) || !u->before[0]) return;
         if (!option(text,"network",name,"macaddr",value,sizeof value) || !parse_mac(value,u->mac)) memset(u->mac,0,6);
         return;
     }
+}
+
+/* Splits wan.35 into the port and its VLAN. */
+static void find_vlan(Uplink *u)
+{
+    strcpy(u->base,u->device);
+    char *dot=strrchr(u->base,'.');
+    if (!dot || dot==u->base) return;
+    size_t n=strlen(dot+1);
+    if (!n || n>4 || dot[1]=='0' || strspn(dot+1,"0123456789")!=n || atoi(dot+1)>4094) return;
+    u->vlan=(unsigned)atoi(dot+1);
+    *dot=0;
 }
 
 /* The named interface, unless customers or management use the same device. */
@@ -130,6 +145,7 @@ static bool find(Uplink *u,char text[2048])
         if (option(text,"network",name,"gateway",value,sizeof value)) parse(value,&u->gateway);
     }
     servers(text,u);
+    find_vlan(u);
     find_mac(u);
     return true;
 }
@@ -161,7 +177,7 @@ static bool applied(const void *wanted)
     bool found=find(&b,text);
     explicit_bzero(text,sizeof text);
     return found && a->proto==b.proto && a->address==b.address && a->prefix==b.prefix && a->gateway==b.gateway &&
-        a->dns[0]==b.dns[0] && a->dns[1]==b.dns[1] && !b.otherDns && !memcmp(a->mac,b.mac,6) &&
+        a->dns[0]==b.dns[0] && a->dns[1]==b.dns[1] && !b.otherDns && !memcmp(a->mac,b.mac,6) && !strcmp(a->device,b.device) &&
         (a->proto!=UPLINK_PPPOE || (!strcmp(a->user,b.user) && b.secret));
 }
 
@@ -199,7 +215,7 @@ static size_t set_mac(const Uplink *u,const unsigned char mac[6],char *out,size_
         return n;
     }
     const char *holder=u->holder[0] ? u->holder : DEVICE;
-    if (!u->holder[0]) ADD("set network.%s=device\nset network.%s.name='%s'\n",holder,holder,u->device);
+    if (!u->holder[0]) ADD("set network.%s=device\nset network.%s.name='%s'\n",holder,holder,u->base);
     if (!u->before[0]) {
         char text[2048],key[96],old[20]="none";
         unsigned char any[6];
@@ -211,6 +227,35 @@ static size_t set_mac(const Uplink *u,const unsigned char mac[6],char *out,size_
     }
     ADD("set network.%s.macaddr='%02x:%02x:%02x:%02x:%02x:%02x'\n",holder,mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
 #undef ADD
+    return n;
+}
+
+/* The device with another VLAN number. False when it does not fit or when the
+ * customers or the management use it. */
+static bool set_vlan(Uplink *u,unsigned vlan)
+{
+    static const char *const users[]={"kahaf.main.customer","kahaf.main.management"};
+    char other[64];
+    int n=vlan ? snprintf(u->device,sizeof u->device,"%s.%u",u->base,vlan) : snprintf(u->device,sizeof u->device,"%s",u->base);
+    u->vlan=vlan;
+    if (vlan>4094 || n<1 || n>15 || !device_name(u->device)) return false;
+    for (int k=0;k<2;k++) {
+        get(users[k],other);
+        if (!strcmp(other,u->device)) return false;
+    }
+    return true;
+}
+
+/* Every interface on the old device, IPv6 for example, moves along. */
+static size_t move_device(const char *from,const char *to,char *out,size_t size)
+{
+    char text[2048],name[64],value[64];
+    size_t n=0;
+    for (int i=0;n<size && i<SECTIONS && show("network","interface",i,text,sizeof text,name);i++) {
+        if (option(text,"network",name,"device",value,sizeof value) && !strcmp(value,from))
+            n+=(size_t)snprintf(out+n,size-n,"set network.%s.device='%s'\n",name,to);
+    }
+    explicit_bzero(text,sizeof text);
     return n;
 }
 
@@ -230,10 +275,11 @@ static enum WifiResult change(const unsigned char *in)
     want.dns[0]=word32(in+19);
     want.dns[1]=word32(in+23);
     memcpy(want.mac,in+29+2*UPLINK_TEXT,6);
+    const unsigned vlan=(unsigned)in[35+2*UPLINK_TEXT]<<8|in[36+2*UPLINK_TEXT];
     if (!u.proto || want.proto<UPLINK_DHCP || want.proto>UPLINK_STATIC || userSize>UPLINK_TEXT ||
         secretSize>UPLINK_TEXT || !plain(user,userSize) || !plain(secret,secretSize) ||
         (want.dns[0] && !host(want.dns[0])) || (want.dns[1] && (!want.dns[0] || !host(want.dns[1]))) ||
-        want.mac[0]&1 || (!zero(want.mac) && !device_name(u.device)) ||
+        want.mac[0]&1 || (!zero(want.mac) && !device_name(u.base)) || (vlan!=u.vlan && !set_vlan(&want,vlan)) ||
         (want.proto==UPLINK_PPPOE ? !userSize : userSize || secretSize)) return WIFI_REFUSED;
     if (want.proto==UPLINK_STATIC) {
         if (want.prefix<8 || want.prefix>30 || !host(want.address) || !host(want.gateway) || !want.dns[0]) return WIFI_REFUSED;
@@ -265,6 +311,7 @@ static enum WifiResult change(const unsigned char *in)
     }
     if (want.dns[0] && want.proto!=UPLINK_STATIC) ADD("set network.%s.peerdns='0'\n",u.section);
     for (int i=0;i<2;i++) if (want.dns[i]) ADD("add_list network.%s.dns='%s'\n",u.section,dotted(want.dns[i],ip));
+    if (n<sizeof script && vlan!=u.vlan) n+=move_device(u.device,want.device,script+n,sizeof script-n);
     if (n<sizeof script) n+=set_mac(&u,want.mac,script+n,sizeof script-n);
     if (n<sizeof script) ADD("commit network\n");
 #undef ADD
@@ -331,7 +378,9 @@ void uplink_request(const unsigned char *in,unsigned char *out)
         (u.longUser ? UPLINK_LONG_USER : 0));
     online(u.section,out);
     memcpy(out+35+UPLINK_TEXT,u.mac,6);
-    in_use(u.device,out+41+UPLINK_TEXT);
+    in_use(u.base,out+41+UPLINK_TEXT);
+    out[47+UPLINK_TEXT]=(unsigned char)(u.vlan>>8);
+    out[48+UPLINK_TEXT]=(unsigned char)u.vlan;
     out[34]=(unsigned char)strlen(u.user);
     memcpy(out+35,u.user,out[34]);
 }

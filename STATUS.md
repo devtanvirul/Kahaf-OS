@@ -1,3 +1,6 @@
+# Phase 10 · VLAN of the provider
+Package 0.30.0, see CHANGELOG. Tested against the stand-in for uci and, in the guest, the real uci. Whether tagged packets leave the WR3000S port is unverified. No hardware evidence.
+
 # Phase 5 · Change customer sockets
 Package 0.29.0, see CHANGELOG. Same limits of the evidence as for 0.26.0: settings and the real LuCI are tested, the sockets of a real router are not.
 
