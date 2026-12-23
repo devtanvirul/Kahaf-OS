@@ -1,11 +1,27 @@
-# Remote access review
-Kahaf OS opens nothing to the internet and contains no remote access. This is the default and there is no switch for it.
+# Remote access
+Off by default. The owner can reach the admin panel from outside through their own ZeroTier network. Asked for by the owner on 2026-12-23. Not tested on the owner's router, and never against a real ZeroTier network: the tests here end at the interface that ZeroTier creates.
 
-- The panel listener is bound to the management device and its one address. A connection that arrives on another device, including a ZeroTier or WireGuard device, does not reach it, even when the firewall would let it in. The customer device is refused as well.
-- The customer page is bound to the customer device.
-- The helpers behind both only have local sockets.
-- The clean-install guest checks that nothing else listens and that no ZeroTier configuration exists, also after an upgrade.
+## What it opens
+- One more listener of the panel, TCP 8443, bound to the interface `ztkahaf` and the address that ZeroTier gave this router. It has a certificate and a key of its own in /etc/kahaf/remote/tls. The panel in the private network does not depend on it.
+- A firewall zone `kremote` for that interface with input and forward on REJECT, and one rule for TCP 8443. LuCI, SSH, the private network and the customer network are not reachable through it.
+- No port on the internet side. ZeroTier works with outgoing UDP. Its request to an upstream router to open a port (UPnP, NAT-PMP) is switched off, and it leaves the bridges of the router alone.
+- It accepts no default route, no public routes and no name servers from the ZeroTier network. Private routes that the owner enters there are accepted, so enter none for a network that this router uses.
 
-ZeroTier was reviewed as an option for the owner and is not part of the package. It would need three things that only the owner can decide: a third party that relays and authenticates devices, a firewall zone that can reach the router, and a second panel address with its own certificate. Until the owner asks for it, the row in the delivery matrix stays open on purpose. If it is added, it must be off by default, need its own confirmation, admit only chosen devices, and keep working independently of customer rules.
+## Who gets in
+ZeroTier admits only devices that the owner approved on the page of the network, as long as the network is private there. Then the owner password is needed as at home. Use a long one: the panel accepts six characters. ZeroTier Inc. relays and authenticates, which is the third party of this solution. Its free plan is for personal use only, the plan for a business is a paid one (checked on 2026-12-23, https://www.zerotier.com/pricing).
 
-Installing ZeroTier by hand does not expose the panel. It can expose LuCI and SSH, depending on the firewall zone the owner gives it.
+## Switching on
+LuCI, Services, Kahaf OS, line 5 "Panel from outside". Every step has one button.
+1. System, Software: install `zerotier`. It needs about ten packages and memory for one more program, so look at the free memory before and afterwards.
+2. "Set up", enter the Network ID, "Save and apply". LuCI takes this back when the router cannot be reached.
+3. "Connect". The helper removes the public example network "earth" of the package, joins the owner's network and shows the number of this router.
+4. Approve that number at ZeroTier.
+5. "Create certificate". The link and the fingerprint appear.
+
+"Turn off" stops the listener and ZeroTier at once and keeps the Network ID. If ZeroTier gives the router another address, line 5 asks for a new certificate. A router with another ZeroTier network, or with a firewall zone that covers all ZeroTier interfaces, is refused.
+
+## Without it
+The listener is bound to the management device and its one address. A connection that arrives on another device does not reach it, even when the firewall would let it in. The customer page is bound to the customer device, the helpers have local sockets only. The clean-install guest checks that nothing else listens and that no ZeroTier configuration exists, also after an upgrade.
+
+## Tests and rollback
+tests/setup_page.sh (join, approval, certificate, listener, turning off), tests/init.sh, tests/luci_remote.cjs and the LUCI stage of the clean-install lab, where the real fw4 reads the zone. Rollback: "Turn off", remove the zone `kremote` and the rule `Kahaf-Panel-ZeroTier` in Network, Firewall, then remove the package zerotier or install 0.37.0.

@@ -1,3 +1,7 @@
+## Phase 11 · Panel from outside 0.38.0-r1
+- The owner can reach the panel through their own ZeroTier network, set up in LuCI under Services, Kahaf OS, line 5. Off by default. Only the panel is reachable there, with a certificate of its own. See docs/REMOTE-ACCESS.md.
+- The LuCI page tells the two listeners apart, so "Running at" speaks only of the panel in the owner's network.
+
 ## Phase 10 · Staying signed in, shorter passwords 0.37.0-r1
 - A reload of the page keeps the sign-in of that tab. The tab stores its CSRF value and the end time in sessionStorage. The session cookie stays out of reach of scripts, and neither opens anything without the other. A new tab asks for the password.
 - A session lasts while the panel is used, up to 12 hours, instead of 15 minutes in every case. Without a key or a touch the page signs out after 30 minutes. The router ends a session after an hour without a request of the owner. Status refreshes of the page do not count.
