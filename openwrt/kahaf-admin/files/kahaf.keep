@@ -2,4 +2,5 @@
 # file an OpenWrt upgrade that keeps settings would delete them. The second
 # line also keeps them when the package is not back before the next upgrade.
 /etc/kahaf
+/etc/kahaf-zerotier
 /lib/upgrade/keep.d/kahaf

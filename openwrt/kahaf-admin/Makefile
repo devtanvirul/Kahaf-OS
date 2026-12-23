@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.37.0
+PKG_VERSION:=0.38.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -131,6 +131,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_DATA) ./files/luci/setup.js $(1)/www/luci-static/resources/view/kahaf/setup.js
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/kahaf
 	$(INSTALL_DATA) ./files/luci/customer.js $(1)/www/luci-static/resources/kahaf/customer.js
+	$(INSTALL_DATA) ./files/luci/remote.js $(1)/www/luci-static/resources/kahaf/remote.js
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))

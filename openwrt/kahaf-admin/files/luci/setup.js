@@ -6,6 +6,7 @@
 'require ui';
 'require view';
 'require kahaf.customer as customers';
+'require kahaf.remote as outside';
 
 /* First setup of Kahaf OS and the owner password. The daily work happens in
  * the panel itself. The helper behind these calls is setup/main.c. */
@@ -16,7 +17,10 @@ const helper = {
 	renew: call('renew'),
 	password: call('password'),
 	recover: call('recover'),
-	cancel: call('cancel')
+	cancel: call('cancel'),
+	join: call('join'),
+	leave: call('leave'),
+	remote: call('remote')
 };
 
 const errors = {
@@ -26,6 +30,10 @@ const errors = {
 	exists: _('This is already done.'),
 	missing: _('There is nothing to renew or reset yet.'),
 	open: _('A password window is open. Finish or cancel it first.'),
+	package: _('The package zerotier is not installed. Install it under System → Software, then try again.'),
+	other: _('ZeroTier on this router already has another network. Nothing was changed. Remove that network first.'),
+	unsaved: _('There are unsaved changes in LuCI. Save or revert them first.'),
+	approval: _('This router has no address from ZeroTier yet. Approve it there first.'),
 	closed: _('The password window is already closed.'),
 	failed: _('That did not work. Nothing was changed. The system log may say more.')
 };
@@ -63,7 +71,11 @@ return view.extend({
 			}
 			if (reply.code)
 				return this.showCode(reply);
-			this.draw(reply);
+			/* These change options themselves. The page has to see that. */
+			if (![ 'leave', 'remote' ].includes(name))
+				return this.draw(reply);
+			uci.unload('kahaf');
+			return uci.load('kahaf').then(() => this.draw(reply));
 		}).catch(() => warn(errors.failed));
 	},
 
@@ -128,6 +140,33 @@ return view.extend({
 		});
 	},
 
+	/* The text and the buttons of the last line, one step at a time. */
+	outside: function(state, busy) {
+		const tunnel = state.tunnel || {}, cert = state.remote_certificate;
+		const on = uci.get('kahaf', 'main', 'remote') === '1' && uci.get('kahaf', 'main', 'remote_network');
+		const setup = text => button(text, '', busy, () => outside.open().catch(() => warn(errors.failed)));
+		const off = button(_('Turn off'), 'cbi-button-negative', busy, () => this.act('leave'));
+		if (!on)
+			return [ _('Off. With it you reach the panel from anywhere through your own ZeroTier network.'), setup(_('Set up')) ];
+		if (!tunnel.installed)
+			return [ errors.package, off ];
+		if (!tunnel.joined)
+			return [ _('The network is saved. The router has not joined it yet.'),
+				[ button(_('Connect'), 'cbi-button-action', busy, () => this.act('join')), ' ', setup(_('Change')), ' ', off ] ];
+		if (!tunnel.address)
+			return [ [ _('Waiting for your approval. At ZeroTier, approve the member with this number:'), ' ',
+				E('code', { 'id': 'kahaf-remote-node' }, tunnel.node || '-') ], off ];
+		if (!cert || !cert.valid || cert.address !== tunnel.address || uci.get('kahaf', 'main', 'remote_address') !== tunnel.address)
+			return [ _('Connected as %s. The panel needs a certificate for this address.').format(tunnel.address),
+				[ button(_('Create certificate'), 'cbi-button-action', busy, () => this.act('remote')), ' ', off ] ];
+		return [ [ state.remote ? _('Running at') : _('Not running yet. After a change it can take half a minute. The address is'), ' ', E('a', {
+			'id': 'kahaf-remote', 'href': this.panel(tunnel.address), 'target': '_blank', 'rel': 'noreferrer noopener'
+		}, this.panel(tunnel.address)), E('br'), _('SHA-256 fingerprint:'), E('br'),
+			E('code', { 'style': 'word-break:break-all' }, cert.fingerprint) ],
+			[ button(_('Renew certificate'), '', busy, () => this.confirm(_('Renew certificate'),
+				_('The fingerprint changes. Every browser asks about the panel again.'), 'remote')), ' ', off ] ];
+	},
+
 	draw: function(state) {
 		this.state = state;
 		/* The customer dialogs read the settings again. The next answer draws. */
@@ -171,6 +210,7 @@ return view.extend({
 				E('a', { 'href': L.url('admin/status/logs') }, _('system log')), _(', in the lines with kahaf and "Not started".')
 			] : _('Not running. It starts when the steps above are done and the panel is switched on below.'))
 		];
+		rows.push(row(_('5. Panel from outside'), ...this.outside(state, busy)));
 		if (!state.clock)
 			rows.unshift(E('div', { 'class': 'alert-message warning' }, errors.clock));
 		if (window.location.protocol !== 'https:')
