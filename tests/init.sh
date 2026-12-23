@@ -50,7 +50,7 @@ grep -Fx "command /usr/libexec/kahaf/admin service $tmp/state $tmp/run" "$tmp/ca
 follows admin
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
-grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'respawn 60 5 5' "$tmp/calls"
 test ! -s "$tmp/log"
 echo 'given back' > "$tmp/says"
 start_service > "$tmp/calls"
@@ -224,7 +224,7 @@ grep -Fx "command /usr/libexec/kahaf/portal client mgmt 10.23.2.1 8080 /tmp/dhcp
 follows portal
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
-grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'respawn 60 5 5' "$tmp/calls"
 test "$(service_triggers)" = kahaf
 if grep -Eq 'nft|iptables|fw4|uci (set|add|commit)|dnsmasq|ip (addr|link|route)' "$tmp/portal-init"; then exit 1; fi
 echo 'PASS portal triple opt-in, separate interface and address, missing store and identity'
@@ -279,7 +279,7 @@ grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 0" "$tmp
 follows traffic
 months=24
 start_service | grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 24"
-grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'respawn 60 5 5' "$tmp/calls"
 grep -Fx 'limits core=0 0' "$tmp/calls"
 if grep -E '^(user|env) ' "$tmp/calls"; then exit 1; fi
 rm "$tmp/state/billing.db"
@@ -430,7 +430,7 @@ start_service >"$tmp/calls"
 test "$(cat "$tmp/recovered")" = recover
 grep -Fx "command /usr/libexec/kahaf/control $tmp/state" "$tmp/calls"
 follows control
-grep -Fx 'respawn 3600 5 3' "$tmp/calls"
+grep -Fx 'respawn 60 5 5' "$tmp/calls"
 grep -Fx 'limits core=0 0' "$tmp/calls"
 if grep -E '^(user|env) ' "$tmp/calls"; then exit 1; fi
 rm "$tmp/state/billing.db"

@@ -1,9 +1,9 @@
-// Decimal GB for display only. Preserve the full byte strings below the chart.
+// Decimal GB or TB for display only. Preserve the full byte strings below the chart.
 function usageGB(bytes) {
   const n = BigInt(bytes);
-  const hundredths = (n + 5000000n) / 10000000n;
+  const part = n < 999995000000n ? 10000000n : 10000000000n, hundredths = (n + part / 2n) / part;
   if (n && !hundredths) return "<0.01 GB";
-  return hundredths / 100n + "." + String(hundredths % 100n).padStart(2, "0") + " GB";
+  return hundredths / 100n + "." + String(hundredths % 100n).padStart(2, "0") + (part === 10000000n ? " GB" : " TB");
 }
 
 // Never present a partial or inconsistent walk as a complete chart.
@@ -274,9 +274,9 @@ function billingHistory(owner) {
           " #" + (BigInt(rev)-1n)));
       }
       if (entry.op === "1" || entry.op === "2")
-        output.append(node("div", "৳" + entry.amount + " · Months added " + entry.months));
+        output.append(node("div", taka(entry.amount) + " · Months added " + entry.months));
       if (entry.op === "5") output.append(node("div", "The payment details were deleted. The balance and dates did not change."));
-      output.append(node("div", "Credit ৳" + entry.credit + " · Monthly fee ৳" + entry.fee),
+      output.append(node("div", "Credit " + taka(entry.credit) + " · Monthly fee " + taka(entry.fee)),
                     node("div", "Paid through " + date(entry.end)));
       if (rev !== "0") {
         const older = node("button", "Older entry");
@@ -363,8 +363,8 @@ function paymentPreview(owner, revision) {
         return;
       }
       const end = q.end.replace(/(....)(..)(..)/, "$3/$2/$1");
-      message.textContent = "Preview only · Revision #" + q.revision + " · ৳" + q.amount +
-        " · Months added " + q.months + " · Credit ৳" + q.credit + " · Paid through " + end;
+      message.textContent = "Preview only · Revision #" + q.revision + " · " + taka(q.amount) +
+        " · Months added " + q.months + " · Credit " + taka(q.credit) + " · Paid through " + end;
     } catch (error) {
       if (current === version) message.textContent = error.status === 400
         ? "Check the amount or enter 1–120 months." : "Preview unavailable.";

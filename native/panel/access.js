@@ -28,7 +28,7 @@ function describeAccess(mode, installed, allowed, denied, day) {
 
 async function readAccess() {
   const session = generation;
-  let lines, off = false, limits = "Speed limits are saved but not enforced.";
+  let lines, off = false, quiet = false, limits = "Speed limits are saved but not enforced.";
   try {
     const {frame} = await post("access-status", {frame:"01"});
     if (typeof frame !== "string" || !/^[0-9a-f]{30}$/.test(frame)) throw new Error("Invalid status");
@@ -43,6 +43,8 @@ async function readAccess() {
       "Sharing the line speed failed. It needs the packages kmod-sched-core and tc-tiny. Check the system log.",
       "The line speed is not shared, because another program, such as SQM, manages this interface.",
       "Customers share the download speed. No internet connection was found, so upload is not shared."][at(14, 1)];
+    // Nothing is wrong, so the explanation can stay folded.
+    quiet = mode === 1 && at(14, 1) < 2;
     lines = describeAccess(mode, at(1, 1) === 1, at(2, 4), at(6, 4), at(10, 4));
   } catch {
     if (session !== generation || !csrf) return;
@@ -50,8 +52,9 @@ async function readAccess() {
   }
   if (session !== generation) return;
   scopeSession = session;
-  lines.push(limits + " Checked at " + new Date().toLocaleTimeString("en-GB",
-    {timeZone:"Asia/Dhaka", timeStyle:"short"}) + ".");
+  const checked = "Checked at " + new Date().toLocaleTimeString("en-GB", {timeZone:"Asia/Dhaka", timeStyle:"short"}) + ".";
+  const folded = quiet ? [lines.pop(), limits] : [];
+  lines.push(quiet ? checked : limits + " " + checked);
   const again = iconButton("refresh", "Check again");
   again.setAttribute("aria-label", "Check internet access status again");
   again.onclick = async () => { again.disabled = true; await readAccess(); };
@@ -63,6 +66,11 @@ async function readAccess() {
       "registered here then loses internet at once, and so do blocked and expired customers. Register all " +
       "customer devices first, including access points and routers behind this one. Turn off flow offloading. The " +
       "router itself, the customer notice page and other networks stay reachable."));
+    scopeNote.append(about);
+  }
+  if (quiet) {
+    const about = document.createElement("details");
+    about.append(node("summary", "What is enforced"), ...folded.map(text => node("p", text)));
     scopeNote.append(about);
   }
   scopeNote.append(again);

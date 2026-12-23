@@ -62,12 +62,15 @@ async function post(route, data) {
     clearSession("You were signed out. The session ended, or another device or tab signed in. Please sign in again.");
   if (!res.ok) throw Object.assign(new Error(res.status === 429 ? "Too many wrong passwords. Wait a minute and try again. The wait grows up to 16 minutes." :
     res.status === 409 ? "Nothing was saved. The router clock is not reliable yet." :
+    res.status === 507 ? "Nothing was saved. The storage of the router is full. Delete old data on the Database page first." :
     current !== generation ? message.textContent :
     res.status === 403 ? route === "login" ? "Password not accepted." : "Please sign in again." :
     "Could not load data."), {status:res.status});
   return result;
 }
 
+// Whole taka with separators, for display only.
+const taka = value => "৳" + BigInt(value).toLocaleString("en-GB");
 function node(tag, text) {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -162,7 +165,7 @@ function card(row, renderDevice) {
   el.append(node("small", "#" + row.id + " · " + row.state),
     node("h2", row.name || "Unnamed customer"));
   if (row.phone) el.append(node("p", row.phone));
-  el.append(node("p", row.fee === "0" ? "Free" : "৳" + row.fee + " / month · Paid through " + date));
+  el.append(node("p", row.fee === "0" ? "Free" : taka(row.fee) + " / month · Paid through " + date));
   const button = node("button", ""), label = node("span", "Devices · " + row.devices + " / " + row.cap);
   button.append(label);
   const list = document.createElement("div");
