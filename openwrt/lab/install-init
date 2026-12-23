@@ -572,7 +572,7 @@ check_replace() {
         [ "$count" -lt 30 ] || fail replace_stop
         sleep 1
     done
-    rm -f /etc/kahaf/state/usage.db /etc/kahaf/state/hours.db
+    rm -f /etc/kahaf/state/usage.db /etc/kahaf/state/hours.db /etc/config/kahaf.apk-new
     await_ready 0
     echo KAHAF_REPLACE_PASS
 }
