@@ -767,7 +767,7 @@ try:
     process.terminate()
     assert process.wait(timeout=15) == 0
     assert subprocess.check_output(["nft", "list", "tables"]).decode() == "table inet fw4\n"
-    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "usage.db"]
+    assert sorted(p.name for p in state.iterdir()) == ["billing.db", "hours.db", "usage.db"]
     access(*names)
     if not IPV6:
         print("SKIP IPv6 packets: this kernel has no IPv6")
