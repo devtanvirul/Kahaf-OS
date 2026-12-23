@@ -33,6 +33,8 @@ Backups are private directories beside billing.db: `backup-1` (newest) to `backu
 
 A backup made in LuCI contains the files of /etc/kahaf but not its folders. After a restore they belong to root. The start of the service runs `/usr/libexec/rpcd/kahaf repair`, which gives the folders and files back to the account and closes them for others. It follows no link and skips files with a second name.
 
+A panel program that cannot start writes "Not started:" and the reason to the system log, in LuCI under Status, System Log. The texts are fixed and hold no name, path or secret.
+
 ### Deleting records
 Deleting a receipt and reversing a payment are different operations.
 - **Reversal** (billing history) takes the payment back. It changes the balance and dates and adds a new history entry.

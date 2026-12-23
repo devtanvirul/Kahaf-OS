@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "credentials.h"
+#include "refuse.h"
 #include "service.h"
 #include "status.h"
 #include <errno.h>
@@ -179,12 +180,14 @@ int main(int argc,char **argv)
     if (daemon && (!geteuid() || !getegid() || argv[2][0]!='/')) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
-    if (dir<0) return 1;
+    if (dir<0) return daemon ? refuse("kahaf","the folder of the records is missing, belongs to another account, is open to others, or is in use") : 1;
     bool ok;
     if (daemon || !strcmp(argv[1],"serve")) {
         Worker w={0};
         if (named) status_links(&w.links,argv+4);
-        ok=daemon ? (open_store(&w) && service_loop(argv[3],dispatch,&w)) : serve(&w);
+        bool ready=!daemon || open_store(&w);
+        if (!ready) (void)refuse("kahaf","the owner account or the records cannot be opened");
+        ok=ready && (daemon ? service_loop(argv[3],dispatch,&w) : serve(&w));
         if (w.db) sqlite3_close(w.db);
         OPENSSL_cleanse(&w,sizeof w);
     } else if (!strcmp(argv[1],"browser-recover")) {

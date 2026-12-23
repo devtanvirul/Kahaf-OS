@@ -821,6 +821,14 @@ if [ "$mode" = fresh ]; then
     uci set kahaf.main.enabled=1 &&
         uci set kahaf.main.https=1 && uci set kahaf.main.billing=1 && uci commit kahaf || fail restored_config
     rm -rf /var/run/kahaf-admin
+    # The system log, as LuCI shows it.
+    /sbin/logd -S 64 &
+    count=0
+    until logread >/dev/null 2>&1 && [ -e /dev/log ]; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || fail restored_log
+        sleep 1
+    done
     page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
     pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
     [ "$before" = "$(fingerprint)" ] || fail upload_state
@@ -837,6 +845,23 @@ if [ "$mode" = fresh ]; then
     [ "$(ls -ld /etc/kahaf /etc/kahaf/tls /etc/kahaf/state | awk '{print $1, $3}' | sort -u)" = 'drwx------ kahaf' ] || fail restored_modes
     [ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail restored_key
     [ "$before" = "$(fingerprint)" ] || fail restored_state
+    logread | grep 'Private folder given back' || { logread; fail restored_note; }
+    # A program that cannot start says why.
+    chmod 644 /etc/kahaf/tls/server.key && /etc/init.d/kahaf-https restart || fail restored_open
+    count=0
+    until logread | grep 'kahaf-https.*Not started: the private key'; do
+        count=$((count + 1))
+        [ "$count" -lt 15 ] || { logread; fail restored_reason; }
+        sleep 1
+    done
+    # The next start of the service closes the key again.
+    /etc/init.d/kahaf restart && /etc/init.d/kahaf-https restart || fail restored_again
+    count=0
+    until grep -qi ':20FB .* 0A ' /proc/net/tcp; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || { logread; fail restored_closed; }
+        sleep 1
+    done
     echo KAHAF_RESTORED_INSTALL_PASS
     page remove kahaf-admin || { cat /tmp/page; fail upload_remove; }
     if pkg info -e kahaf-admin; then fail upload_left; fi
