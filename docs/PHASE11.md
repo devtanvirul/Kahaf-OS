@@ -13,6 +13,8 @@ The admin panel is English. The customer portal is Bengali. User-entered content
 | Packet handling | A separate Linux namespace exercised the HTTPS worker with actual nftables, HTB, dual-stack forwarding, portal denial and restoration, independent paths and measured rates. | [#106](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51070630323) |
 | Updates and reset boundaries | Pinned stock reference comparison, isolated APK install and upgrade, temporary data mount removal, new TLS identity, enrollment and disabled remote defaults. | [#104](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51072132651) |
 
+A newer package over a running panel, uploaded as LuCI does it, is tested in the clean-install guest from 0.5.0 (KAHAF_UPLOAD_UPGRADE_PASS). On the router this is untested.
+
 Reproduce with the hosted jobs described in docs/TESTING.md, policy/MODES.md, openwrt/INSTALL.md and firmware/README.md. The HTTPS test listener and the privileged namespace harness are separate disposable components. Neither is included as an enabled production controller. The stock file comparison gives no permission to install it.
 
 ## Results on the owner's router
@@ -29,7 +31,7 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | C2, payment | An invented customer with a fee of ৳500 started with a plan paid through 22/01/2027. A payment of ৳1000 added two months, to 22/03/2027 with ৳0 credit. The reversal brought back 22/01/2027. Backup, delete, import and restore are still open. |
 | 2026-12-23 | A1 and A2 again, 0.34.0 | LuCI refused the file twice with "UNTRUSTED signature", because the router did not have the key of this build. Every build has its own key, and a router reset removes it. After the owner reset the router, restored a router backup and then this build's key, the file installed without an error. |
 | 2026-12-23 | Setup page after that, 0.34.0 | Networks, certificate, "Owner password: Set" and the two switches for panel and billing were back from the router backup. The panel did not start, also not after a restart. The system log shows a crash loop for kahaf and kahaf-https. See RESTORE-OWNER in BUGS.md. |
-| 2026-12-23 | Setup page, later the same day | "Running at https://192.168.1.1:8443/", with networks, certificate and password as before. The installed version is not confirmed. The link opened "HTTP ERROR 400" in Chrome, see LUCI-LINK in BUGS.md. Signing in after this is open. |
+| 2026-12-23 | Setup page, later the same day | "Running at https://192.168.1.1:8443/", with networks, certificate and password as before. The installed version is not confirmed. The link opened "HTTP ERROR 400" in Chrome, see LUCI-LINK in BUGS.md. With the address typed in a new tab the owner signed in. The records are not looked at yet. |
 
 Usage, customer page and access by plan have not run yet.
 

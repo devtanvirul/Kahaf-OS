@@ -684,7 +684,24 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.34.2-r1' || fail upgrade
+    # The older panel is running when the owner uploads the new file in LuCI.
+    uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
+    await_ready 0
+    older="$running"
+    key="/etc/apk/keys/kahaf-admin-0.34.2-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.34.2-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
+        cp /signed/kahaf-admin-0.34.2-r1.apk /tmp/upload.apk || fail upgrade_copy
+    page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
+    await_ready "$older"
+    # The new program runs, not the deleted one.
+    [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/admin ] || fail upgrade_program
+    if kill -0 "$older" 2>/dev/null; then fail upgrade_older; fi
+    [ "$(uci get kahaf.main.enabled)" = 1 ] || fail upgrade_switch
+    /etc/init.d/kahaf stop && uci set kahaf.main.enabled=0 && uci commit kahaf || fail upgrade_stop
+    gone
+    rm "$key" /tmp/upload.apk && cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upgrade_clean
+    echo KAHAF_UPLOAD_UPGRADE_PASS
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
