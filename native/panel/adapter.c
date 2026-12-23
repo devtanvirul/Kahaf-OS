@@ -117,7 +117,7 @@ static ssize_t exchange_size(const uint8_t *packet,size_t len,uint8_t *reply,siz
     return n;
 }
 
-static ssize_t exchange(const uint8_t *packet,size_t len,uint8_t *reply)
+static inline ssize_t exchange(const uint8_t *packet,size_t len,uint8_t *reply)
 {
     return exchange_size(packet,len,reply,212);
 }
@@ -347,7 +347,14 @@ int panel_request(FILE *out,const char *route,const char *cookie,
 #else
     if (op>4) return error_reply(out,400);
 #endif
-    uint8_t packet[BODY_LIMIT+2]={1,(uint8_t)op},reply[212];
+    uint8_t packet[BODY_LIMIT+2]={1,(uint8_t)op};
+#ifdef PANEL_BILLING
+    /* Room for a page of devices, NEARBY_REPLY in policy/nearby.h. */
+    enum { PAGE=1611 };
+#else
+    enum { PAGE=211 };
+#endif
+    uint8_t reply[PAGE+1];
     size_t bytes=66;
     if (op==1) {
         memcpy(packet+2,body,len);
@@ -390,14 +397,14 @@ int panel_request(FILE *out,const char *route,const char *cookie,
             bytes=82;
         }
     }
-    ssize_t n=exchange(packet,bytes,reply);
+    ssize_t n=exchange_size(packet,bytes,reply,sizeof reply);
 #ifdef PANEL_PAYMENTS
     enum { LAST=81 };
 #else
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 ? 204 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 208 : op==58 ? 3 : op==59 ? 97 : op==64 ? 21 : op==62 ? 135 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 ? 2 : expected[op]))) return error_reply(out,503);
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 ? 1611 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 208 : op==58 ? 3 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 ? 2 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_REPORTS
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op>=22 && !reply[0]) {

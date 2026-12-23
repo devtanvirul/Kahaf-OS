@@ -7,7 +7,8 @@ const nearbyList = document.createElement("div"), nearbyStatus = node("p", "");
 const nearbyShow = document.createElement("select");
 const nearbyRefresh = iconButton("refresh", "Refresh", () => loadNearby());
 const nearbyFind = document.createElement("input");
-let nearbyRows = [], nearbyBusy = false;
+let nearbyRows = [], nearbyBusy = false, nearbyMost = 60;
+const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60; renderNearby(); });
 
 {
   const label = node("label", "Show ");
@@ -15,15 +16,15 @@ let nearbyRows = [], nearbyBusy = false;
   nearbyStatus.setAttribute("role", "status");
   for (const [value, text] of [["", "All devices"], ["here", "Online now"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
-  nearbyShow.onchange = () => renderNearby();
+  nearbyMore.hidden = true;
+  nearbyShow.onchange = nearbyFind.oninput = () => { nearbyMost = 60; renderNearby(); };
   label.append(nearbyShow);
   nearbyFind.type = "search";
   nearbyFind.maxLength = 60;
   nearbyFind.autocomplete = "off";
   nearbyFind.placeholder = "Name, KH number, MAC or IP";
   nearbyFind.setAttribute("aria-label", "Search devices");
-  nearbyFind.oninput = () => renderNearby();
-  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), nearbyStatus, nearbyList,
+  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), nearbyStatus, nearbyList, nearbyMore,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
       "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."));
@@ -31,15 +32,15 @@ let nearbyRows = [], nearbyBusy = false;
   addView("Devices", nearby, () => loadNearby(), "devices", "Workspace", true);
 }
 
-// Pages of three rows, continued after the last MAC.
+// Pages of 24 rows, continued after the last MAC.
 async function readNearby() {
   const rows = [];
-  for (let after = "000000000000", page = 0; page < 180; page++) {
+  for (let after = "000000000000", page = 0; page < 24; page++) {
     const {frame} = await post("nearby", {frame:after});
-    if (typeof frame !== "string" || !/^[0-9a-f]{406}$/.test(frame)) throw new Error("Invalid devices");
+    if (typeof frame !== "string" || !/^[0-9a-f]{3220}$/.test(frame)) throw new Error("Invalid devices");
     const count = parseInt(frame.slice(2, 4), 16);
     if (frame.slice(0, 2) !== "01") return null;
-    if (count > 3) throw new Error("Invalid devices");
+    if (count > 24) throw new Error("Invalid devices");
     for (let i = 0; i < count; i++) {
       const row = frame.slice(4 + 134 * i, 138 + 134 * i), mac = row.slice(0, 12), state = parseInt(row.slice(12, 14), 16);
       const bytes = row.slice(14, 22).match(/../g).map(v => parseInt(v, 16));
@@ -51,20 +52,20 @@ async function readNearby() {
         changing:Boolean(parseInt(mac.slice(0, 2), 16) & 2)});
       after = mac;
     }
-    if (count < 3) break;
+    if (count < 24) break;
   }
   return rows.sort((a, b) => a.state - b.state || (a.mac < b.mac ? -1 : 1));
 }
 
-// Registered devices in pages of six, with the time since the router last
+// Registered devices in pages of 48, with the time since the router last
 // reached each one and the last day with counted data.
 async function readSeen() {
   const rows = new Map();
-  for (let after = "000000000000", page = 0; page < 1000; page++) {
+  for (let after = "000000000000", page = 0; page < 200; page++) {
     const {frame} = await post("seen", {frame:after});
-    if (typeof frame !== "string" || !/^[0-9a-f]{268}$/.test(frame)) throw new Error("Invalid devices");
+    if (typeof frame !== "string" || !/^[0-9a-f]{2116}$/.test(frame)) throw new Error("Invalid devices");
     const count = parseInt(frame.slice(2, 4), 16);
-    if (count > 6) throw new Error("Invalid devices");
+    if (count > 48) throw new Error("Invalid devices");
     for (let i = 0; i < count; i++) {
       const row = frame.slice(4 + 44 * i, 48 + 44 * i), mac = row.slice(0, 12), age = parseInt(row.slice(28, 36), 16);
       if (mac <= after) throw new Error("Invalid devices");
@@ -72,7 +73,7 @@ async function readSeen() {
       rows.set(mac.toUpperCase().match(/../g).join(":"), {owner:BigInt("0x" + row.slice(12, 28)).toString(),
         age:age === 0xffffffff ? null : age, day:parseInt(row.slice(36), 16)});
     }
-    if (count < 6) break;
+    if (count < 48) break;
   }
   return rows;
 }
@@ -123,7 +124,9 @@ function renderNearby() {
   const wanted = nearbyShow.value, match = nearbyMatch();
   const fits = {here:row => row.state === 1, away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
     wifi:row => row.via === 2, cable:row => row.via === 1};
-  nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).filter(match).map(row => {
+  const rows = nearbyRows.filter(fits[wanted] || (() => true)).filter(match);
+  nearbyMore.hidden = rows.length <= nearbyMost;
+  nearbyList.replaceChildren(...rows.slice(0, nearbyMost).map(row => {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
         node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")),
@@ -186,6 +189,8 @@ async function loadNearby() {
 
 function closeNearby() {
   nearbyRows = [];
+  nearbyMost = 60;
+  nearbyMore.hidden = true;
   nearbyBusy = nearbyRefresh.ariaDisabled = false;
   byId("check")?.close();
   nearbyFind.value = nearbyShow.value = nearbyStatus.textContent = "";

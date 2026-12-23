@@ -102,8 +102,8 @@ def ask(frame):
     return bytes.fromhex(out.stdout.decode()) if not out.returncode else None
 
 
-def start(program):
-    worker = subprocess.Popen([build / program, "service", state, runtime, *links], stdin=subprocess.DEVNULL, **user)
+def start(program, store=None):
+    worker = subprocess.Popen([build / program, "service", store or state, runtime, *links], stdin=subprocess.DEVNULL, **user)
     until = time.monotonic() + 15
     while ask(b"\x01\x03" + bytes(72)) != b"\x02":
         assert worker.poll() is None and time.monotonic() < until, program
@@ -236,6 +236,56 @@ def transfers():
     assert not staging.exists() and db.read_bytes() == live
     stop(writer, 0)
     print("PASS transfer order, sessions, expiry, crash cleanup and clock refusals")
+
+
+def full_storage():
+    """No room for a journal: changes are refused, and the writer lives on."""
+    small = home / "small"
+    small.mkdir()
+    subprocess.run(["mount", "-t", "tmpfs", "-o", f"size=2m,mode=700,uid={uid},gid={gid}", "tmpfs", small], check=True)
+    try:
+        run("cp", "-a", state, small / "state", check=True)
+        # A store with many devices also proves the pages of the device list.
+        with sqlite3.connect(small / "state/billing.db") as conn:
+            own = conn.execute("SELECT min(id) FROM customer").fetchone()[0]
+            conn.executemany("INSERT INTO device(owner,mac) VALUES(?,?)", [(own, f"0A00000000{i:02X}") for i in range(100)])
+            macs = [m for m, in conn.execute("SELECT mac FROM device WHERE mac IS NOT NULL ORDER BY mac")]
+        conn.close()
+        writer = start("billing", small / "state")
+        processes.append(writer)
+        ticket, kept = login(), (small / "state/billing.db").read_bytes()
+        shown, after = [], bytes(6)
+        while True:
+            page = ask(b"\x01\x3e" + ticket + after)
+            assert len(page) == 1059 and page[0] == 0 and page[2] <= 48
+            shown += [page[3 + 22 * i:9 + 22 * i].hex().upper() for i in range(page[2])]
+            if page[2] < 48:
+                break
+            after = bytes.fromhex(shown[-1])
+        assert shown == macs and len(macs) >= 100
+        changes = (9, 10, 14, 15, 17, 19, 21, 23, 24)
+        for op in changes:
+            assert ask(bytes([1, op]) + ticket + bytes(24)) != b"\x07", op
+        free = lambda: os.statvfs(small).f_bavail * os.statvfs(small).f_frsize
+        assert free() > 256 * 1024
+        with open(small / "ballast", "wb") as ballast:
+            ballast.write(bytes(free() - 200 * 1024))
+        assert 0 < free() < 256 * 1024
+        for op in changes:
+            assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x07", op
+            assert ask(bytes([1, op]) + bytes(88)) != b"\x07", op
+        for op in (3, 16, 18, 20):
+            assert ask(bytes([1, op]) + ticket + (0 if op == 3 else 1).to_bytes(8, "big"))[0] == 0, op
+        # The way out stays open.
+        for op in (49, 50, 51, 52):
+            assert ask(bytes([1, op]) + ticket + bytes(24)) == b"\x04", op
+        (small / "ballast").unlink()
+        assert ask(bytes([1, 14]) + ticket + bytes(24)) != b"\x07" and writer.poll() is None
+        stop(writer, 0)
+        assert (small / "state/billing.db").read_bytes() == kept
+    finally:
+        subprocess.run(["umount", "-l", small], check=True)
+    print("PASS full storage: changes refused with the reason, reads and deletions stay open")
 
 
 def deletions():
@@ -439,10 +489,14 @@ def nearby():
 nonsense
 """)
     (build / "leases").chmod(0o644)
-    ticket, rows, after = login(), {}, bytes(6)
+    # Enough strangers for a second page. They leave again below.
+    crowd = [f"10.23.2.{i}" for i in range(100, 130)]
+    for i, address in enumerate(crowd):
+        add(address, f"00:11:22:33:55:{i:02x}", "stale")
+    ticket, rows, after, pages = login(), {}, bytes(6), 0
     while True:
-        reply = ask(b"\x01\x2f" + ticket + after)
-        assert len(reply) == 204 and reply[:2] == b"\x00\x01" and reply[2] <= 3, reply
+        reply, pages = ask(b"\x01\x2f" + ticket + after), pages + 1
+        assert len(reply) == 1611 and reply[:2] == b"\x00\x01" and reply[2] <= 24, reply
         for i in range(reply[2]):
             row = reply[3 + 67 * i:70 + 67 * i]
             assert row[:6] > after
@@ -450,8 +504,12 @@ nonsense
             rows[after.hex(":")] = (row[6], socket.inet_ntoa(row[7:11]), int.from_bytes(row[11:19], "big"),
                                     row[19:51].rstrip(b"\0").decode(), row[51], row[52:].rstrip(b"\0").decode())
         assert not any(reply[3 + 67 * reply[2]:])
-        if reply[2] < 3:
+        if reply[2] < 24:
             break
+    assert pages == 2
+    for i, address in enumerate(crowd):
+        assert rows.pop(f"00:11:22:33:55:{i:02x}")[:3] == (2, address, 0)
+        ip("neigh", "del", address, "dev", "customer")
     # Traffic may have moved the live station from reachable to stale.
     assert rows.pop(station)[1:] == ("10.23.2.2", 0, "", 1, "lan3")
     assert rows == {"02:ab:00:00:00:21": (1, "10.23.2.50", 1, "", 0, ""), "00:11:22:33:44:51": (2, "10.23.2.51", 0, "", 1, "lan3"),
@@ -460,9 +518,9 @@ nonsense
                     "00:11:22:33:44:55": (3, "10.23.2.55", 0, "n" * 31, 2, "phy0-ap0")}, rows
     assert ask(b"\x01\x2f" + bytes(70)) == b"\x02" and ask(b"\x01\x2f" + ticket) == b"\x04"
     seen = b"\x01\x3e" + ticket
-    assert ask(b"\x01\x3e" + bytes(70)) == b"\2" and ask(seen) == b"\4" and ask(seen + b"\xff" * 6) == b"\0\1" + bytes(133)
+    assert ask(b"\x01\x3e" + bytes(70)) == b"\2" and ask(seen) == b"\4" and ask(seen + b"\xff" * 6) == b"\0\1" + bytes(1057)
     r, mac = ask(seen + bytes(6)), bytes.fromhex("02ab00000021")
-    assert len(r) == 135 and r[:3] == b"\0\1\1" and r[3:9] == mac and int.from_bytes(r[9:17], "big") == 1, r
+    assert len(r) == 1059 and r[:3] == b"\0\1\1" and r[3:9] == mac and int.from_bytes(r[9:17], "big") == 1, r
     assert int.from_bytes(r[17:21], "big") < 30 and r[21:25] == bytes(4) and not any(r[25:]), r
     # It leaves. The memory of this process stays, and the age grows.
     ip("neigh", "del", "10.23.2.50", "dev", "customer")
@@ -1718,6 +1776,7 @@ try:
     assert not (state / "imported").exists() and not (state / "backup-2").exists()
     subprocess.run(["cp", "-a", state / "backup-1", state / "imported"], check=True)
     transfers()
+    full_storage()
 
     # A replaced store ends the process, so the supervisor reopens it cleanly.
     writer = start("billing")
