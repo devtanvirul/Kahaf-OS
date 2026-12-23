@@ -133,7 +133,10 @@ def walk(page, chrome, ip, root, chosen):
     expect(page.get_by_text("The password is saved")).to_be_visible(timeout=30000)
     page.get_by_role("button", name="Close").click()
     expect(page.locator("#kahaf-panel")).to_have_attribute("href", panel, timeout=60000)
-    fresh.goto(panel)
+    # From LuCI's own page to the panel, as its link does.
+    fresh.goto(base + "/cgi-bin/luci")
+    fresh.evaluate("address => location.assign(address)", panel)
+    fresh.wait_for_url(panel)  # Until its script has loaded, as goto does.
     fresh.locator("#login #password").fill(chosen)
     fresh.get_by_role("button", name="Sign in").click()
     expect(fresh.locator("#message")).to_have_text("No customers yet.")

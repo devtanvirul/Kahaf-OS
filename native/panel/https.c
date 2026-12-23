@@ -50,7 +50,7 @@ static void asset(SSL *tls,const char *path,const char *type)
 }
 
 struct request {
-    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -85,6 +85,8 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
 #ifdef PANEL_REPORTS
         else if (!strcasecmp(s,"Sec-Fetch-Site")) r->site=v;
+        else if (!strcasecmp(s,"Sec-Fetch-Mode")) r->mode=v;
+        else if (!strcasecmp(s,"Sec-Fetch-Dest")) r->dest=v;
 #endif
         else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Upgrade") ||
                  !strcasecmp(s,"Expect") || !strcasecmp(s,"Content-Encoding") ||
@@ -121,7 +123,14 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
                 (!r.origin || !strcmp(r.origin,origin));
 #ifdef PANEL_REPORTS
     /* Handle site denial like Origin so a separate POST body record is drained. */
-    if (r.site && strcmp(r.site,"same-origin") && strcmp(r.site,"none")) trusted=0;
+    if (r.site && strcmp(r.site,"same-origin") && strcmp(r.site,"none")) {
+        /* The owner may follow a link, such as the one in LuCI. That opens the
+         * page in a tab of its own. It is the same for everybody and holds no
+         * data. No other file and no action can be reached this way. */
+        int visit=!strcmp(r.line,"GET / HTTP/1.1") && r.mode && !strcmp(r.mode,"navigate") &&
+                  r.dest && !strcmp(r.dest,"document");
+        if (!visit) trusted=0;
+    }
 #endif
     if (!strncmp(r.line,"GET ",4)) {
         if (!trusted || r.length || head!=n) { reject(tls); return; }
