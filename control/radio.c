@@ -14,11 +14,19 @@
 typedef struct { const char *radio; char channel[8],mode[8],power[8]; } Wanted;
 static const struct { const char *prefix; unsigned char standard; } modes[]={{"HT",4},{"VHT",5},{"HE",6},{"EHT",7}};
 
-static void read_option(const char *radio,const char *name,char out[64])
+/* All options of one radio at once. */
+static void read_radio(const char *radio,char text[2048])
 {
     char key[96];
-    snprintf(key,sizeof key,"wireless.%s.%s",radio,name);
-    get(key,out);
+    snprintf(key,sizeof key,"wireless.%s",radio);
+    char *const args[]={UCI,"-q","-X","show",key,NULL};
+    if (!run(args,NULL,text,2048)) text[0]=0;
+}
+
+/* Empty when it is missing. */
+static void read_option(const char *text,const char *radio,const char *name,char out[64])
+{
+    option(text,"wireless",radio,name,out,64);
 }
 
 /* A decimal number from 1 to limit, or RADIO_SAME for anything else. */
@@ -29,10 +37,10 @@ static unsigned char number(const char *text,int limit)
     return value>0 && value<=limit ? (unsigned char)value : RADIO_SAME;
 }
 
-static int band(const char *radio)
+static int band(const char *text,const char *radio)
 {
     char value[64];
-    read_option(radio,"band",value);
+    read_option(text,radio,"band",value);
     return !strcmp(value,"2g") ? 2 : !strcmp(value,"5g") ? 5 : !strcmp(value,"6g") ? 6 : 0;
 }
 
@@ -51,21 +59,23 @@ static bool allowed(int band,const unsigned char *want)
 static bool applied(const void *wanted)
 {
     const Wanted *want=wanted;
-    char channel[64],mode[64],power[64];
-    read_option(want->radio,"channel",channel);
-    read_option(want->radio,"htmode",mode);
-    read_option(want->radio,"txpower",power);
+    char text[2048],channel[64],mode[64],power[64];
+    read_radio(want->radio,text);
+    read_option(text,want->radio,"channel",channel);
+    read_option(text,want->radio,"htmode",mode);
+    read_option(text,want->radio,"txpower",power);
     return !strcmp(channel,want->channel) && !strcmp(mode,want->mode) && !strcmp(power,want->power);
 }
 
 static enum WifiResult change(const unsigned char *in)
 {
-    char radio[ZONES][64],value[64],script[512];
+    char radio[ZONES][64],value[64],script[512],text[2048];
     unsigned char now[8];
-    int count=wifi_radios(radio),i=in[1],n=0;
+    int count=wifi_radios(radio,NULL),i=in[1],n=0;
     const unsigned char *to=in+10;
     if (i>=count) return WIFI_STALE;
-    if (!allowed(band(radio[i]),to)) return WIFI_REFUSED;
+    read_radio(radio[i],text);
+    if (!allowed(band(text,radio[i]),to)) return WIFI_REFUSED;
     if (guard_busy(GUARD_WIRELESS)) return WIFI_WAITING;
     if (!guard_revision(GUARD_WIRELESS,now) || memcmp(now,in+2,8)) return WIFI_STALE;
     Wanted want={.radio=radio[i]};
@@ -78,7 +88,7 @@ static enum WifiResult change(const unsigned char *in)
         if (modes[m].standard==to[1]) snprintf(want.mode,sizeof want.mode,"%s%u",modes[m].prefix,to[2]);
     if (to[3]) snprintf(want.power,sizeof want.power,"%u",to[3]);
     for (int o=0;o<3;o++) {
-        read_option(radio[i],names[o],value);
+        read_option(text,radio[i],names[o],value);
         if (keep[o]) {
             /* What cannot be shown here stays. Too long to compare is too odd to touch. */
             if (strlen(value)>=sizeof want.mode) return WIFI_REFUSED;
@@ -94,24 +104,26 @@ static enum WifiResult change(const unsigned char *in)
 
 void radio_request(const unsigned char *in,unsigned char *out)
 {
-    char radio[ZONES][64],value[64];
+    char radio[ZONES][64],value[64],text[2048];
+    bool shared[ZONES];
     enum WifiResult result=WIFI_OK;
     int left;
     if (in[0]==RADIO_SET) {
         result=change(in);
         fprintf(stderr,"kahaf-control: radio change: result %d\n",result);
     }
-    int count=wifi_radios(radio),i=in[1];
+    int count=wifi_radios(radio,shared),i=in[1];
     out[1]=(unsigned char)result;
     out[2]=(unsigned char)count;
     out[3]=in[1];
     if (guard_pending(&left)==GUARD_WIRELESS) out[4]=(unsigned char)left;
     if (!guard_revision(GUARD_WIRELESS,out+5) && result==WIFI_OK) out[1]=WIFI_FAILED;
     if (i>=count) return;
-    out[13]=(unsigned char)band(radio[i]);
-    read_option(radio[i],"channel",value);
+    read_radio(radio[i],text);
+    out[13]=(unsigned char)band(text,radio[i]);
+    read_option(text,radio[i],"channel",value);
     out[14]=!value[0] || !strcmp(value,"auto") || !strcmp(value,"0") ? 0 : number(value,233);
-    read_option(radio[i],"htmode",value);
+    read_option(text,radio[i],"htmode",value);
     out[15]=out[16]=RADIO_SAME;
     for (size_t m=0;m<sizeof modes/sizeof *modes;m++) {
         size_t n=strlen(modes[m].prefix);
@@ -119,10 +131,10 @@ void radio_request(const unsigned char *in,unsigned char *out)
         out[15]=modes[m].standard;
         out[16]=number(value+n,160);
     }
-    read_option(radio[i],"txpower",value);
+    read_option(text,radio[i],"txpower",value);
     out[17]=value[0] ? number(value,30) : 0;
-    read_option(radio[i],"disabled",value);
-    out[18]=(unsigned char)((!strcmp(value,"1") ? RADIO_OFF : 0)|(wifi_shared(radio[i]) ? RADIO_SHARED : 0));
-    read_option(radio[i],"country",value);
+    read_option(text,radio[i],"disabled",value);
+    out[18]=(unsigned char)((!strcmp(value,"1") ? RADIO_OFF : 0)|(shared[i] ? RADIO_SHARED : 0));
+    read_option(text,radio[i],"country",value);
     if (strlen(value)==2 && word(value)) memcpy(out+19,value,2);
 }

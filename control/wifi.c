@@ -42,28 +42,24 @@ static int networks(Network out[ZONES])
     return n;
 }
 
-int wifi_radios(char out[ZONES][64])
-{
-    Network list[ZONES];
-    int count=networks(list),n=0;
-    for (int i=0;i<count;i++) {
-        bool known=false;
-        for (int r=0;r<n;r++) known|=!strcmp(out[r],list[i].radio);
-        if (!known) strcpy(out[n++],list[i].radio);
-    }
-    return n;
-}
-
-bool wifi_shared(const char *radio)
+int wifi_radios(char out[ZONES][64],bool shared[ZONES])
 {
     Network list[ZONES];
     char text[2048],section[64],device[64];
-    int count=networks(list),ours=0,all=0;
-    for (int i=0;i<count;i++) ours+=!strcmp(list[i].radio,radio);
+    int count=networks(list),n=0,rest[ZONES]={0};
+    for (int i=0;i<count;i++) {
+        int r=0;
+        while (r<n && strcmp(out[r],list[i].radio)) r++;
+        if (r==n) strcpy(out[n++],list[i].radio);
+        rest[r]--;
+    }
+    if (!shared) return n;
     for (int i=0;i<SECTIONS && show("wireless","wifi-iface",i,text,sizeof text,section);i++)
-        all+=option(text,"wireless",section,"device",device,sizeof device) && !strcmp(device,radio);
+        if (option(text,"wireless",section,"device",device,sizeof device))
+            for (int r=0;r<n;r++) rest[r]+=!strcmp(device,out[r]);
     explicit_bzero(text,sizeof text);
-    return all>ours;
+    for (int r=0;r<n;r++) shared[r]=rest[r]>0;
+    return n;
 }
 
 static unsigned char security(const char *encryption)
