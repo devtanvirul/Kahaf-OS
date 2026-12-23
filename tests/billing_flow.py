@@ -829,6 +829,57 @@ def wifi(page, origin, password):
     print("PASS network page: confirm, automatic return, missing password and unsafe name")
 
 
+def wifi_apart(page, origin, password):
+    """The rest of a network stays as it is when only this box is ticked."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    card, pending = page.locator("#wifi > .nearby-list article").first, page.locator(".wifi-pending")
+    expect(card).to_contain_text("can reach each other")
+    card.get_by_role("button").click()
+    box = page.locator("#wifiEditor")
+    box.get_by_label("Wi-Fi name").fill("Shop Wi-Fi")
+    expect(box.get_by_label("Keep devices on this Wi-Fi apart")).not_to_be_checked()
+    box.get_by_label("Keep devices on this Wi-Fi apart").check()
+    box.get_by_role("button", name="Apply").click()
+    expect(card).to_contain_text("are kept apart")
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(pending).to_be_hidden()
+    sign_out(page)
+    print("PASS customer devices on one Wi-Fi kept apart")
+
+
+def radio(page, origin, password):
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Network", exact=True).click()
+    cards, pending = page.locator("#radio article"), page.locator(".wifi-pending")
+    expect(cards).to_have_count(2)
+    expect(cards.nth(0)).to_contain_text("Channel: Automatic")
+    expect(cards.nth(1)).to_contain_text("Channel: 100")
+    expect(cards.nth(1)).to_contain_text("Wi-Fi 6 (ax), 160 MHz")
+    expect(cards.nth(1)).to_contain_text("Country: BD · switched off")
+    cards.nth(1).get_by_role("button").click()
+    box = page.locator("#radioEditor")
+    expect(box).to_contain_text("country of the router (BD)")
+    expect(box).to_contain_text("Your other Wi-Fi networks on this radio change too.")
+    for label, kept in (("Channel", "Keep: 100"), ("Mode", "Keep: Wi-Fi 6 (ax), 160 MHz"), ("Power", "Keep: 23 dBm")):
+        expect(box.get_by_label(label).locator("option:checked")).to_have_text(kept)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_label("Channel").select_option(label="44")
+    box.get_by_label("Mode").select_option(label="Wi-Fi 6 (ax), 80 MHz")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_contain_text("seconds left")
+    expect(cards.nth(1)).to_contain_text("Channel: 44")
+    expect(cards.nth(1)).to_contain_text("80 MHz")
+    expect(cards.nth(1)).to_contain_text("Power: 23 dBm")
+    expect(cards.nth(1).get_by_role("button")).to_be_disabled()
+    pending.get_by_role("button", name="Go back now").click()
+    expect(page.locator("#wifi > [role=status]").first).to_have_text("The earlier settings are back.")
+    expect(cards.nth(1)).to_contain_text("Channel: 100")
+    sign_out(page)
+    expect(cards).to_have_count(0)
+    print("PASS radio settings: present values kept, changed and taken back")
+
+
 def plan_restart(page):
     block, status = page.locator("#restart"), page.locator("#restartStatus")
     expect(block).to_be_visible()
@@ -1071,6 +1122,21 @@ def guest_dhcp(page, origin, password):
     print("PASS customer addresses changed from the browser")
 
 
+def guest_radio(page, pending):
+    card, box = page.locator("#radio article"), page.locator("#radioEditor")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("Power: 23 dBm")
+    card.get_by_role("button").click()
+    for label, choice in (("Channel", "6"), ("Mode", "Wi-Fi 6 (ax), 40 MHz"), ("Power", "High, as much as allowed")):
+        box.get_by_label(label).select_option(label=choice)
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_be_visible(timeout=45000)
+    expect(card).to_contain_text("Channel: 6")
+    expect(card).to_contain_text("High, as much as allowed")
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(pending).to_be_hidden()
+
+
 def guest_wifi(page, origin, password):
     """In the guest: the real uci. There is no radio, so the wifi command is recorded."""
     sign_in(page, origin, password, 1)
@@ -1085,12 +1151,14 @@ def guest_wifi(page, origin, password):
         box.get_by_label("Security").select_option(security)
         if key:
             box.get_by_label("Password", exact=True).fill(key)
+            box.get_by_label("Keep devices on this Wi-Fi apart").check()
         box.get_by_role("button", name="Apply").click()
         expect(pending).to_be_visible(timeout=45000)
         expect(card).to_contain_text(name)
         if key:
             pending.get_by_role("button", name="Keep new settings").click()
             expect(pending).to_be_hidden()
+            guest_radio(page, pending)
     sign_out(page)
     print("PASS customer Wi-Fi changed from the browser")
 

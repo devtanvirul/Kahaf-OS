@@ -5,13 +5,14 @@
  * because it writes /etc/config/kahaf, so it does as little as possible: it
  * turns three named options on or off and reloads the one service that
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
- * interface and the internet connection with a way back (wifi.c, dhcp.c,
- * uplink.c, guard.c). It can also restart the router, at a planned time or on
+ * interface and the internet connection with a way back (wifi.c, radio.c,
+ * dhcp.c, uplink.c, guard.c). It can also restart the router, at a planned time or on
  * request (schedule.c), and set how long usage history stays or whether customer rules are paused (setting.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
 #include "guard.h"
+#include "radio.h"
 #include "schedule.h"
 #include "setting.h"
 #include "tool.h"
@@ -114,6 +115,10 @@ static void serve(int fd,uid_t uid)
         if (enabled("network")) wifi_request(in,out);
         else out[1]=WIFI_ABSENT;
         explicit_bzero(in,sizeof in);
+    } else if (n==RADIO_REQUEST && (in[0]==RADIO_READ || in[0]==RADIO_SET)) {
+        length=RADIO_REPLY;
+        if (enabled("network")) radio_request(in,out);
+        else out[1]=WIFI_ABSENT;
     } else if (n==DHCP_REQUEST && in[0]>=DHCP_READ && in[0]<=DHCP_UNDO) {
         length=DHCP_REPLY;
         if (enabled("network")) dhcp_request(in,out);
