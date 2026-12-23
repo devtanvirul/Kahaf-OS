@@ -582,6 +582,8 @@ def database(page):
     answer = page.evaluate("""async () => (await fetch('/api/ledger-delete', {method:'POST', body:'010000000000000001',
         headers:{'Content-Type':'application/octet-stream', 'X-Kahaf-CSRF':csrf}})).status""")
     assert answer == 400, answer
+    box.get_by_role("button", name="Create backup").click()
+    expect(box.get_by_role("button", name="Delete backup 1")).to_be_visible()
     box.get_by_role("button", name="Close").click()
     go(page, "Customers")
     print("PASS Database page: storage, copies deleted one by one and together, other cleanups")
