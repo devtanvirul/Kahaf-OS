@@ -17,7 +17,7 @@ Reproduce with the hosted jobs described in docs/TESTING.md, policy/MODES.md, op
 
 ## Evidence required before release
 
-Use the [Task 04 evidence intake worksheet](TARGET-EVIDENCE.md) to record an independently reviewed, redacted target and recovery summary before requesting bench work.
+The order of the first device tests is in [BENCH.md](BENCH.md). Use the [Task 04 evidence intake worksheet](TARGET-EVIDENCE.md) to record an independently reviewed, redacted target and recovery summary before requesting bench work.
 
 1. Confirm board ID and revision, bootloader layout, partition map, kernel ABI, available storage and independent management access. Unknown or inconsistent evidence blocks image selection.
 2. Verify a private backup, known-good recovery image and recovery method. Identify a spare target or approved downtime and obtain explicit permission for the exact action. Never include credentials, customer databases or private keys in the repository.
