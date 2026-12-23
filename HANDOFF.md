@@ -1,7 +1,7 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.31.0
+## Current checkpoint · Package 0.32.0
 
 The System page (main.control) uses control/main.c, a root helper that can change a few named options and nothing else (setting.c saves one). A new switch needs its own entry in control/control.h, control/main.c, policy/switches.c and host/system.js. Network settings need the way back in control/guard.c: keep the old file on flash, apply, and restore it unless the owner confirms. wifi.c, radio.c and dhcp.c touch only sections whose interface sits on main.customer, uplink.c only the interface named in main.uplink. guest.c writes only sections named kahaf_guest*, in four files as one change: pass guard.c the files as a sum of GUARD_ values. Never compare section names after a change: libuci derives anonymous names from the options.
 
