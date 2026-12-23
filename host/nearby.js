@@ -12,7 +12,7 @@ let nearbyRows = [], nearbyBusy = false;
   const label = node("label", "Show ");
   nearbyList.className = "nearby-list";
   nearbyStatus.setAttribute("role", "status");
-  for (const [value, text] of [["", "All devices"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
+  for (const [value, text] of [["", "All devices"], ["here", "Online now"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
   nearbyShow.onchange = () => renderNearby();
   label.append(nearbyShow);
@@ -76,9 +76,18 @@ function seenText({age, day}) {
   return (step ? "Last seen " + step : "Not seen since the last restart") + (day ? " · Data last counted on " + recordDate(day) : "");
 }
 
+function showCustomer(owner) {
+  showView(byId("directory"));
+  find.value = customerId(owner);
+  accountState.value = "";
+  changeFilters();
+  if (!scan.hidden) scan.click();
+  find.focus();
+}
+
 function renderNearby() {
   const wanted = nearbyShow.value;
-  const fits = {away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
+  const fits = {here:row => row.state === 1, away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
     wifi:row => row.via === 2, cable:row => row.via === 1};
   nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).map(row => {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
@@ -89,12 +98,7 @@ function renderNearby() {
     if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
     if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
     if (row.owner !== "0") {
-      const open = overviewButton(customerId(row.owner), () => {
-        showView(byId("directory"));
-        find.value = customerId(row.owner);
-        changeFilters();
-        find.focus();
-      });
+      const open = overviewButton(customerId(row.owner), () => showCustomer(row.owner));
       open.setAttribute("aria-label", "Show customer " + customerId(row.owner));
       open.prepend(icon("users"));
       card.append(open);
