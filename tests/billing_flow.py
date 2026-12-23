@@ -568,12 +568,13 @@ def today(page, text, up, down):
     expect(panel.locator(".top-list button")).to_have_count(1)
     expect(panel.locator(".top-list button")).to_contain_text("KH-001")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.unroute(kinds)
     panel.locator(".top-list button").click()
     expect(page.locator("#find")).to_have_value("KH-001")
     go(page, "Overview")
     panel.locator(".hero-links button").click()
     expect(page.locator("#totals select")).to_have_value("Daily")
+    # A Refresh during a reading queues one more, so the stand-in stays until the end.
+    page.unroute(kinds)
 
 
 def totals(page, origin, password, up=1234567890, down=9876543210):
