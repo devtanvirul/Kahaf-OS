@@ -58,7 +58,7 @@ static void requests(void)
              "Host: www.msftconnecttest.com\r\n\r\n"},
         {400,"GET / HTTP/1.2\r\nHost: example.net\r\n\r\n"},{400,"GET / HTTP/0.9\r\nHost: example.net\r\n\r\n"},
         {400,"GET / HTTP/1.0\r\n\r\n"},{400,"POST / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
-        {405,"GET / HTTP/1.0\r\nHost: " HOST "\r\n\r\n"},
+        {200,"GET / HTTP/1.0\r\nHost: " HOST "\r\n\r\n"},
         {400,"POST /ack HTTP/1.1\r\nHost: example.net\r\n\r\n"},{400,"GET\r\nHost: example.net\r\n\r\n"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\n" SIZE "\r\n"},{400,"GET / HTTP/1.1\r\nHost: example.net\r\n\r\nextra"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\nX-Real-IP: 10.23.2.11\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},

@@ -10,8 +10,9 @@
  * Always passed: anything to or from the router's own addresses (DHCP, DNS,
  * portal), broadcast and multicast, ARP and other protocols, and VLAN-tagged
  * frames, which belong to another interface. Other interfaces have no hook.
- * A tag with VLAN ID 0 belongs to none. The kernel ignores it and would route
- * the packet of a blocked device, so such uploads are dropped.
+ * A tag with VLAN ID 0 only carries a priority. The kernel routes such a packet
+ * like one without a tag, so the same rules apply to it. A second tag inside
+ * would hide the packet from them, so that is dropped for everybody.
  *
  * A customer with a speed limit gets one token bucket per direction, shared by
  * all of the customer's devices. Packets above the rate are dropped, which
@@ -110,8 +111,8 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         "set allowed { type ether_addr; }\n"
         "map down { type ether_addr : limit; }\nmap up { type ether_addr : limit; }\n"
         "chain upload {\n type filter hook ingress device \"%s\" priority -10; policy accept;\n"
-        " meta pkttype != host accept\n vlan id 0 drop\n ether type 8021ad vlan id 0 drop\n"
-        " ether type { 8021q, 8021ad } accept\n"
+        " meta pkttype != host accept\n vlan id != 0 accept\n ether type 8021ad vlan id != 0 accept\n"
+        " ether type { 8021q, 8021ad } meta protocol { 8021q, 8021ad } drop\n"
         " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n"
         " limit name ether saddr map @up drop\n"
         " ether saddr @allowed accept\n",next->device);
@@ -184,7 +185,7 @@ bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
         if (ends(line," drop")) drops++;
         if (!moving) *signature+=nft_digest(line);
     }
-    return hooks==(gate_portal(gate) ? 3u : 2u) && drops==6 && found==gate->count;
+    return hooks==(gate_portal(gate) ? 3u : 2u) && drops==5 && found==gate->count;
 }
 
 /* True if any chain is attached to an interface other than the given one. */

@@ -3,11 +3,11 @@
 - UPGRADE-OLD-PROGRAM Reproduce: install a package with the same command lines over a running one. procd keeps the old programs, /proc/PID/exe ends in "(deleted)". Regression tests: tests/init.sh, KAHAF_REPLACE in openwrt/lab/install-init.
 - BRIDGE-RECREATED Reproduce: delete and create the management bridge while the panel runs, or start the panel before its customer device exists. The panel stays unreachable, or procd gives up after three starts. Regression test: test_waiting in tests/tls_interfaces.py.
 - LUCI-STALE-TAB Reproduce: open the setup page twice, give a socket to customers in one tab, then another in the older tab. The first socket goes back to the private network. Regression test: tests/luci_customer.cjs.
-- APPLE-PROBE Reproduce: GET /hotspot-detect.html HTTP/1.0 with Host captive.apple.com gives 400 instead of 302. Regression test: tests/portal/unit.c. That an iPhone opens the page by itself is not checked.
+- APPLE-PROBE Reproduce: GET /hotspot-detect.html HTTP/1.0 with Host captive.apple.com gives 400 instead of 302. The notice page itself also answers HTTP/1.0. Regression test: tests/portal/unit.c. That an iPhone opens the page by itself is not checked.
 - NOTICE-STALE Reproduce: keep the expired page open and record a payment. The page never changed. Regression test: tests/portal/service.py.
 - PORTAL-FULL Reproduce: hold four silent connections from one phone, its next probe is reset. Regression test: tests/portal/service.py.
 - PPP-QUEUE Reproduce: main.line on a device with txqueuelen 3. Traffic without a customer class shares three packets. Regression tests: tests/enforce/share.c, tests/policy_service.py.
-- VLAN-ZERO Reproduce: a blocked device sends with an 802.1Q tag of VLAN ID 0. The packet is routed. Regression tests: tests/enforce/gate.c, tests/policy_service.py, tests/traffic_service.py.
+- VLAN-ZERO Reproduce: a blocked device sends with an 802.1Q tag of VLAN ID 0. The packet is routed. The usual rules now apply to such frames, so a registered device that uses priority tags keeps its access. Only a second tag inside is refused. Regression tests: tests/enforce/gate.c, tests/policy_service.py, tests/traffic_service.py.
 - BACKUP-HIDDEN Seen by the owner. Delete a customer: nothing led to the backup, its review said only "Changed 1". Tests: cleanup and menu in tests/billing_flow.py, tests/impact.c.
 - SIGNOUT-SILENT, TAB-COOKIE, LOGIN-WRONG Sign in twice and click in the older tab: both were signed out, without a reason. Tests: signed_out in tests/billing_flow.py, tests/panel.py.
 - EDITOR-EXPIRED, NUMBER-TYPED Confirm a customer review after 60 seconds, or type ১,০০০ as a fee. Test: typed in tests/billing_flow.py.
