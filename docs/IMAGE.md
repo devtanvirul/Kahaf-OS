@@ -6,7 +6,7 @@ One file with OpenWrt 25.12.6 and Kahaf OS together. The owner asked for it on 2
 
 - The programs are the same as in the package. A router that has the package gains nothing for daily work.
 - Kahaf OS is part of the system then. After a reset of the router it is still there, but empty: a reset deletes customers, payments, the owner account and all settings, as before. Only a downloaded backup brings the records back.
-- OpenWrt itself stays 25.12.6. The kernel and the flash map are byte for byte those of the official file.
+- OpenWrt itself stays 25.12.6. The kernel and the flash map are byte for byte those of the official file. Other parts, Wi-Fi control and the web server among them, carry the later repairs that OpenWrt publishes for this release. Its own image builder always takes them, and the build log lists every one.
 
 ## Which file
 
@@ -15,8 +15,8 @@ Only `kahaf-os-…-cudy_wr3000s-v1-sysupgrade.bin` from the Actions page, "Image
 ## What was checked
 
 openwrt/image.sh and openwrt/lab/image.sh, on every change:
-- Model check, version, kernel, device tree and file layout equal the official file of the release, whose checksum is pinned.
-- No file of OpenWrt that starts the router is missing or changed. Every Kahaf file equals the checked package. All switches are off, ZeroTier is off, and there is no key, password or record inside.
+- Model check, version, kernel, device tree and file layout equal the official file of the release, whose checksum is pinned. Drivers and start files too. Any other file may differ only when its package has a later version.
+- No file of OpenWrt is missing. Every Kahaf file equals the checked package. All switches are off, ZeroTier is off, and there is no key, password or record inside.
 - The file system starts in an emulated machine: LuCI and the setup page answer, all programs find their libraries, the owner account and the record program work. It then starts a second time with the settings saved by the first, as after an upgrade that keeps them: records, owner account and certificate are identical and the program runs by itself.
 
 Not checked: the flash memory, the radios and the bootloader of the real router. No emulator has them.

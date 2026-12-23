@@ -98,7 +98,12 @@ echo "Files that differ:"
 comm -12 ours.files theirs.files | while read -r one; do
   if [[ ! -L "stock/$one" ]] && ! sudo cmp -s "rootfs/$one" "stock/$one"; then echo "$one"; fi
 done | tee changed.files
-if grep -E '^(lib/modules/|lib/firmware/|lib/preinit/|lib/upgrade/|sbin/|etc/board.d/)' changed.files; then exit 1; fi
+for one in etc/passwd etc/group etc/shadow etc/config/uhttpd etc/init.d/uhttpd; do
+  sudo diff -U0 "stock/$one" "rootfs/$one" || true
+done
+sudo cat rootfs/lib/apk/db/installed >ours.db
+sudo cat stock/lib/apk/db/installed >theirs.db
+python3 -I "$repo/openwrt/image_files.py" ours.db theirs.db changed.files
 # The very programs that sdk.sh checked.
 mkdir payload
 "$sdk/staging_dir/host/bin/apk" extract --allow-untrusted --destination payload "$package"
@@ -114,7 +119,7 @@ if sudo grep -rlI 'PRIVATE KEY-----' rootfs/etc rootfs/usr/share/kahaf rootfs/ro
 if sudo find rootfs \( -name '*.key' -o -name '*.db' -o -name '*.verifier' \) | grep .; then exit 1; fi
 sudo grep -q '^root::' rootfs/etc/shadow
 cmp <(cd stock && sudo find etc/apk/keys -type f | sort) <(cd rootfs && sudo find etc/apk/keys -type f | sort)
-echo "PASS image content: Kahaf OS switched off, no secrets, OpenWrt's own files unchanged"
+echo "PASS image content: Kahaf OS switched off, no secrets, the official drivers and start files"
 
 cc=$(find "$sdk"/staging_dir/toolchain-*/bin -name 'aarch64*-gcc' | head -1)
 STAGING_DIR="$sdk/staging_dir" "$cc" -Os "$repo/openwrt/lab/probe.c" -o probe
