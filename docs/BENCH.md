@@ -28,9 +28,9 @@ Tested in the guest with the software page helper of the real OpenWrt 25.12.6 im
 - An unsigned package file is refused. LuCI does not pass on the option that would accept it, and that check must not be weakened.
 - A signed file installs once the router has the public key. The key can arrive through System → Backup / Flash Firmware → Restore, as an archive that holds only this key file. No other setting changed. LuCI restarts the router after a restore.
 - Use a new key pair for every offered build and destroy the private half in the same CI job. Then the key on the router can never approve another file. Nobody has to keep a secret.
-- The dependencies came from the test repository. That the router finds libopenssl and libsqlite3 in OpenWrt's own list is unverified until step 2. Press "Update lists" before the upload.
+- In the guest the dependencies come from the test repository, on the router from OpenWrt's own list. Press "Update lists" before the upload.
 
-[openwrt/offer.sh](../openwrt/offer.sh) signs the package and writes the key archive. The guest installs exactly these files. No signed build has been started yet.
+[openwrt/offer.sh](../openwrt/offer.sh) signs the package and writes the key archive. The guest installs exactly these files. The owner installed the first build on 2026-12-23. The dependencies came from OpenWrt's own list without a problem, see [the results](PHASE11.md#results-on-the-owners-router).
 
 ## Stages
 

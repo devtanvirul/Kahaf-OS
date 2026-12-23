@@ -50,11 +50,20 @@ function router(change) {
 	return { config, before, page };
 }
 
+{
+	// Both ways to write a list, a VLAN, an interface without a device and no zone at all.
+	const zone = config => config.firewall.cfg2;
+	const outside = change => router(change).page.outside();
+	assert.deepEqual(outside(c => { zone(c).network = 'wan wan6'; c.network.wan.device = 'wan.35'; c.network.wan6 = { '.type': 'interface', device: '@wan' }; }), [ 'wan.35', '@wan' ]);
+	assert.deepEqual(outside(c => { delete c.network.wan.device; }), []);
+	assert.deepEqual(outside(c => { delete c.firewall.cfg2; }), []);
+}
 const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 {
 	const { config, before, page } = router();
 	assert.equal(page.refusal(), null);
 	assert.equal(page.vacant(seen), '10.66.0.1');
+	assert.deepEqual(page.outside(), [ 'wan' ]);
 	const all = page.ports();
 	assert.deepEqual(all.map(one => one.port), [ 'lan1', 'lan2', 'lan3', 'lan4' ]);
 	const choice = { address: '10.66.0.1', ports: [ all[1], all[2] ], ssid: "Kahaf 'গ্রাহক'", key: 'a b"c\'d$1' };
