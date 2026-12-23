@@ -34,7 +34,9 @@ mkdir image official
 (cd image; cpio -id --quiet --no-absolute-filenames <../ramdisk 2>/dev/null || true; ls etc/apk/keys)
 # The setup page is tested in the LuCI that comes with this image.
 ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/sbin/rpcd
-# What its software page does with an uploaded file.
+# What its pages do with an uploaded package and an uploaded backup.
+grep -n 'backup' image/www/luci-static/resources/view/system/flash.js || true
+grep -n -A4 'CONF_RESTORE' image/sbin/sysupgrade || true
 grep -n 'upload\|untrusted' image/www/luci-static/resources/view/package-manager.js
 release=https://downloads.openwrt.org/releases/25.12.6
 curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json
@@ -52,6 +54,9 @@ cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 mkdir extra/signed
+mkdir -p key/etc/apk/keys
+install -m 644 extra/lab-keys/lab-key.pem.pub key/etc/apk/keys/kahaf-lab.pem
+tar -C key --owner=0 --group=0 --numeric-owner -czf extra/signed/key.tar.gz etc/apk/keys/kahaf-lab.pem
 cp extra/feed/kahaf-admin-0.32.1-r1.apk extra/signed/upload.apk
 "$apk" adbsign --allow-untrusted --sign-key "$tmp/lab-key.pem" extra/signed/upload.apk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk

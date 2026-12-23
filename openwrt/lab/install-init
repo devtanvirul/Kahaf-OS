@@ -777,10 +777,17 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
 # The same page with a signed copy, once the router knows the public key. The
+# key arrives as LuCI restores a backup: an archive with this one file. The
 # dependencies come from the test repository, there is no internet here.
 if [ "$mode" = fresh ]; then
-    cp /lab-keys/lab-key.pem.pub /etc/apk/keys/ && : >/etc/apk/repositories.d/distfeeds.list &&
-        echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_key
+    settings="$(ls -l /etc/config /etc/apk/keys)" || fail upload_before
+    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
+    cmp /etc/apk/keys/kahaf-lab.pem /lab-keys/lab-key.pem.pub || fail upload_key
+    rm /etc/apk/keys/kahaf-lab.pem
+    [ "$settings" = "$(ls -l /etc/config /etc/apk/keys)" ] || fail upload_settings
+    sysupgrade --restore-backup /signed/key.tar.gz || fail upload_restore
+    : >/etc/apk/repositories.d/distfeeds.list &&
+        echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_feed
     cp /signed/upload.apk /tmp/upload.apk || fail upload_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
     pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
