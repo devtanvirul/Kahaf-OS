@@ -38,6 +38,9 @@ def load(name):
             else:
                 sections.append([value, section, {}])
             continue
+        if option == "":  # The whole section goes.
+            sections = [s for s in sections if s[1] != section]
+            continue
         options = next(s for s in sections if s[1] == section)[2]
         if value is None:
             del options[option]
@@ -77,7 +80,7 @@ def main():
                 continue
             key, _, value = target.partition("=")
             if key.count(".") == 1:
-                stage(key.split(".")[0], [key.split(".")[1], None, value])
+                stage(key.split(".")[0], [key.split(".")[1], "" if action == "delete" else None, value])
                 continue
             value = None if action == "delete" else re.fullmatch("'([^']*)'", value)[1]
             stage(key.split(".")[0], [*key.split(".")[1:], [value] if action == "add_list" else value])
