@@ -36,6 +36,13 @@ return baseclass.extend({
 				.map(port => ({ port: port, section: one['.name'], bridge: one.name }))), []);
 	},
 
+	/* Devices on the internet side of the firewall. Neither the panel nor the
+	 * customers belong there. */
+	outside: function() {
+		return uci.sections('firewall', 'zone').filter(one => one.name === 'wan').reduce((all, one) => all.concat(list(one.network)), [])
+			.map(one => uci.get('network', one, 'device')).filter(one => one);
+	},
+
 	/* Only radios that are on already. Switching one on here would also start
 	 * whatever else is on it, and that is an open network after a reset. */
 	radios: function() {

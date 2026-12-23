@@ -94,6 +94,12 @@ def walk(page, chrome, ip, root, chosen):
     expect(steps.get_by_role("button", name="Create certificate")).to_be_disabled()
     expect(steps.get_by_role("button", name="Set owner password")).to_be_disabled()
     customer_network(page, steps)
+    # The internet side is up, but nobody can choose it by mistake.
+    for name in ("address", "customer_address"):
+        offered = field(page, name).locator("option").evaluate_all("all => all.map(one => one.value)")
+        assert ip in offered and "192.168.0.81" not in offered, offered
+    expect(field(page, "wan").locator('option[value="kwan"]')).to_have_count(1)
+    print("PASS internet side is not offered as a network for the panel or customers")
     field(page, "address").select_option(ip)
     field(page, "customer_address").select_option("10.23.2.1")
     switch_on(page, "enabled")

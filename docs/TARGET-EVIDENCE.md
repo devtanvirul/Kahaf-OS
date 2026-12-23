@@ -14,6 +14,8 @@ Record a private case reference, the review date and the source type for each en
 
 Owner screenshot, 2026-12-22, web status page: model Cudy WR3000S v1, target mediatek/filogic, OpenWrt 25.12.6 r33311-981c978eff, kernel 6.12.112, 233.95 MiB memory of which 106.62 MiB available. This is one software-reported source. It does not verify the printed label, bootloader variant, flash size or partition map, so every row stays **Not verified**.
 
+Owner statement, 2026-12-23: the printed label says WR3000S V1. This agrees with the status page. The board ID, bootloader variant, flash size and partition map are still open, so the rows stay **Not verified**. A status page screenshot of the same day shows 100 KiB used of 44.24 MiB disk space and 134.61 MiB of memory available, before any package. It is enough for stage A of [the hardware test](BENCH.md), which installs a package and flashes nothing.
+
 ## Decision
 
 - **HOLD** if evidence is missing, conflicting, or no longer matches the intended target; also hold if recovery, independent management or exact approval is not confirmed. Record which row is missing, without publishing private evidence.
