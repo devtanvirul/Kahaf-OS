@@ -608,7 +608,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.27.0-r1
+version=0.28.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -653,14 +653,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.27.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.28.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.27.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.28.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -729,6 +729,14 @@ if [ "$mode" = fresh ]; then
 fi
 uci set kahaf.main.enabled=0 && uci set kahaf.main.https=0 &&
     uci commit kahaf || fail disable
+# OpenWrt's own list of what an upgrade keeps. The upgrade itself cannot run
+# here. Every private file must be on it, and the list must keep itself.
+sysupgrade -l >/tmp/kept || fail keep_list
+for one in /etc/config/kahaf /lib/upgrade/keep.d/kahaf /etc/passwd $(find /etc/kahaf -type f); do
+    grep -Eqx "/?${one#/}" /tmp/kept || { echo "missing $one"; grep kahaf /tmp/kept; fail keep_list; }
+done
+grep -q 'etc/kahaf/state/billing\.db$' /tmp/kept && grep -q 'etc/kahaf/tls/server\.key$' /tmp/kept || fail keep_state
+echo KAHAF_KEEP_PASS
 # Let the real package pre-deinstall hooks stop both live processes once.
 listener="$(tls_pid)"
 case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
@@ -751,7 +759,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&
-    [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
+    [ ! -e /lib/upgrade/keep.d/kahaf ] && [ ! -e /usr/libexec/rpcd/kahaf ] && [ ! -e /usr/share/luci/menu.d/kahaf.json ] || fail residual
 echo KAHAF_REMOVAL_PASS
 echo "KAHAF_INSTALL_PASS $mode"
 reboot -f
