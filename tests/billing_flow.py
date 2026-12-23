@@ -1210,12 +1210,17 @@ def uplink(page, origin, password):
     apply.click()
     expect(box).to_contain_text("The second digit must be even.")
     box.get_by_label("MAC address for the provider").fill("02-11-22-33-44-55")
+    box.get_by_label("VLAN number").fill("4095")
+    apply.click()
+    expect(box).to_contain_text("between 1 and 4094")
+    box.get_by_label("VLAN number").fill("35")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     apply.click()
     expect(pending).to_be_visible()
     expect(pending).to_contain_text("a website opens")
     expect(card).to_contain_text("User name: home@isp")
     expect(card).to_contain_text("set here")
+    expect(card).to_contain_text("VLAN: 35")
     expect(edit).to_be_disabled()
     assert "secret from isp" not in page.content()
     pending.get_by_role("button", name="Go back now").click()
@@ -1244,7 +1249,7 @@ def guest_uplink(page, origin, password):
     expect(card).to_contain_text("DNS: 9.9.9.9")
     box = page.locator("#uplinkEditor")
     for kind, fields in (("PPPoE", {"User name": "home@isp", "Password": 'new "$(id)" key;', "First DNS server": "",
-                                    "MAC address for the provider": "02:11:22:33:44:55"}),
+                                    "MAC address for the provider": "02:11:22:33:44:55", "VLAN number": "35"}),
                          ("Fixed address", {"Address": "203.0.113.10", "Gateway": "203.0.113.1",
                                             "First DNS server": "1.1.1.1", "Second DNS server": "8.8.8.8",
                                             "MAC address for the provider": ""})):

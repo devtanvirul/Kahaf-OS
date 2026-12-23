@@ -1,3 +1,7 @@
+## Phase 10 · VLAN of the provider 0.30.0-r1
+- The Network page can set the VLAN number that some providers require, from 1 to 4094, for DHCP, PPPoE and fixed addresses. Every interface on the same port moves along, IPv6 for example. The same two minutes to confirm apply.
+- A number is refused when the result is the customer or the management device, or a name too long for the kernel.
+
 ## Phase 5 · Change customer sockets 0.29.0-r1
 - The LuCI page can move sockets between your own and the customer network later, in both directions, with the same way back after 90 seconds. One socket always stays yours, and a customer network without Wi-Fi keeps at least one.
 

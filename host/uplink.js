@@ -36,23 +36,24 @@ function macDigits(text) {
 
 function uplinkFrame(action, change) {
   const hex = (n, size) => n.toString(16).padStart(size, "0");
-  if (!change) return hex(action, 2).padEnd(262, "0");
+  if (!change) return hex(action, 2).padEnd(266, "0");
   const user = wifiBytes(change.user), secret = wifiBytes(change.secret);
   return hex(action, 2) + change.revision + hex(change.type, 2) + hex(change.address, 8) + hex(change.prefix, 2) +
     hex(change.gateway, 8) + hex(change.dns[0], 8) + hex(change.dns[1], 8) + hex(user.length / 2, 2) +
-    user.padEnd(2 * uplinkText, "0") + hex(secret.length / 2, 2) + secret.padEnd(2 * uplinkText, "0") + change.mac;
+    user.padEnd(2 * uplinkText, "0") + hex(secret.length / 2, 2) + secret.padEnd(2 * uplinkText, "0") + change.mac + hex(change.vlan, 4);
 }
 
 async function askUplink(frame) {
   const {frame: reply} = await post("uplink", {frame});
-  if (typeof reply !== "string" || !/^[0-9a-f]{188}$/.test(reply)) throw new Error("Invalid internet reply");
+  if (typeof reply !== "string" || !/^[0-9a-f]{192}$/.test(reply)) throw new Error("Invalid internet reply");
   const n = (at, size = 1) => parseInt(reply.slice(at * 2, (at + size) * 2), 16), flags = n(28), length = n(33);
   const row = {result:n(0), type:n(1), left:n(2), revision:reply.slice(6, 22), address:n(11, 4), prefix:n(15),
     gateway:n(16, 4), dns:[n(20, 4), n(24, 4)], hasSecret:Boolean(flags & 1), otherDns:Boolean(flags & 2),
     longUser:Boolean(flags & 4), known:Boolean(flags & 8), up:Boolean(flags & 16), present:n(29, 4)};
-  if (row.result > 7 || row.type > 3 || row.prefix > 32 || length > uplinkText) throw new Error("Invalid internet reply");
+  if (row.result > 7 || row.type > 3 || row.prefix > 32 || n(94, 2) > 4094 || length > uplinkText) throw new Error("Invalid internet reply");
   row.mac = reply.slice(164, 176);
-  row.used = reply.slice(176);
+  row.used = reply.slice(176, 188);
+  row.vlan = n(94, 2);
   row.user = new TextDecoder().decode(Uint8Array.from({length}, (_, i) => n(34 + i)));
   return row;
 }
@@ -71,6 +72,7 @@ function renderUplink(row) {
   card.append(node("p", "DNS: " + (row.otherDns ? (servers ? servers + " and " : "") + "others that are not shown here" :
     servers || "from the provider")));
   if (/[^0]/.test(row.used)) card.append(node("p", "MAC address: " + macText(row.used) + (/[^0]/.test(row.mac) ? " · set here" : "")));
+  if (row.vlan) card.append(node("p", "VLAN: " + row.vlan));
   card.append(button);
   uplinkList.replaceChildren(card);
 }
@@ -140,6 +142,9 @@ function editUplink(row) {
   const mac = field("MAC address for the provider", /[^0]/.test(row.mac) ? macText(row.mac) : "", 17);
   const macNote = node("p", "Leave the MAC address empty for the router's own. Fill it in when the provider only accepts a device it knows. " +
     "That device must then not be on the provider's line at the same time.");
+  const vlan = field("VLAN number", row.vlan || "", 4);
+  const vlanNote = node("p", "Leave the VLAN number empty unless the provider gave you one.");
+  vlan.input.inputMode = "numeric";
   mac.input.placeholder = "Router's own";
   const typeLabel = node("label", "Connection type"), dnsNote = node("p", "");
   box.className = "customer-editor";
@@ -165,6 +170,9 @@ function editUplink(row) {
     const change = {type:kind, address:0, prefix:0, gateway:0, dns:servers, user:"", secret:"", revision:row.revision,
       mac:mac.input.value.trim() ? macDigits(mac.input.value) : "0".repeat(12)};
     const usable = n => n >= 2 ** 24 && Math.floor(n / 2 ** 24) !== 127 && n < 224 * 2 ** 24;
+    const number = vlan.input.value.trim();
+    change.vlan = /^[1-9][0-9]{0,3}$/.test(number) ? Number(number) : 0;
+    if (change.vlan > 4094 || (number && !change.vlan)) return "The VLAN number is between 1 and 4094.";
     if (!change.mac) return "Enter the MAC address as six pairs, for example 02:11:22:33:44:55. The second digit must be even.";
     if (servers.some(n => n && !usable(n))) return "A DNS server address is not valid.";
     if (!servers[0] && servers[1]) servers.reverse();
@@ -189,7 +197,7 @@ function editUplink(row) {
     return change;
   };
   form.append(node("h2", "Edit internet connection"), typeLabel, user.label, secret.label, address.label, prefix.label, gateway.label,
-    dns[0].label, dns[1].label, dnsNote, mac.label, macNote,
+    dns[0].label, dns[1].label, dnsNote, vlan.label, vlanNote, mac.label, macNote,
     node("p", "The internet connection of everyone on this router stops for a moment. This page stays reachable on the management " +
       "network. You then have two minutes to confirm, otherwise the earlier settings return."), info, apply, " ", cancel);
   box.append(form);
