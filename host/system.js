@@ -9,7 +9,7 @@ const systemRefresh = overviewButton("Refresh", () => loadSystem());
 let systemBusy = false;
 const switches = [
   ["Data usage collection", "Counts download and upload per registered device.", "Usage since the last saved reading may be lost."],
-  ["Customer notice page", "Serves the Bengali billing page on the customer network.", "Customers can no longer open the notice page."],
+  ["Customer notice page", "Serves the Bengali billing page on the customer network. With access enforcement on, most phones of expired customers offer to open it.", "Customers can no longer open the notice page."],
   ["Access and speed limit enforcement", "Blocked, expired and unregistered devices lose internet. Saved speed limits apply.",
     "Every device on the customer network gets internet, also blocked and expired customers. Speed limits stop."]];
 const switchResults = ["", "The change was refused.", "The setting had already changed. Check it and try again.",

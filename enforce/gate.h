@@ -25,6 +25,8 @@ typedef struct {
     char device[16];
     unsigned index;
     bool valid,offload;
+    unsigned char portal[4]; /* Where web requests of blocked devices go. */
+    unsigned port;           /* Zero leaves them blocked like the rest. */
     int64_t listed; /* last full comparison, seconds */
     size_t count;
     Pass rows[GATE_MAX];
@@ -36,6 +38,8 @@ typedef struct {
 bool gate_valid(const GateRequest *request,size_t bytes);
 size_t gate_create(const Gate *next,char *out,size_t size);
 bool gate_parse(char *listing,const Gate *gate,uint64_t *signature);
+/* The notice page is offered only while the router owns its address. */
+bool gate_portal(const Gate *gate);
 bool gate_foreign(const char *listing,const char *device);
 
 /* Keeps a table left by a crash, unless it guards another interface. */

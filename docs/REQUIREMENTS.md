@@ -19,13 +19,13 @@ Updated 2026-12-22 from the source tree and package recipe. "Packaged" means pre
 
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
-| 1 Setup and overview | Password enrollment, sign-in, overview with router, links and account counts, themes (0.9.0) | | Health graphs, port setup | Setup steps |
+| 1 Setup and overview | Password enrollment, sign-in, overview with router, links and account counts, themes (0.9.0), health lines (0.17.0) | | Port setup | Setup steps |
 | 2 Customers | Create, edit, devices, plan, block, expiry, search, single deletion (0.9.0), portal preview and deletion of selected customers (0.12.0), default off | | | Physical test |
 | 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0), last seen of registered devices (0.16.0) | IPv6 observation | AP filter, wired or Wi-Fi | Wired or Wi-Fi |
 | 4 Billing | Payment, correction, reversal, credit, grace, history, clock check, access enforcement (0.9.0, default off) | | | Physical test |
-| 5 Traffic | Counters, daily store, reports, charts (0.8.0), history limit (0.12.0), deletion by date and customer (0.14.0), default off | | Hourly data, router totals | Router totals |
+| 5 Traffic | Counters, daily store, reports, charts (0.8.0), history limit (0.12.0), deletion by date and customer (0.14.0), all customers together (0.17.0), default off | | Hourly data | Hourly data |
 | 5 Speed limits | Download and upload limit per customer (0.9.0, default off) | HTB and FQ-CoDel, priority | Fair sharing of the line | Queueing on the target image |
-| 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off) | | Detection, IPv6 listener | Detection |
+| 6 Portal | Bengali HTTP portal and grace notice (0.8.0, default off), opens by itself for blocked devices (0.18.0) | | IPv6 listener | Test with real phones |
 | 7 Network | Customer Wi-Fi name, security, password and state with automatic return (0.10.0, default off), customer DHCP range and lease (0.11.0, default off), internet connection by DHCP, PPPoE or fixed address (0.13.0, default off) | Mode transitions | Channel and power, guest profile, VLAN and MAC address of the WAN, port profiles | Physical test |
 | 8 System | Password recovery, sessions, service control (0.10.0, default off), planned restart (0.11.0, default off), Kahaf and plain OpenWrt mode (0.15.0) | Mode switch with queues | Optional ZeroTier | ZeroTier review |
 | 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo, receipt deletion (default off) | Paired traffic backup | | Decide if traffic needs a backup |

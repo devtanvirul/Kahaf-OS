@@ -41,7 +41,12 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
                  !strcasecmp(s,"Authorization") || !strcasecmp(s,"Forwarded") ||
                  !strncasecmp(s,"X-Forwarded-",12) || !strcasecmp(s,"X-Real-IP")) return 400;
     }
-    if (!authority || strcmp(authority,host)) return 400;
+    if (!authority) return 400;
+    /* Access enforcement sends web requests of blocked devices here, whatever
+     * site they were for. Only point to the notice page, and show nothing. */
+    if (strcmp(authority,host))
+        return *authority && !length && head==used && !strncmp(data,"GET /",5) &&
+            !strcmp(data+strlen(data)-9," HTTP/1.1") ? 302 : 400;
     if (!strcmp(data,"GET / HTTP/1.1")) return length || head!=used ? 400 : 200;
     if (!strcmp(data,"POST /ack HTTP/1.1")) {
         if (!length || strcmp(length,"38") || used>head+ACK_BYTES) return 400;

@@ -58,6 +58,14 @@ footer,#message{text-align:center;font-size:13px;padding:12px}
 .panel dd{margin:0;font-weight:600}
 .panel meter{display:block;width:100%}
 .panel meter[hidden]{display:none}
+#health{margin-top:14px}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:18px}
+.meters>div{min-width:0}
+.meters h3{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
+.meters b{font-size:22px;font-variant-numeric:tabular-nums}
+.meters span{font-size:13px;color:var(--soft)}
+.meters svg{display:block;width:100%;height:40px;margin:4px 0;border-bottom:1px solid var(--line)}
+.meters path{fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,130px),1fr));gap:10px}
 .tile{text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .tile b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}

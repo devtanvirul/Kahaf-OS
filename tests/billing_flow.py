@@ -407,6 +407,33 @@ def cleanup(page, origin, password):
     print("PASS customer deletion, stale review, lost answer and restore")
 
 
+def health(page, panel):
+    """Percentages and speeds from real readings, and no speed without two close ones."""
+    tile = lambda label: panel.locator("#health .meters > div").filter(has_text=label)
+    expect(tile("Memory")).to_contain_text(re.compile(r"\d+%(Normal|Busy|High) · highest \d+%"))
+    expect(tile("Internet (WAN)")).to_contain_text("Unavailable")
+    expect(tile("Internet (WAN)").locator("path[d^=M]")).to_have_count(0)
+    page.wait_for_timeout(5500)
+    panel.get_by_role("button", name="Refresh").click()
+    expect(tile("Customer network")).to_contain_text(re.compile(r"Received [\d.]+ Mbps · sent [\d.]+ Mbps"))
+    expect(tile("Customer network").locator("path[d^=M]")).to_have_count(1)
+    speeds = page.evaluate("""() => {
+        const at = (received, sent, name = 'br0') => ({received, sent, name});
+        return [healthSpeed(at('2000000', '1000000'), at('1000000', '1000000'), 1000),
+            healthSpeed(at('1', '1'), at('9', '1'), 1000), healthSpeed(at('9', '9', 'br1'), at('1', '1'), 1000),
+            healthSpeed(at('9', null), at('1', '1'), 1000), healthSpeed(at('9', '9'), at('1', '1'), 90001),
+            healthSpeed(at('9', '9'), undefined, 0)];
+    }""")
+    assert speeds == [[8, 0], None, None, None, None, None], speeds
+    # A missing reading or a long pause breaks the line.
+    line = page.evaluate("""() => {
+        const kept = healthPoints;
+        healthPoints = [[0, 0], [30000, 50], [60000, null], [90000, 100], [300000, 100]].map(([at, memory]) => ({at, memory}));
+        try { return healthLine('memory', 1800000, 100); } finally { healthPoints = kept; }
+    }""")
+    assert line == "M0.0 38.0h.1L3.3 20.0M10.0 2.0h.1M33.3 2.0h.1", line
+
+
 def overview(page, origin, password):
     """Real link state and totals for the two lab links and a missing WAN."""
     sign_in(page, origin, password, 1)
@@ -423,9 +450,11 @@ def overview(page, origin, password):
     expect(totals.nth(2)).to_have_text("Unavailable")
     expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
     expect(panel).to_contain_text("not customer usage")
+    health(page, panel)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     sign_out(page)
-    print("PASS overview with real links, counters and account totals")
+    assert page.evaluate("healthPoints.length") == 0
+    print("PASS overview with real links, counters, health lines and account totals")
 
 
 def usage(page, origin, password, up=1234567890, down=9876543210):
@@ -452,6 +481,49 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     expect(report).to_contain_text("No records")
     sign_out(page)
     print("PASS packaged reports: exact bytes, incomplete and missing days")
+
+
+def totals(page, origin, password, up=1234567890, down=9876543210):
+    """All customers together, their shares, and a way to the customer."""
+    sign_in(page, origin, password, 1)
+    page.get_by_role("button", name="Usage", exact=True).click()
+    panel = page.locator("#totals")
+    expect(panel.locator("select")).to_have_value("Monthly")
+    expect(panel.locator("figure svg")).to_be_visible()
+    panel.locator("select").select_option("Daily")
+    expect(panel).to_contain_text("In progress")
+    expect(panel.get_by_role("button", name="Next period →")).to_be_disabled()
+    panel.get_by_role("button", name="← Previous period").click()
+    text = lambda n: f"{(n + 5000000) // 10000000 / 100:.2f} GB"
+    expect(panel.locator(".panel b")).to_have_text(text(up + down))
+    expect(panel).to_contain_text(f"↓ Download {text(down)}↑ Upload {text(up)}")
+    expect(panel).to_contain_text("Days with records: 1 of 1")
+    row = panel.locator("article")
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text("KH-001")
+    expect(row).to_contain_text("100.0% of all")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # A walk that a new reading ended is read once more.
+    calls = []
+    page.route("**/api/usage", lambda route: (calls.append(1), route.fulfill(status=400, content_type="application/json", body="{}")
+               if len(calls) == 1 else route.continue_()))
+    panel.get_by_role("button", name="← Previous period").click()
+    expect(panel).to_contain_text("Days with records: 1 of 1 · Incomplete")
+    page.unroute("**/api/usage")
+    assert len(calls) > 1
+    panel.get_by_role("button", name="← Previous period").click()
+    expect(panel).to_contain_text("No recorded data")
+    expect(panel.locator("article")).to_have_count(0)
+    for _ in range(2):
+        panel.get_by_role("button", name="Next period →").click()
+        expect(row).to_have_count(1)
+    row.get_by_role("button", name="Show customer").click()
+    expect(page.locator("#find")).to_have_value("KH-001")
+    expect(page.locator("#cards > article:visible")).to_have_count(1)
+    expect(panel).to_be_hidden()
+    sign_out(page)
+    expect(panel.locator("article")).to_have_count(0)
+    print("PASS usage of all customers: exact totals, shares and customer link")
 
 
 CONTRAST = """() => {

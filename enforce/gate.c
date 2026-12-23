@@ -16,10 +16,18 @@
  * makes TCP slow down. There is no queue and no priority between customers.
  * Traffic with the router itself is not limited.
  *
+ * With a notice page, a plain web request (TCP port 80) of a blocked device is
+ * answered by that page instead of being dropped: the destination becomes the
+ * portal on ingress, and the reply gets the old address back on egress, after
+ * the collector, so that these packets are not counted as usage. That is
+ * how phones notice the page. The rewrite happens here and not with NAT, so the
+ * request can only reach the router and no mistake elsewhere lets it out.
+ *
  * Priority -10 runs before the collector at 0, which then never counts a
  * blocked packet. Accept ends only this chain, so fw4 still decides. */
 #include "gate.h"
 #include <net/if.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -72,6 +80,12 @@ static void members(Text *t,const Gate *next,char side)
     if (some) nft_text(t," }\n");
 }
 
+bool gate_portal(const Gate *gate)
+{
+    for (size_t i=0;gate->port && i<gate->self.v4;i++) if (!memcmp(gate->self.a4[i],gate->portal,4)) return true;
+    return false;
+}
+
 /* One transaction replaces the whole table. The kernel switches from the old
  * rules to the new ones at once, so there is no open or closed moment. */
 size_t gate_create(const Gate *next,char *out,size_t size)
@@ -85,6 +99,11 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         bucket(&t,'d',next->rows[i].group,next->rows[i].down);
         bucket(&t,'u',next->rows[i].group,next->rows[i].up);
     }
+    bool notice=gate_portal(next);
+    char page[16];
+    snprintf(page,sizeof page,"%u.%u.%u.%u",next->portal[0],next->portal[1],next->portal[2],next->portal[3]);
+    if (notice) nft_text(&t,"map origin { typeof ip saddr . tcp sport : ip daddr; size 1024; "
+        "flags dynamic,timeout; timeout 1m; }\n");
     nft_text(&t,"set self4 { type ipv4_addr; }\nset self6 { type ipv6_addr; }\n"
         "set allowed { type ether_addr; }\n"
         "map down { type ether_addr : limit; }\nmap up { type ether_addr : limit; }\n"
@@ -92,14 +111,22 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " meta pkttype != host accept\n ether type { 8021q, 8021ad } accept\n"
         " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n"
         " limit name ether saddr map @up drop\n"
-        " ether saddr @allowed accept\n meta protocol { ip, ip6 } drop\n}\n"
-        "chain download {\n type filter hook egress device \"%s\" priority -10; policy accept;\n"
-        " ether daddr & 01:00:00:00:00:00 == 01:00:00:00:00:00 accept\n"
+        " ether saddr @allowed accept\n",next->device);
+    /* A full map changes nothing, so the packet falls through and is dropped. */
+    if (notice) nft_text(&t," ip protocol tcp tcp dport 80 update @origin { ip saddr . tcp sport : ip daddr } "
+        "ip daddr set %s tcp dport set %u accept\n",page,next->port);
+    nft_text(&t," meta protocol { ip, ip6 } drop\n}\n"
+        "chain download {\n type filter hook egress device \"%s\" priority -10; policy accept;\n",next->device);
+    nft_text(&t," ether daddr & 01:00:00:00:00:00 == 01:00:00:00:00:00 accept\n"
         " ether type { 8021q, 8021ad } accept\n"
         " ip saddr @self4 accept\n ip6 saddr @self6 accept\n ip6 saddr fe80::/10 accept\n"
         " limit name ether daddr map @down drop\n"
-        " ether daddr @allowed accept\n meta protocol { ip, ip6 } drop\n}\n}\n",
-        next->device,next->device);
+        " ether daddr @allowed accept\n meta protocol { ip, ip6 } drop\n}\n");
+    /* After the collector, which must see the router as the sender. */
+    if (notice) nft_text(&t,"chain answer {\n type filter hook egress device \"%s\" priority 10; policy accept;\n"
+        " ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n}\n",
+        next->device,page,next->port);
+    nft_text(&t,"}\n");
     nft_text_addresses(&t,OWN,&next->self);
     for (size_t i=0;i<next->count;i++) {
         const unsigned char *m=next->rows[i].mac;
@@ -137,7 +164,7 @@ static size_t passes(const char *line)
 bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
 {
     size_t hooks=0,drops=0,found=0;
-    bool elements=false,allowed=false;
+    bool elements=false,allowed=false,origin=false;
     *signature=0;
     for (char *line=listing,*next;line && *line;line=next) {
         next=strchr(line,'\n');
@@ -145,14 +172,16 @@ bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
         line+=strspn(line," \t");
         if (!strncmp(line,"set ",4)) allowed=!strncmp(line,"set allowed ",12);
         if (!strncmp(line,"chain ",6) || !strncmp(line,"map ",4)) allowed=false;
+        if (!strncmp(line,"map ",4)) origin=!strncmp(line,"map origin ",11);
         if (!strncmp(line,"elements = ",11)) elements=true;
+        bool moving=origin && elements; /* visitors of the notice page */
         if (allowed && elements) found+=passes(line);
         if (strchr(line,'}')) elements=false;
         if (!strncmp(line,"type filter hook ",17) && strstr(line,gate->device)) hooks++;
         if (ends(line," drop")) drops++;
-        *signature+=nft_digest(line);
+        if (!moving) *signature+=nft_digest(line);
     }
-    return hooks==2 && drops==4 && found==gate->count;
+    return hooks==(gate_portal(gate) ? 3u : 2u) && drops==4 && found==gate->count;
 }
 
 /* True if any chain is attached to an interface other than the given one. */

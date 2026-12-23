@@ -243,6 +243,17 @@ config_get_bool() {
         'enabled main enabled 0') enabled=$flag ;;
         'billing main billing 0') billing=$writer ;;
         'policy main policy 0') policy=$gate ;;
+        'portal main portal 0') portal=${notice:-0} ;;
+        *) return 1 ;;
+    esac
+}
+config_get() {
+    case "$*" in
+        'management main management') management=$own ;;
+        'customer main customer') customer=$other ;;
+        'mode main mode kahaf') mode=${saved_mode:-kahaf} ;;
+        'address main customer_address') address=$place ;;
+        'port main portal_port 8080') port=8080 ;;
         *) return 1 ;;
     esac
 }
@@ -250,6 +261,7 @@ config_get_bool() {
 test "$USE_PROCD" = 1
 own=mgmt
 other=client
+notice=0
 flag=1 writer=1 gate=0
 test -z "$(start_service)" # a closed gate works without nft
 gate=1
@@ -276,6 +288,15 @@ for pair in 'mgmt mgmt' 'mgmt lo' ' client' 'mgmt '; do
 done
 own=mgmt
 other=client
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
+notice=1 place= # the notice page has no address yet
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
+place=10.23.2.1
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run 10.23.2.1 8080" "$tmp/calls"
+notice=0
 start_service >"$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
 grep -Fx 'respawn 3600 5 0' "$tmp/calls" # never give up

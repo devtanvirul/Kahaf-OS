@@ -92,8 +92,11 @@ static enum ControlResult change(int option,bool on,bool seen)
         run(undo,NULL,NULL,0);
         return CONTROL_FAILED;
     }
+    /* Access enforcement leads blocked devices to the notice page. */
+    char *const follow[]={INIT_DIR "/kahaf-policy","reload",NULL};
+    bool followed=option!=CONTROL_PORTAL || run(follow,NULL,NULL,0);
     /* Without its reload the saved value counts only after a restart. */
-    return run(reload,NULL,NULL,0) && enabled(names[option])==on ? CONTROL_OK : CONTROL_FAILED;
+    return run(reload,NULL,NULL,0) && followed && enabled(names[option])==on ? CONTROL_OK : CONTROL_FAILED;
 }
 
 static void serve(int fd,uid_t uid)

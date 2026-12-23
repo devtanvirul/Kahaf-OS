@@ -62,7 +62,9 @@ static int daily(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
                  enum ReportPeriod mode,UsageReport *report)
 {
     sqlite3_stmt *q=NULL;
-    int rc=sqlite3_prepare_v2(db,"SELECT up,down FROM usage_daily "
+    const char *all="SELECT sum(up),sum(down) FROM usage_daily "
+        "WHERE day=?1 AND device=?3 AND ?2<0 GROUP BY day";
+    int rc=sqlite3_prepare_v2(db,customer==REPORT_EVERYONE ? all : "SELECT up,down FROM usage_daily "
         "WHERE day=?1 AND customer=?2 AND device=?3",-1,&q,NULL);
     if (!rc) rc=sqlite3_bind_int64(q,2,customer);
     if (!rc) rc=sqlite3_bind_int64(q,3,device);
@@ -112,7 +114,7 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
         "SELECT s.stamp,r.state,p.stamp FROM usage_cursor c "
         "JOIN usage_source s USING(device) LEFT JOIN usage_retired r USING(device) "
         "LEFT JOIN usage_pending p USING(device) "
-        "WHERE c.customer=?1 AND c.device BETWEEN ?2 AND ?3",-1,&q,NULL);
+        "WHERE (?1<0 OR c.customer=?1) AND c.device BETWEEN ?2 AND ?3",-1,&q,NULL);
     if (!rc) rc=sqlite3_bind_int64(q,1,customer);
     if (!rc) rc=sqlite3_bind_int64(q,2,device);
     if (!rc) rc=sqlite3_bind_int64(q,3,device ? device : INT64_MAX);
@@ -140,7 +142,7 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
     sqlite3_finalize(q);
     if (rc!=SQLITE_DONE) return rc;
     rc=sqlite3_prepare_v2(db,"SELECT DISTINCT g.day FROM usage_cursor c JOIN usage_gap g USING(device) "
-        "WHERE c.customer=?1 AND c.device BETWEEN ?2 AND ?3 AND g.day BETWEEN ?4 AND ?5",-1,&q,NULL);
+        "WHERE (?1<0 OR c.customer=?1) AND c.device BETWEEN ?2 AND ?3 AND g.day BETWEEN ?4 AND ?5",-1,&q,NULL);
     if (!rc) rc=sqlite3_bind_int64(q,1,customer);
     if (!rc) rc=sqlite3_bind_int64(q,2,device);
     if (!rc) rc=sqlite3_bind_int64(q,3,device ? device : INT64_MAX);
@@ -157,7 +159,7 @@ static int evidence(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
 int report_snapshot(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
                     sqlite3_int64 now,enum ReportPeriod mode,int offset,UsageReport *out)
 {
-    if (customer<=0 || device<0 || now<1577836800 || now>=4102444800LL ||
+    if ((customer<=0 && (customer!=REPORT_EVERYONE || device)) || device<0 || now<1577836800 || now>=4102444800LL ||
         (unsigned)mode>REPORT_YEAR || offset>0 || offset< -30000) return SQLITE_RANGE;
     *out=(UsageReport){0};
     sqlite3_int64 start=0,stop=0;
@@ -169,6 +171,18 @@ int report_snapshot(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
     out->period.last=out->buckets[out->count-1].last;
     for (int i=0;i<out->count;i++) out->period.flags|=out->buckets[i].flags;
     return SQLITE_OK;
+}
+
+int usage_range(sqlite3 *db,sqlite3_int64 now,enum ReportPeriod mode,int offset,int *first,int *last)
+{
+    sqlite3_int64 start=0,stop=0;
+    if (now<1577836800 || now>=4102444800LL || (unsigned)mode>REPORT_YEAR || offset>0 || offset< -30000)
+        return SQLITE_RANGE;
+    int rc=bounds(db,now,mode,offset,&start,&stop);
+    if (rc) return rc;
+    *first=date_key(start);
+    *last=date_key(stop-DAY);
+    return *first && *last ? SQLITE_OK : SQLITE_RANGE;
 }
 
 int usage_report(sqlite3 *db,sqlite3_int64 customer,sqlite3_int64 device,
