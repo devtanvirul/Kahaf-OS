@@ -1,3 +1,7 @@
+## Phase 11 · Start after a restored router backup 0.34.1-r1
+- After a router reset, a restored LuCI backup and a new installation the panel did not start. An OpenWrt backup holds files but no folders, so the restore created the private folders for root and both programs stopped at once. The service now gives these folders back to its own account before it starts, and says so in the system log. No record is changed.
+- Links and files with a second name are not touched. Only the start of the service does this, LuCI has no call for it.
+
 ## Phase 10 · Today on the Overview 0.34.0-r1
 - The Overview of the billing panel shows how many devices are online now and how many are not registered. A tap opens the Devices page with that filter, which has "Online now" as a new choice.
 - When data usage is collected, the Overview also shows today's data with its chart, a link to it in the router card, and the five customers who used most today.

@@ -28,7 +28,7 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | C1, panel and billing | Certificate created, owner password set through the one-time window, admin panel and billing switched on. The owner signed in to the panel on the own network. |
 | 2026-12-23 | C2, payment | An invented customer with a fee of ৳500 started with a plan paid through 22/01/2027. A payment of ৳1000 added two months, to 22/03/2027 with ৳0 credit. The reversal brought back 22/01/2027. Backup, delete, import and restore are still open. |
 | 2026-12-23 | A1 and A2 again, 0.34.0 | LuCI refused the file twice with "UNTRUSTED signature", because the router did not have the key of this build. Every build has its own key, and a router reset removes it. After the owner reset the router, restored a router backup and then this build's key, the file installed without an error. |
-| 2026-12-23 | Setup page after that, 0.34.0 | Networks, certificate, "Owner password: Set" and the two switches for panel and billing were back from the router backup. Less than a minute after the installation the page still said "Not running". Whether the panel started later is open. |
+| 2026-12-23 | Setup page after that, 0.34.0 | Networks, certificate, "Owner password: Set" and the two switches for panel and billing were back from the router backup. The panel did not start, also not after a restart. The system log shows a crash loop for kahaf and kahaf-https. See RESTORE-OWNER in BUGS.md. |
 
 Usage, customer page and access by plan have not run yet.
 
