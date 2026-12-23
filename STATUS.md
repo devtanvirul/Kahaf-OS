@@ -1,3 +1,6 @@
+# Phase 9 · Signed package for a test router
+openwrt/offer.sh signs one checked package with a key of its own and packs the public half for LuCI's restore page. Both SDK jobs run it and publish nothing. The workflow offer.yml keeps the result for three days, only when a person starts it from main. It has not been started. No image, no hardware evidence.
+
 # Phase 9 · Installing the package from LuCI
 No package change. The guest now uploads the package through the software page helper of the real image: refused without a signature, installed with one after the public key came through a restore. See docs/BENCH.md. Neither the browser upload itself nor a real router was used. A timing fault in the guest Wi-Fi test is fixed, see TEST-SETTLED in BUGS.
 

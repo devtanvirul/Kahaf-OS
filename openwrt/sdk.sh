@@ -200,3 +200,5 @@ python3 "$repo/openwrt/smoke.py" "$binary" "$root" "$work/lab"
 mkdir -m 700 "$work/service"
 python3 "$repo/tests/service.py" "$work/service" qemu-aarch64 -L "$root" "$binary"
 bash "$repo/openwrt/lab/run.sh" "$payload" "$root" "$work/lab/state"
+# After every check above. The folder is temporary unless a person asked for it.
+bash "$repo/openwrt/offer.sh" "$apk" "$PWD/staging_dir/host/bin/apk" "${OFFER_DIR:-$work/offer}"

@@ -53,12 +53,8 @@ rm -f official/{kernel,libc,libgcc1,busybox,base-files}-*.apk
 cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
-mkdir extra/signed
-mkdir -p key/etc/apk/keys
-install -m 644 extra/lab-keys/lab-key.pem.pub key/etc/apk/keys/kahaf-lab.pem
-tar -C key --owner=0 --group=0 --numeric-owner -czf extra/signed/key.tar.gz etc/apk/keys/kahaf-lab.pem
-cp extra/feed/kahaf-admin-0.32.1-r1.apk extra/signed/upload.apk
-"$apk" adbsign --allow-untrusted --sign-key "$tmp/lab-key.pem" extra/signed/upload.apk
+# The very files that a person would get for a test router.
+bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.32.1-r1.apk "$apk" extra/signed
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
     sudo unshare --net -- bash "$lab/network.sh" timeout 540s "$(command -v python3)" -u \
