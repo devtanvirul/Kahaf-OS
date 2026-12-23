@@ -15,6 +15,17 @@ The admin panel is English. The customer portal is Bengali. User-entered content
 
 Reproduce with the hosted jobs described in docs/TESTING.md, policy/MODES.md, openwrt/INSTALL.md and firmware/README.md. The HTTPS test listener and the privileged namespace harness are separate disposable components. Neither is included as an enabled production controller. The stock file comparison gives no permission to install it.
 
+## Results on the owner's router
+
+Reported by the owner through screenshots and words, separate from the CI evidence. The owner did every step in the browser. Package 0.32.1, signed build [51242681307](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51242681307), OpenWrt 25.12.6.
+
+| Date | Stage of [BENCH.md](BENCH.md) | Result |
+| --- | --- | --- |
+| 2026-12-23 | A1, public key through a LuCI restore | The router restarted. The owner reports that everything works as before. |
+| 2026-12-23 | A2, package lists and upload in LuCI | 11,159 packages listed. libopenssl3 3.5.10-r1, libpthread 1.2.5-r5, libsqlite3-0 3.53.1-r1 and kahaf-admin 0.32.1-r1 installed without an error. |
+
+No part of the package has run yet.
+
 ## Evidence required before release
 
 The order of the first device tests is in [BENCH.md](BENCH.md). Use the [Task 04 evidence intake worksheet](TARGET-EVIDENCE.md) to record an independently reviewed, redacted target and recovery summary before requesting bench work.
