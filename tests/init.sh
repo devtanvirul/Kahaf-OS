@@ -35,6 +35,8 @@ procd_open_instance() { echo open; }
 procd_set_param() { echo "$*"; }
 procd_close_instance() { echo close; }
 procd_add_reload_trigger() { echo "$*"; }
+# A new package replaces the running program: procd compares this one file.
+follows() { test "$(grep '^file ' "$tmp/calls")" = "file /usr/libexec/kahaf/$1"; }
 . "$tmp/init"
 test "$USE_PROCD" = 1
 flag=0
@@ -45,6 +47,7 @@ mkdir -m 700 "$tmp/state" "$tmp/run"
 touch "$tmp/state/billing.db" "$tmp/state/admin.verifier"
 start_service > "$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/admin service $tmp/state $tmp/run" "$tmp/calls"
+follows admin
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
@@ -59,6 +62,7 @@ grep -Fx -- '-t kahaf -p daemon.err Cannot take over /etc/kahaf' "$tmp/log"
 writer=1
 start_service > "$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/billing service $tmp/state $tmp/run" "$tmp/calls"
+follows billing
 test "$(grep -c '^command ' "$tmp/calls")" = 1
 # Overview device names are optional, ordered and never gate the service.
 links=br-lan,client,wan
@@ -113,11 +117,13 @@ if start_service; then exit 1; fi
 other=client
 start_service >"$tmp/calls"
 grep -Fx 'command /usr/libexec/kahaf/httpsd mgmt client 10.23.1.1' "$tmp/calls"
+follows httpsd
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
 writer=1
 start_service >"$tmp/calls"
 grep -Fx 'command /usr/libexec/kahaf/httpsd-billing mgmt client 10.23.1.1' "$tmp/calls"
+follows httpsd-billing
 grep -Fx 'user kahaf' "$tmp/calls"
 web=0
 test -z "$(start_service)"
@@ -177,6 +183,7 @@ saved_mode=openwrt
 test -z "$(start_service)" # paused, with every gate open
 saved_mode=
 grep -Fx "command /usr/libexec/kahaf/portal client mgmt 10.23.2.1 8080 /tmp/dhcp.leases $tmp/state" "$tmp/calls"
+follows portal
 grep -Fx 'user kahaf' "$tmp/calls"
 grep -Fx 'group kahaf' "$tmp/calls"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
@@ -231,11 +238,12 @@ own=mgmt
 other=client
 start_service >"$tmp/calls"
 grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 0" "$tmp/calls"
+follows traffic
 months=24
 start_service | grep -Fx "command /usr/libexec/kahaf/traffic client $tmp/state $tmp/run 24"
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
 grep -Fx 'limits core=0 0' "$tmp/calls"
-if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+if grep -E '^(user|env) ' "$tmp/calls"; then exit 1; fi
 rm "$tmp/state/billing.db"
 if start_service >"$tmp/calls"; then exit 1; fi
 test ! -s "$tmp/calls"
@@ -323,9 +331,10 @@ for shared in '' '0 0' '90' '90 45 1' '90  45' ' 90 45' '90 ' '-9 45' '90 4x' '1
     start_service >"$tmp/calls"
     grep -Fx "command /usr/libexec/kahaf/policy client $tmp/state $tmp/run" "$tmp/calls"
 done
+follows policy
 grep -Fx 'respawn 3600 5 0' "$tmp/calls" # never give up
 grep -Fx 'limits core=0 0' "$tmp/calls"
-if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+if grep -E '^(user|env) ' "$tmp/calls"; then exit 1; fi
 rm "$tmp/state/billing.db"
 if start_service >"$tmp/calls"; then exit 1; fi
 test ! -s "$tmp/calls"
@@ -382,9 +391,10 @@ flag=1 writer=1 gate=1
 start_service >"$tmp/calls"
 test "$(cat "$tmp/recovered")" = recover
 grep -Fx "command /usr/libexec/kahaf/control $tmp/state" "$tmp/calls"
+follows control
 grep -Fx 'respawn 3600 5 3' "$tmp/calls"
 grep -Fx 'limits core=0 0' "$tmp/calls"
-if grep -E '^(user|env|file) ' "$tmp/calls"; then exit 1; fi
+if grep -E '^(user|env) ' "$tmp/calls"; then exit 1; fi
 rm "$tmp/state/billing.db"
 if start_service >"$tmp/calls"; then exit 1; fi
 test ! -s "$tmp/calls"
