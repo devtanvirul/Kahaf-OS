@@ -247,6 +247,66 @@ def signed_out(page, origin, password):
     print("PASS every sign-out with its reason, two tabs of one browser, wrong password and no answer")
 
 
+def stay(page, origin, password):
+    """A reload keeps the sign-in of this tab. It ends without use, on sign-out and for anybody else."""
+    context = page.context.browser.new_context(viewport=page.viewport_size)
+    page = context.new_page()
+    page.clock.install()
+    sign_in(page, origin, password, 1)
+    for _ in range(2):
+        page.reload()
+        expect(page.locator("#login")).to_be_hidden()
+        go(page, "Customers")
+        expect(page.locator("article h2")).to_have_text(NAME)
+    # The tab holds only its half. Without the cookie it opens nothing.
+    assert page.evaluate("Object.keys(sessionStorage).join()") == "kahaf.session"
+    assert page.evaluate("Object.keys(JSON.parse(sessionStorage['kahaf.session'])).join()") == "csrf,until"
+    assert not page.evaluate("document.cookie") and password not in page.evaluate("sessionStorage['kahaf.session']")
+    kept, cookies = page.evaluate("sessionStorage['kahaf.session']"), page.context.cookies()
+    page.context.clear_cookies()
+    page.reload()
+    expect(page.locator("#message")).to_contain_text("You were signed out.")
+    expect(page.locator("#login")).to_be_visible()
+    assert not page.locator("article").count() and not page.evaluate("sessionStorage.length")
+    # Another tab has the cookie only. It asks for the password too.
+    page.context.add_cookies(cookies)
+    other = context.new_page()
+    other.goto(origin)
+    expect(other.locator("#login")).to_be_visible()
+    other.close()
+    # Use postpones the end, the page's own refreshes do not.
+    page.evaluate("kept => sessionStorage.setItem('kahaf.session', kept)", kept)
+    page.reload()
+    go(page, "Customers")
+    expect(page.locator("article")).to_have_count(1)
+    page.clock.fast_forward(20 * 60000)
+    page.locator("#find").press("a")
+    page.locator("#find").press("Backspace")
+    page.clock.fast_forward(20 * 60000)
+    expect(page.locator("#login")).to_be_hidden()
+    with page.expect_response("**/api/logout") as ended:
+        page.clock.fast_forward(11 * 60000)
+    assert ended.value.status == 200
+    expect(page.locator("#message")).to_have_text("Session expired.")
+    # An old copy opens nothing any more, neither after its time nor before.
+    page.context.add_cookies(cookies)
+    page.evaluate("""kept => sessionStorage.setItem('kahaf.session',
+        JSON.stringify({csrf:JSON.parse(kept).csrf, until:Date.now() + 60000}))""", kept)
+    page.reload()
+    expect(page.locator("#message")).to_contain_text("You were signed out.")
+    for broken in ("{", "null", "{}", '{"csrf":"x","until":1}'):
+        page.evaluate("text => sessionStorage.setItem('kahaf.session', text)", broken)
+        page.reload()
+        expect(page.locator("#login")).to_be_visible()
+    sign_in(page, origin, password, 1)
+    sign_out(page)
+    assert not page.evaluate("sessionStorage.length")
+    page.reload()
+    expect(page.locator("#login")).to_be_visible()
+    context.close()
+    print("PASS reload keeps the sign-in of a tab, unused and copied ones end")
+
+
 def typed(page, origin, password):
     """Numbers as people type them, the wrong field by its name, and a review that ends before its approval."""
     page.clock.install()

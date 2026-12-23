@@ -1,3 +1,9 @@
+## Phase 10 · Staying signed in, shorter passwords 0.37.0-r1
+- A reload of the page keeps the sign-in of that tab. The tab stores its CSRF value and the end time in sessionStorage. The session cookie stays out of reach of scripts, and neither opens anything without the other. A new tab asks for the password.
+- A session lasts while the panel is used, up to 12 hours, instead of 15 minutes in every case. Without a key or a touch the page signs out after 30 minutes. The router ends a session after an hour without a request of the owner. Status refreshes of the page do not count.
+- The owner password needs 6 characters instead of 12. After five wrong passwords the pause is one minute, and every further five double it, up to 16 minutes.
+- The passphrase of a downloaded backup keeps its 12 characters, because the file leaves the router.
+
 ## Phase 10 · Where to switch the pages on 0.36.2-r1
 - When the System or Network page is switched off, the panel names the place in LuCI: Services, Kahaf OS, "What runs". Text only.
 

@@ -63,7 +63,7 @@ private key or enrollment code to GitHub, chat or customer devices.
   launch has its own counter. Keep the launcher private.
 * Both modes use the existing device and address bind on TCP 8443. Exact Host,
   Origin, framing and content type checks apply. Only the selected endpoint
-  accepts POST with the grant in X-Kahaf-Code and a 12–256 byte password as
+  accepts POST with the grant in X-Kahaf-Code and a 6–256 byte password as
   the body. No cookies are issued. Normal HTTPS rejects both enrollment paths.
 * First setup uses the existing locked, atomic no-replace bootstrap. Recovery
   requires an existing private verifier and a readable Kahaf v2 database. The

@@ -48,7 +48,7 @@ form.onsubmit = async event => {
       return;
     }
     show(2, "Choose a new password",
-      "Use 12 to 256 characters. " + (mode === "setup" ?
+      "Use 6 to 256 characters, digits are fine. " + (mode === "setup" ?
       "The code is checked and the owner account is created." :
       "The code is checked and the old password is replaced. Customers and payments stay as they are."),
       mode === "setup" ? "Create account" : "Change password");
@@ -56,8 +56,8 @@ form.onsubmit = async event => {
     return;
   }
   const body = new TextEncoder().encode(el("password").value);
-  if (body.length < 12 || body.length > 256 || body.includes(0)) {
-    el("error").textContent = "The password must have 12 to 256 characters. Some characters count more than once.";
+  if (body.length < 6 || body.length > 256 || body.includes(0)) {
+    el("error").textContent = "The password must have 6 to 256 characters. Some characters count more than once.";
     return;
   }
   if (el("password").value !== el("confirm").value) {
