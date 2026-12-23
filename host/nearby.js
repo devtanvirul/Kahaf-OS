@@ -6,6 +6,7 @@ nearby.hidden = true;
 const nearbyList = document.createElement("div"), nearbyStatus = node("p", "");
 const nearbyShow = document.createElement("select");
 const nearbyRefresh = iconButton("refresh", "Refresh", () => loadNearby());
+const nearbyFind = document.createElement("input");
 let nearbyRows = [], nearbyBusy = false;
 
 {
@@ -16,7 +17,13 @@ let nearbyRows = [], nearbyBusy = false;
     nearbyShow.append(new Option(text, value));
   nearbyShow.onchange = () => renderNearby();
   label.append(nearbyShow);
-  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), label, nearbyRefresh), nearbyStatus, nearbyList,
+  nearbyFind.type = "search";
+  nearbyFind.maxLength = 60;
+  nearbyFind.autocomplete = "off";
+  nearbyFind.placeholder = "Name, KH number, MAC or IP";
+  nearbyFind.setAttribute("aria-label", "Search devices");
+  nearbyFind.oninput = () => renderNearby();
+  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), nearbyStatus, nearbyList,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
       "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."));
@@ -85,11 +92,38 @@ function showCustomer(owner) {
   find.focus();
 }
 
+// Part of the device name, the customer's name or number, the IP or the MAC.
+// Customer names are known only for cards that are loaded already.
+function nearbyMatch() {
+  const text = plain(nearbyFind.value).trim().normalize().toLowerCase();
+  if (!text) return () => true;
+  const compact = text.replace(/[:.\s-]/g, ""), mac = /^[0-9a-f]{2,12}$/.test(compact) ? compact : "";
+  const number = /^kh-0*(\d+)$/.exec(text)?.[1];
+  return row => {
+    const owner = row.owner === "0" ? null : records.find(item => item.row.id === row.owner);
+    return [row.name, row.address, row.owner === "0" ? "" : customerId(row.owner), owner?.row.name || ""]
+      .some(part => part.normalize().toLowerCase().includes(text)) || row.owner === number ||
+      (mac && row.mac.replaceAll(":", "").toLowerCase().includes(mac));
+  };
+}
+
+// The same review and confirmation as Add device on a customer card.
+function approveDevice(row) {
+  const fresh = iconButton("plus", "New customer", () => {
+    closeEditor();
+    showView(directory);
+    editCustomer("0", {address:row.mac});
+  });
+  pickCustomer("Approve device", {note:(row.name || "Unnamed device") + " · " + row.mac +
+    (row.changing ? ". This is a private address and may change." : ""), extra:fresh,
+    chosen:customer => editCustomer(customer.id, {device:{id:"0", mac:""}, address:row.mac})});
+}
+
 function renderNearby() {
-  const wanted = nearbyShow.value;
+  const wanted = nearbyShow.value, match = nearbyMatch();
   const fits = {here:row => row.state === 1, away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
     wifi:row => row.via === 2, cable:row => row.via === 1};
-  nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).map(row => {
+  nearbyList.replaceChildren(...nearbyRows.filter(fits[wanted] || (() => true)).filter(match).map(row => {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
         node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")),
@@ -103,9 +137,12 @@ function renderNearby() {
       open.prepend(icon("users"));
       card.append(open);
     } else {
-      card.append(node("p", "Not registered. Open the customer, then Manage and Add device."));
       if (row.changing) card.append(node("p", "This is a private address and may change. Turn off the private or random " +
         "MAC address for this Wi-Fi on the device first."));
+      const approve = iconButton("check", "Approve", () => approveDevice(row));
+      approve.setAttribute("aria-label", "Approve " + (row.name || row.mac));
+      approve.className = "primary";
+      card.append(approve);
     }
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));
@@ -151,7 +188,7 @@ function closeNearby() {
   nearbyRows = [];
   nearbyBusy = nearbyRefresh.ariaDisabled = false;
   byId("check")?.close();
-  nearbyShow.value = nearbyStatus.textContent = "";
+  nearbyFind.value = nearbyShow.value = nearbyStatus.textContent = "";
   nearbyList.replaceChildren();
 }
 
@@ -165,5 +202,6 @@ async function nearbyPicker(input) {
     pick.append(new Option((row.name || "Unnamed device") + " · " + row.mac + (row.changing ? " · private address" : ""), row.mac));
   pick.onchange = () => { if (pick.value) input.value = pick.value; };
   label.append(pick);
+  pick.value = rows.some(row => row.mac === input.value) ? input.value : "";
   input.parentElement.before(label);
 }
