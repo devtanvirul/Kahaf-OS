@@ -6,6 +6,7 @@
 #include "../policy/scheduler.h"
 #include "../policy/traffic_state.h"
 
+_Static_assert((int)METER_MAX==(int)USAGE_BATCH,"every counted device fits into one batch");
 typedef struct {
     void *context;
     enum MeterResult (*set)(void *,bool reset,const Station *,size_t);

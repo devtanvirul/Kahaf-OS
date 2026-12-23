@@ -9,7 +9,7 @@
 #include <time.h>
 #include <unistd.h>
 
-static char text[160*1024];
+static char text[NFT_TEXT];
 
 /* What nft may ever receive from this program. */
 static void harmless(const char *input)
@@ -53,7 +53,7 @@ int main(int argc,char **argv)
     a.self.v4=a.self.v6=NFT_ADDRESSES;
     memset(a.self.a4,255,sizeof a.self.a4);
     memset(a.self.a6,255,sizeof a.self.a6);
-    for (int i=0;i<METER_MAX;i++) a.rows[i]=(Station){INT64_MAX-(uint64_t)i,{2,0,0,0,(unsigned char)i,1},{0}};
+    for (int i=0;i<METER_MAX;i++) a.rows[i]=(Station){INT64_MAX-(uint64_t)i,{2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0}};
     size_t n=meter_create(&a,text,sizeof text);
     assert(n<sizeof text && strlen(text)==n);
     harmless(text);

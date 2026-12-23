@@ -59,8 +59,8 @@ static int load(sqlite3 *db,Snapshot *s,char mac[][13])
         size_t i=s->count;
         const unsigned char *address=sqlite3_column_text(q,2);
         sqlite3_int64 stamp=sqlite3_column_int64(q,7),total=sqlite3_column_int64(q,8);
-        if (i==256 || !address || sqlite3_column_bytes(q,2)!=12 ||
-            memchr(address,0,12) || total<1 || total>256 ||
+        if (i==USAGE_BATCH || !address || sqlite3_column_bytes(q,2)!=12 ||
+            memchr(address,0,12) || total<1 || total>USAGE_BATCH ||
             (i && (stamp!=s->stamp || total!=expected))) {
             rc=SQLITE_CORRUPT;
             break;
@@ -83,7 +83,7 @@ int usage_drain(sqlite3 *db,sqlite3 *r)
     int rc=begin(db,r);
     if (rc) return rc;
     Snapshot s={0};
-    char mac[256][13];
+    char mac[USAGE_BATCH][13];
     rc=load(db,&s,mac);
     if (!rc && s.count) {
         rc=collector_write(db,r,s.stamp,s.rows,s.count,QUEUED_BINDING);

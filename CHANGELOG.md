@@ -1,3 +1,7 @@
+## Phase 9 · Larger customer networks 0.31.0-r1
+- Usage is counted for up to 1,024 registered devices instead of 256. Devices above the limit still work, but have no usage. Reading 1,024 devices took 0.07 seconds in a test with the real nftables on a build machine.
+- Fixed: in a customer network with more than 254 addresses, the customer page treated every device outside the router's own block of 256 as unknown.
+
 ## Phase 10 · VLAN of the provider 0.30.0-r1
 - The Network page can set the VLAN number that some providers require, from 1 to 4094, for DHCP, PPPoE and fixed addresses. Every interface on the same port moves along, IPv6 for example. The same two minutes to confirm apply.
 - A number is refused when the result is the customer or the management device, or a name too long for the kernel.
