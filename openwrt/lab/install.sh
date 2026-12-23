@@ -34,9 +34,8 @@ mkdir image official
 (cd image; cpio -id --quiet --no-absolute-filenames <../ramdisk 2>/dev/null || true; ls etc/apk/keys)
 # The setup page is tested in the LuCI that comes with this image.
 ls image/usr/share/luci/menu.d image/www/luci-static/resources/form.js image/sbin/rpcd
-# How its software page treats an uploaded package.
-cat image/usr/libexec/package-manager-call || echo 'The image has no software page helper'
-ls image/etc/apk image/etc/apk/repositories.d || true
+# What its software page does with an uploaded file.
+grep -n 'upload\|untrusted' image/www/luci-static/resources/view/package-manager.js
 release=https://downloads.openwrt.org/releases/25.12.6
 curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json
 echo '7bde6bd0c4255c17cd9628d407a2d0bd2a5e3000d131bba0b5f46faaa646a733  profiles.json' | sha256sum -c -
@@ -52,6 +51,9 @@ rm -f official/{kernel,libc,libgcc1,busybox,base-files}-*.apk
 cp official/*.apk extra/feed/
 (cd extra/feed; sha256sum *.apk
  "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
+mkdir extra/signed
+cp extra/feed/kahaf-admin-0.32.1-r1.apk extra/signed/upload.apk
+"$apk" adbsign --allow-untrusted --sign-key "$tmp/lab-key.pem" extra/signed/upload.apk
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
     sudo unshare --net -- bash "$lab/network.sh" timeout 540s "$(command -v python3)" -u \
@@ -68,7 +70,8 @@ for mode in fresh upgrade; do
     if [[ "$mode" == fresh ]]; then grep '^WIFI-TOOL' console || echo 'The guest image has no wifi command'; fi
     # One command per marker: set -e ignores a failure inside an && list.
     if [[ "$mode" == fresh ]]; then
-        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING SETUP; do grep "^KAHAF_${marker}_PASS" console; done
+        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING SETUP UPLOAD_SIGNED; do grep "^KAHAF_${marker}_PASS" console; done
+        grep '^KAHAF_UPLOAD_UNSIGNED_DENIED' console
     fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console
