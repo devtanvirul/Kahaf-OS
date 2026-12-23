@@ -1,5 +1,6 @@
 # Open verification items
 - CHECK-DNS The connection check calls the internet reachable when a DNS server outside answers. A provider that answers every DNS question itself, for example before its own login page, looks like working internet. While it waits for a missing answer, up to 1.5 seconds, other requests of the panel wait too.
+- CUSTOMER-NET The new customer network is only checked as settings. On the router, moving a socket cuts its cable for a moment, and a computer on a moved socket ends up in the customer network. LuCI then goes back after 90 seconds, because the browser cannot confirm. Test this on spare equipment first.
 - SETUP-HTTP LuCI itself uses plain HTTP unless the owner has changed that. Someone who can read that network can read the code and be faster. The owner notices, because the own attempt then fails. The page asks for a private network. The password itself only travels over HTTPS.
 - SETUP-CERT The certificate is self-signed and ends after 90 days. Renewal is a button, and the browser asks again afterwards. The Overview reminds the owner for the last 14 days, but only when the panel is opened.
 - SETUP-NET The page offers networks that already exist, have a private IPv4 address and are up. It does not create the customer network.
