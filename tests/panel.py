@@ -162,7 +162,11 @@ def directory_search(page):
     page.locator("#resetFilters").click()
     expect(visible).to_have_count(11)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert not page.evaluate("localStorage.length || sessionStorage.length || location.search")
+    assert not page.evaluate("localStorage.length || location.search")
+    # The packaged panel keeps the page's half of the sign-in in this tab, see host/stay.js. Nothing else is stored.
+    assert page.evaluate("Object.keys(sessionStorage)") == (["kahaf.session"] if native else [])
+    if native:
+        assert page.evaluate("Object.keys(JSON.parse(sessionStorage['kahaf.session']))") == ["csrf", "until"]
     print("PASS mobile directory search, Bengali, exact ID, phone, MAC, state and pagination")
 
 
@@ -274,6 +278,8 @@ def overview_polling(browser):
     expect(second.locator("#overview [role=status]")).to_have_text("Status updated.")
     # Polling does not postpone the browser deadline either.
     context.clock.run_for(900000)
+    expect(second.locator("#overview")).to_be_visible()
+    context.clock.run_for(900000)
     expect(second.locator("#message")).to_have_text("Session expired.")
     expect(second.locator("#overview")).to_be_hidden()
     after(second, 90, [])
@@ -315,6 +321,10 @@ try:
                 assert page.evaluate("""async () => (await fetch('/api/status', {
                     method:'POST', body:'-', headers:{'Content-Type':'application/octet-stream'}})).status""") == 403
                 page.reload()
+                expect(page.locator("#login")).to_be_hidden()
+                expect(page.locator("article")).to_have_count(9)
+                page.locator("#exit").click()
+                expect(page.locator("#login")).to_be_visible()
                 signed_in(page)
             first.kill()
             first.wait(timeout=10)
