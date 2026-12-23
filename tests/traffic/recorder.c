@@ -93,16 +93,19 @@ static void edit(enum Change op,int owner,int version,int device,const char *mac
     assert(!sqlite3_close(w));
 }
 
-static sqlite3_int64 scalar(const char *sql)
+static sqlite3_int64 scalar_of(const char *file,const char *sql)
 {
     sqlite3 *db=NULL;
     sqlite3_stmt *q=NULL;
-    assert(!sqlite3_open_v2("usage.db",&db,SQLITE_OPEN_READONLY,NULL));
+    assert(!sqlite3_open_v2(file,&db,SQLITE_OPEN_READONLY,NULL));
     assert(!sqlite3_prepare_v2(db,sql,-1,&q,NULL) && sqlite3_step(q)==SQLITE_ROW);
     sqlite3_int64 n=sqlite3_column_int64(q,0);
     assert(!sqlite3_finalize(q) && !sqlite3_close(db));
     return n;
 }
+
+static sqlite3_int64 scalar(const char *sql) { return scalar_of("usage.db",sql); }
+static sqlite3_int64 hourly(const char *sql) { return scalar_of("hours.db",sql); }
 
 static UsageReport day(int owner,int device,int offset)
 {
@@ -114,13 +117,15 @@ static UsageReport day(int owner,int device,int offset)
 }
 
 /* SQLite counts committed write transactions in the file header. */
-static unsigned writes(void)
+static unsigned writes_of(const char *file)
 {
     unsigned char b[4];
-    int fd=open("usage.db",O_RDONLY);
+    int fd=open(file,O_RDONLY);
     assert(fd>=0 && pread(fd,b,4,24)==4 && !close(fd));
     return (unsigned)b[0]<<24|(unsigned)b[1]<<16|(unsigned)b[2]<<8|b[3];
 }
+
+static unsigned writes(void) { return writes_of("usage.db"); }
 
 static void copy(const char *from,const char *to)
 {
@@ -376,6 +381,58 @@ int main(int argc,char **argv)
     assert(!scalar(sql) && scalar("SELECT max(day) FROM usage_daily")>=today && r.state.mode==TRAFFIC_RECORDING);
     recorder_stop(&r);
     puts("PASS history limit: off by default, whole months, newest days stay");
+
+    /* Two-hour parts of the day, beside the daily totals. */
+    assert(!unlink("hours.db"));
+    start();
+    advance((int)(hours_end(wall)-wall)+10);
+    int64_t end=hours_end(wall);
+    traffic(3,100,200);
+    advance(2110);
+    assert(r.state.mode==TRAFFIC_RECORDING);
+    base=writes_of("hours.db");
+    advance(600);
+    assert(writes_of("hours.db")==base); /* Not with every batch. */
+    advance((int)(end-1-wall));
+    assert(writes_of("hours.db")<=base+3);
+    traffic(3,1,2);
+    advance(1);
+    assert(r.last==end); /* An extra reading at the exact end of the part. */
+    base=writes_of("hours.db");
+    traffic(3,10,20);
+    advance(600);
+    assert(writes_of("hours.db")==base);
+    int part=(int)((end-1+21600)%86400/7200),next=(part+1)%12;
+    snprintf(sql,sizeof sql,"SELECT group_concat(slot||' '||customer||' '||up||' '||down,',')='%d 0 0 0,%d 1 101 202' FROM "
+        "(SELECT * FROM hour WHERE slot=%d AND customer<2 ORDER BY customer)",part,part,part);
+    assert(hourly(sql)==1);
+    recorder_stop(&r); /* A clean stop saves the rest. */
+    snprintf(sql,sizeof sql,"SELECT up*1000+down FROM hour WHERE slot=%d AND customer=1",next);
+    assert(hourly(sql)==10020);
+    puts("PASS usage by two-hour part: exact end, few writes, clean stop");
+
+    /* It stays eight days, and nothing that happens to it touches the totals. */
+    assert(!sqlite3_open("hours.db",&db) && !sqlite3_exec(db,
+        "INSERT INTO hour SELECT strftime('%Y%m%d',date(printf('%d-%02d-%02d',d/10000,d/100%100,d%100),v||' days')),1,5,1,1 "
+        "FROM (SELECT max(day) AS d FROM hour),(SELECT -9 AS v UNION SELECT -8 UNION SELECT -7 UNION SELECT -1)",
+        NULL,NULL,NULL) && !sqlite3_close(db));
+    start();
+    advance(2);
+    traffic(3,1,1);
+    advance(1900);
+    sqlite3_int64 held=hourly("SELECT count(*) FROM hour WHERE customer=5");
+    assert(held==2 || held==1); /* One less if a new day began meanwhile. */
+    uint64_t up=day(1,0,0).period.up;
+    int junk=open("junk",O_CREAT|O_WRONLY,0600);
+    assert(junk>=0 && write(junk,"not a database",14)==14 && !close(junk) && !rename("junk","hours.db"));
+    advance(2);
+    traffic(3,7,7);
+    advance(3900);
+    recorder_stop(&r);
+    struct stat other_file;
+    assert(day(1,0,0).period.up>=7 && (day(1,0,0).period.up==up+7 || day(1,0,-1).period.up>=up));
+    assert(!stat("hours.db",&other_file) && other_file.st_size==14 && !unlink("hours.db"));
+    puts("PASS usage by part: eight days, a foreign file is left alone and totals go on");
 
     /* Never replace a file that is not ours. */
     int fd=open("foreign",O_CREAT|O_WRONLY,0600);

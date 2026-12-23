@@ -97,6 +97,7 @@ async function loadTotals() {
       if (e.status !== 400) throw e;
       return readTotals(period, offset);
     });
+    const hourly = period ? null : await usageHours("0", -offset, summary);
     first = summary.first;
     const total = BigInt(summary.total), shares = await readShares(period, offset, 0);
     if (session !== generation) return;
@@ -111,7 +112,7 @@ async function loadTotals() {
       legend.append(node("small", "↓ Download " + usageGB(summary.down)), node("small", "↑ Upload " + usageGB(summary.up)));
       chart.append(legend);
     }
-    chart.append(trafficChart(series, period, false, totalsDate));
+    chart.append(hourly || trafficChart(series, period, false, totalsDate));
     panel.append(chart, node("p", "Days with records: " + summary.recorded + " of " + summary.elapsed +
       (flags.length ? " · " + flags.join(" · ") : "")));
     list.className = "nearby-list";

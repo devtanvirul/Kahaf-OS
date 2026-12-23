@@ -6,6 +6,7 @@ unprivileged caller. All records are synthetic and removed afterwards.
 from datetime import date, timedelta
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import signal
@@ -323,12 +324,66 @@ def usage_cleanup(records):
     r = ask(first)
     assert ask(confirm + ticket + r[1:17]) == b"\0\3" + n(2, 4) and ask(confirm + ticket + r[1:17]) == b"\4"
     left = [row for row in everything if not (row[1] == 1 and row[0] <= 20250111)]
+    # The parts of the day go with the days, and only for this customer.
+    with sqlite3.connect(records.with_name("hours.db")) as conn:
+        parts = conn.execute("SELECT customer FROM hour WHERE day=20250110 ORDER BY 1").fetchall()
+        assert parts == [(0,), (2,)] and conn.execute("SELECT count(*) FROM hour").fetchone() == (8,)
+    conn.close()
     assert rows("SELECT * FROM usage_daily") == left and rows("SELECT * FROM usage_cursor") == kept
     assert rows("SELECT * FROM usage_gap WHERE day<20260000 ORDER BY day,device") == [(11, 20250110), (1, 20250111), (1, 20250305)], rows("SELECT * FROM usage_gap")
     browse("usage_cleanup")
     assert rows("SELECT * FROM usage_daily") == [row for row in left if row[0] > 20250111]
     assert rows("SELECT * FROM usage_gap WHERE day<20260000") == [(1, 20250305)] and rows("PRAGMA integrity_check") == [("ok",)]
     print("PASS data usage cleanup: scope, stale, busy and repeated confirmation")
+
+
+def usage_hours(records):
+    """Two-hour parts of one day, from a store of their own."""
+    def n(value, size=8):
+        return value.to_bytes(size, "big")
+    hours, ticket = records.with_name("hours.db"), login()
+
+    def call(customer=0, back=1, ticket=ticket):
+        r = ask(b"\x01\x43" + ticket + n(customer) + n(back, 1))
+        assert len(r) in (1, 199), r
+        return r
+    today = date.fromisoformat(str(int.from_bytes(ask(b"\x01\x29" + ticket)[2:6], "big")))
+    day = int((today - timedelta(days=1)).strftime("%Y%m%d"))
+    assert call() == b"\1" and call(ticket=bytes(64)) == b"\2"
+    schema = re.search(r"CREATE TABLE hour\(.*?WITHOUT ROWID", re.sub(r'" \\\n\s*"', "", (
+        Path(__file__).parents[1] / "policy/hours.h").read_text()), re.S)[0]
+    owner = records.stat()
+
+    def write(rows, version=1):
+        hours.unlink(missing_ok=True)
+        with sqlite3.connect(hours) as conn:
+            conn.execute("PRAGMA application_id=0x4b484f55")
+            conn.execute(f"PRAGMA user_version={version}")
+            conn.execute(schema)
+            conn.executemany("INSERT INTO hour VALUES(?,?,?,?,?)", rows)
+        conn.close()
+        hours.chmod(0o600)
+        os.chown(hours, owner.st_uid, owner.st_gid)
+    # Midnight, 2 AM and 10 PM. Between them nobody counted.
+    rows = [(day, 0, 0, 0, 0), (day, 0, 1, 1000, 2000), (day, 1, 0, 0, 0), (day, 11, 0, 0, 0),
+            (day, 11, 1, 1234000000, 5), (day, 11, 2, 7, 8), (20250110, 3, 0, 0, 0), (20250110, 3, 1, 1, 1),
+            (20250110, 3, 2, 2, 2)]
+    write(rows)
+    head = b"\0" + n(day, 4) + b"\x08\x03"
+    assert call(1) == head + n(1000) + n(2000) + bytes(160) + n(1234000000) + n(5), call(1)
+    assert call()[-16:] == n(1234000007) + n(13) and call(2)[7:-16] == bytes(176)
+    assert call(9) == head + bytes(192) and call(back=2)[5:] == bytes(194)
+    assert call(back=8) == call(2**63) == b"\4" and ask(b"\x01\x43" + ticket + bytes(8)) == b"\4"
+    for bad in (lambda: hours.chmod(0o644), lambda: os.chown(hours, 0, 0), lambda: (hours.unlink(), hours.symlink_to(records))):
+        write(rows)
+        bad()
+        assert call() == b"\1"
+    for bad in (lambda: write(rows, 2), lambda: write([*rows, (day, 12, 1, 1, 1)]), lambda: write([*rows, (day, 3, 1, -1, 1)])):
+        bad()
+        assert call() == b"\4"
+    write(rows)
+    browse("hours")
+    print("PASS usage by two-hour part: one customer or all, missing, foreign and unsafe stores")
 
 
 def link_totals():
@@ -1409,6 +1464,7 @@ try:
     content = records.read_bytes()
     browse("usage")
     browse("totals")
+    usage_hours(records)
     browse("theme")
     run(build / "fill", runtime, "1", check=True)
     lock = sqlite3.connect(records, isolation_level=None)
@@ -1418,6 +1474,10 @@ try:
     assert records.read_bytes() == content
     run(build / "fill", runtime, "1", check=True)
     usage_cleanup(records)
+    with sqlite3.connect(records.with_name("hours.db")) as conn:
+        assert conn.execute("SELECT count(*) FROM hour WHERE day<20260000").fetchone() == (0,)
+    conn.close()
+    records.with_name("hours.db").unlink()
     records.rename(home / "old.db")
     run(build / "fill", runtime, "1", check=True)
     run(build / "fill", state, "5", "7", check=True)

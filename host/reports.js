@@ -49,7 +49,7 @@ function trafficChart(rows, period, partial, dates) {
     const g = svg("g", {}, chart);
     const value = b.recorded ? "↓ " + b.down + " · ↑ " + b.up + " bytes"
                              : b.elapsed ? "No recorded data" : "Not elapsed";
-    svg("title", {}, g).textContent = dates(b) + " · " + value;
+    svg("title", {}, g).textContent = (b.label || dates(b)) + " · " + value;
     if (b.recorded && b.total !== "0") {
       const width = Math.min(36, dx * .6);
       for (const [n, fill] of [[b.total,"var(--upload)"],[b.down,"var(--red)"]]) {
@@ -61,7 +61,7 @@ function trafficChart(rows, period, partial, dates) {
     }
     if (period !== 2 || i % 5 === 0)
       svg("text", {x,y:103}, g).textContent = period === 3 ? "JFMAMJJASOND"[i]
-        : period === 1 ? ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i] : b.first % 100;
+        : period === 4 ? b.short : period === 1 ? ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i] : b.first % 100;
   });
   figure.append(node("figcaption", label + " · ? missing · – future"));
   return figure;
@@ -195,8 +195,10 @@ function usageReport(customer) {
         }
         if (data.kind === "chart") {
           appendIntervals(series, result, data.period);
-          summary.append(trafficChart(series, data.period, !!result.next, dates));
-          if (!data.period) summary.append(node("small", "Daily total only · hourly data unavailable"));
+          const hourly = !data.period && !scoped && typeof usageHours === "function" ? await usageHours(customer.id, -offset, b) : null;
+          if (!output.isConnected) return;
+          summary.append(hourly || trafficChart(series, data.period, !!result.next, dates));
+          if (!data.period && !hourly) summary.append(node("small", "Daily total only · hourly data unavailable"));
         }
         for (const row of result.rows) {
           if (data.kind === "chart") {
