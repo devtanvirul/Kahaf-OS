@@ -30,6 +30,14 @@ static int parse(const char *text,size_t n,Ask *ask)
 
 static void requests(void)
 {
+    /* A request line shorter than the protocol name, for another site. The
+     * parser once compared bytes in front of the input here. */
+    for (const char *line[]={"GET /","GET / ","GET / 1","GET /aaa"},**one=line;one<line+4;one++) {
+        char text[64];
+        Ask none;
+        int n=snprintf(text,sizeof text,"%s\r\nHost: other.example\r\n\r\n",*one);
+        assert(parse(text,(size_t)n,&none)==400);
+    }
     Ask ask;
     static const struct { int status; const char *text; } cases[]={
         {200,GET "\r\n"},{200,GET "User-Agent: x\r\nAccept: */*\r\n\r\n"},
