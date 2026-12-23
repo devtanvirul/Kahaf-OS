@@ -345,6 +345,9 @@ try:
     # A page of another site only gets the address of the notice, nothing about a customer.
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
     assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
+    apple = one.raw(b"GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\nConnection: close\r\n"
+                    b"User-Agent: CaptiveNetworkSupport-443.0.1 wispr\r\n\r\n")
+    assert apple == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
     assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404

@@ -47,7 +47,18 @@ static void requests(void)
         {400,"GET / HTTP/1.1\r\n\r\n"},{302,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
         {302,"GET /generate_204?x=1 HTTP/1.1\r\nHost: example.net\r\n\r\n"},
         {302,"GET / HTTP/1.1\r\nHost: 10.23.2.1\r\n\r\n"},
-        {400,"GET / HTTP/1.1\r\nHost: \r\n\r\n"},{400,"GET / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
+        {400,"GET / HTTP/1.1\r\nHost: \r\n\r\n"},{302,"GET / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
+        /* What iPhone, Android and Windows ask when they join a network. */
+        {302,"GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\nConnection: close\r\n"
+             "User-Agent: CaptiveNetworkSupport-443.0.1 wispr\r\n\r\n"},
+        {302,"GET /generate_204 HTTP/1.1\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36\r\nHost: connectivitycheck.gstatic.com\r\n"
+             "Connection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"},
+        {302,"GET /connecttest.txt HTTP/1.1\r\nConnection: Close\r\nUser-Agent: Microsoft NCSI\r\n"
+             "Host: www.msftconnecttest.com\r\n\r\n"},
+        {400,"GET / HTTP/1.2\r\nHost: example.net\r\n\r\n"},{400,"GET / HTTP/0.9\r\nHost: example.net\r\n\r\n"},
+        {400,"GET / HTTP/1.0\r\n\r\n"},{400,"POST / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
+        {405,"GET / HTTP/1.0\r\nHost: " HOST "\r\n\r\n"},
         {400,"POST /ack HTTP/1.1\r\nHost: example.net\r\n\r\n"},{400,"GET\r\nHost: example.net\r\n\r\n"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\n" SIZE "\r\n"},{400,"GET / HTTP/1.1\r\nHost: example.net\r\n\r\nextra"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\nX-Real-IP: 10.23.2.11\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},
