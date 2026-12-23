@@ -1,3 +1,6 @@
+## Phase 5 · Internet side not offered in the setup 0.32.2-r1
+- The setup page in LuCI no longer offers the internet connection as your own network or as the customer network. Behind another router it has a private address and stood first in the list, seen in the first test on a real router. The firewall already kept the panel closed there.
+
 ## Phase 9 · Short request on the customer page 0.32.1-r1
 - Fixed: a very short request line, sent for another site, made the customer page look at up to four bytes in front of its own input. It only compared them, so it could not show or change anything. Found by feeding random requests to the parser.
 

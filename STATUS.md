@@ -1,3 +1,6 @@
+# Phase 11 · First results on the owner's router
+Package 0.32.1 was installed by the owner through LuCI on the WR3000S V1. A separate customer Wi-Fi, the certificate, the owner password and the panel with billing work, see [the results](docs/PHASE11.md#results-on-the-owners-router). Usage, customer page, access by plan, speed limits and everything after a power cut are still untested there. Package 0.32.2 removes the internet side from the network choice, see CHANGELOG. It is not on the router.
+
 # Phase 9 · Signed package for the hardware test
 openwrt/offer.sh signs one checked package with a key of its own and packs the public half for LuCI's restore page. Both SDK jobs run it and publish nothing. The workflow offer.yml keeps the result for three days, only when a person starts it from main. It has not been started. No image, no hardware evidence.
 
