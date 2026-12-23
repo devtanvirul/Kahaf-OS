@@ -1,3 +1,6 @@
+# Phase 5 · Change customer sockets
+Package 0.29.0, see CHANGELOG. Same limits of the evidence as for 0.26.0: settings and the real LuCI are tested, the sockets of a real router are not.
+
 # Phase 9 · Records survive an OpenWrt upgrade
 Package 0.28.0, see CHANGELOG. The guest test asks the real sysupgrade script of the image which files it would keep and requires every private file. A real upgrade is not possible in the guest and is unverified. The image of an upgrade does not contain the package, so it has to be installed again afterwards. No hardware evidence.
 
