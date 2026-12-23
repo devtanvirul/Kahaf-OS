@@ -1,4 +1,7 @@
 # Open verification items
+- SETUP-HTTP LuCI itself uses plain HTTP unless the owner has changed that. Someone who can read that network can read the code and be faster. The owner notices, because the own attempt then fails. The page asks for a private network. The password itself only travels over HTTPS.
+- SETUP-CERT The certificate is self-signed and ends after 90 days. Renewal is a button, and the browser asks again afterwards. Nothing reminds the owner outside the LuCI page.
+- SETUP-NET The page offers networks that already exist, have a private IPv4 address and are up. It does not create the customer network.
 - BILLING-SCOPE Saved speeds are not enforced by any packaged component. Access is enforced only while main.policy is on. The panel shows the real state. Do not remove those notes.
 - POLICY-FIRST Turning enforcement on cuts every unregistered device on the customer interface at once, including access points and routers behind it. Register them first.
 - POLICY-CLOCK After a reboot without time, plans that ended after the newest record stay open. One record with a wrong future date could end plans until the clock is set.

@@ -63,7 +63,7 @@ for mode in fresh upgrade; do
     if [[ "$mode" == fresh ]]; then grep '^WIFI-TOOL' console || echo 'The guest image has no wifi command'; fi
     # One command per marker: set -e ignores a failure inside an && list.
     if [[ "$mode" == fresh ]]; then
-        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING; do grep "^KAHAF_${marker}_PASS" console; done
+        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING SETUP; do grep "^KAHAF_${marker}_PASS" console; done
     fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console

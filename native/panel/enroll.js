@@ -5,7 +5,7 @@ let mode, step = 0;
 
 function show(n, title, hint, action) {
   step = n;
-  el("progress").textContent = n ? "ধাপ " + n + " / 3" : "নিরাপদ সংযোগ";
+  el("progress").textContent = n ? "Step " + n + " of 3" : "Secure connection";
   el("heading").textContent = title;
   el("hint").textContent = hint;
   el("error").textContent = "";
@@ -19,14 +19,14 @@ function show(n, title, hint, action) {
 
 function begin() {
   form.reset();
-  show(1, mode === "setup" ? "অ্যাডমিন সেটআপ" : "পাসওয়ার্ড পুনরুদ্ধার",
-    "বিশ্বস্ত মাধ্যমে পাওয়া ৩২ অক্ষরের কোড লিখুন। পরের ধাপে নতুন পাসওয়ার্ড বেছে নেবেন। কোডটি ৫ মিনিটের জন্য কার্যকর।",
-    "পরের ধাপে যান");
+  show(1, mode === "setup" ? "Set up the owner account" : "Reset the owner password",
+    "Enter the 32 characters from the Kahaf OS page in LuCI. You choose the new password in the next step. The code works for five minutes.",
+    "Continue");
 }
 
 function stop() {
   form.reset();
-  show(0, "আবার যাচাই করুন", "এই অনুরোধের ফল নিশ্চিত করা যাচ্ছে না। একই কোড আবার ব্যবহার করবেন না। সাইন ইন করে দেখুন অথবা নতুন কোড নিন।", "সাইন ইন পৃষ্ঠা খুলুন");
+  show(0, "Please check", "The result of this request is not known. Do not use the same code again. Try to sign in, or get a new code.", "Open the sign-in page");
 }
 
 form.onsubmit = async event => {
@@ -39,29 +39,29 @@ form.onsubmit = async event => {
       if (res.ok && (await res.text()).includes('id="login"')) return location.replace("/");
     } catch { /* The private listener may still be handing off to the admin service. */ }
     next.disabled = false;
-    el("error").textContent = "সাইন ইন পৃষ্ঠা এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করুন।";
+    el("error").textContent = "The sign-in page is not running yet. If the panel is switched on, try again in a moment.";
     return;
   }
   if (step === 1) {
     if (!/^[a-f0-9]{32}$/.test(el("code").value)) {
-      el("error").textContent = "৩২টি অক্ষর লিখুন। শুধু 0–9 এবং a–f ব্যবহার করুন।";
+      el("error").textContent = "Enter 32 characters. Only 0–9 and a–f are used.";
       return;
     }
-    show(2, "নতুন পাসওয়ার্ড দিন",
-      "১২ থেকে ২৫৬ বাইটের পাসওয়ার্ড লিখুন। " + (mode === "setup" ?
-      "কোড যাচাই করে অ্যাডমিন অ্যাকাউন্ট তৈরি হবে।" :
-      "কোড যাচাই করে আগের পাসওয়ার্ড বদলাবে। গ্রাহকের তথ্য অপরিবর্তিত থাকবে।"),
-      mode === "setup" ? "অ্যাকাউন্ট তৈরি করুন" : "পাসওয়ার্ড বদলান");
+    show(2, "Choose a new password",
+      "Use 12 to 256 characters. " + (mode === "setup" ?
+      "The code is checked and the owner account is created." :
+      "The code is checked and the old password is replaced. Customers and payments stay as they are."),
+      mode === "setup" ? "Create account" : "Change password");
     el("password").focus();
     return;
   }
   const body = new TextEncoder().encode(el("password").value);
   if (body.length < 12 || body.length > 256 || body.includes(0)) {
-    el("error").textContent = "পাসওয়ার্ড ১২ থেকে ২৫৬ বাইটের হতে হবে।";
+    el("error").textContent = "The password must have 12 to 256 characters. Some characters count more than once.";
     return;
   }
   if (el("password").value !== el("confirm").value) {
-    el("error").textContent = "পাসওয়ার্ড দুটি মেলেনি। আবার লিখুন।";
+    el("error").textContent = "The two passwords are not the same.";
     return;
   }
   next.disabled = true;
@@ -72,13 +72,13 @@ form.onsubmit = async event => {
       credentials:"omit", cache:"no-store", redirect:"error"});
     if (res.status === 403) {
       begin();
-      el("error").textContent = "কোডটি সঠিক নয়। পাঁচবার ভুল হলে সেটআপ বন্ধ হবে।";
+      el("error").textContent = "This code is not correct. After five wrong tries the window closes.";
     } else if (res.status === 201) {
-      show(3, mode === "setup" ? "অ্যাকাউন্ট তৈরি হয়েছে" : "পাসওয়ার্ড বদলেছে",
-        "অ্যাডমিন সার্ভিস চালু হলে পরের ধাপে নতুন পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
-        "সাইন ইন পৃষ্ঠা খুলুন");
+      show(3, mode === "setup" ? "The account is ready" : "The password is changed",
+        "Sign in with it as soon as the panel is running.",
+        "Open the sign-in page");
     } else if (res.status === 410) {
-      show(0, "কোডটি আর কার্যকর নেই", "সময় বা চেষ্টার সীমা শেষ হয়েছে। নতুন কোড নিয়ে আবার শুরু করুন।", "সাইন ইন পৃষ্ঠা খুলুন");
+      show(0, "This code no longer works", "The time or the number of tries is used up. Get a new code and start again.", "Open the sign-in page");
     } else stop();
   } catch { stop(); }
   finally { body.fill(0); }

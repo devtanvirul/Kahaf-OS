@@ -1,9 +1,11 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.22.0
+## Current checkpoint · Package 0.23.0
 
 The System page (main.control) uses control/main.c, a root helper that can change a few named options and nothing else (setting.c saves one). A new switch needs its own entry in control/control.h, control/main.c, policy/switches.c and host/system.js. Network settings need the way back in control/guard.c: keep the old file on flash, apply, and restore it unless the owner confirms. wifi.c, radio.c and dhcp.c touch only sections whose interface sits on main.customer, uplink.c only the interface named in main.uplink. guest.c writes only sections named kahaf_guest*, in four files as one change: pass guard.c the files as a sum of GUARD_ values. Never compare section names after a change: libuci derives anonymous names from the options.
+
+First setup, password reset and certificate renewal are in setup/main.c, an rpcd exec plugin, with the LuCI page in openwrt/kahaf-admin/files/luci/. Its methods take no argument. Keep it so: values belong in UCI, where LuCI already checks the session.
 
 Read the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) before choosing work. Prefer rows where a lab component has no packaged equivalent. Package 0.8.0 contains the billing writer (main.billing), overview, traffic collector (main.traffic, source in traffic/), customer portal (main.portal, source in portal/), rotating backups and off-router copies (policy/backups.c, policy/archive.c). Code that replaces billing.db must hold store_guard(). A new operation that saves a dated record must be listed in dated() in policy/payment_worker.c. Use policy/clock_rule.h for any clock check. Access enforcement (main.policy, source in enforce/) and record deletion (policy/records.c) follow in 0.9.0. Speed limits are token buckets in the same table. Next: network profile and system screens. Keep each behind its own default-off gate. The physical gates in Task 04 are unchanged.
 

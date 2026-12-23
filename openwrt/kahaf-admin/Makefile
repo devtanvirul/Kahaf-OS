@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.22.0
+PKG_VERSION:=0.23.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -30,9 +30,28 @@ endef
 PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal policy/portal_page \
 	policy/portal_settings policy/payment_note policy/leases policy/guard
 
+# A running LuCI offers the page after the next sign-in.
+define Package/kahaf-admin/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] || {
+	rm -f /tmp/luci-indexcache.*
+	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
+}
+exit 0
+endef
+
+define Package/kahaf-admin/postrm
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] || {
+	rm -f /tmp/luci-indexcache.*
+	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
+}
+exit 0
+endef
+
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/control $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/control ./src/setup $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -73,6 +92,9 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
 		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c radio.c guest.c dhcp.c uplink.c schedule.c setting.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-Werror=implicit-function-declaration \
+		$(PKG_BUILD_DIR)/setup/main.c $(PKG_BUILD_DIR)/control/tool.c $(TARGET_LDFLAGS) -lcrypto -o $(PKG_BUILD_DIR)/kahaf-setup
 endef
 
 define Package/kahaf-admin/install
@@ -99,6 +121,12 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-traffic $(1)/usr/libexec/kahaf/traffic
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-policy $(1)/usr/libexec/kahaf/policy
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-control $(1)/usr/libexec/kahaf/control
+	# LuCI setup page. rpcd finds the helper by its place and offers it as "kahaf".
+	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/luci/menu.d $(1)/usr/share/rpcd/acl.d $(1)/www/luci-static/resources/view/kahaf
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-setup $(1)/usr/libexec/rpcd/kahaf
+	$(INSTALL_DATA) ./files/luci/menu.json $(1)/usr/share/luci/menu.d/kahaf.json
+	$(INSTALL_DATA) ./files/luci/acl.json $(1)/usr/share/rpcd/acl.d/kahaf.json
+	$(INSTALL_DATA) ./files/luci/setup.js $(1)/www/luci-static/resources/view/kahaf/setup.js
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))
