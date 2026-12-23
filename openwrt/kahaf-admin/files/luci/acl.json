@@ -5,13 +5,13 @@
 			"ubus": {
 				"kahaf": [ "status" ]
 			},
-			"uci": [ "kahaf" ]
+			"uci": [ "kahaf", "network", "firewall", "dhcp", "wireless" ]
 		},
 		"write": {
 			"ubus": {
 				"kahaf": [ "certificate", "renew", "password", "recover", "cancel" ]
 			},
-			"uci": [ "kahaf" ]
+			"uci": [ "kahaf", "network", "firewall", "dhcp", "wireless" ]
 		}
 	}
 }

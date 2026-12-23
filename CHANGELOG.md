@@ -1,3 +1,9 @@
+## Phase 5 · Customer network from LuCI 0.26.0-r1
+- "Create customer network" on the LuCI page makes the separate network that customers need: the sockets you tick and, if you like, a customer Wi-Fi with a password. Before, this had to be put together by hand from four LuCI pages.
+- Customers there get an address, names, the customer page and the internet. They cannot reach your network, LuCI or the panel. The address range is a free one.
+- Only new sections are written. The ticked sockets leave their old bridge, one socket always stays, and nothing else changes. A radio that is off stays off, because an open network could be on it.
+- LuCI applies it and goes back by itself after 90 seconds if the browser cannot reach the router any more. Routers with bridge VLANs or without a zone named wan are refused with a reason.
+
 ## Phase 10 · Connection check 0.25.0-r1
 - "Check connection" on the Devices page says why one device has no internet. It follows the way from the internet to the account: does a server outside answer the router, does the router see the device, has it an address that nobody else uses, is it registered and is its plan open. The first fault is named.
 - Everything shown is measured or read at that moment. The approved design only simulated this screen. The page says what the router cannot see: the device's own settings, faults behind another router, and page speed.
