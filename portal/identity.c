@@ -147,8 +147,11 @@ enum Seen leases_for(const char *path,uint32_t peer,const uint8_t mac[6],
         f=size ? fmemopen(rows,size,"r") : NULL;
         if (!size) seen=STRANGER;
         else if (f) {
-            /* A malformed or foreign row about this device is a conflict. */
-            seen=lease_update(out,f,gateway,1,now)==LEASE_OK ? KNOWN : STRANGER;
+            /* A malformed or foreign row about this device is a conflict.
+             * lease_update() knows one /24. A larger customer network has
+             * devices outside the one of the router. */
+            uint32_t near=(peer>>8)==(gateway>>8) ? gateway : peer&~0xffU;
+            seen=lease_update(out,f,near,1,now)==LEASE_OK ? KNOWN : STRANGER;
             fclose(f);
         }
     }

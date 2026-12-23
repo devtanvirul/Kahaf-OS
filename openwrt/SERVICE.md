@@ -61,7 +61,7 @@ Both packaged panels offer System, Light and Dark in the header. The choice is s
 `/usr/libexec/kahaf/portal` shows Bengali billing notices over plain HTTP. It has its own init script, `kahaf-portal`, and starts only when `main.enabled`, `main.billing` and `main.portal` are all 1. The last one defaults to 0. Set these options in `main`:
 
 - `customer` is the customer interface. It must differ from `management` and cannot be `lo`.
-- `customer_address` is the router's private IPv4 address on that interface. The network must be a /24.
+- `customer_address` is the router's private IPv4 address on that interface. Before 0.31.0 the network had to be a /24.
 - `portal_port` defaults to 8080. Ports below 1024 are refused, because the service has no privileges.
 - `portal_leases` defaults to `/tmp/dhcp.leases`.
 

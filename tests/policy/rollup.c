@@ -42,7 +42,7 @@ static void regression(const char *path)
     sqlite3 *db=open_lab(path);
     assert(rollup_apply(db,20230229,rows,3));
     assert(rollup_apply(db,20240230,rows,3));
-    assert(rollup_apply(db,a,rows,257));
+    assert(rollup_apply(db,a,rows,USAGE_BATCH+1));
     assert(!rollup_apply(db,a,rows,3));
     assert(!sqlite3_close(db));
     db=open_lab(path);

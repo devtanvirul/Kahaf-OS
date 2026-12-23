@@ -121,6 +121,12 @@ static void leases(void)
     assert(f);
     for (int i=2;i<250;i++) fprintf(f,"200 02:ab:00:00:00:%02x 10.23.2.%d * *\n",i==11 ? 1 : i+16,i);
     assert(!fclose(f) && leases_for("leases",peer,mac,gateway,100,&t)==KNOWN);
+    /* A router at 10.23.3.1/23 and this device in the other half. */
+    put("200 02:ab:00:00:00:01 10.23.2.11 * *\n");
+    assert(leases_for("leases",peer,mac,0x0a170301,100,&t)==KNOWN);
+    put("200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 10.23.3.12 * *\n");
+    assert(leases_for("leases",peer,mac,0x0a170301,100,&t)==STRANGER);
+    put("200 02:ab:00:00:00:01 10.23.2.11 * *\n");
     assert(!chmod("leases",0666) && leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN);
     assert(!chmod("leases",0644) && !link("leases","second") &&
            leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN && !unlink("second"));
