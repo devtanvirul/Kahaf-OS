@@ -27,6 +27,7 @@ on:
       - 'host/health.js'
       - 'host/overview.js'
       - 'host/nearby.js'
+      - 'host/check.js'
       - 'host/system.js'
       - 'host/totals.js'
       - 'host/hours.js'

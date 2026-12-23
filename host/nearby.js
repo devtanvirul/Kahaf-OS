@@ -104,6 +104,11 @@ function renderNearby() {
       if (row.changing) card.append(node("p", "This is a private address and may change. Turn off the private or random " +
         "MAC address for this Wi-Fi on the device first."));
     }
+    if (row.state !== 4) {
+      const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));
+      check.setAttribute("aria-label", "Check connection of " + (row.name || row.mac));
+      card.append(" ", check);
+    }
     return card;
   }));
   if (!nearbyList.childElementCount && nearbyRows.length) nearbyList.append(node("p", "No matching devices."));
@@ -141,6 +146,7 @@ async function loadNearby() {
 function closeNearby() {
   nearbyRows = [];
   nearbyBusy = nearbyRefresh.ariaDisabled = false;
+  byId("check")?.close();
   nearbyShow.value = nearbyStatus.textContent = "";
   nearbyList.replaceChildren();
 }

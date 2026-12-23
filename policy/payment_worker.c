@@ -27,6 +27,7 @@
 #include "backups.h"
 #include "clock.h"
 #include "nearby.h"
+#include "probe.h"
 #include "records.h"
 #include "cleanup.h"
 #include "seen.h"
@@ -907,6 +908,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==NEARBY)
         return nearby_request(w->links.role[1].name,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==PROBE)
+        return probe_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==SEEN) {
         struct timespec boot;
         if (clock_gettime(CLOCK_BOOTTIME,&boot)) return 1;
