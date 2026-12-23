@@ -14,8 +14,6 @@ apk=$PWD/staging_dir/host/bin/apk
 mkdir "$tmp/extra/lab-keys"
 openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/lab-key.pem"
 openssl ec -in "$tmp/lab-key.pem" -pubout >"$tmp/extra/lab-keys/lab-key.pem.pub"
-(cd "$tmp/extra/feed"; sha256sum *.apk
- "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 cd "$tmp"
 install -m 755 "$lab/install-init" extra/kahaf-install
 openssl rand -hex 24 | tr -d '\n' >extra/lab-password
@@ -30,6 +28,25 @@ done
 echo '2b9ce48df5536e993ee691339057828488e4a31be9c2bb5d3f6120f1135fcbb0  generic-kernel.bin
 3b2650b0ec84980258a28e45c869d7915d7dc33c2b66d850a01f2b1edc761379  rootfs.cpio.gz' | sha256sum -c -
 gzip -dc rootfs.cpio.gz >ramdisk
+# Two optional packages of this release for fair sharing, with what they need.
+# apk checks them with the keys inside the pinned image.
+mkdir image official
+(cd image; cpio -id --quiet --no-absolute-filenames <../ramdisk 2>/dev/null || true; ls etc/apk/keys)
+release=https://downloads.openwrt.org/releases/25.12.6
+curl -fsSL --retry 3 --max-time 60 "$release/targets/armsr/armv8/profiles.json" -o profiles.json
+echo '7bde6bd0c4255c17cd9628d407a2d0bd2a5e3000d131bba0b5f46faaa646a733  profiles.json' | sha256sum -c -
+kmods=$(jq -r '.linux_kernel|"\(.version)-\(.release)-\(.vermagic)"' profiles.json)
+"$apk" fetch --no-cache --arch aarch64_generic --keys-dir "$tmp/image/etc/apk/keys" --repositories-file /dev/null \
+    --repository "$release/targets/armsr/armv8/kmods/$kmods/packages.adb" \
+    --repository "$release/targets/armsr/armv8/packages/packages.adb" \
+    --repository "$release/packages/aarch64_generic/base/packages.adb" \
+    --recursive --output official tc-tiny kmod-sched-core
+ls -l official
+# What the image has stays as it is.
+rm -f official/{kernel,libc,libgcc1,busybox,base-files}-*.apk
+cp official/*.apk extra/feed/
+(cd extra/feed; sha256sum *.apk
+ "$apk" mkndx --allow-untrusted --sign "$tmp/lab-key.pem" --output packages.adb *.apk)
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
     sudo unshare --net -- bash "$lab/network.sh" timeout 300s "$(command -v python3)" -u \
@@ -46,7 +63,7 @@ for mode in fresh upgrade; do
     if [[ "$mode" == fresh ]]; then grep '^WIFI-TOOL' console || echo 'The guest image has no wifi command'; fi
     # One command per marker: set -e ignores a failure inside an && list.
     if [[ "$mode" == fresh ]]; then
-        for marker in DATA_DISCARD CONTROL TRAFFIC POLICY BILLING; do grep "^KAHAF_${marker}_PASS" console; done
+        for marker in DATA_DISCARD CONTROL TRAFFIC LINE POLICY BILLING; do grep "^KAHAF_${marker}_PASS" console; done
     fi
     [[ $(grep -c '^KAHAF_REMOTE_OFF_PASS' console) == 3 ]]
     grep -q '^KAHAF_ENROLLMENT_PASS' console

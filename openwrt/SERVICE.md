@@ -121,11 +121,19 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 
 **Notice page.** When `main.portal` is on and `main.customer_address` is set, the same table rewrites port 80 requests of blocked devices to that address and `portal_port`, and gives the replies the address that the device asked for. The rewrite happens before routing, so such a packet can only reach the router. Without the router owning that address the rule is left out. The table remembers at most 1024 such connections for one minute each, and further ones are dropped like before. These packets are not counted as usage. Turning the portal on or off restarts the enforcement service, which opens access for a moment.
 
-**Speed limits.** A customer with a saved download or upload limit gets one nftables token bucket per direction, shared by all of the customer's devices. Zero means unlimited. The bucket holds one second at full rate plus 128 KiB, and packets above it are dropped, so TCP settles near the limit. It needs no extra package or kernel module. It is not a queue: it does not share a full internet line fairly, reduce delay or apply the saved priority. HTB with FQ-CoDel exists in the lab only. Traffic with the router itself is not limited. Any change to the rules refills all buckets once. Dropped packets are not counted as usage.
+**Speed limits.** A customer with a saved download or upload limit gets one nftables token bucket per direction, shared by all of the customer's devices. Zero means unlimited. The bucket holds one second at full rate plus 128 KiB, and packets above it are dropped, so TCP settles near the limit. It needs no extra package or kernel module. It is not a queue. Sharing a full line is separate, see below. Traffic with the router itself is not limited. Any change to the rules refills all buckets once. Dropped packets are not counted as usage.
+
+**Fair sharing.** With `main.line` set to two speeds in Mbit/s, for example `'90 45'` for download and upload, the same process builds one HTB class per customer on the customer interface (download) and on the interface of the IPv4 default route (upload). Half of the speed is promised to all allowed customers in equal parts. The rest goes to High, then Normal, then Low, in equal parts within each. `fq_codel` in each class keeps one connection from delaying the others.
+- Install `kmod-sched-core` and `tc-tiny` or `tc-full` first. Without them the state says so and nothing is queued. A value that is not two whole numbers counts as off.
+- `table netdev kahaf_share` gives the packets their class and drops nothing. On upload it sets the packet mark `0x4b41xxxx` on the customer interface, so do not combine it with policy routing by mark, such as mwan3 or pbr.
+- The root queue has the handle `4b41:`. A root queue with another handle that the kernel did not choose itself, for example from SQM, is left alone, and sharing stays off.
+- Traffic without a class passes without a limit: the router itself, personal and management networks. Set less than the measured speed, or these and the customers together can still fill the line.
+- A failure removes these queues and never touches the access rules. State and queues are compared every 10 seconds, the default route every 2.
+- Remove by hand: `nft delete table netdev kahaf_share` and `tc qdisc del dev INTERFACE root`.
 
 **Failures.**
 - A crash leaves the rules in place. procd restarts the service after 5 seconds without a limit on attempts, and the new process replaces the rules in one step.
-- A clean stop, a closed gate or package removal deletes the table. Then every device is online. If the program and procd are both gone, use `nft delete table netdev kahaf_policy`.
+- A clean stop, a closed gate or package removal deletes the tables and queues. Then every device is online. If the program and procd are both gone, use `nft delete table netdev kahaf_policy`.
 - If billing.db cannot be read, the last rules stay. After a restore the new file is followed at once.
 - After a reboot without a synchronized clock, plans are judged by the newest date in the records. A plan that ended after that date stays open until the clock is set. Blocks apply.
 - If the clock is set but earlier than some records, the clock counts. An account with a later record is judged on the date of that record.

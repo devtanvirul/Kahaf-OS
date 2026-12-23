@@ -31,7 +31,7 @@ typedef struct {
     int64_t beat;
     uint32_t mode,installed;  /* installed: rules are in place and verified */
     uint32_t allowed,denied;  /* registered devices */
-    uint32_t day,unused;      /* date of the decision, YYYYMMDD */
+    uint32_t day,share;       /* date of the decision, YYYYMMDD, and ShareState */
 } AccessState;
 enum { ACCESS_BEAT=5, ACCESS_STALE=15 };
 bool access_state_write(const char *runtime,const AccessState *state);

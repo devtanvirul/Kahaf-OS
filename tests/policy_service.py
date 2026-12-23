@@ -73,8 +73,8 @@ print("ready", flush=True)
 carry(s, sys.argv[2])
 """
 BULK = """
-import socket, sys, time
-host, port, role = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+import os, socket, sys, time
+host, port, role, go = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
 if host: s = socket.create_connection((host, port), timeout=10)
 else:
     l = socket.create_server(("0.0.0.0", port))
@@ -88,6 +88,9 @@ if role == "send":
         while True: s.sendall(bytes(65536))
     except OSError: pass
 else:
+    # Streams that compete are measured from the same moment on.
+    while go and not os.path.exists(go[0]): s.recv(65536)
+    if go: begin = os.stat(go[0]).st_mtime - time.time() + time.monotonic()
     # The first second may run at twice the limit. Measure after that.
     while time.monotonic() < begin + 2: s.recv(65536)
     n, begin = 0, time.monotonic()
@@ -251,6 +254,18 @@ def mode():
         return (OFF, 0, 0, 0, 0)
     assert len(data) == 40
     return tuple(int.from_bytes(data[i:i + 4], sys.byteorder) for i in range(16, 36, 4))
+
+
+def sharing():
+    """Off, on, failed, foreign or no internet line"""
+    data = (runtime / "policy.state").read_bytes() if (runtime / "policy.state").exists() else bytes(40)
+    return int.from_bytes(data[36:40], sys.byteorder)
+
+
+def queues():
+    """Interfaces with one of our queues"""
+    out = subprocess.check_output(["tc", "qdisc", "show"], timeout=10).decode()
+    return sorted(re.findall(r"^qdisc htb 4b41: dev (\S+) root", out, re.M))
 
 
 def until(check, what, seconds=8):
@@ -439,12 +454,12 @@ try:
     # Speed limits. One customer's two devices share the bucket, others do not.
     ports = iter(range(7200, 7300))
 
-    def speed(ns, up=False):
+    def speed(ns, up=False, *go):
         """Starts one TCP stream. The receiving end measures it."""
         port, ends = str(next(ports)), []
         for where, host, role in ((server, "", "send recv"), (ns, SERVER, "recv send")):
             ends.append(ready(subprocess.Popen([*inside(where), sys.executable, "-c", BULK, host, port,
-                                                role.split()[up]], stdout=subprocess.PIPE)))
+                                                role.split()[up], *go], stdout=subprocess.PIPE)))
         return ends[not up], ends[up]
 
     def result(run):
@@ -670,6 +685,70 @@ try:
     meter.terminate()
     assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 4
     print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")
+
+    # Customers share the line in equal parts, however many connections they open.
+    def race(up, *names):
+        """Mbit/s of each stream while all of them run"""
+        go = build / "go"
+        go.unlink(missing_ok=True)
+        runs = [speed(home if name == "home" else people[name], up, go) for name in names]
+        go.touch()
+        return list(map(result, runs))
+    process.terminate()
+    assert process.wait(timeout=15) == 0
+    bad = ([GATEWAY, "8080", "share", "8"], ["share", "8", "-1"], ["share", "10000", "8"], ["share", "8"], ["share", "8x", "8"])
+    for args in bad:
+        assert subprocess.run([build / "policy", "br-customer", state, runtime, *args], capture_output=True,
+                              timeout=10).returncode == 1, args
+    ip("route", "add", "default", "via", SERVER, "dev", "wan")
+    process = start("policy", GATEWAY, "8080", "share", "16", "12")
+    until(lambda: sharing() == 1 and mode()[:2] == (ACTIVE, 1), "shared line")
+    assert queues() == ["br-customer", "wan"] and listing().count(" drop") == 4 and "chain answer" in listing()
+    access("paid", "grace", "expired", "free")
+    for up, total in ((False, 16), (True, 12)):
+        *many, one, own = race(up, "paid", "paid", "paid", "grace", "home")
+        assert .75 * total < sum(many) + one < 1.02 * total and .4 * total < one < .6 * total and own > 40, (up, many, one, own)
+        print(f"PASS {total} Mbit/s {'up' if up else 'down'} shared: three connections {sum(many):.1f}, "
+              f"one connection {one:.1f}, personal {own:.0f}")
+    edit("rate", OWNER["grace"], 0, 0, 1)
+    until(lambda: "prio 0" in subprocess.check_output(["tc", "class", "show", "dev", "wan"]).decode(), "priority")
+    until(lambda: sharing() == 1, "shared again")
+    for up, total in ((False, 16), (True, 12)):
+        *many, one = race(up, "paid", "paid", "grace")
+        # Four customers hold an eighth each. The rest goes to the first in line.
+        assert .7 * total < one and .08 * total < sum(many) < .2 * total, (up, many, one)
+    assert race(False, "paid")[0] > 12  # Nobody waits for an idle customer.
+    edit("rate", OWNER["grace"], 0, 0)
+    print("PASS a customer with high priority goes first and the others keep their part")
+
+    # Repair, a lost line and other people's queues. Access never depends on it.
+    until(lambda: sharing() == 1, "normal again")
+    subprocess.run(["tc", "qdisc", "del", "dev", "br-customer", "root"], check=True, timeout=10)
+    until(lambda: queues() == ["br-customer", "wan"], "queue repaired")
+    nft("delete table netdev kahaf_share\n")
+    until(lambda: "map lane" in listing("netdev kahaf_share"), "classes repaired")
+    ip("route", "del", "default")
+    until(lambda: sharing() == 4 and queues() == ["br-customer"], "no line")
+    ip("route", "add", "default", "via", SERVER, "dev", "wan")
+    until(lambda: sharing() == 1 and queues() == ["br-customer", "wan"], "line back")
+    rules = listing()
+    kill()
+    assert listing() == rules and queues() == ["br-customer", "wan"]
+    subprocess.run(["tc", "qdisc", "replace", "dev", "wan", "root", "handle", "7:", "tbf", "rate", "900mbit",
+                    "burst", "200k", "latency", "50ms"], check=True, timeout=10)
+    process = start("policy", "share", "16", "12")
+    until(lambda: sharing() == 3 and mode()[:2] == (ACTIVE, 1), "foreign queue")
+    assert not queues() and not listing("netdev kahaf_share")
+    assert "tbf 7: root" in subprocess.check_output(["tc", "qdisc", "show", "dev", "wan"]).decode()
+    access("paid", "grace", "expired", "free")
+    subprocess.run(["tc", "qdisc", "del", "dev", "wan", "root"], check=True, timeout=10)
+    until(lambda: sharing() == 1, "after the foreign queue")
+    kill()
+    process = start("policy")
+    until(lambda: mode()[:2] == (ACTIVE, 1), "without sharing")
+    assert not queues() and not listing("netdev kahaf_share") and sharing() == 0
+    ip("route", "del", "default")
+    print("PASS repaired queues, a lost line and another program's queue. Access rules stay in place")
 
     # Flow offloading can bypass the rules. Keep them, but say so.
     flow = "table inet other {\n flowtable fast { hook ingress priority 0; devices = { wan }; }\n}\n"

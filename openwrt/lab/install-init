@@ -317,6 +317,48 @@ await_policy() { # until a process other than $1 holds verified rules
         sleep 1
     done
 }
+# Fair sharing with the official tc and HTB packages of this release. eth0
+# stands in for the internet interface. Rates are measured only in
+# tests/policy_service.sh.
+line_state() { # until the state file shows $1
+    count=0
+    until [ "$(hexdump -v -s 36 -n 4 -e '4/1 "%02x"' /var/run/kahaf-admin/policy.state 2>/dev/null)" = "$1" ]; do
+        count=$((count + 1))
+        [ "$count" -lt 40 ] || { nft list table netdev kahaf_share; tc qdisc show; tc class show dev eth1; fail "$2"; }
+        sleep 1
+    done
+}
+check_line() {
+    [ ! -e /sbin/tc ] || fail line_early
+    before_line="$enforcer"
+    rm -f /var/run/kahaf-admin/policy.state
+    uci set kahaf.main.line='20 10' && uci commit kahaf && /etc/init.d/kahaf-policy reload || fail line_config
+    await_policy "$before_line" line_policy
+    line_state 02000000 line_missing
+    pkg add tc-tiny kmod-sched-core || fail line_packages
+    /sbin/kmodloader
+    [ -d /sys/module/sch_htb ] || fail line_module
+    line_state 04000000 line_no_route
+    ip route add default via 10.23.1.2 dev eth0 || fail line_route
+    line_state 01000000 line_on
+    nft list table netdev kahaf_share
+    for link in eth0 eth1; do
+        tc qdisc show dev "$link"
+        tc qdisc show dev "$link" | grep -q '^qdisc htb 4b41: root' || fail line_queue
+        tc qdisc show dev "$link" | grep -q '^qdisc fq_codel .* parent 4b41:1 ' || fail line_leaf
+        tc class show dev "$link" | grep -q '^class htb 4b41:1 parent 4b41:ff00 ' || fail line_class
+    done
+    [ "$(nft list table netdev kahaf_policy | grep -c ' drop')" = 4 ] || fail line_rules
+    ip route del default || fail line_route_back
+    line_state 04000000 line_lost
+    if tc qdisc show dev eth0 | grep -q 4b41; then fail line_left; fi
+    before_line="$enforcer"
+    rm -f /var/run/kahaf-admin/policy.state
+    uci set kahaf.main.line='0 0' && uci commit kahaf && /etc/init.d/kahaf-policy reload || fail line_off
+    await_policy "$before_line" line_policy_off
+    if tc qdisc show | grep -q 4b41 || nft list table netdev kahaf_share 2>/dev/null; then fail line_cleanup; fi
+    echo KAHAF_LINE_PASS
+}
 # Enforcement on the actual OpenWrt kernel, nft and procd. The clock was set
 # by the collector check. Packets are covered by tests/policy_service.sh.
 check_policy() {
@@ -367,6 +409,7 @@ check_policy() {
     uci set kahaf.main.mode=kahaf && uci commit kahaf && /etc/init.d/kahaf-policy reload || fail mode_back
     await_policy 0 mode_return
     nft list table netdev kahaf_policy >/dev/null || fail mode_rules
+    check_line
     uci set kahaf.main.policy=0 && uci commit kahaf || fail policy_disable
     /etc/init.d/kahaf-policy reload || fail policy_reload
     count=0
@@ -430,7 +473,7 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-version=0.19.0-r1
+version=0.20.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -475,14 +518,14 @@ if [ "$mode" = upgrade ]; then
     before="$(fingerprint)" || fail state
     database="$(sha256sum /etc/kahaf/state/billing.db)" || fail database
     uci set kahaf.main.management=lab0 && uci commit kahaf || fail config
-    pkg add 'kahaf-admin=0.19.0-r1' || fail upgrade
+    pkg add 'kahaf-admin=0.20.0-r1' || fail upgrade
     [ "$(uci get kahaf.main.management)" = lab0 ] || fail lost_config
     check_disabled
     [ ! -e /etc/kahaf/tls ] || fail upgrade_tls
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.19.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.20.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

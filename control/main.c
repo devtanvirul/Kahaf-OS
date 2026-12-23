@@ -7,7 +7,9 @@
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
  * interface and the internet connection with a way back (wifi.c, radio.c,
  * dhcp.c, uplink.c, guard.c). It can also restart the router, at a planned time or on
- * request (schedule.c), and set how long usage history stays or whether customer rules are paused (setting.c). It has no network socket and accepts only the
+ * request (schedule.c), and set how long usage history stays,
+ * whether customer rules are paused and the speed that customers share
+ * (setting.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
@@ -130,6 +132,9 @@ static void serve(int fd,uid_t uid)
     } else if (n==SCHEDULE_REQUEST && in[0]>=SCHEDULE_READ && in[0]<=SCHEDULE_NOW) {
         length=SCHEDULE_REPLY;
         schedule_request(in,out);
+    } else if (n==LINE_REQUEST && (in[0]==LINE_READ || in[0]==LINE_SET)) {
+        length=LINE_REPLY;
+        line_request(in,out);
     } else if (n==KEEP_REQUEST && (in[0]==KEEP_READ || in[0]==KEEP_SET)) {
         length=KEEP_REPLY;
         keep_request(in,out);

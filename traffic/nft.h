@@ -20,6 +20,9 @@ bool nft_addresses(Addresses *out);
 /* Fills the sets self4 and self6 of the given table. */
 void nft_text_addresses(Text *t,const char *table,const Addresses *a);
 
+/* Runs a fixed program with bounded time and output. */
+bool nft_run(const char *program,char *const args[],const char *input,size_t length,char *out,size_t size);
+
 /* A table is "netdev name", always a constant of the caller. */
 bool nft_apply(const char *text,size_t length);
 bool nft_remove(const char *table);
