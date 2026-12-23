@@ -189,7 +189,6 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
       summary.scrollIntoView({block:"nearest"});
     } catch (error) {
       if (current === editing) reset(error.status === 409 ? error.message : "Could not review this. The records may have changed. Reopen and try again.");
-      else if (!csrf && !message.textContent) message.textContent = error.message;
     } finally { if (current === editing) lock(false); }
   };
   async function confirmDelete(token) {
@@ -214,7 +213,8 @@ function recordDialog(title, {done, build, ask, rule = receiptRule, impact = rec
         lock(false);
         reset(text);
       } else if (session === generation || !csrf)
-        clearSession("Outcome uncertain. Sign in again and check the records before deleting more.");
+        leave(error.status === 403 ? "Nothing was deleted." :
+          "Outcome uncertain. Sign in again and check the records before deleting more.");
     } finally { if (session === generation) confirming = false; }
   }
   close.onclick = () => { if (!busy) closeEditor(); };
