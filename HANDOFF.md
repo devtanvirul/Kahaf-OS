@@ -8,16 +8,15 @@ State on 2026-12-23, 12:15 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.34.3, merge 2aed9f1 (#137), 15 of 15 checks passed |
-| Branch claude/project-thread-4ko4ws | 0.35.0: all fixes of the reviews in CHANGELOG and BUGS. It becomes one pull request. Merge only when every check passed on its last commit. |
-| Checked locally | tests/check.sh on the whole. Before the parts were joined: the full panel suite, https, admin and storage for the panel part, the portal suite for the customer page, the guest test room for the package part. |
-| Not finished before the hand-over | The rule for VLAN ID 0 (enforce/gate.c, traffic/meter.c) was stopped in the middle of its tests. Its namespace tests ran nowhere yet. The guest run with old service files, which must fail at KAHAF_REPLACE, was not completed. If only the VLAN rule fails, take it out and release the rest. |
-| Not read again | Nobody has reviewed the joined change as a whole. Do that before the merge, above all native/panel/https.c, native/panel/adapter.c and portal/portal.c. |
+| 0.35.0 | Pull request #139, branch claude/project-thread-3rxpg5. It contains #138 (claude/project-thread-4ko4ws) completely. Merge only when every check passed on its last commit. |
+| Reviewed | The joined change was read as a whole twice. No blocking fault. The rule for VLAN ID 0 is changed: the usual rules apply to such frames instead of dropping all of them, see VLAN-ZERO in BUGS. |
+| Checked locally | tests/check.sh, tests/init.sh, policy_service, traffic_service and portal_service in full. fq_codel, flow tables and IPv6 are not in that kernel, the hosted jobs have them. |
 
 ### On the owner's router
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The installed version is not confirmed, at least 0.34.0. Not run: Usage (D1), customer page and access by plan (D2), speed limits (D3), one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
-1. Read the joined change, get the pull request green, merge it, check main.
+1. Get pull request #139 green, merge it, check main.
 2. The owner starts "Signed package for the hardware test" on the Actions page from main and ticks the box. Never start it for the owner. Then in LuCI: restore the key archive of this very build (the router restarts), update the lists, upload the .apk, restart the router once. That last restart is needed only for the step to 0.35.0 or when 0.34.3 or older is installed over a running version.
 3. Look which version LuCI shows under System → Software. Remove the hand-written chown line from System → Startup → Local Startup, but only with 0.34.1 or later.
 4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
