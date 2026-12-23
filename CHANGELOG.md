@@ -1,3 +1,6 @@
+## Phase 11 · The link from LuCI to the panel 0.34.2-r1
+- The link "Running at" on the LuCI page opened an error, "HTTP ERROR 400", instead of the panel. Chrome marks a step from LuCI to the panel as a visit from another site, and the panel with billing refused all of those. The page itself now opens from a link. Everything else, such as files, frames and all actions, is still refused from outside.
+
 ## Phase 11 · Start after a restored router backup 0.34.1-r1
 - After a router reset, a restored LuCI backup and a new installation the panel did not start. An OpenWrt backup holds files but no folders, so the restore created the private folders for root and both programs stopped at once. The service now gives these folders back to its own account before it starts, and says so in the system log. No record is changed.
 - When the panel or its records program cannot start, the system log now says why, in one fixed sentence without any private value.
