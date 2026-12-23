@@ -32,7 +32,11 @@ static const char *env(const char *key)
 
 #endif
 
-/* A negative logout value keeps the cookie on a denied automatic request. */
+/* Only a real sign-out or a missing worker deletes the cookie. Denial does not:
+ * the request may come from an older tab, and the browser then holds the cookie
+ * of a newer sign-in. A cookie that stays opens nothing. The worker keeps one
+ * session, checks the cookie and the CSRF value of the same sign-in on every
+ * request, and ends it itself on sign-out, a new sign-in and after 15 minutes. */
 static void headers(FILE *out,int status, const uint8_t *session,int logout)
 {
     const char *reason=status==200?"OK":status==400?"Bad Request":
@@ -48,7 +52,7 @@ static void headers(FILE *out,int status, const uint8_t *session,int logout)
         fprintf(out,"Set-Cookie: " COOKIE);
         for (int i=0;i<32;i++) fprintf(out,"%02x",session[i]);
         fprintf(out,SEAL);
-    } else if (logout>=0 && (status==403 || status==503 || logout)) {
+    } else if (logout>=0 && (status==503 || logout)) {
         fprintf(out,"Set-Cookie: " COOKIE "; Max-Age=0" SEAL);
     }
     fprintf(out,"\r\n");
