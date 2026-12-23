@@ -1,3 +1,20 @@
+## Phase 11 · Findings of four reviews 0.35.0-r1
+Package:
+- Installing a newer package over a running one now restarts the programs. Before, the old programs kept running until the router restarted. The step to 0.35.0 itself still needs one restart, because the old service files start it.
+- The panel waits for its networks instead of giving up, and follows them when a network restart creates the bridge again.
+- The LuCI page says "Running at" only while the router has that address. It reads the settings again before it creates or changes the customer network, so an old browser tab cannot put a customer socket back into the private network.
+
+Customer page and rules:
+- The join probe of iPhones (HTTP/1.0) now leads to the notice page. The open page shows a payment by itself within a minute. Unused connections of a phone make room for new ones. A customer without a lease is told to switch the Wi-Fi off and on once.
+- With a shared line the router's own and the private traffic no longer wait in a queue of three packets on PPPoE.
+- A blocked device can no longer send with a priority tag (VLAN ID 0).
+
+Panel:
+- After a deletion the message leads to the backups, the menu has Backups, and the review says when a customer comes back.
+- The sign-in page says why a session ended and that a password was wrong. An old tab no longer signs out a newer one.
+- Fields take Bengali digits, spaces and thousands commas, and the message names the wrong field. The search finds a phone number however it is written.
+- A new customer is shown at once, the Overview is current after a change, and cancelling the file picker no longer closes Backups.
+
 ## Phase 11 · Why the panel does not run 0.34.3-r1
 - When all four steps on the LuCI page are done and the panel still does not run, the page says so and leads to the system log, where the reason stands. Before, it only repeated that the steps must be done.
 
