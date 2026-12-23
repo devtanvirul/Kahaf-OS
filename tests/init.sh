@@ -154,6 +154,20 @@ test -z "$(start_service)"
 echo 'PASS billing selection needs the service and HTTPS gates'
 echo 'PASS TLS double opt-in, missing credentials, role separation and identity'
 
+# The folder that the zerotier package needs exists before its own start (90).
+sh -n "$dir/kahaf-tunnel.init"
+sed "s|/var/lib|$tmp/var/lib|g" "$dir/kahaf-tunnel.init" >"$tmp/tunnel-init"
+(
+    uci() { test "$*" = '-q get kahaf.main.remote' && echo "$tunnel"; }
+    . "$tmp/tunnel-init"
+    test "$START" -lt 90
+    tunnel=0
+    start && test ! -e "$tmp/var"
+    tunnel=1
+    start && start && test -d "$tmp/var/lib"
+)
+echo 'PASS tunnel folder: before zerotier, only when switched on'
+
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-portal.init"

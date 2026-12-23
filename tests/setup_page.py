@@ -60,7 +60,7 @@ esac
 (tmp / "networks").write_text("network.loopback=interface\nnetwork.lan=interface\nnetwork.lan.device='own'\n"
                               "network.wan=interface\nnetwork.wan.password='secret=interface'\nnetwork.@device[0]=device\n")
 (tmp / "services").mkdir()
-for name in ("kahaf", "kahaf-https"):
+for name in ("kahaf", "kahaf-https", "kahaf-tunnel"):
     (tmp / "services" / name).write_text(f"#!/bin/sh\necho {name} \"$*\" >> {calls}\n")
     (tmp / "services" / name).chmod(0o755)
 (tmp / "uci").chmod(0o755)
@@ -271,7 +271,7 @@ error("remote", "approval")
 calls.write_text("")
 state = call("join")
 assert state["tunnel"] == {"installed": True, "joined": True, "node": KEY[:10], "address": ""} and "private" not in json.dumps(state)
-assert calls.read_text().splitlines() == ["zerotier enable", "zerotier restart"]
+assert calls.read_text().splitlines() == ["kahaf-tunnel start", "zerotier enable", "zerotier restart"]
 assert (tmp / "tunnel/devicemap").read_text() == f"{NETWORK}=tunnel\n"
 assert json.loads((tmp / "tunnel/local.conf").read_text()) == {
     "settings": {"portMappingEnabled": False, "interfacePrefixBlacklist": ["br-"]}}

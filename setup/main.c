@@ -441,6 +441,7 @@ static int join(void)
         "commit zerotier\n",example ? "delete zerotier.earth\n" : "",id);
     ok=ok && batch(text);
     if (ok) {
+        service("kahaf-tunnel","start");
         service("zerotier","enable");
         service("zerotier","restart");
     }

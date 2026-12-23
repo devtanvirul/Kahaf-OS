@@ -150,6 +150,7 @@ done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
 cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"
+cmp "$payload/etc/init.d/kahaf-tunnel" "$repo/openwrt/kahaf-admin/files/kahaf-tunnel.init"
 test -x "$payload/etc/init.d/kahaf-policy"
 cmp "$payload/etc/init.d/kahaf-policy" "$repo/openwrt/kahaf-admin/files/kahaf-policy.init"
 grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
