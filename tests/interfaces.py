@@ -39,10 +39,15 @@ with socket.socket(int(sys.argv[1])) as s:
 
 
 def peer(name, i):
-    peer_name = f"peer{i}"
-    proc = subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 90"],
+    proc = subprocess.Popen(["unshare", "--net", "sh", "-c", "echo ready; exec sleep 180"],
                             stdout=subprocess.PIPE)
     assert proc.stdout.readline() == b"ready\n"
+    link(name, i, proc)
+    return proc
+
+
+def link(name, i, proc):
+    peer_name = f"peer{i}"
     ip("link","add",name,"type","veth","peer","name",peer_name)
     ip("link","set",peer_name,"netns",str(proc.pid))
     ip("link","set",name,"up")
@@ -57,7 +62,6 @@ def peer(name, i):
     if i==2:
         inside("route","add","10.23.1.1/32","via","10.23.2.1")
         inside("-6","route","add","fd42:1::1/128","via","fd42:2::1")
-    return proc
 
 
 def isolated():
@@ -92,7 +96,7 @@ def isolated():
                     assert listener.getsockopt(socket.IPPROTO_IPV6,socket.IPV6_V6ONLY)==1
             print("PASS",address,"both routed, only management accepted by bound socket")
         from tls_interfaces import test_tls
-        test_tls(admin, customer, client)
+        test_tls(admin, customer, client, link)
     finally:
         for proc in (admin, customer):
             proc.terminate()
