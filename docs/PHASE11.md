@@ -35,8 +35,9 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | C2, customers and backup | The owner reports: adding a customer, payment, reversal, deletion and the way back from the panel's backup worked. No dates, no name of the copy used and no installed version were given, so this is a report and not a measurement. The owner did not find the backup at first, see BACKUP-HIDDEN in BUGS.md. The import of the file made with 0.32.1 is not reported. |
 | 2026-12-23 | A1 and A2 again, 0.36.1 | Signed build [51343217743](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51343217743). The owner restored its key, the router restarted and everything ran as before. The package was uploaded over the installed one, then the router was restarted once. The panel opens, customers and bills are there and Billing shows "Collect bill". |
 | 2026-12-23 | D1, before | "Flow offloading type" is None. The System page of the panel said that service control is not available: "System page" was still off in LuCI, and the text did not say where to switch it on. See CONTROL-TEXT in BUGS.md. |
+| 2026-12-23 | D1, 0.36.1 | "System page" and Usage switched on in LuCI, customer Wi-Fi switched on, one test phone approved from the Devices page. After about 0.28 GB of planned downloads "Top customers today" showed 0.25 GB while the last minutes were probably not saved yet. A later reading is still open. |
 
-Usage, customer page and access by plan have not run yet.
+Customer page and access by plan have not run yet.
 
 ## Evidence required before release
 

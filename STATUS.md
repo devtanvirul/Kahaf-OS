@@ -1,5 +1,8 @@
+# Phase 10 · Package 0.37.0, fewer sign-ins
+The owner asked for it after the first evening with the panel: a reload keeps the sign-in, sessions last up to 12 hours of use, and passwords have 6 characters or more. Not on the router yet.
+
 # Phase 11 · Package 0.36.1 on the owner's router
-Installed on 2026-12-23 from signed build 51343217743. The panel opens, the records are there, flow offloading is off. Stage D1 has begun, see [the results](docs/PHASE11.md#results-on-the-owners-router). Package 0.36.2 only makes two texts clearer.
+Installed on 2026-12-23 from signed build 51343217743. The panel opens, the records are there, flow offloading is off. Usage is counted there (D1), stage D2 has begun, see [the results](docs/PHASE11.md#results-on-the-owners-router). Package 0.36.2 only makes two texts clearer.
 
 # Phase 11 · Package 0.36.1, unsaved changes in LuCI
 The panel makes no change to a configuration while an open LuCI session has unsaved changes to it, see LUCI-UNSAVED in BUGS. Not tested on the owner's router.

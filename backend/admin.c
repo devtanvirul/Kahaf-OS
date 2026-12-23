@@ -4,12 +4,15 @@
 #include <openssl/rand.h>
 #include <string.h>
 
-enum { LIFETIME=900, COOLDOWN=60, MAX_FAILURES=5 };
+/* A sign-in ends an hour after its last request and 12 hours after it began.
+ * Five wrong passwords bring a pause. Every further five double it, up to 16
+ * minutes. So a password of six digits takes years to guess on the page. */
+enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4 };
 
 static int derive(const char *password, const unsigned char salt[16], unsigned char key[32])
 {
     size_t len=password ? strlen(password) : 0;
-    if (len<12 || len>256) return BAD_INPUT;
+    if (len<PASSWORD_LEAST || len>256) return BAD_INPUT;
     return PKCS5_PBKDF2_HMAC(password,(int)len,salt,16,600000,EVP_sha256(),32,key)==1
         ? OK : AUTH_ERROR;
 }
@@ -27,12 +30,12 @@ int admin_provision(const char *password, Verifier *out)
 static void revoke(Admin *a)
 {
     OPENSSL_cleanse(&a->live,sizeof a->live);
-    a->expires=0;
+    a->expires=a->limit=0;
 }
 
 static bool tick(Admin *a, int64_t now)
 {
-    if (now<0 || now<a->last || now>INT64_MAX-LIFETIME) {
+    if (now<0 || now<a->last || now>INT64_MAX-LONGEST) {
         revoke(a);
         return false;
     }
@@ -55,7 +58,8 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
     if (rc==AUTH_ERROR) return rc;
     if (rc || mismatch) {
         if (++a->failures>=MAX_FAILURES) {
-            a->retry=now+COOLDOWN;
+            a->retry=now+((int64_t)COOLDOWN<<a->pauses);
+            if (a->pauses<DOUBLINGS) a->pauses++;
             a->failures=0;
         }
         return FORBIDDEN;
@@ -66,18 +70,27 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
         return AUTH_ERROR;
     }
     a->expires=now+LIFETIME;
-    a->failures=0;
+    a->limit=now+LONGEST;
+    a->failures=a->pauses=0;
     a->retry=0;
     *out=a->live;
     return OK;
 }
 
-bool admin_authorized(Admin *a, const Ticket *t, int64_t now)
+bool admin_valid(Admin *a, const Ticket *t, int64_t now)
 {
     if (!a || !t || !tick(a,now) || !a->expires) return false;
     int bad=CRYPTO_memcmp(t->session,a->live.session,32);
     bad|=CRYPTO_memcmp(t->csrf,a->live.csrf,32);
     return !bad;
+}
+
+bool admin_authorized(Admin *a, const Ticket *t, int64_t now)
+{
+    if (!admin_valid(a,t,now)) return false;
+    int64_t end=now+LIFETIME<a->limit ? now+LIFETIME : a->limit;
+    if (end>a->expires) a->expires=end;
+    return true;
 }
 
 int admin_logout(Admin *a, const Ticket *t, int64_t now)
