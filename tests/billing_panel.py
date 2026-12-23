@@ -1714,6 +1714,9 @@ try:
     stop(panel, -signal.SIGTERM)
     stop(reader, 0)
 
+    # The Database page deleted every copy. The protocol test needs an imported one.
+    assert not (state / "imported").exists() and not (state / "backup-2").exists()
+    subprocess.run(["cp", "-a", state / "backup-1", state / "imported"], check=True)
     transfers()
 
     # A replaced store ends the process, so the supervisor reopens it cleanly.

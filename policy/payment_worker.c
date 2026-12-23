@@ -741,11 +741,11 @@ static size_t cleanup(Writer *w,const unsigned char *in,size_t n,unsigned char *
 }
 
 /* 25 create, 26 review one slot, 27 restore the reviewed slot, 28 more
- * impact rows, 29 cancel, 30 list. No path is ever accepted. */
+ * impact rows, 29 cancel, 30 list, 70 delete one copy. No path is ever accepted. */
 static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
-    if (in[1]>=27 && in[1]<=29 ? n!=82 : n!=67) return 1;
+    if (in[1]==70 ? n!=75 : in[1]>=27 && in[1]<=29 ? n!=82 : n!=67) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     bool allowed=admin_authorized(&w->service.admin,&t,now);
@@ -778,7 +778,14 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
         w->slot=in[66];
         return impact_reply(w,&v,out,now);
     }
-    if (in[1]==25) {
+    if (in[1]==70) {
+        /* Neither a review nor a transfer may go on with a copy that is gone. */
+        close_recovery(w);
+        close_transfer(w);
+        records_clear(&w->records);
+        int rc=backup_delete(in[66],number(in+67));
+        if (rc) { out[0]=rc==BAD_INPUT ? 4 : 5; return 1; }
+    } else if (in[1]==25) {
         if (in[66]!=1) return 1;
         close_recovery(w);
         close_transfer(w);
@@ -882,7 +889,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     expire_transfer(w,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
         return status_request(&w->links,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
-    if (n>=2 && in[0]==1 && in[1]==30) return recovery(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==30 || in[1]==70)) return recovery(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=36 && in[1]<=41)
         return transfer(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=66 && in[0]==1 && dated(in[1])) {

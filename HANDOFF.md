@@ -1,14 +1,16 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.38.1
+## Current checkpoint · Package 0.39.0 and the firmware image
 
-State on 2026-12-23, 18:00 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-23, 18:30 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.38.1 (#146, merge b025c2b). All 15 checks passed on the merge commit. |
-| 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Branch claude/project-thread-3rxpg5, its own pull request. |
+| main | 0.38.2 (#147, merge 8b380b2). All 15 checks passed on the merge commit. |
+| 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. #148, branch claude/project-thread-3rxpg5. |
+| Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner starts the build with the file on main personally. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
+| 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
 | 0.38.0 | Panel from outside through ZeroTier. On the router since 2026-12-23, signed build [51368972058](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51368972058). The package zerotier is installed, the network is saved, the router has not joined it. The owner chose the paid ZeroTier plan. |
 | 0.37.0 | A reload keeps the sign-in, longer sessions, passwords from 6 characters. Asked for by the owner. On the router with 0.38.0. The owner confirms that a reload keeps the sign-in. |
@@ -22,19 +24,20 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
 2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
 3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
-4. Stage D1: read "Flow offloading type" without changing it, then Usage, after a yes.
-5. Work without the router: the open rows of BUGS.md (LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
+4. End of D4: reading of memory and disk about 21:00 Dhaka time on 2026-12-24. Pass: 60 MB of memory and 5 MB of disk free. Then one or two real customers.
+5. Confirm on the phone that signing in through ZeroTier works with 0.38.2 or later, and that LuCI does not open on the ZeroTier address.
+6. Work without the router: the open rows of BUGS.md (LUCI-REREAD, HTTPS-HANGS). Earlier devices in the MAC form need a decision first, see TASKS.
 
 ### Working lessons
 - Owner: write in Bengali, short, one click at a time with the exact button names. Admin panel in English, customer page in Bengali. The owner works in a browser only. When something fails on the router, repair and test it here first. Do not ask for more trial steps there, and never suggest deleting records.
-- Standing permission by the owner: branches, commits, pull requests, CI repairs, and merging when all checks passed on the last commit. Not covered: anything on the router or its network, flashing, a firmware image.
+- Standing permission by the owner: branches, commits, pull requests, CI repairs, and merging when all checks passed on the last commit. On 2026-12-23 the owner also asked for the firmware image to be built. Not covered: anything on the router or its network, and writing an image to it. That needs its own yes.
 - Every signed build has its own key. Without its archive LuCI says "UNTRUSTED signature". A router reset removes the key.
 - An OpenWrt backup holds files but no folders, and rpcd works with umask 0077. Test with that.
 - The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
 - The guest has no radio and no netifd, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
 - tests/billing_panel.sh runs as root and takes about 12 minutes. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
-- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 69 and helper actions 1 to 29 are taken.
-- No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. The bootloader variant is still unknown, so Phase 12 stays closed.
+- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 70 and helper actions 1 to 29 are taken.
+- No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. LuCI names the model "Cudy WR3000S v1", which is the stock layout and not ubootmod.
 
 ### Code notes
 The System page (main.control) uses control/main.c, a root helper that can change a few named options and nothing else (setting.c saves one). A new switch needs its own entry in control/control.h, control/main.c, policy/switches.c and host/system.js. Network settings need the way back in control/guard.c: keep the old file on flash, apply, and restore it unless the owner confirms. wifi.c, radio.c and dhcp.c touch only sections whose interface sits on main.customer, uplink.c only the interface named in main.uplink. guest.c writes only sections named kahaf_guest*, in four files as one change: pass guard.c the files as a sum of GUARD_ values. Never compare section names after a change: libuci derives anonymous names from the options.

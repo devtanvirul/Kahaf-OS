@@ -6,6 +6,8 @@ Keep the running upstream DHCP path and LAN4 personal/recovery path unchanged. D
 4. Only then add a manually triggered image build. Validate model and layout, image size and upgrade compatibility. Never override a mismatch. Review licenses and source obligations before distribution.
 5. Test keep-settings upgrade, clean reset and recovery on lab hardware. No auto-flash or automatic publication.
 
+Gate 4 was opened by the owner on 2026-12-23, who asked for the image. Building it is not a permission to write it to the router. See [docs/IMAGE.md](../docs/IMAGE.md).
+
 ## Offline reference check
 
 The Filogic SDK job downloads a stock sysupgrade reference into temporary storage. Run bash firmware/check-update.sh cudy_wr3000s-v1 profiles.json "$candidate" with the original release basename. Only the exact pinned release metadata, reference profile, image class, name and SHA-256 may match. The profile is a CI test input. It does not identify the installed board or bootloader. Unknown and ubootmod requests are rejected. The script never writes firmware, grants update permission or establishes flash capacity. Never use a prior comparison to authorize another file or a later install.
