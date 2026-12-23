@@ -1,4 +1,4 @@
-# Phase 9 · Signed package for a test router
+# Phase 9 · Signed package for the hardware test
 openwrt/offer.sh signs one checked package with a key of its own and packs the public half for LuCI's restore page. Both SDK jobs run it and publish nothing. The workflow offer.yml keeps the result for three days, only when a person starts it from main. It has not been started. No image, no hardware evidence.
 
 # Phase 9 · Installing the package from LuCI

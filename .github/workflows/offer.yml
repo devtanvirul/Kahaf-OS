@@ -1,11 +1,11 @@
 # Only a person starts this, on the Actions page. The download is signed with a
 # key of its own, needs a GitHub login and disappears after three days.
-name: Signed package for a test router
+name: Signed package for the hardware test
 on:
   workflow_dispatch:
     inputs:
-      spare:
-        description: This package is for a spare router, not for one that is in use
+      backup:
+        description: I am the owner, I have a fresh backup of the router and I follow docs/BENCH.md
         type: boolean
         required: true
         default: false
@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   offer:
-    if: github.ref == 'refs/heads/main' && inputs.spare
+    if: github.ref == 'refs/heads/main' && inputs.backup
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
