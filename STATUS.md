@@ -1,3 +1,6 @@
+# Phase 11 · Package 0.34.0 on the owner's router
+The owner installed it after a router reset and a restored router backup, see [the results](docs/PHASE11.md#results-on-the-owners-router). Whether the panel started by itself there is still open. The clean-install guest now has this case: settings, records and certificate are back, the switches are on, and installing the signed file through LuCI's helper must start the panel without a restart. No package change.
+
 # Phase 10 · The panel in the approved design
 Packages 0.33.0 to 0.34.0, see CHANGELOG. host/shell.js holds the menu, icons and page heads, host/arrange.js puts the parts into the pages. Compared by eye with emulator/v7.3 in light and dark at 390 and 1280 pixels. Not taken over because the panel has no real source for it: the pages Router test and Firmware update. host/today.js reads the devices online and today's data for the Overview. The LuCI page keeps LuCI's own look. The owner has not used it on the router yet.
 

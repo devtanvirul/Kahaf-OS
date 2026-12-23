@@ -770,6 +770,7 @@ echo KAHAF_KEEP_PASS
 listener="$(tls_pid)"
 case "$listener" in ''|*[!0-9]*) fail tls_pid ;; esac
 [ "$listener" -gt 1 ] && kill -0 "$listener" && kill -0 "$running" || fail inactive
+cp /etc/config/kahaf /tmp/kahaf.restored || fail restored_copy
 pkg del kahaf-admin || fail uninstall
 sleep 7
 if kill -0 "$running" 2>/dev/null || kill -0 "$listener" 2>/dev/null; then fail live_process; fi
@@ -808,11 +809,31 @@ if [ "$mode" = fresh ]; then
     [ "$settings" = "$(ls -l /etc/config /etc/apk/keys)" ] || fail upload_settings
     mv /tmp/key.pem "$key" && cp /lab-keys/lab-key.pem.pub /etc/apk/keys/ &&
         echo 'file:///feed/packages.adb' >/etc/apk/repositories.d/customfeeds.list || fail upload_feed
+    # A reset router whose own backup was restored first: settings, records and
+    # certificate are back, the switches are on, the package is not there yet.
+    # Installing it must bring the panel back without a restart or a click.
+    cp /tmp/kahaf.restored /etc/config/kahaf && uci set kahaf.main.enabled=1 &&
+        uci set kahaf.main.https=1 && uci set kahaf.main.billing=1 && uci commit kahaf || fail restored_config
+    rm -rf /var/run/kahaf-admin
     page install /tmp/upload.apk || { cat /tmp/page; fail upload_signed; }
     pkg info -e kahaf-admin && [ -x /usr/libexec/kahaf/admin ] || fail upload_missing
     [ "$before" = "$(fingerprint)" ] || fail upload_state
+    [ "$(uci -q get kahaf.main.enabled)" = 1 ] && [ "$(uci -q get kahaf.main.address)" = 10.23.1.1 ] || fail restored_lost
+    await_ready 0
+    count=0
+    until [ "$(readlink "/proc/$(tls_pid)/exe")" = /usr/libexec/kahaf/httpsd-billing ] &&
+        grep -qi ':20FB .* 0A ' /proc/net/tcp; do
+        count=$((count + 1))
+        [ "$count" -lt 20 ] || fail restored_listener
+        sleep 1
+    done
+    [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/billing ] || fail restored_worker
+    [ "$pair" = "$(sha256sum /etc/kahaf/tls/server.key /etc/kahaf/tls/server.crt)" ] || fail restored_key
+    [ "$before" = "$(fingerprint)" ] || fail restored_state
+    echo KAHAF_RESTORED_INSTALL_PASS
     page remove kahaf-admin || { cat /tmp/page; fail upload_remove; }
     if pkg info -e kahaf-admin; then fail upload_left; fi
+    gone
     echo KAHAF_UPLOAD_SIGNED_PASS
 fi
 echo "KAHAF_INSTALL_PASS $mode"
