@@ -71,11 +71,12 @@ static int64_t ticks(void)
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
 
-/* Fixed wording. It makes no statement about an account or the internet. */
+/* Fixed wording. It makes no statement about an account or the internet.
+ * After a restart the router knows a phone only when it asks for an address again. */
 static const struct { int status; const char *reason,*title,*text; } plain[]={
     {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
     {400,"Bad Request","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
-    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
+    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
     {404,"Not Found","পাতাটি পাওয়া যায়নি","ঠিকানাটি সঠিক নয়।"},
     {405,"Method Not Allowed","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
     {409,"Conflict","পাতাটি পুরোনো হয়ে গেছে","বর্তমান তথ্য দেখতে পাতাটি আবার খুলুন।"},

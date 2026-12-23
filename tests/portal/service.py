@@ -346,6 +346,8 @@ try:
     neutral(free.get(), 200, NONE)
     neutral(unknown.get(), 403, STRANGER)
     assert free.again is None and unknown.again is None
+    # After a restart of the router a customer sees this too, until the phone asks for an address again.
+    assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1]
     for spoof in ("X-Forwarded-For: 10.23.2.11\r\n", "Forwarded: for=10.23.2.11\r\n", "X-Real-IP: 10.23.2.11\r\n"):
         assert unknown.get(spoof)[0] == 400 and two.get(spoof)[0] == 400
     for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
