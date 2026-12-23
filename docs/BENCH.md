@@ -9,15 +9,16 @@ All owner steps use a browser. Never write down or send passwords, keys, serial 
 - A second Cudy WR3000S whose printed label says V1, not connected to customers.
 - An internet cable for it from a network where an interruption does not matter. Not LAN4 of the router in use.
 - A computer for its own network, two phones as customers: one Android, one iPhone.
-- The recovery method for exactly this model, read and prepared before the first step.
+- The recovery method for exactly this model, read and prepared before the first step. The page of Cudy names a computer at 192.168.1.88 on a LAN socket, the file `recovery.bin` and the reset button held while the power comes on. It does not list the WR3000S by name, so confirm that with Cudy first.
 
 ## Open before the start
 
 | Question | Why it blocks |
 | --- | --- |
 | Does the label match the model that LuCI shows, and which partition layout does the device have? | A recovery file for another layout can make the router unusable. |
+| Which bootloader does it have, the one from Cudy or a changed one (OpenWrt calls that layout ubootmod)? | Cudy publishes a [recovery over TFTP](https://www.cudy.com/en-th/blogs/faq/how-to-recovery-the-cudy-router-from-openwrt-firmware-to-cudy-official-firmware?page=7) with their own firmware. A forum user quotes Cudy support that this [cannot bring back a changed bootloader](https://forum.openwrt.org/t/cudy-wr3000p-unusable-after-25-12-2-update-what-went-wrong/249774). Keep the original one, and never use a file with ubootmod in its name on it. |
 | How does the package reach the browser? | CI builds the package and deletes it. Offering it as a download is a publication and needs the owner's approval. |
-| Does LuCI's software page accept this unsigned package, and are its dependencies available there? | Tested so far only with a private test repository in a guest. |
+| Does LuCI's software page accept this package, and are its dependencies available there? | OpenWrt 25.12 [signs only the package list](https://forum.openwrt.org/t/apk-untrusted-signature-errors-with-packages-compiled-with-sdk/249479), not single files. Installation is tested so far only with a private test repository in a guest. |
 
 ## Steps
 
