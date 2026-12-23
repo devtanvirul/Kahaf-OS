@@ -32,6 +32,7 @@ Reported by the owner through screenshots and words, separate from the CI eviden
 | 2026-12-23 | A1 and A2 again, 0.34.0 | LuCI refused the file twice with "UNTRUSTED signature", because the router did not have the key of this build. Every build has its own key, and a router reset removes it. After the owner reset the router, restored a router backup and then this build's key, the file installed without an error. |
 | 2026-12-23 | Setup page after that, 0.34.0 | Networks, certificate, "Owner password: Set" and the two switches for panel and billing were back from the router backup. The panel did not start, also not after a restart. The system log shows a crash loop for kahaf and kahaf-https. See RESTORE-OWNER in BUGS.md. |
 | 2026-12-23 | Setup page, later the same day | "Running at https://192.168.1.1:8443/", with networks, certificate and password as before. The installed version is not confirmed. The link opened "HTTP ERROR 400" in Chrome, see LUCI-LINK in BUGS.md. With the address typed in a new tab the owner signed in. The records are not looked at yet. |
+| 2026-12-23 | C2, customers and backup | The owner reports: adding a customer, payment, reversal, deletion and the way back from the panel's backup worked. No dates, no name of the copy used and no installed version were given, so this is a report and not a measurement. The owner did not find the backup at first, see BACKUP-HIDDEN in BUGS.md. The import of the file made with 0.32.1 is not reported. |
 
 Usage, customer page and access by plan have not run yet.
 
