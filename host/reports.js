@@ -152,8 +152,11 @@ function usageReport(customer) {
         .filter((_, i) => b.flags & (1 << i));
       box.append(node("b", label));
       if (b.recorded) {
-        box.append(node("div", b.total + " bytes"),
-                   node("div", "↓ " + b.down + " · ↑ " + b.up));
+        const amounts = document.createElement("div");
+        amounts.className = "legend";
+        amounts.append(node("strong", usageGB(b.total)), node("small", "↓ Download " + usageGB(b.down)),
+                       node("small", "↑ Upload " + usageGB(b.up)));
+        box.append(amounts, node("small", b.total + " bytes · ↓ " + b.down + " · ↑ " + b.up));
       } else box.append(node("div", b.elapsed ? "No recorded data" : "Not elapsed"));
       if (status.length) box.append(node("span", status.join(" · ")));
       output.append(box);
@@ -186,13 +189,6 @@ function usageReport(customer) {
         if (scoped) summary.append(node("small", labels.get(device)));
         const b = result.summary;
         summary.append(node("small", "Days recorded · " + b.recorded + " / " + b.elapsed + " elapsed"));
-        if (b.recorded) {
-          const legend = document.createElement("div");
-          legend.className = "legend";
-          legend.append(node("strong", usageGB(b.total)), node("small", "↓ Download " + usageGB(b.down)),
-                        node("small", "↑ Upload " + usageGB(b.up)));
-          summary.append(legend);
-        }
         if (data.kind === "chart") {
           appendIntervals(series, result, data.period);
           const hourly = !data.period && !scoped && typeof usageHours === "function" ? await usageHours(customer.id, -offset, b) : null;
@@ -292,7 +288,8 @@ function billingHistory(owner) {
         latest.onclick = () => read("0");
         output.append(latest);
       }
-      if (before === "0" && entry.fee !== "0") output.append(paymentPreview(owner, rev));
+      // The packaged panel reviews each payment before it is saved.
+      if (before === "0" && entry.fee !== "0" && (typeof packaged === "undefined" || !packaged)) output.append(paymentPreview(owner, rev));
       if (before === "0" && entry.fee !== "0" && typeof paymentActions === "function")
         output.append(paymentActions(owner, entry));
       heading.focus();
