@@ -115,6 +115,7 @@ function paymentActions(owner, entry) {
   reference.maxLength = 64;
   reference.autocomplete = "off";
   const review = node("button", "Review payment");
+  review.className = "primary";
   const details = document.createElement("div");
   details.setAttribute("role", "status");
   let serial = 0, expiry;
@@ -124,7 +125,10 @@ function paymentActions(owner, entry) {
     details.replaceChildren();
     review.disabled = false;
     presets.hidden = op.value !== "pay";
-    money.hidden = basis.hidden = method.hidden = reference.hidden = op.value === "undo";
+    for (const field of [money, basis, method, reference]) {
+      field.hidden = op.value === "undo";
+      if (field.parentElement !== box) field.parentElement.hidden = field.hidden;
+    }
     if (activePayment === reset) activePayment = null;
   }
   box.oninput = reset;
@@ -159,6 +163,7 @@ function paymentActions(owner, entry) {
           node("p", "New expiry " + date + " · Credit ৳" + result.credit));
       if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
       const confirm = node("button", "Confirm");
+      confirm.className = "primary";
       const cancel = node("button", "Back");
       cancel.onclick = () => { reset(); review.focus(); };
       confirm.onclick = async () => {
@@ -214,7 +219,15 @@ function paymentActions(owner, entry) {
       }
     }
   };
-  box.append(op, money, basis, presets, method, reference, review, details);
+  // The visible name of each field equals the name a screen reader gets.
+  function named(field) {
+    const label = document.createElement("label");
+    label.append(node("span", field.getAttribute("aria-label")), field);
+    return label;
+  }
+  const kind = named(op);
+  kind.hidden = op.options.length < 2;
+  box.append(node("h3", "New entry"), kind, presets, named(money), named(basis), named(method), named(reference), review, details);
   return box;
 }
 

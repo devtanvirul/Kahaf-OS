@@ -1,3 +1,8 @@
+## Phase 10 · One payment form 0.33.1-r1
+- Billing history has one form for a payment, with a visible name on every field and the month buttons first. The separate "Preview payment" calculator is gone from the packaged panel, because Review payment shows the same result before anything is saved.
+- Data usage shows gigabytes first and the exact bytes in small print below. The period fields and buttons are aligned, and "3 periods ago" is no longer cut off.
+- The note about data usage names the System page instead of an option of the configuration file.
+
 ## Phase 10 · The panel in the approved design 0.33.0-r1
 - The panel now has the look of the approved v7.3 reference: side menu with groups and icons, a bottom bar on phones, a dark router card, coloured account cards, and the same colours in light and dark. All values still come from the router, no example data is included.
 - New page Billing with the month's collection, due accounts, credit and receipts. Billing portal and Backups moved there from the Customers page. Payment history no longer has a button, the page opens it.
