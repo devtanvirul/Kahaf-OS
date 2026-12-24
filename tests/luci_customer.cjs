@@ -77,11 +77,12 @@ const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 		for (const [ section, value ] of Object.entries(before[name]))
 			if (section !== 'cfg1' || name !== 'network')
 				assert.deepEqual(config[name][section], value, `${name}.${section}`);
-	// Customers reach the internet and four services of the router, nothing else.
+	// Customers reach the internet and four services of the router, nothing else. The owner reaches them.
 	const zone = config.firewall.kahaf_customer;
 	assert.deepEqual([ zone.input, zone.forward, zone.network ], [ 'REJECT', 'REJECT', [ 'kahaf_customer' ] ]);
 	const added = Object.entries(config.firewall).filter(one => !before.firewall[one[0]]).map(one => one[1]);
-	assert.deepEqual(added.filter(one => one['.type'] === 'forwarding').map(one => [ one.src, one.dest ]), [ [ 'kcustomer', 'wan' ] ]);
+	assert.deepEqual(added.filter(one => one['.type'] === 'forwarding').map(one => [ one.src, one.dest ]), [ [ 'kcustomer', 'wan' ], [ 'lan', 'kcustomer' ] ]);
+	assert.equal(zone.masq, '1');
 	assert.deepEqual(added.filter(one => one['.type'] === 'rule').map(one => [ one.src, one.proto, one.dest_port ]),
 		[ [ 'kcustomer', 'udp', '67' ], [ 'kcustomer', 'tcp udp', '53' ], [ 'kcustomer', 'tcp', '8080' ] ]);
 	// A radio that is off stays off: an open network could be on it.
@@ -122,6 +123,28 @@ const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 	assert(!Object.keys(config.wireless).some(one => one.startsWith('kahaf')));
 }
 {
+	// The owner's zone is the one of the panel's network. In doubt nothing is opened.
+	const made = change => {
+		const { config, page } = router(change);
+		page.stage({ address: '10.66.0.1', ports: [ page.ports()[0] ], ssid: '', key: '' });
+		return [ (config.firewall.kahaf_customer_own || {}).src, config.firewall.kahaf_customer.masq ];
+	};
+	const office = config => {
+		config.network.office = { '.type': 'interface', device: 'br-office' };
+		config.firewall.cfg3 = { '.type': 'zone', name: 'staff', network: 'office shop' };
+	};
+	assert.deepEqual(made(), [ 'lan', '1' ]);
+	assert.deepEqual(made(c => { c.kahaf.main.management = 'br-lan'; }), [ 'lan', '1' ]);
+	assert.deepEqual(made(c => { office(c); c.kahaf.main.management = 'br-office'; }), [ 'staff', '1' ]);
+	for (const change of [
+		c => { c.kahaf.main.management = 'br-other'; },
+		c => { delete c.firewall.cfg1; },
+		c => { c.kahaf.main.management = 'wan'; c.network.wan.device = 'wan'; },
+		c => { c.firewall.cfg3 = { '.type': 'zone', name: 'second', network: [ 'lan' ] }; }
+	])
+		assert.deepEqual(made(change), [ undefined, undefined ]);
+}
+{
 	const taken = [ ...seen, { address: '10.66.0.9', device: 'x' } ];
 	assert.equal(router(one => { one.network.shop = { '.type': 'interface', ipaddr: '10.66.1.1' }; }).page.vacant(taken), '10.66.2.1');
 	// These routers need a person who knows them.
@@ -131,6 +154,7 @@ const seen = [ { address: '192.168.1.1', device: 'br-lan' } ];
 		one => { one.firewall.old = { '.type': 'zone', name: 'kcustomer' }; },
 		one => { one.network.old = { '.type': 'device', name: 'br-kcustomer', type: 'bridge' }; },
 		one => { one.firewall.kahaf_customer_page = { '.type': 'rule' }; },
+		one => { one.firewall.kahaf_customer_own = { '.type': 'forwarding' }; },
 		one => { one.dhcp.kahaf_customer = { '.type': 'dhcp' }; }
 	])
 		assert.equal(typeof router(change).page.refusal(), 'string');
