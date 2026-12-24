@@ -112,7 +112,7 @@ def closed(result):
 
 helper = tmp / "setup"
 assert json.loads(subprocess.check_output([helper, "list"])) == {
-    name: {} for name in ("status", "certificate", "renew", "password", "recover", "cancel", "remote", "join", "leave", "luci_on", "luci_off")}
+    name: {} for name in ("status", "certificate", "renew", "password", "recover", "cancel", "remote", "join", "leave", "luci_on", "luci_off", "trust", "distrust")}
 for bad in ([], ["call"], ["call", "reset"], ["call", "status", "extra"], ["status"]):
     assert subprocess.run([helper, *bad], capture_output=True, timeout=10).returncode == 1, bad
 assert subprocess.run([helper, "call", "status"], capture_output=True, timeout=10,
@@ -325,9 +325,9 @@ atexit.register(panel.kill)
 waits(lambda: call("status")["serving"], "both")
 
 
-def fetch(path, encoding="", pause=0.0):
+def fetch(path, encoding="", pause=0.0, file=None):
     """One file through the tunnel's listener, as slowly as a bad mobile link."""
-    context = ssl.create_default_context(cadata=(private / "remote/tls/server.crt").read_text())
+    context = ssl.create_default_context(cadata=(file or private / "remote/tls/server.crt").read_text())
     with socket.socket() as raw:
         raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
         raw.settimeout(20)
@@ -589,6 +589,81 @@ look(lambda: "kahaf-luci" in calls.read_text())
 assert pairs()["remote/tls"] != held["remote/tls"]
 waits(lambda: answers(FAR), "LuCI after the last renewal")
 print("PASS setup page: certificates renew by themselves, 45 days before the end, with a trusted clock, and stay when that fails")
+
+# The owner's own authority. A device that trusts its file and nothing else
+# opens both panels, before and after a renewal.
+ca = private / "ca"
+
+
+def trusts(file, folder, address):
+    return subprocess.run(["openssl", "verify", "-x509_strict", "-verify_ip", address, "-no-CApath", "-no-CAstore", "-CAfile", file,
+                           private / folder / "server.crt"], capture_output=True).returncode == 0
+
+
+error("distrust", "missing")
+clock.unlink()
+error("trust", "clock")
+clock.touch()
+assert "authority" not in call("status") and not ca.exists()
+calls.write_text("")
+held = pairs()
+state = call("trust")
+assert {key: state["authority"][key] for key in ("home", "remote", "covers")} == {"home": True, "remote": True, "covers": [ADDRESS, FAR]}, state
+assert calls.read_text().splitlines() == ["kahaf-https restart", "kahaf-luci restart"]
+assert all(a != b for folder in held for a, b in zip(held[folder], pairs()[folder]))
+assert state["authority"]["until"] - time.time() > 7299 * 86400 and "PRIVATE" not in json.dumps(state)
+assert ca.stat().st_uid == nobody.pw_uid and all(one.stat().st_uid == nobody.pw_uid and not one.stat().st_mode & 0o077 for one in (ca, *ca.iterdir()))
+device = near / "installed"
+device.write_bytes((ca / "server.crt").read_bytes())
+assert trusts(device, "tls", ADDRESS) and trusts(device, "remote/tls", FAR)
+waits(lambda: ssl.get_server_certificate((FAR, 8444), timeout=5).strip() == pairs()["remote/tls"][1].decode().strip(), "LuCI has the new one")
+# The panel hands out the certificate, on a link from LuCI too, and never the key.
+panel = subprocess.Popen([tmp / "programs/httpsd", "own", "client", ADDRESS], **who)
+second = subprocess.Popen(command, **who)
+for one in (panel, second):
+    atexit.register(one.kill)
+waits(lambda: call("status")["serving"] and call("status")["remote"], "both with the authority")
+FROM_LUCI = "Sec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\n"
+for extra in ("", FROM_LUCI):
+    head, body = fetch("/kahaf-ca.crt", extra, file=device)
+    assert "content-type: application/x-x509-ca-cert\r\n" in head and body == device.read_bytes() and b"PRIVATE" not in body, head
+for path in ("/server.key", "/ca/server.key", "/kahaf-ca.key", "/kahaf-ca.crt?x", "/../ca/server.key"):
+    assert fetch(path, file=device)[0].startswith("http/1.1 400"), path
+for one in (panel, second):
+    one.kill()
+    one.wait()
+# The automatic renewal keeps the device's file valid.
+for folder, address in (("tls", ADDRESS), ("remote/tls", FAR)):
+    ends(folder, address, 10)
+assert not call("status")["authority"]["home"]
+calls.write_text("")
+look(lambda: "kahaf-luci" in calls.read_text())
+assert trusts(device, "tls", ADDRESS) and trusts(device, "remote/tls", FAR) and call("status")["authority"]["remote"]
+call("renew"), call("remote")
+assert trusts(device, "tls", ADDRESS) and trusts(device, "remote/tls", FAR)
+# Another file replaces it, without the tunnel for one address only.
+choose(**{**saved, "remote": "0"})
+calls.write_text("")
+state = call("trust")
+assert state["authority"]["covers"] == [ADDRESS] and state["authority"]["home"] and not state["authority"]["remote"]
+assert calls.read_text() == "kahaf-https restart\n" and not trusts(device, "tls", ADDRESS)
+# An address that it does not cover gets a certificate that signs itself.
+choose(**{**saved, "remote_luci": "1"})
+state = call("remote")
+assert state["remote_certificate"]["valid"] and not state["authority"]["remote"] and trusts(private / "remote/tls/server.crt", "remote/tls", FAR)
+# If the program fails nothing changes, and turning it off leaves nothing.
+admin.rename(tmp / "programs/away")
+held = pairs(), (ca / "server.crt").read_bytes()
+error("trust", "failed")
+error("distrust", "failed")
+assert held == (pairs(), (ca / "server.crt").read_bytes())
+(tmp / "programs/away").rename(admin)
+state = call("distrust")
+assert "authority" not in state and not ca.exists()
+for folder, address in (("tls", ADDRESS), ("remote/tls", FAR)):
+    assert trusts(private / folder / "server.crt", folder, address)
+waits(lambda: answers(FAR), "LuCI without the authority")
+print("PASS setup page: own authority for two addresses, its file over the panel, kept by every renewal, replaced and turned off")
 for name in inside:
     sh("ip", "-n", "k" + name, "link", "set", name, "netns", str(os.getpid()))
     sh("ip", "link", "set", name, "up")

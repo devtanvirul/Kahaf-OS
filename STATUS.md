@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.46.0, the owner's own certificate authority
+Chosen by the owner on 2026-12-24, see [HTTPS](openwrt/HTTPS.md#the-owners-own-authority). Tested with OpenSSL as a strict client, and in the emulated router with Chrome: refused before the file is installed, open afterwards at both addresses, also after a renewal, and refused for an address outside of it. No real Android, iPhone or Windows took part. Not on the router yet.
+
 # Phase 12 · Package 0.45.0, payment reminder in the grace period
 Fourth of the four features ordered on 2026-12-24, see [REMINDER](docs/REMINDER.md). Tested with real nftables rules and forwarded packets, and with a stand-in for a phone that joins, asks the connection check, opens the page in Chrome and leaves it. No real phone took part: Android, Samsung and iPhone have to be tried on the owner's router. Not on the router yet.
 
