@@ -1,7 +1,7 @@
 # Roadmap and acceptance gates
 - [ ] 12 Four features ordered by the owner on 2026-12-24, one pull request each.
   - [x] MAC address on the portal page of an unregistered or blocked device (0.42.0).
-  - [ ] LuCI through ZeroTier: own switch, off by default, HTTPS only, never on WAN or for customers.
+  - [x] LuCI through ZeroTier: own switch, off by default, HTTPS only, never on WAN or for customers (0.43.0).
   - [ ] Certificates renew by themselves at least 30 days before their end. A local authority only after the owner's yes.
   - [ ] Payment reminder in the grace period through the phone's connection check, with editable texts and {days} and {left}.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.

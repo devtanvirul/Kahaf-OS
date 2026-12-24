@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.43.0, LuCI from outside
+Second of the four features ordered on 2026-12-24, see [REMOTE-ACCESS](docs/REMOTE-ACCESS.md). Tested with real packets between network namespaces, and in the emulated router with the real LuCI, uhttpd and fw4: signed in, saved a setting and switched it off through the tunnel. No real ZeroTier network took part. Not on the router yet.
+
 # Phase 12 · Package 0.42.0, MAC address on the portal
 First of four features that the owner ordered on 2026-12-24, see TASKS. Tested with kernel neighbours and Chrome at 360 and 320 pixels. Not on the router yet.
 

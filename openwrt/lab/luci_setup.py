@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import socket
 import ssl
 
 from playwright.sync_api import expect
@@ -23,7 +24,7 @@ def switch_on(page, name):
 def refused(page, base):
     """Without a LuCI session the helper answers nobody."""
     body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
-            for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote")]
+            for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off")]
     seen = 0
     for path in ("/ubus", "/cgi-bin/luci/admin/ubus"):
         r = page.request.post(base + path, data=json.dumps(body), headers={"Content-Type": "application/json"})
@@ -79,7 +80,62 @@ def customer_network(page, steps):
     print("PASS customer network from LuCI: one socket and one Wi-Fi moved, applied and confirmed")
 
 
-def outside(page, steps):
+def reached(source):
+    """LuCI's port at the tunnel's address, from one side of the router."""
+    try:
+        socket.create_connection(("10.99.0.1", 8444), timeout=5, source_address=(source, 0)).close()
+        return True
+    except OSError:
+        return False
+
+
+def luci_outside(page, steps, chrome, root):
+    """The owner's phone in the tunnel opens LuCI and closes it from there."""
+    assert not reached("10.99.0.2")
+    dialog = page.locator("#modal_overlay .modal")
+    steps.get_by_role("button", name="Open LuCI from outside").click(timeout=60000)
+    expect(dialog).to_contain_text("Apply unchecked")
+    dialog.get_by_role("button", name="Open LuCI from outside").click()
+    link = page.locator("#kahaf-luci")
+    expect(link).to_have_attribute("href", "https://10.99.0.1:8444/", timeout=60000)
+    expect(dialog).to_have_count(0)
+    assert reached("10.99.0.2") and not reached("10.23.2.2") and not reached("10.23.1.2")
+    # Never without encryption.
+    with socket.create_connection(("10.99.0.1", 8444), timeout=5, source_address=("10.99.0.2", 0)) as plain:
+        plain.sendall(b"GET /cgi-bin/luci HTTP/1.0\r\n\r\n")
+        try:
+            assert b"HTTP/" not in plain.recv(64)
+        except ConnectionError:
+            pass
+    pem = ssl.get_server_certificate(("10.99.0.1", 8444), timeout=10)
+    assert pem == ssl.get_server_certificate(("10.99.0.1", 8443), timeout=10)
+    phone = chrome(pem)
+    far = phone.new_page(viewport={"width": 390, "height": 844})
+    far.set_default_timeout(30000)
+    far.goto("https://10.99.0.1:8444/")
+    far.wait_for_url("**/cgi-bin/luci/**")
+    far.goto("https://10.99.0.1:8444/cgi-bin/luci/admin/services/kahaf")
+    far.locator('[name="luci_password"]').fill(root)
+    far.locator('[name="luci_password"]').press("Enter")
+    there = far.locator("#kahaf-steps")
+    expect(there).to_contain_text("Running at https://10.99.0.1:8444/", timeout=60000)
+    session = [one for one in far.context.cookies() if one["name"].startswith("sysauth")]
+    assert session and all(one["secure"] and one["httpOnly"] for one in session), [one["name"] for one in session]
+    # A change with LuCI's own confirmation, all through the tunnel.
+    field(far, "wan").select_option("kwan")
+    far.locator(".cbi-page-actions .cbi-button-apply").click()
+    far.wait_for_event("load", timeout=60000)
+    expect(field(far, "wan")).to_have_value("kwan", timeout=60000)
+    far.wait_for_load_state("networkidle")
+    there.get_by_role("button", name="Turn off").last.click()
+    expect(link).to_have_count(0, timeout=60000)
+    assert not reached("10.99.0.2")
+    phone.close()
+    expect(steps.get_by_role("button", name="Open LuCI from outside")).to_be_enabled(timeout=60000)
+    print("PASS LuCI from outside: signed in and changed a setting through the tunnel only, refused for customers, turned off from there")
+
+
+def outside(page, steps, chrome, root):
     """The way through ZeroTier. A stand-in plays that package, see install-init."""
     dialog = page.locator("#modal_overlay .modal")
     steps.get_by_role("button", name="Set up").click()
@@ -101,6 +157,7 @@ def outside(page, steps):
     expect(steps).not_to_contain_text("Not running yet", timeout=60000)
     expect(steps).not_to_contain_text("[object")
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
+    luci_outside(page, steps, chrome, root)
     steps.get_by_role("button", name="Turn off").click()
     expect(steps.get_by_role("button", name="Set up")).to_be_visible(timeout=60000)
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
@@ -180,7 +237,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    outside(page, steps)
+    outside(page, steps, chrome, root)
     # The setup page sends the owner there when the panel does not start.
     page.goto(base + "/cgi-bin/luci/admin/status/logs")
     expect(page.locator("#maincontent")).to_contain_text("System Log")

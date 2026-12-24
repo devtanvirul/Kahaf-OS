@@ -32,7 +32,7 @@ function panel(options, state, reading) {
 		if (one.name === 'a') links.push(one.attributes.href);
 		walk(one.children);
 	};
-	walk(rows.at(-2));
+	walk(rows.at(-3));
 	return { text: text.join(''), links };
 }
 
