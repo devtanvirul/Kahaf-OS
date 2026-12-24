@@ -13,6 +13,8 @@
   - [x] Personal Wi-Fi from the panel.
   - [x] The owner's own network opens the pages of customer routers, for new customer networks (0.47.1).
   - [x] Customer routers through ZeroTier with a switch in the panel, and a link to each router on the Devices page (0.48.0).
+  - [x] The reminder of the grace period on every phone behind a customer's router and behind access points (0.49.0).
+  - [ ] On the owner's router: the reminder on two phones behind the old TP-Link, the list is in docs/REMINDER.md.
   - [ ] On the owner's router: enter the route at ZeroTier, turn the switch on and open a customer router over mobile data.
   - [ ] On the owner's router: the Motorola phone sees 5 GHz, and a phone behind the old TP-Link and the D-Link is led to the page.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.

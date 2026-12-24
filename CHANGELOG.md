@@ -1,3 +1,10 @@
+## Phase 12 · Reminder on every phone in the grace period 0.49.0-r1
+- In the grace period the page now also opens on phones behind the router of a customer, each time a phone joins its Wi-Fi, as the page for an expired plan does. The customer's router needs no setting. Before, it came only after that router was restarted.
+- Behind access points (LAN to LAN) it came already, now also tested with two in a row. Wi-Fi switched off and on counts as a new connection after 5 seconds instead of 15.
+- The internet and the apps go on for everybody. Only plain web requests make one extra step inside the router, HTTPS is never touched.
+- Limits: phones behind one router share its address. A phone that joins within 30 seconds after another one closed the page, or about 10 minutes after one ignored it, may miss it that time. See docs/REMINDER.md.
+- Records and settings do not change. Going back to 0.48.0 needs nothing.
+
 ## Phase 12 · Customer routers from outside 0.48.0-r1
 - Panel, Network page: "Customer routers from outside", off by default. While it is on, devices in the owner's ZeroTier network reach the sign-in pages of customer routers (TCP 80, 443, 8080 and 8443), and nothing else there. SSH, the owner's network and the internet stay closed for that way, and customers get no way back.
 - The page then shows the one route to enter once at ZeroTier, under Managed Routes. Without that route a phone does not know the way.

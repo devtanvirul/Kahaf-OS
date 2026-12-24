@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.49.0, reminder on every phone in the grace period
+Asked for by the owner on 2026-12-25, see [REMINDER](docs/REMINDER.md#a-new-connection). Tested with real nftables rules and the real page, in network namespaces: a phone behind a translating router with the checks of Android, iPhone and Windows and with Chrome, several phones one after the other, and two phones behind two access points in a row. A refused and a hanging page cost a moment and not the internet. Phones are stand-ins by their documentation. No real phone and no real customer router took part. Not on the router yet.
+
 # Phase 12 · Package 0.48.0, customer routers from outside
 Asked for by the owner on 2026-12-25, with the switch in the panel. Tested with the rules that the real fw4 of OpenWrt 25.12.6 prints, in network namespaces with the real gate: a phone behind the ZeroTier interface opens the page of a customer router, also when the plan is over, and reaches neither its other ports nor the owner's network nor the internet, and the customer router does not reach the phone. A real ZeroTier network, phone and customer router took no part. Not on the router yet.
 
