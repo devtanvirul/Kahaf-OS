@@ -27,7 +27,9 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
   nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), nearbyStatus, nearbyList, nearbyMore,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
       "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
-      "the billing service restarts."));
+      "the billing service restarts."),
+    node("p", "Open router page works for a customer router that allows Remote Management from the address of this router there, usually 10.66.0.1, or for an access point. " +
+      "Use your own network, or ZeroTier with \"Customer routers from outside\" on the Network page."));
   overview.after(nearby);
   addView("Devices", nearby, () => loadNearby(), "devices", "Workspace", true);
 }
@@ -146,6 +148,17 @@ function renderNearby() {
       approve.setAttribute("aria-label", "Approve " + (row.name || row.mac));
       approve.className = "primary";
       card.append(approve);
+    }
+    // Its own page, for routers. Phones have none. The panel sends nothing along.
+    if (row.address && row.state < 3) {
+      const page = document.createElement("a");
+      page.href = "http://" + row.address + "/";
+      page.target = "_blank";
+      page.rel = "noopener noreferrer";
+      page.className = "button";
+      page.textContent = "Open router page";
+      page.setAttribute("aria-label", "Open router page of " + (row.name || row.mac));
+      card.append(" ", page);
     }
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));

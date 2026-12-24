@@ -62,6 +62,7 @@ async function loadNetwork() {
   await loadHome();
   await loadRadios();
   await loadGuest();
+  await loadReach();
   await loadDhcp();
   await loadUplink();
 }
@@ -239,6 +240,7 @@ function closeWifi() {
   closeHome();
   closeRadio();
   closeGuest();
+  closeReach();
   closeDhcp();
   closeUplink();
   wifiWaits = wifiBusy = wifiRefresh.ariaDisabled = wifiKeep.disabled = wifiUndo.disabled = false;

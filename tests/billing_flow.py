@@ -1263,6 +1263,9 @@ def nearby(page, origin, password):
     expect(phone).to_contain_text("Online · 10.23.2.52")
     expect(phone).to_contain_text("Wi-Fi · phy0-ap0")
     expect(phone.locator(".chip")).to_have_text("Not registered")
+    link = phone.get_by_role("link", name="Open router page of Rahim-Phone")
+    assert [link.get_attribute(one) for one in ("href", "target", "rel")] == ["http://10.23.2.52/", "_blank", "noopener noreferrer"]
+    expect(section.locator("article").filter(has_text="Address reserved").get_by_role("link")).to_have_count(0)
     expect(section).to_contain_text("Address reserved, not seen now · 10.23.2.55")
     assert not section.locator("img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -1812,6 +1815,28 @@ def console(page, origin, password):
     print("PASS plain OpenWrt mode and back, each after a review")
 
 
+def reach(page, origin, password):
+    sign_in(page, origin, password, 1)
+    go(page, "Network")
+    part = page.locator("#reach")
+    status, route = part.get_by_role("status"), part.locator("li")
+    expect(part).to_contain_text("Off.")
+    expect(route).to_have_count(0)
+    part.get_by_role("button", name="Turn on").click()
+    expect(status).to_have_text("Saved.", timeout=45000)
+    expect(route).to_have_text(["Destination: 10.66.4.0/22", "Via: 10.99.0.1"])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    go(page, "Network")
+    expect(route).to_have_count(2)
+    part.get_by_role("button", name="Turn off").click()
+    expect(status).to_have_text("Saved.", timeout=45000)
+    expect(route).to_have_count(0)
+    sign_out(page)
+    expect(part).to_be_hidden()
+    print("PASS customer routers from outside: turned on with the route to enter, and off")
+
+
 def line(page, origin, password):
     sign_in(page, origin, password, 1)
     open_system(page)
@@ -2049,6 +2074,10 @@ def guest_visitors(page, origin, password):
     add_own(page, "বাসা", 'family "$(id)"')
     expect(page.locator("#home article")).to_have_count(2)
     expect(page.get_by_role("button", name="Add personal Wi-Fi")).to_be_hidden()  # This router has one band.
+    part = page.locator("#reach")
+    part.get_by_role("button", name="Turn on").click()
+    expect(part.get_by_role("status")).to_have_text("Saved.", timeout=45000)
+    expect(part.locator("li")).to_have_text(["Destination: 10.23.2.0/23", "Via: 10.99.0.1"])
     sign_out(page)
     print("PASS guest and personal Wi-Fi set up from the browser")
 

@@ -28,7 +28,7 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
     -DSESSION_EDITS="\"$tmp/luci/uci-\"" -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \
     -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DDHCP_TOOL="\"$tmp/init/dnsmasq\"" -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DROUTES="\"$tmp/routes\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DUBUS_TOOL="\"$tmp/ubus\"" -DNET_CLASS="\"$tmp/net\"" -DGUARD_WINDOW="(access(\"$tmp/patient\",F_OK)?6:60)" -DTC_TOOL="\"$tmp/tc\"" -DREBOOT_TOOL="\"$tmp/reboot\"" -DSCHEDULE_CLOCK="\"$tmp/clock\"" \
-    "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,dhcp,uplink,schedule,setting}.c -o "$tmp/control-helper" &
+    "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.c -o "$tmp/control-helper" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src"/billing/* "$tmp/assets/"
