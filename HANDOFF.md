@@ -8,12 +8,8 @@ State on 2026-12-23, 22:45 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.40.0 (#150, merge c6b661b). All 18 checks passed on the last commit of the pull request, all of main after the merge. |
-<<<<<<< HEAD
 | 0.45.0 | Payment reminder in the grace period through the connection check of the phone, editable texts with {days}, {left} and {due}, see docs/REMINDER.md. Fourth of the four features. PR #156. |
-| 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. A local authority is recommended to the owner, not built: it needs the owner's yes. |
-=======
 | 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. A local authority is recommended to the owner, not built: it needs the owner's yes. PR #155. |
->>>>>>> claude/cert-renewal
 | 0.43.0 | LuCI through the owner's ZeroTier network, a switch of its own, off by default, see docs/REMOTE-ACCESS.md. Second of the four features. PR #154. |
 | 0.42.0 | The MAC address of the asking device on the page for unregistered devices and blocked customers. First of the four features ordered on 2026-12-24, the list is in TASKS. PR #153. |
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
