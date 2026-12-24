@@ -1,3 +1,9 @@
+## Phase 12 · Customer routers open from the owner's network 0.47.1-r1
+- LuCI, Kahaf OS, "Create customer network" now also lets the owner's own network open devices on the customer network. Type the 10.66.0.x address of a customer router in the browser, for example http://10.66.0.21. Customers still reach neither the owner's network, LuCI nor the panel.
+- Customer routers see this router (10.66.0.1) as the visitor. So a TP-Link can allow this one address under Security, Remote Management, and its page opens for the owner even while the plan is over. This traffic does not count as the customer's usage.
+- Only networks made from now on get this. An update changes no firewall setting of an existing network: there, under Network, Firewall, allow lan to forward to kcustomer and tick IPv4 Masquerading for kcustomer.
+- Not through ZeroTier. If the owner's firewall zone is not clear, nothing is opened.
+
 ## Phase 12 · Old routers, 5 GHz in Bangladesh, personal Wi-Fi 0.47.0-r1
 - A phone behind an old router now reaches the notice page by itself. Such routers often ask a name server of their own, for example 8.8.8.8. After the plan ended these questions were dropped, so the connection check of the phone never started. While a device has no internet, this router now answers them itself, in the name of that server. Devices with internet keep their own name server.
 - The notice also appears for a router with an address set by hand, and after a restart of this router, when the list of addresses is still empty. The device is known by its hardware address on this very connection. An address that is leased to another device still shows nothing.
