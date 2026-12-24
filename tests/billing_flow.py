@@ -1523,7 +1523,9 @@ def wifi(page, origin, password):
     expect(cards).to_have_count(2)
     expect(cards.nth(0)).to_contain_text("Rahim's shop")
     expect(cards.nth(0)).to_contain_text("2.4 GHz")
-    expect(section).not_to_contain_text("Owner")
+    expect(section.locator(".nearby-list").first).not_to_contain_text("Owner")
+    expect(page.locator("#home article")).to_have_count(1)
+    expect(page.locator("#home article")).to_contain_text("Owner")
     expect(pending).to_be_hidden()
 
     def edit(index):
@@ -1594,11 +1596,14 @@ def radio(page, origin, password):
     for label, kept in (("Channel", "Keep: 100"), ("Mode", "Keep: Wi-Fi 6 (ax), 160 MHz"), ("Power", "Keep: 23 dBm")):
         expect(box.get_by_label(label).locator("option:checked")).to_have_text(kept)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    box.get_by_label("Channel").select_option(label="44")
+    # Bangladesh has only the upper channels, so nothing else is offered.
+    expect(box.get_by_label("Country")).to_be_hidden()
+    assert box.get_by_label("Channel").locator("option").all_inner_texts() == ["Keep: 100", "Automatic", "149", "153", "157", "161"]
+    box.get_by_label("Channel").select_option(label="153")
     box.get_by_label("Mode").select_option(label="Wi-Fi 6 (ax), 80 MHz")
     box.get_by_role("button", name="Apply").click()
     expect(pending).to_contain_text("seconds left")
-    expect(cards.nth(1)).to_contain_text("Channel: 44")
+    expect(cards.nth(1)).to_contain_text("Channel: 153")
     expect(cards.nth(1)).to_contain_text("80 MHz")
     expect(cards.nth(1)).to_contain_text("Power: 23 dBm")
     expect(cards.nth(1).get_by_role("button")).to_be_disabled()
@@ -1608,6 +1613,85 @@ def radio(page, origin, password):
     sign_out(page)
     expect(cards).to_have_count(0)
     print("PASS radio settings: present values kept, changed and taken back")
+
+
+def radio_local(page, origin, password):
+    """5 GHz on channel 36 without a country, as OpenWrt starts: one button for the phones that do not show it."""
+    sign_in(page, origin, password, 1)
+    go(page, "Network")
+    cards, pending, box = page.locator("#radio article"), page.locator(".wifi-pending"), page.locator("#radioEditor")
+    expect(cards.nth(0).get_by_role("button")).to_have_count(1)
+    expect(cards.nth(1)).to_contain_text("Some phones in Bangladesh do not show 5 GHz on this setting.")
+    cards.nth(1).get_by_role("button", name="Edit 5 GHz radio").click()
+    channel, country, chosen = box.get_by_label("Channel"), box.get_by_label("Country"), "option:checked"
+    assert channel.locator("option").all_inner_texts() == ["Automatic", "36", "40", "44", "48"]
+    expect(country.locator(chosen)).to_have_text("Keep: not set")
+    country.select_option(label="Bangladesh (BD)")
+    assert channel.locator("option").all_inner_texts() == ["Automatic", "149", "153", "157", "161"]
+    expect(channel).to_have_value("149")
+    country.select_option(label="Keep: not set")
+    expect(channel).to_have_value("36")
+    box.get_by_role("button", name="Cancel").click()
+    cards.nth(1).get_by_role("button", name="Use a channel for Bangladesh").click()
+    for field, text in ((country, "Bangladesh (BD)"), (channel, "149"), (box.get_by_label("Mode"), "Wi-Fi 6 (ax), 80 MHz")):
+        expect(field.locator(chosen)).to_have_text(text)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(pending).to_contain_text("seconds left")
+    pending.get_by_role("button", name="Keep new settings").click()
+    expect(pending).to_be_hidden()
+    expect(cards.nth(1)).to_contain_text("Channel: 149")
+    expect(cards.nth(1)).to_contain_text("Country: BD")
+    expect(cards.nth(1).get_by_role("button")).to_have_count(1)
+    sign_out(page)
+    print("PASS 5 GHz for phones in Bangladesh: country, channel and width change together")
+
+
+def add_own(page, name, key, band=None):
+    page.get_by_role("button", name="Add personal Wi-Fi").click()
+    box = page.locator("#wifiEditor")
+    expect(box.get_by_role("heading")).to_have_text("New personal Wi-Fi")
+    expect(box.get_by_label("Security").locator("option")).to_have_count(2)  # Never open.
+    if band:
+        box.get_by_label("Band").select_option(label=band)
+    box.get_by_label("Wi-Fi name").fill(name)
+    box.get_by_role("button", name="Apply").click()
+    expect(box.get_by_role("status")).to_contain_text("needs a password")
+    box.get_by_label("Password", exact=True).fill(key)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Apply").click()
+    expect(page.locator(".wifi-pending")).to_be_visible(timeout=45000)
+    page.locator(".wifi-pending").get_by_role("button", name="Keep new settings").click()
+    expect(page.locator(".wifi-pending")).to_be_hidden(timeout=45000)
+
+
+def own_wifi(page, origin, password):
+    sign_in(page, origin, password, 1)
+    go(page, "Network")
+    part, pending, box = page.locator("#home"), page.locator(".wifi-pending"), page.locator("#wifiEditor")
+    cards = part.locator("article")
+    expect(cards).to_have_count(1)
+    add_own(page, "Owner 5G", "a family password", "5 GHz")
+    expect(cards).to_have_count(2)
+    expect(cards.nth(1)).to_contain_text("Owner 5G")
+    expect(cards.nth(1)).to_contain_text("5 GHz · WPA2 / WPA3")
+    expect(page.locator("#wifi > .nearby-list").first).not_to_contain_text("Owner 5G")
+    # Only the other band is left.
+    part.get_by_role("button", name="Add personal Wi-Fi").click()
+    assert box.get_by_label("Band").locator("option").all_inner_texts() == ["2.4 GHz"]
+    box.get_by_role("button", name="Cancel").click()
+    cards.nth(1).get_by_role("button").click()
+    expect(box.get_by_label("Band")).to_be_hidden()
+    box.get_by_label("Wi-Fi name").fill("Mistake")
+    box.get_by_role("button", name="Apply").click()
+    expect(cards.nth(1)).to_contain_text("Mistake")
+    expect(cards.nth(1).get_by_role("button")).to_be_disabled()
+    expect(part.get_by_role("button", name="Add personal Wi-Fi")).to_be_disabled()
+    pending.get_by_role("button", name="Go back now").click()
+    expect(cards.nth(1)).to_contain_text("Owner 5G")
+    sign_out(page)
+    expect(cards).to_have_count(0)
+    print("PASS personal Wi-Fi: added with a password, one per band, changed and taken back")
 
 
 def visitors(page, origin, password):
@@ -1959,8 +2043,12 @@ def guest_visitors(page, origin, password):
         pending.get_by_role("button", name=answer).click()
         expect(pending).to_be_hidden(timeout=45000)
     expect(card).to_contain_text("অতিথি")
+    expect(page.locator("#home article")).to_have_count(1)
+    add_own(page, "বাসা", 'family "$(id)"')
+    expect(page.locator("#home article")).to_have_count(2)
+    expect(page.get_by_role("button", name="Add personal Wi-Fi")).to_be_hidden()  # This router has one band.
     sign_out(page)
-    print("PASS guest Wi-Fi set up from the browser")
+    print("PASS guest and personal Wi-Fi set up from the browser")
 
 
 def guest_wifi(page, origin, password):

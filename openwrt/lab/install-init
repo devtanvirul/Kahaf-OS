@@ -297,6 +297,9 @@ EOF
         [ "$(uci -q get wireless.kahaf_guest2.key)" = 'visitor "$(id)"' ] &&
         [ "$(uci -q get wireless.kahaf_guest2.isolate)" = 1 ] && [ "$(uci -q get wireless.kahaf_guest2.device)" = radio9 ] &&
         [ "$(cat /tmp/firewall.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail guest_values
+    [ "$(uci -q get wireless.kahaf_home2.network)" = lan ] && [ "$(uci -q get wireless.kahaf_home2.device)" = radio9 ] &&
+        [ "$(uci -q get wireless.kahaf_home2.ssid)" = 'বাসা' ] && [ "$(uci -q get wireless.kahaf_home2.key)" = 'family "$(id)"' ] &&
+        [ "$(uci -q get wireless.kahaf_home2.encryption)" = sae-mixed ] || fail home_values
     fw4 print >/tmp/guest.nft || fail guest_fw4
     nft -c -f /tmp/guest.nft || fail guest_rules
     grep kguest -A 6 /tmp/guest.nft
@@ -324,8 +327,8 @@ EOF
     rm -f /etc/config/wireless
     [ ! -e /tmp/wireless.saved ] || mv /tmp/wireless.saved /etc/config/wireless
     # One reload for each kept change, one for the last and one for its return.
-    # Then one kept guest Wi-Fi, one change of it and its return.
-    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload\nreload\nreload\nreload')" ] || fail wifi_calls
+    # Then one kept guest Wi-Fi, one change of it, its return and one kept personal Wi-Fi.
+    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload\nreload\nreload\nreload\nreload')" ] || fail wifi_calls
     rm -f /sbin/wifi /etc/config/network
     [ ! -e /tmp/wifi.saved ] || mv /tmp/wifi.saved /sbin/wifi
     [ ! -e /tmp/network.saved ] || mv /tmp/network.saved /etc/config/network

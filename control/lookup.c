@@ -73,8 +73,7 @@ bool subnet(const char *text,const char *zone,uint32_t *out,unsigned *prefix)
     return true;
 }
 
-/* The logical interfaces on the customer device. */
-int zones(char out[ZONES][64])
+static int interfaces(char out[ZONES][64],bool home)
 {
     char customer[64],management[64],device[64],section[64],text[2048];
     int n=0;
@@ -82,7 +81,10 @@ int zones(char out[ZONES][64])
     get("kahaf.main.management",management);
     if (!customer[0] || !management[0] || !strcmp(customer,management)) return 0;
     for (int i=0;i<SECTIONS && n<ZONES && show("network","interface",i,text,sizeof text,section);i++)
-        if (option(text,"network",section,"device",device,sizeof device) && !strcmp(device,customer))
+        if (option(text,"network",section,"device",device,sizeof device) && !strcmp(device,home ? management : customer))
             snprintf(out[n++],64,"%s",section);
     return n;
 }
+
+int zones(char out[ZONES][64]) { return interfaces(out,false); }
+int homes(char out[ZONES][64]) { return interfaces(out,true); }

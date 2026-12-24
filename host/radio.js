@@ -1,6 +1,6 @@
-// Packaged billing only. Second part of the Network page: channel, width and
-// power of the radios that carry a customer Wi-Fi. The question to keep a
-// change is the one in wifi.js, because the router stores both together.
+// Packaged billing only. Part of the Network page: channel, width, power and
+// country of the radios. The question to keep a change is the one in wifi.js,
+// because the router stores both together.
 const radioBlock = document.createElement("div"), radioStatus = node("p", ""), radioList = document.createElement("div");
 const radioSame = 255;
 const radioKinds = {4: "Wi-Fi 4 (n)", 5: "Wi-Fi 5 (ac)", 6: "Wi-Fi 6 (ax)", 7: "Wi-Fi 7 (be)"};
@@ -8,6 +8,10 @@ const radioChoices = {
   2: {channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], kinds: [6, 4], widths: [20, 40]},
   5: {channels: [36, 40, 44, 48, 149, 153, 157, 161], kinds: [6, 5], widths: [20, 40, 80]}
 };
+// Bangladesh allows only these on 5 GHz, and some phones there show no others.
+// Without a country the router can use only the lower ones.
+const radioUpper = n => n >= 149, radioHome = "BD";
+const radioFits = (row, country, n) => row.band !== 5 || !n || (country === radioHome ? radioUpper(n) : country ? true : !radioUpper(n));
 const radioPowers = {0: "High, as much as allowed", 17: "Medium, 17 dBm", 10: "Low, 10 dBm"};
 let radioBusy = false;
 
@@ -23,8 +27,8 @@ let radioBusy = false;
 
 function radioFrame(action, index = 0, change) {
   const hex = n => n.toString(16).padStart(2, "0"), start = hex(action) + hex(index);
-  return change ? start + change.revision + [change.channel, change.kind, change.width, change.power].map(hex).join("") :
-    start.padEnd(28, "0");
+  return change ? start + change.revision + [change.channel, change.kind, change.width, change.power,
+    ...(change.country ? [66, 68] : [0, 0])].map(hex).join("") : start.padEnd(32, "0");
 }
 
 async function askRadio(frame) {
@@ -61,6 +65,11 @@ function renderRadios(rows) {
     card.append(cardTop("pulse", "blue", node("h2", radioName(row))), node("p", "Channel: " + radioChannel(row.channel)),
       node("p", "Mode: " + radioMode(row)), node("p", "Power: " + radioPower(row.power)),
       node("p", "Country: " + (row.country || "not set") + (row.off ? " · switched off" : "")), button);
+    if (row.band === 5 && (row.country !== radioHome || (row.channel && !radioUpper(row.channel)))) {
+      const fix = overviewButton("Use a channel for Bangladesh", () => editRadio(row, true));
+      fix.disabled = row.left > 0;
+      card.append(" ", fix, node("p", "Some phones in Bangladesh do not show 5 GHz on this setting. They need the country BD and a channel from 149 on."));
+    }
     return card;
   }));
 }
@@ -79,7 +88,7 @@ async function loadRadios() {
       if (session !== generation) return;
       if (row.revision !== first.revision || row.count !== first.count) throw new Error("Changed while reading");
     }
-    // Without a customer Wi-Fi or without the gate the part above says so.
+    // Without a radio or without the gate the part above says so.
     radioBlock.hidden = !rows.length;
     renderRadios(rows);
     radioStatus.textContent = "";
@@ -93,7 +102,7 @@ async function loadRadios() {
   }
 }
 
-function editRadio(row) {
+function editRadio(row, local = false) {
   if (radioBusy || wifiBusy || !csrf || document.querySelector("dialog")) return;
   const session = generation, box = document.createElement("dialog"), form = document.createElement("form");
   const choice = radioChoices[row.band], info = node("p", "");
@@ -101,23 +110,42 @@ function editRadio(row) {
   // A present value that is not offered stays in the list, and stays as it is.
   const field = (text, values, present, name) => {
     const label = node("label", text), select = document.createElement("select");
-    if (!values.includes(present)) select.append(new Option("Keep: " + name(present), radioSame));
-    for (const one of values) select.append(new Option(name(one), one));
-    select.value = values.includes(present) ? present : radioSame;
+    const offer = (list, value) => {
+      select.replaceChildren(...(value === radioSame ? [new Option("Keep: " + name(present), radioSame)] : []),
+        ...list.map(one => new Option(name(one), one)));
+      select.value = value;
+    };
+    offer(values, values.includes(present) ? present : radioSame);
     label.append(select);
-    return {label, value: () => Number(select.value)};
+    return {label, select, offer, value: () => Number(select.value)};
   };
   const modes = choice.kinds.flatMap(kind => choice.widths.map(width => kind * 1000 + width));
-  const channel = field("Channel", [0, ...choice.channels], row.channel, radioChannel);
+  const channel = field("Channel", [0, ...choice.channels.filter(n => radioFits(row, row.country, n))], row.channel, radioChannel);
   const mode = field("Mode", modes, row.kind === radioSame ? radioSame : row.kind * 1000 + row.width, n =>
     n === radioSame ? radioMode(row) : radioMode({kind:Math.floor(n / 1000), width:n % 1000}));
   const power = field("Power", [0, 17, 10], row.power, radioPower);
+  const country = field("Country", [0, 1], 0, n => n ? "Bangladesh (BD)" : "Keep: " + (row.country || "not set"));
+  country.label.hidden = row.band !== 5 || row.country === radioHome;
+  // The channel, the width and the country have to fit together, or the radio stays silent.
+  const fit = () => {
+    const now = country.value() ? radioHome : row.country, list = [0, ...choice.channels.filter(n => radioFits(row, now, n))];
+    const old = channel.value(), wide = modes.includes(row.kind * 1000 + row.width);
+    channel.offer(list, list.includes(old) ? old : country.value() ? 149 : list.includes(row.channel) ? row.channel : radioSame);
+    if (country.value() && mode.value() === radioSame && !wide) mode.offer(modes, 6080);
+  };
+  country.select.onchange = fit;
+  if (local) {
+    country.select.value = row.country === radioHome ? 0 : 1;
+    fit();
+    channel.select.value = 149;
+    if (mode.value() === radioSame) mode.offer(modes, 6080);
+  }
   box.className = "customer-editor";
   box.id = "radioEditor";
   box.setAttribute("aria-label", "Edit " + radioName(row));
   info.setAttribute("role", "status");
   cancel.type = "button";
-  form.append(node("h2", "Edit " + radioName(row)), channel.label, mode.label, power.label,
+  form.append(node("h2", "Edit " + radioName(row)), country.label, channel.label, mode.label, power.label,
     node("p", "The allowed channels and power depend on the country of the router (" + (row.country || "not set") +
       "). On a channel that is not allowed this Wi-Fi does not start. Very old devices may need the older mode."),
     node("p", (row.shared ? "Your other Wi-Fi networks on this radio change too. " : "") +
@@ -137,7 +165,7 @@ function editRadio(row) {
     try {
       const {result} = await askRadio(radioFrame(23, row.index, {revision:row.revision, channel:channel.value(),
         kind:kind === radioSame ? radioSame : Math.floor(kind / 1000), width:kind === radioSame ? radioSame : kind % 1000,
-        power:power.value()}));
+        power:power.value(), country:country.value()}));
       message = wifiResults[result];
     } catch { /* The next read shows what really happened. */ }
     if (session !== generation) return;

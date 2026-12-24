@@ -28,6 +28,7 @@ static bool helper(const unsigned char *ask,size_t length,unsigned char *out,siz
  * that a read and a change can take. */
 static const struct { unsigned char op,first,last,request,reply,read,change; } passes[]={
     {SWITCH_WIFI,WIFI_READ,WIFI_UNDO,WIFI_REQUEST,WIFI_REPLY,10,45},
+    {SWITCH_WIFI,HOME_READ,HOME_ADD,WIFI_REQUEST,WIFI_REPLY,10,45},
     {SWITCH_DHCP,DHCP_READ,DHCP_UNDO,DHCP_REQUEST,DHCP_REPLY,10,45},
     {SWITCH_PLAN,SCHEDULE_READ,SCHEDULE_NOW,SCHEDULE_REQUEST,SCHEDULE_REPLY,30,30},
     {SWITCH_KEEP,KEEP_READ,KEEP_SET,KEEP_REQUEST,KEEP_REPLY,10,45},
