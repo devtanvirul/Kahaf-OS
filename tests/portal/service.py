@@ -22,6 +22,7 @@ PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
                                "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
+START, BLOCKED = "আপনার ইন্টারনেট এখনও সচল হয়নি", "সংযোগ বন্ধ আছে"
 
 if sys.argv[1] == "browse":  # Child in a customer station.
     from playwright.sync_api import sync_playwright, expect
@@ -54,6 +55,16 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(page.locator("form")).to_have_count(0)
             print("shown", flush=True)
             expect(heading).to_have_text(NONE)  # The admin records a payment, nobody touches the page.
+        elif who == "new":
+            assert reply.status == 403
+            expect(heading).to_have_text(START)
+            expect(page.locator("svg")).to_be_visible()
+            expect(page.locator("strong")).to_have_text("+৮৮০ ১৭০০ ০০০০০০")
+            assert page.get_by_role("link", name="কল করুন").get_attribute("href") == "tel:+8801700000000"
+            page.get_by_role("link", name="আবার দেখুন").click()
+            expect(heading).to_have_text(START)
+            print("shown", flush=True)
+            expect(heading).to_have_text(NONE)  # The admin registers the device, nobody touches the page.
         else:
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
             assert reply.status == status
@@ -217,7 +228,7 @@ def write_leases(rows):
 def usual(ttl=3600, skip=()):
     # Another network in the same file, as on a router with two DHCP pools.
     write_leases([(int(time.time())+ttl, "02:cd:00:00:00:77", "10.23.1.2")] +
-                 [(int(time.time())+ttl, s.mac, s.address) for s in stations if s not in skip])
+                 [(int(time.time())+ttl, s.mac, s.address) for s in [*stations, unknown] if s not in skip])
 
 
 def command(*args, program="portal", **kw):
@@ -269,6 +280,24 @@ class Admin:
 
     def op(self, n, body, size=0):
         return ask(bytes([1, n]) + self.ticket + body, size)
+
+    def texts(self, change):
+        """Read the saved portal texts and save them again after a change."""
+        rc, data = self.op(22, bytes(10), 210)
+        total, raw = int.from_bytes(data[8:10], "big"), data[10:]
+        assert not rc
+        while len(raw) < total:
+            rc, data = self.op(22, data[:8] + len(raw).to_bytes(2, "big"), 210)
+            assert not rc
+            raw += data[10:]
+        revision, payload = data[:8], change(raw[:total].decode()).encode()
+        token = bytes(16)
+        for i in range(0, len(payload), 100):
+            rc, token = self.op(23, revision + i.to_bytes(2, "big") + bytes([i+100 >= len(payload)]) + token +
+                                payload[i:i+100], 16)
+            if rc:
+                return rc
+        return self.op(24, token)[0]
 
     def review(self):
         rc, data = self.op(26, b"\x01", 200)
@@ -354,14 +383,20 @@ try:
     assert one.get()[1].count("<form") == 1 and "ইন্টারনেটের মেয়াদ শেষ" in two.get()[1]
     assert two.again == "4; url=/" and one.again is None  # Never on a page with a token.
     neutral(free.get(), 200, NONE)
+    neutral(unknown.get(), 403, START)
+    assert free.again is None and unknown.again == "4; url=/"
+    assert "আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।" in unknown.get()[1] and "tel:" not in unknown.get()[1]
+    # Without a lease nothing is said. After a restart of the router a customer sees this too, until the
+    # phone asks for an address again.
+    usual(skip=(unknown,))
     neutral(unknown.get(), 403, STRANGER)
-    assert free.again is None and unknown.again is None
-    # After a restart of the router a customer sees this too, until the phone asks for an address again.
-    assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1]
+    assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1] and unknown.again is None
+    unknown.browse("unknown")
+    usual()
     for spoof in ("X-Forwarded-For: 10.23.2.11\r\n", "Forwarded: for=10.23.2.11\r\n", "X-Real-IP: 10.23.2.11\r\n"):
         assert unknown.get(spoof)[0] == 400 and two.get(spoof)[0] == 400
     for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
-        neutral(unknown.get(ignored), 403, STRANGER)
+        neutral(unknown.get(ignored), 403, START)
         assert NAMES[2] in two.get(ignored)[1]
     # A page of another site only gets the address of the notice, nothing about a customer.
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
@@ -376,6 +411,25 @@ try:
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
     print("PASS two customers see only their own notice, spoofed headers and admin paths give nothing")
+
+    # The owner's own words for a new device. A blocked customer is told so, without a bill.
+    phone = "+৮৮০ ১৭০০ ০০০০০০"
+    saved = sql(db, "SELECT payload FROM portal_settings")[0][0]
+    assert saved.count("\x1f") == 7  # As earlier packages wrote it.
+    assert admin.texts(lambda s: s + "\x1fশুধু শিরোনাম") == 4
+    assert admin.texts(lambda s: s.replace("\x1f", "\x1f"+phone, 1) + "\x1fনতুন <b>\x1fএক\nদুই {name}") == 0
+    neutral(unknown.get(), 403, "নতুন &lt;b&gt;")
+    assert "<p>এক\nদুই {name}</p>" in unknown.get()[1] and "tel:+8801700000000" in unknown.get()[1]
+    neutral(free.get(), 200, NONE)
+    assert command(db, "block", "4", program="store") == 0
+    neutral(four.get(), 403, BLOCKED)
+    assert phone in four.get()[1] and "নতুন" not in four.get()[1] and four.again == "4; url=/"
+    assert command(db, "open", "4", program="store") == 0 and four.notice()
+    assert admin.texts(lambda s: "\x1f".join(s.split("\x1f")[:8])) == 0
+    assert sql(db, "SELECT payload FROM portal_settings")[0][0] == saved.replace("\x1f", "\x1f"+phone, 1)
+    neutral(unknown.get(), 403, START)
+    token = one.notice()
+    print("PASS own words and phone for a device that is not registered, fixed ones for a blocked customer")
 
     # Each lease problem hides the notice from a real, unchanged station.
     now = int(time.time())
@@ -518,13 +572,15 @@ try:
     greedy.kill()
     print("PASS unused connections of one or many phones do not delay a phone that asks")
 
-    for station, who in ((four, "grace"), (free, "free"), (unknown, "unknown")):
+    for station, who in ((four, "grace"), (free, "free")):
         station.browse(who)
     assert rows() == [[4]]
-    paid = []
-    two.browse("expired", lambda: paid.append(command(db, "pay", "2", program="store")))
-    assert paid == [0]
-    print("PASS Bengali pages, acknowledgment and a payment that shows by itself in Chrome at 360px, one origin, no script or cookie")
+    changed = []
+    two.browse("expired", lambda: changed.append(command(db, "pay", "2", program="store")))
+    unknown.browse("new", lambda: changed.append(command(db, "register", "9", program="store")))
+    assert changed == [0, 0]
+    print("PASS Bengali pages, acknowledgment, a payment and a registration that show by themselves in Chrome at 360px, "
+          "one origin, no script or cookie")
 
     # A network reload recreates the bridge under the running service.
     ip("link", "del", "customer")

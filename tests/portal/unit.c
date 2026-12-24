@@ -181,7 +181,7 @@ static void guards(void)
 static void page(void)
 {
     Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.name="<রিমা>"};
-    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false};
+    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&"};
     char *text[2]={0};
     size_t size;
     const char *token="0123456789abcdef0123456789abcdef";
@@ -198,6 +198,21 @@ static void page(void)
            portal_render_ack(stdout,&n,&p,"0123456789abcdef0123456789abcde>")==BAD_INPUT);
     free(text[0]);
     free(text[1]);
+    /* A device without internet: own words for a new one, fixed ones for a blocked one, never a bill. */
+    for (int i=0;i<2;i++) {
+        FILE *f=open_memstream(text+i,&size);
+        p.support=i ? "+৮৮০ (১৭)-০১" : "";
+        assert(f && !portal_render_off(f,&p,i) && !fclose(f));
+        assert(strstr(text[i],"<svg") && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>") &&
+               !strstr(text[i],"৳") && !strstr(text[i],"<script"));
+    }
+    assert(strstr(text[0],"<h1>&lt;b&gt;নতুন</h1><p>{name}\n&amp;</p>") && !strstr(text[0],"tel:"));
+    assert(strstr(text[1],"<h1>সংযোগ বন্ধ আছে</h1>") && !strstr(text[1],"নতুন") &&
+           strstr(text[1],"<strong>+৮৮০ (১৭)-০১</strong>") && strstr(text[1],"\"tel:+8801701\""));
+    p.support="javascript:1";
+    assert(portal_render_off(stdout,&p,false)==BAD_INPUT);
+    free(text[0]);
+    free(text[1]);
 }
 
 int main(int argc,char **argv)
@@ -209,5 +224,5 @@ int main(int argc,char **argv)
     guards();
     page();
     assert(!clock_trusted());
-    puts("PASS portal requests, lease evidence, restore guard, acknowledgment form and unset clock");
+    puts("PASS portal requests, lease evidence, restore guard, acknowledgment form, page without internet and unset clock");
 }

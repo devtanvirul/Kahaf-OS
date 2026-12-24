@@ -5,7 +5,8 @@
 
 static PortalPrefs prefs={"Kahaf OS","+৮৮০ ১৭০০ ০০০০০০","{name} · {bill} · {date}",
     "বিল পরিশোধের সময় হয়েছে","আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।",
-    "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false};
+    "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false,
+    "আপনার ইন্টারনেট এখনও সচল হয়নি","আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।"};
 
 static void settings_checks(sqlite3 *db)
 {
@@ -23,12 +24,25 @@ static void settings_checks(sqlite3 *db)
         "A\037\037\037g\037m\037e\037\n \0370",
         "A\037\037\037g\037m\037e\037x\0372",
         "A\037\037\037g\037m\037e\037x\0370\037",
+        "A\037\037\037g\037m\037e\037x\0370n\037t",
+        "A\037\037\037g\037m\037e\037x\0370\037n",
+        "A\037\037\037g\037m\037e\037x\0370\037\037t",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037 ",
+        "A\037\037\037g\037m\037e\037x\0370\037n\nn\037t",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\037",
         "A\037\037\037g\037m\037e\037x\r\0370",
         "A\037\037\037g\037m\037e\037\xff\0370"};
     for (size_t i=0;i<sizeof bad/sizeof *bad;i++) {
         strcpy(current.data,bad[i]);
         assert(portal_settings_save(db,&current)==BAD_INPUT);
     }
+    /* A row of an earlier package has no texts for new devices, own ones follow the flag. */
+    char scratch[PORTAL_MAX+1];
+    PortalPrefs seen;
+    assert(portal_decode(draft.data,scratch,&seen) && !strcmp(seen.start_title,prefs.start_title) &&
+           !strcmp(seen.start_message,prefs.start_message));
+    assert(portal_decode("A\037\037\037g\037m\037e\037x\0371\037নতুন\037এক\nদুই",scratch,&seen) && seen.show_phone &&
+           !strcmp(seen.start_title,"নতুন") && !strcmp(seen.start_message,"এক\nদুই"));
     char message[1954]={0};
     for (int i=0;i<651;i++) memcpy(message+3*i,"ক",3);
     PortalPrefs view=prefs;

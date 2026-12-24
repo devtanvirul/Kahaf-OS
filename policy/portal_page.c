@@ -46,7 +46,8 @@ bool portal_valid(const PortalPrefs *p)
         (!*p->support || (valid(p->support,24) && dial(p->support,phone))) &&
         p->contact && (!*p->contact || message(p->contact,180,true)) &&
         message(p->grace_title,90,false) && message(p->expired_title,90,false) &&
-        message(p->grace_message,650,true) && message(p->expired_message,650,true);
+        message(p->grace_message,650,true) && message(p->expired_message,650,true) &&
+        message(p->start_title,90,false) && message(p->start_message,650,true);
 }
 
 static void escape(FILE *f,char c)
@@ -132,5 +133,43 @@ int portal_render_ack(FILE *f,const Notice *n,const PortalPrefs *p,const char *t
     if (token) fprintf(f,"<form method=post action=/ack><input type=hidden name=token value=%s>"
                          "<button type=submit>বুঝেছি</button></form>",token);
     fputs("</main></html>",f);
+    return fflush(f) || ferror(f) ? DB_ERROR : OK;
+}
+
+/* The icon is part of the page, so nothing is loaded and no script runs. */
+int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked)
+{
+    char phone[17]={0};
+    if (!f || !p || !portal_valid(p) || (*p->support && !dial(p->support,phone))) return BAD_INPUT;
+    fputs("<!doctype html><html lang=bn><meta charset=utf-8>"
+          "<meta name=viewport content='width=device-width, initial-scale=1'><title>",f);
+    text(f,p->brand);
+    fputs("</title><style>body{background:linear-gradient(#fde8e6,#f6f7f9 340px) no-repeat #f6f7f9;color:#172032;"
+          "font:17px/1.6 system-ui;margin:0;padding:16px}"
+          "main{margin:5vh auto;max-width:420px;box-sizing:border-box;background:white;padding:26px 22px 22px;"
+          "border-radius:24px;text-align:center;overflow-wrap:anywhere;box-shadow:0 10px 34px #8a1c1217}"
+          "header{font-weight:750;color:#b53212}"
+          "svg{display:block;margin:22px auto;width:64px;height:64px;padding:26px;border-radius:50%;"
+          "background:#fdeceb;box-shadow:0 0 0 10px #fef6f5;fill:none;stroke:#d92d20;stroke-width:2;"
+          "stroke-linecap:round}"
+          "h1,p{text-wrap:balance}h1{font-size:25px;line-height:1.4;margin:0 0 8px}p{margin:0;color:#475067;white-space:pre-wrap}"
+          "section{margin-top:20px;padding:14px;border-radius:16px;background:#f6f7f9;color:#475067;font-size:15px}"
+          "strong{display:block;font-size:25px;line-height:1.4;color:#172032}"
+          "a{display:block;margin-top:12px;padding:13px;border-radius:14px;color:#173626;background:#dff5e7;"
+          "text-decoration:none}section+a{color:white;background:#18794e;font-weight:650}</style><main><header>",f);
+    text(f,p->brand);
+    fputs("</header><svg viewBox='0 0 24 24' aria-hidden=true><path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0"
+          "M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/><path stroke=#fdeceb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"
+          "</svg><h1>",f);
+    text(f,blocked ? "সংযোগ বন্ধ আছে" : p->start_title);
+    fputs("</h1><p>",f);
+    text(f,blocked ? "সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।" : p->start_message);
+    fputs("</p>",f);
+    if (*phone) {
+        fputs("<section>যোগাযোগের নম্বর<strong>",f);
+        text(f,p->support);
+        fprintf(f,"</strong></section><a href=\"tel:%s\">কল করুন</a>",phone);
+    }
+    fputs("<a href=/>আবার দেখুন</a></main></html>",f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }

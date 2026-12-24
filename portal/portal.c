@@ -71,7 +71,8 @@ static int64_t ticks(void)
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
 
-/* Fixed wording. It makes no statement about an account or the internet.
+/* Fixed wording. It makes no statement about an account or the internet. The
+ * 403 is for a device whose address the router cannot confirm, see show().
  * After a restart the router knows a phone only when it asks for an address again. */
 static const struct { int status; const char *reason,*title,*text; } plain[]={
     {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
@@ -238,13 +239,12 @@ static int show(Client *c)
     PortalSettings settings;
     int rc=portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station);
     if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
-    if (sqlite3_close(db) || !current(&id)) return 503;
-    if (rc==MISSING) return 403;
-    if (rc) return 503;
+    bool blocked=!rc && notice.access==DENY,off=blocked || rc==MISSING;
+    if (off) rc=portal_settings_read(db,&settings);
+    if (sqlite3_close(db) || !current(&id) || rc) return 503;
     /* The address must not have changed hands while the page was made. */
     seen=witness(c->peer,&again);
     if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
-    if (notice.access==DENY) return 403;
     if (notice.access==ALLOW) return 200;
     PortalPrefs prefs;
     char scratch[PORTAL_MAX+1],token[TOKEN+1]={0},*body=NULL;
@@ -252,7 +252,7 @@ static int show(Client *c)
     if (!portal_decode(settings.data,scratch,&prefs) || (notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
+    rc=off ? portal_render_off(f,&prefs,blocked) : portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
         return 503;
@@ -266,8 +266,8 @@ static int show(Client *c)
         memcpy(p->mac,w.mac,6);
         memcpy(p->token,token,sizeof token);
     }
-    /* A payment then shows by itself. Not on a page with a form, which would lose its token. */
-    finish(c,200,"OK",body,size,notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0);
+    /* A payment or a registration then shows by itself. Not on a page with a form, which would lose its token. */
+    finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0);
     free(body);
     return 0;
 }

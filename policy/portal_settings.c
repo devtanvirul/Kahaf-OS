@@ -19,8 +19,16 @@ bool portal_decode(const char *data,char scratch[PORTAL_MAX+1],PortalPrefs *view
         if (!s) return false;
         *s++=0;
     }
-    if ((*s!='0' && *s!='1') || s[1]) return false;
-    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1'};
+    if (*s!='0' && *s!='1') return false;
+    const char *title="আপনার ইন্টারনেট এখনও সচল হয়নি",*message="আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।";
+    if (s[1]) {
+        char *next=s[1]==31 ? strchr(s+2,31) : NULL;
+        if (!next || strchr(next+1,31)) return false;
+        *next=0;
+        title=s+2;
+        message=next+1;
+    }
+    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1',title,message};
     return portal_valid(view);
 }
 
