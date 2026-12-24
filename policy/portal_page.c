@@ -137,7 +137,7 @@ int portal_render_ack(FILE *f,const Notice *n,const PortalPrefs *p,const char *t
 }
 
 /* The icon is part of the page, so nothing is loaded and no script runs. */
-int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked)
+int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked,const uint8_t mac[6])
 {
     char phone[17]={0};
     if (!f || !p || !portal_valid(p) || (*p->support && !dial(p->support,phone))) return BAD_INPUT;
@@ -156,7 +156,12 @@ int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked)
           "section{margin-top:20px;padding:14px;border-radius:16px;background:#f6f7f9;color:#475067;font-size:15px}"
           "strong{display:block;font-size:25px;line-height:1.4;color:#172032}"
           "a{display:block;margin-top:12px;padding:13px;border-radius:14px;color:#173626;background:#dff5e7;"
-          "text-decoration:none}section+a{color:white;background:#18794e;font-weight:650}</style><main><header>",f);
+          "text-decoration:none}"
+          "div{margin-top:20px;padding:14px 8px;border-radius:16px;background:#e8f6ee;color:#475067;font-size:14px}"
+          "code{display:block;margin:2px 0 8px;font:700 20px/1.4 ui-monospace,Menlo,monospace;white-space:nowrap;"
+          "color:#172032}b{display:inline-block;padding:2px 12px;border-radius:99px;background:#18794e;color:white;"
+          "font-size:13px}.private{background:#fff3df}.private b{background:#8a4b00}"
+          "section+a{color:white;background:#18794e;font-weight:650}</style><main><header>",f);
     text(f,p->brand);
     fputs("</header><svg viewBox='0 0 24 24' aria-hidden=true><path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0"
           "M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/><path stroke=#fdeceb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"
@@ -165,6 +170,12 @@ int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked)
     fputs("</h1><p>",f);
     text(f,blocked ? "সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।" : p->start_message);
     fputs("</p>",f);
+    if (mac) {
+        /* The same bit as in policy/nearby.c: an address the phone made up for this network. */
+        bool made=mac[0]&2;
+        fprintf(f,"<div%s>আপনার ডিভাইসের MAC<code>%02X:%02X:%02X:%02X:%02X:%02X</code><b>%s MAC</b></div>",
+            made ? " class=private" : "",mac[0],mac[1],mac[2],mac[3],mac[4],mac[5],made ? "Private" : "Device");
+    }
     if (*phone) {
         fputs("<section>যোগাযোগের নম্বর<strong>",f);
         text(f,p->support);

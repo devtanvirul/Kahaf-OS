@@ -202,15 +202,22 @@ static void page(void)
     for (int i=0;i<2;i++) {
         FILE *f=open_memstream(text+i,&size);
         p.support=i ? "+৮৮০ (১৭)-০১" : "";
-        assert(f && !portal_render_off(f,&p,i) && !fclose(f));
-        assert(strstr(text[i],"<svg") && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>") &&
+        const uint8_t mac[2][6]={{0xa6,0x3f,0x12,0x9b,0x44,0xe0},{0x04,0x3f,0x12,0x9b,0x44,0xe0}};
+        assert(f && !portal_render_off(f,&p,i,mac[i]) && !fclose(f));
+        assert(strstr(text[i],"<svg") && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>ন") &&
                !strstr(text[i],"৳") && !strstr(text[i],"<script"));
     }
     assert(strstr(text[0],"<h1>&lt;b&gt;নতুন</h1><p>{name}\n&amp;</p>") && !strstr(text[0],"tel:"));
     assert(strstr(text[1],"<h1>সংযোগ বন্ধ আছে</h1>") && !strstr(text[1],"নতুন") &&
            strstr(text[1],"<strong>+৮৮০ (১৭)-০১</strong>") && strstr(text[1],"\"tel:+8801701\""));
+    assert(strstr(text[0],"<div class=private>আপনার ডিভাইসের MAC<code>A6:3F:12:9B:44:E0</code><b>Private MAC</b></div>"));
+    assert(strstr(text[1],"<div>আপনার ডিভাইসের MAC<code>04:3F:12:9B:44:E0</code><b>Device MAC</b></div><section>"));
+    free(text[0]);
+    p.support="";
+    FILE *f=open_memstream(text,&size);
+    assert(f && !portal_render_off(f,&p,false,NULL) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
     p.support="javascript:1";
-    assert(portal_render_off(stdout,&p,false)==BAD_INPUT);
+    assert(portal_render_off(stdout,&p,false,NULL)==BAD_INPUT);
     free(text[0]);
     free(text[1]);
 }
