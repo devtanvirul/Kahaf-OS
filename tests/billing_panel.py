@@ -1006,9 +1006,9 @@ def wireless(option, log, helper):
     live.write_text(WIRELESS)
     browse("own_wifi")
     assert live.read_text().count("option network 'personal'") == 2 and "'kahaf_home5'" in live.read_text() and not keep.exists()
-    (build / "patient").unlink()
     live.write_text(WIRELESS)
     browse("wifi_apart")
+    (build / "patient").unlink()
     browse("dhcp")
     assert live.read_text() == WIRELESS.replace("option encryption 'psk2+ccmp'\n\toption key 'old customer key'\n",
         "option encryption 'psk2+ccmp'\n\toption key 'old customer key'\n\toption disabled '0'\n\toption isolate '1'\n").replace(

@@ -189,6 +189,10 @@ with tempfile.TemporaryDirectory() as folder:
     (ca / "unrelated").touch()
     make("ca-end", root, good=False)
     (ca / "unrelated").unlink()
+    # What a cut left of a new authority goes away with it.
+    left = root / ".tls.Ab12cd"
+    left.mkdir(mode=0o700)
+    (left / "server.key").write_bytes(kept)
     make("ca-end", root)
     assert not ca.exists() and not list(root.glob(".tls.*"))
     make("tls-rotate", root, ip, ca)

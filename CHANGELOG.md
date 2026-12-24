@@ -4,6 +4,7 @@
 - Unusual connection checks of old devices are led to the page too, instead of an error.
 - Network, Radios: 5 GHz has a button "Use a channel for Bangladesh". It sets the country BD on all radios together with channel 149, because one does not work without the other. Some phones in Bangladesh do not show 5 GHz on channels 36 to 48. The editor now offers only channels that the country allows.
 - Network, Personal Wi-Fi: lists the owner's own Wi-Fi, changes its name and password, and "Add personal Wi-Fi" makes a new one per band. No plan, no limit, never open. The two minutes to confirm apply here as well.
+- LuCI, Kahaf OS, line 7: "Turn off" also removes a key that a power cut left half made.
 - A phone that is connected while the plan ends may show the page only after its Wi-Fi was off and on. HTTPS pages cannot be led anywhere, a phone waits for its connection check.
 - Going back to 0.46.0 or older: personal networks, country and channel stay as they are. Change them in LuCI, Network, Wireless then.
 

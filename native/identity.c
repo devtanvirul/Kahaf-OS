@@ -282,6 +282,7 @@ bool tls_authority_end(int parent)
     char stage[]=".tls.XXXXXX";
     int old=geteuid() ? previous("ca") : -1;
     if (old<0) return false;
+    sweep(parent); /* Also no key that a power cut left behind. */
     bool made=mkdtemp(stage)!=NULL,ok=made && !renameat(parent,"ca",parent,stage) && !fsync(parent);
     if (ok) empty(old);
     close(old);
