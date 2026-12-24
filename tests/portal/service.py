@@ -839,8 +839,11 @@ while True:
 
     # The release build, with its peak memory after normal use.
     service = portal("portal")
-    for _ in range(200):
-        assert one.get()[0] == 200
+    for i in range(200):
+        status, page = one.get()
+        # Failed once on a hosted machine without saying how, see PORTAL-ONCE in BUGS.
+        assert status == 200, (i, status, page, service.poll(), subprocess.run(
+            ["ip", "-s", "neigh", "show", "dev", "customer"], capture_output=True, text=True, timeout=5).stdout)
     peak = re.search(r"VmHWM:\s+(\d+)", Path(f"/proc/{service.pid}/status").read_text())
     assert int(peak[1]) < 16384, peak[0]
     assert one.ack(one.notice())[0] == 303
