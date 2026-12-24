@@ -58,7 +58,7 @@ cp official/*.apk extra/feed/
 bash "$lab/../offer.sh" extra/feed/kahaf-admin-0.44.0-r1.apk "$apk" extra/signed
 (cd extra; find . -print0 | cpio --null -o --format=newc --owner=0:0) >>ramdisk
 for mode in fresh upgrade; do
-    sudo unshare --net -- bash "$lab/network.sh" timeout 660s "$(command -v python3)" -u \
+    sudo unshare --net -- bash "$lab/network.sh" --tunnel timeout 660s "$(command -v python3)" -u \
         "$lab/browser.py" --installed qemu-system-aarch64 -machine virt -cpu cortex-a53 -m 256M \
         -display none -serial stdio -monitor none -no-reboot \
         -netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,romfile=,mac=52:54:00:00:00:01 \
