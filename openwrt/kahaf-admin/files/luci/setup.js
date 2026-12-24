@@ -20,7 +20,9 @@ const helper = {
 	cancel: call('cancel'),
 	join: call('join'),
 	leave: call('leave'),
-	remote: call('remote')
+	remote: call('remote'),
+	luci_on: call('luci_on'),
+	luci_off: call('luci_off')
 };
 
 const errors = {
@@ -35,6 +37,10 @@ const errors = {
 	unsaved: _('There are unsaved changes in LuCI. Save or revert them first.'),
 	approval: _('This router has no address from ZeroTier yet. Approve it there first.'),
 	closed: _('The password window is already closed.'),
+	root: _('This router has no password yet. Set one under System → Administration first.'),
+	remote: _('Finish line 5 first. The panel from outside has to run.'),
+	zone: _('The firewall zone kremote was changed or is missing. Turn line 5 off and set it up again.'),
+	luci: _('LuCI did not start for the outside, so it was closed again. The system log may say more. It needs the package luci-ssl.'),
 	failed: _('That did not work. Nothing was changed. The system log may say more.')
 };
 
@@ -72,11 +78,17 @@ return view.extend({
 			if (reply.code)
 				return this.showCode(reply);
 			/* These change options themselves. The page has to see that. */
-			if (![ 'leave', 'remote' ].includes(name))
+			if (![ 'leave', 'remote', 'luci_on', 'luci_off' ].includes(name))
 				return this.draw(reply);
 			uci.unload('kahaf');
 			return uci.load('kahaf').then(() => this.draw(reply));
-		}).catch(() => warn(errors.failed));
+		}).catch(() => warn(this.away() && [ 'leave', 'luci_off' ].includes(name) ?
+			_('Turned off. This page was open from outside and does not answer any more.') : errors.failed));
+	},
+
+	/* This page came through the tunnel. */
+	away: function() {
+		return window.location.port === '8444';
 	},
 
 	refresh: function() {
@@ -167,6 +179,24 @@ return view.extend({
 				_('The fingerprint changes. Every browser asks about the panel again.'), 'remote')), ' ', off ] ];
 	},
 
+	/* LuCI itself through the same network. Closed unless the owner opens it. */
+	luci: function(state, busy) {
+		const luci = state.luci || {}, address = uci.get('kahaf', 'main', 'remote_address');
+		const url = 'https://%s:8444/'.format(address);
+		if (!luci.on)
+			return [ [ _('Off. With it this OpenWrt page opens through the same ZeroTier network too, over HTTPS only.'), ' ',
+				!state.remote ? errors.remote : !luci.password ? errors.root : '' ],
+				button(_('Open LuCI from outside'), '', busy || !state.remote || !luci.password, () => this.confirm(_('Open LuCI from outside'), [
+					_('Whoever has a device that you approved at ZeroTier and the router password can then change everything on this router. Use a long router password.'), E('br'), E('br'),
+					_('A wrong network change from outside can cut you off until you are at the router again. Always use "Save & Apply" there: LuCI takes the change back by itself when your browser cannot reach the router any more. Never use "Apply unchecked".'), E('br'), E('br'),
+					_('SSH stays closed. Customers and the internet side cannot reach it.')
+				], 'luci_on')) ];
+		return [ [ E('strong', {}, _('On.')), ' ', luci.serving ? _('Running at') : _('Not running yet. After a change it can take half a minute. The address is'), ' ', E('a', {
+			'id': 'kahaf-luci', 'href': url, 'target': '_blank', 'rel': 'noreferrer noopener'
+		}, url), '. ', _('It has the same certificate as line 5.') ],
+			button(_('Turn off'), 'cbi-button-negative', false, () => this.act('luci_off')) ];
+	},
+
 	draw: function(state) {
 		this.state = state;
 		/* The customer dialogs read the settings again. The next answer draws. */
@@ -211,6 +241,7 @@ return view.extend({
 			] : _('Not running. It starts when the steps above are done and the panel is switched on below.'))
 		];
 		rows.push(row(_('5. Panel from outside'), ...this.outside(state, busy)));
+		rows.push(row(_('6. OpenWrt (LuCI) from outside'), ...this.luci(state, busy)));
 		if (!state.clock)
 			rows.unshift(E('div', { 'class': 'alert-message warning' }, errors.clock));
 		if (window.location.protocol !== 'https:')

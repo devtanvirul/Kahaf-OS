@@ -8,7 +8,8 @@ State on 2026-12-23, 22:45 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.40.0 (#150, merge c6b661b). All 18 checks passed on the last commit of the pull request, all of main after the merge. |
-| 0.42.0 | The MAC address of the asking device on the page for unregistered devices and blocked customers. First of the four features ordered on 2026-12-24, the list is in TASKS. |
+| 0.43.0 | LuCI through the owner's ZeroTier network, a switch of its own, off by default, see docs/REMOTE-ACCESS.md. Second of the four features. |
+| 0.42.0 | The MAC address of the asking device on the page for unregistered devices and blocked customers. First of the four features ordered on 2026-12-24, the list is in TASKS. PR #153. |
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |

@@ -41,7 +41,7 @@ check() {
 	cmp /tmp/setup.js /www/luci-static/resources/view/kahaf/setup.js || fail luci
 	if pidof zerotier-one; then fail zerotier_running; fi
 	if [ "$mode" = fresh ]; then
-		for one in enabled https remote billing portal traffic policy control network; do
+		for one in enabled https remote remote_luci billing portal traffic policy control network; do
 			[ "$(uci -q get kahaf.main.$one)" = 0 ] || fail "switch $one"
 		done
 		[ -z "$(worker)" ] && [ ! -e /etc/kahaf/state ] || fail early

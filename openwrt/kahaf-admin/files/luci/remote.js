@@ -37,6 +37,10 @@ return baseclass.extend({
 		};
 		write('zone', section, { name: zone, device: [ device ], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' });
 		write('rule', section + '_panel', { name: 'Kahaf-Panel-ZeroTier', src: zone, proto: 'tcp', family: 'ipv4', dest_port: '8443', target: 'ACCEPT' });
+		/* LuCI from outside is a decision of its own, for each network again. */
+		if (uci.get('firewall', section + '_luci') != null)
+			uci.remove('firewall', section + '_luci');
+		uci.set('kahaf', 'main', 'remote_luci', '0');
 		uci.set('kahaf', 'main', 'remote_network', network);
 		uci.set('kahaf', 'main', 'remote', '1');
 	},
@@ -77,7 +81,7 @@ return baseclass.extend({
 			}).catch(() => info.replaceChildren(_('The settings could not be saved. Close this window and open it again.')));
 		};
 		ui.showModal(title, [
-			E('p', {}, _('Your phone and computer reach the admin panel through your own ZeroTier network. Every device there needs your approval at ZeroTier. This page, SSH and the customer network stay closed.')),
+			E('p', {}, _('Your phone and computer reach the admin panel through your own ZeroTier network. Every device there needs your approval at ZeroTier. This LuCI page has a switch of its own and stays closed until you use it. SSH and the customer network stay closed.')),
 			E('div', { 'class': 'cbi-value' }, [ E('label', { 'class': 'cbi-value-title', 'for': 'kahaf-remote-network' }, _('Network ID')),
 				E('div', { 'class': 'cbi-value-field' }, input) ]),
 			E('p', {}, _('Keep the network private at ZeroTier, and use a long owner password.')),

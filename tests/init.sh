@@ -168,6 +168,38 @@ sed "s|/var/lib|$tmp/var/lib|g" "$dir/kahaf-tunnel.init" >"$tmp/tunnel-init"
 )
 echo 'PASS tunnel folder: before zerotier, only when switched on'
 
+# LuCI from outside needs both switches and the certificate of the tunnel.
+grep -q "option remote_luci '0'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-luci.init"
+sed "s|/etc/kahaf/remote|$tmp/remote|g;s|/usr/sbin/nft|$tmp/nft-luci|g" "$dir/kahaf-luci.init" >"$tmp/luci-init"
+printf '#!/bin/sh\necho "$*" >>"%s"\nexit 1\n' "$tmp/luci-nft" >"$tmp/nft-luci"
+chmod 755 "$tmp/nft-luci"
+config_get_bool() {
+    case "$*" in
+        'remote main remote 0') remote=$tunnel ;;
+        'luci main remote_luci 0') luci=$open ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/luci-init"
+for gates in '0 0' '0 1' '1 0'; do
+    set -- $gates
+    tunnel=$1 open=$2
+    test -z "$(start_service)"
+done
+tunnel=1 open=1
+start_service >"$tmp/calls"
+grep -Fx 'command /usr/libexec/rpcd/kahaf luci' "$tmp/calls"
+grep -Fx 'file /usr/libexec/rpcd/kahaf' "$tmp/calls"
+grep -Fx 'respawn 60 5 5' "$tmp/calls"
+mv "$tmp/remote/tls/server.key" "$tmp/remote/tls/away"
+test -z "$(start_service)"
+mv "$tmp/remote/tls/away" "$tmp/remote/tls/server.key"
+service_stopped
+test "$(cat "$tmp/luci-nft")" = 'delete table inet kahaf_luci'
+test "$(service_triggers)" = kahaf
+echo 'PASS LuCI from outside: off by default, two switches, certificate and cleanup'
+
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-portal.init"
