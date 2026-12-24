@@ -135,20 +135,23 @@ static void put(const char *text)
 static void leases(void)
 {
     const uint8_t mac[]={2,0xab,0,0,0,1};
-    const uint32_t gateway=0x0a170201u,peer=0x0a17020bu;
+    const uint32_t peer=0x0a17020bu;
     LeaseTable t;
     static const struct { enum Seen seen; const char *text; } cases[]={
         {KNOWN,"200 02:ab:00:00:00:01 10.23.2.11 phone 01:02:ab:00:00:00:01\n"},
         /* Other networks, unlimited leases and names never break the file. */
         {KNOWN,"0 02:ab:00:00:00:01 10.23.2.11 * *\n200 02:cc:00:00:00:09 192.168.1.9 \xe0\xa6\x95 *\n"},
         {KNOWN,"200 02:AB:00:00:00:01 10.23.2.11 * *\nduid 00:01\n200 1 fd00::1 * 00:01\n"},
-        {STRANGER,""},{STRANGER,"200 02:ab:00:00:00:02 10.23.2.12 * *\n"},
-        {STRANGER,"200 02:ab:00:00:00:02 10.23.2.11 * *\n"},
-        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.12 * *\n"},
-        {STRANGER,"100 02:ab:00:00:00:01 10.23.2.11 * *\n"},
+        /* No lease: an address set by hand, or a restart that emptied the file. */
+        {KNOWN,""},{KNOWN,"200 02:ab:00:00:00:02 10.23.2.12 * *\n"},
+        {KNOWN,"100 02:ab:00:00:00:01 10.23.2.11 * *\n"},{KNOWN,"100 02:ab:00:00:00:02 10.23.2.11 * *\n"},
+        /* Another address of the same device, from before or from another network. */
+        {KNOWN,"200 02:ab:00:00:00:01 10.23.2.12 * *\n"},
+        {KNOWN,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 10.23.2.12 * *\n"},
+        {KNOWN,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 192.168.1.4 * *\n"},
+        /* The address belongs to another device now. */
+        {STRANGER,"200 02:ab:00:00:00:02 10.23.2.11 * *\n"},{STRANGER,"0 02:ab:00:00:00:02 10.23.2.11 * *\n"},
         {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:02 10.23.2.11 * *\n"},
-        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 10.23.2.12 * *\n"},
-        {STRANGER,"200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 192.168.1.4 * *\n"},
         {STRANGER,"200 06-02:ab:00:00:00:01 10.23.2.11 * *\n"},
         {UNCERTAIN,"200 02:ab:00:00:00:01 10.23.2.11 * *"},{UNCERTAIN,"garbage\n"},
         {UNCERTAIN,"-1 02:ab:00:00:00:01 10.23.2.11 * *\n"},
@@ -156,25 +159,22 @@ static void leases(void)
     };
     for (size_t i=0;i<sizeof cases/sizeof *cases;i++) {
         put(cases[i].text);
-        assert(leases_for("leases",peer,mac,gateway,100,&t)==cases[i].seen);
-        assert(cases[i].seen!=KNOWN || t.count==1);
+        assert(leases_for("leases",peer,mac,100,&t)==cases[i].seen);
+        assert(t.count==(cases[i].seen==KNOWN) && (!t.count || lease_lookup(&t,mac,100)->address==peer));
     }
     /* More customers than the lease table holds must not hide this one. */
     FILE *f=fopen("leases","w");
     assert(f);
     for (int i=2;i<250;i++) fprintf(f,"200 02:ab:00:00:00:%02x 10.23.2.%d * *\n",i==11 ? 1 : i+16,i);
-    assert(!fclose(f) && leases_for("leases",peer,mac,gateway,100,&t)==KNOWN);
-    /* A router at 10.23.3.1/23 and this device in the other half. */
+    assert(!fclose(f) && leases_for("leases",peer,mac,100,&t)==KNOWN);
+    /* No single device has such a link address. */
+    assert(leases_for("leases",peer,(uint8_t[6]){0},100,&t)==STRANGER && leases_for("leases",peer,(uint8_t[6]){3},100,&t)==STRANGER);
     put("200 02:ab:00:00:00:01 10.23.2.11 * *\n");
-    assert(leases_for("leases",peer,mac,0x0a170301,100,&t)==KNOWN);
-    put("200 02:ab:00:00:00:01 10.23.2.11 * *\n300 02:ab:00:00:00:01 10.23.3.12 * *\n");
-    assert(leases_for("leases",peer,mac,0x0a170301,100,&t)==STRANGER);
-    put("200 02:ab:00:00:00:01 10.23.2.11 * *\n");
-    assert(!chmod("leases",0666) && leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN);
+    assert(!chmod("leases",0666) && leases_for("leases",peer,mac,100,&t)==UNCERTAIN);
     assert(!chmod("leases",0644) && !link("leases","second") &&
-           leases_for("leases",peer,mac,gateway,100,&t)==UNCERTAIN && !unlink("second"));
-    assert(!symlink("leases","link") && leases_for("link",peer,mac,gateway,100,&t)==UNCERTAIN);
-    assert(leases_for("missing",peer,mac,gateway,100,&t)==UNCERTAIN);
+           leases_for("leases",peer,mac,100,&t)==UNCERTAIN && !unlink("second"));
+    assert(!symlink("leases","link") && leases_for("link",peer,mac,100,&t)==UNCERTAIN);
+    assert(leases_for("missing",peer,mac,100,&t)==UNCERTAIN);
     uint8_t seen[6];
     assert(neighbour(1,0x7f000009u,seen)!=KNOWN && neighbour(9999,peer,seen)!=KNOWN);
 }

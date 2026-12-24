@@ -368,7 +368,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=133) || (op==64 && size!=14) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68) && size!=1) || ((op==47 || op==62) && size!=6) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || (op==58 && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);

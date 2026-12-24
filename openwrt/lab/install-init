@@ -144,6 +144,7 @@ check_control() {
     if [ -e /etc/config/network ]; then cp -p /etc/config/network /tmp/network.saved; else : >/etc/config/network; fi
     uci set network.shop=interface && uci set network.shop.proto=none && uci set network.shop.device=eth1 &&
         uci set network.shop.ipaddr=10.23.2.1/24 &&
+        uci set network.lan=interface && uci set network.lan.device=eth0 &&  # The management device here.
         uci commit network || fail wifi_network
     cat >/etc/config/wireless <<'EOF'
 config wifi-device 'radio9'
@@ -297,6 +298,9 @@ EOF
         [ "$(uci -q get wireless.kahaf_guest2.key)" = 'visitor "$(id)"' ] &&
         [ "$(uci -q get wireless.kahaf_guest2.isolate)" = 1 ] && [ "$(uci -q get wireless.kahaf_guest2.device)" = radio9 ] &&
         [ "$(cat /tmp/firewall.calls)" = "$(printf 'reload\nreload\nreload')" ] || fail guest_values
+    [ "$(uci -q get wireless.kahaf_home2.network)" = lan ] && [ "$(uci -q get wireless.kahaf_home2.device)" = radio9 ] &&
+        [ "$(uci -q get wireless.kahaf_home2.ssid)" = 'বাসা' ] && [ "$(uci -q get wireless.kahaf_home2.key)" = 'family "$(id)"' ] &&
+        [ "$(uci -q get wireless.kahaf_home2.encryption)" = sae-mixed ] || fail home_values
     fw4 print >/tmp/guest.nft || fail guest_fw4
     nft -c -f /tmp/guest.nft || fail guest_rules
     grep kguest -A 6 /tmp/guest.nft
@@ -324,8 +328,8 @@ EOF
     rm -f /etc/config/wireless
     [ ! -e /tmp/wireless.saved ] || mv /tmp/wireless.saved /etc/config/wireless
     # One reload for each kept change, one for the last and one for its return.
-    # Then one kept guest Wi-Fi, one change of it and its return.
-    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload\nreload\nreload\nreload')" ] || fail wifi_calls
+    # Then one kept guest Wi-Fi, one change of it, its return and one kept personal Wi-Fi.
+    [ "$(cat /tmp/wifi.calls)" = "$(printf 'reload\nreload\nreload\nreload\nreload\nreload\nreload\nreload')" ] || fail wifi_calls
     rm -f /sbin/wifi /etc/config/network
     [ ! -e /tmp/wifi.saved ] || mv /tmp/wifi.saved /sbin/wifi
     [ ! -e /tmp/network.saved ] || mv /tmp/network.saved /etc/config/network
@@ -755,7 +759,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.46.0-r1
+version=0.47.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -826,10 +830,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.46.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.46.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.47.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.47.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.46.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.47.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -849,7 +853,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.46.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.47.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
