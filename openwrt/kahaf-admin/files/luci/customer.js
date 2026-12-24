@@ -5,7 +5,8 @@
 
 /* Creates a separate network for paying customers: a bridge with the chosen
  * sockets and an optional Wi-Fi, an address pool and a firewall zone that only
- * reaches the internet. LuCI applies it, and takes it back after 90 seconds
+ * reaches the internet. The owner's own network can open the pages of customer
+ * routers there. LuCI applies it, and takes it back after 90 seconds
  * when the browser cannot reach the router any more. */
 const name = 'kahaf_customer', bridge = 'br-kcustomer', zone = 'kcustomer';
 
@@ -63,6 +64,15 @@ return baseclass.extend({
 			.map(one => uci.get('network', one, 'device')).filter(one => one);
 	},
 
+	/* The firewall zone of the owner's own network, or null when it is not clear. */
+	own: function() {
+		const management = uci.get('kahaf', 'main', 'management');
+		const names = management ? uci.sections('network', 'interface').filter(one => one.device === management).map(one => one['.name']) : [ 'lan' ];
+		const found = uci.sections('firewall', 'zone').filter(one => one.name && one.name !== 'wan' && one.name !== zone &&
+			list(one.network).some(network => names.includes(network)));
+		return found.length === 1 ? found[0].name : null;
+	},
+
 	/* Only radios that are on already. Switching one on here would also start
 	 * whatever else is on it, and that is an open network after a reset. */
 	radios: function() {
@@ -92,7 +102,7 @@ return baseclass.extend({
 		if (!uci.sections('firewall', 'zone').some(one => one.name === 'wan'))
 			return _('The firewall has no zone with the name wan. Create the customer network under Network → Interfaces, then choose it here.');
 		if (uci.sections('firewall', 'zone').some(one => one.name === zone) || this.bridgeOf(bridge) ||
-		    [ [ 'network', '_dev' ], [ 'dhcp', '' ], [ 'firewall', '' ], [ 'firewall', '_wan' ], [ 'firewall', '_dhcp' ], [ 'firewall', '_dns' ],
+		    [ [ 'network', '_dev' ], [ 'dhcp', '' ], [ 'firewall', '' ], [ 'firewall', '_wan' ], [ 'firewall', '_own' ], [ 'firewall', '_dhcp' ], [ 'firewall', '_dns' ],
 		      [ 'firewall', '_page' ], [ 'wireless', '2' ], [ 'wireless', '5' ] ].some(one => uci.get(one[0], name + one[1]) != null))
 			return _('Parts of an earlier customer network are still there. Remove them first.');
 		return null;
@@ -145,7 +155,7 @@ return baseclass.extend({
 
 	/* Only new sections, and the chosen sockets leave their old bridge. */
 	stage: function(choice) {
-		const add = (config, type, section, options) => {
+		const home = this.own(), add = (config, type, section, options) => {
 			uci.add(config, type, section);
 			Object.keys(options).forEach(key => uci.set(config, section, key, options[key]));
 		};
@@ -156,8 +166,14 @@ return baseclass.extend({
 			choice.ports.length ? { ports: choice.ports.map(one => one.port) } : {}));
 		add('network', 'interface', name, { device: bridge, proto: 'static', ipaddr: choice.address, netmask: '255.255.255.0' });
 		add('dhcp', 'dhcp', name, { interface: name, start: '20', limit: '230', leasetime: '12h' });
-		add('firewall', 'zone', name, { name: zone, network: [ name ], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' });
+		add('firewall', 'zone', name, Object.assign({ name: zone, network: [ name ], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' },
+			home ? { masq: '1' } : {}));
 		add('firewall', 'forwarding', name + '_wan', { src: zone, dest: 'wan' });
+		/* The owner opens the pages of customer routers, never the other way round.
+		 * Through masq they see this router as the visitor. So a customer router can
+		 * allow this one address only, and it also answers while its plan is over. */
+		if (home)
+			add('firewall', 'forwarding', name + '_own', { src: home, dest: zone });
 		add('firewall', 'rule', name + '_dhcp', { name: 'Customer-DHCP', src: zone, proto: 'udp', family: 'ipv4', dest_port: '67', target: 'ACCEPT' });
 		add('firewall', 'rule', name + '_dns', { name: 'Customer-DNS', src: zone, proto: 'tcp udp', dest_port: '53', target: 'ACCEPT' });
 		add('firewall', 'rule', name + '_page', { name: 'Customer-Page', src: zone, proto: 'tcp', family: 'ipv4', dest_port: uci.get('kahaf', 'main', 'portal_port') || '8080', target: 'ACCEPT' });
@@ -242,7 +258,7 @@ return baseclass.extend({
 			});
 		};
 		ui.showModal(_('Create customer network'), [
-			E('p', {}, _('Customers get their own network. They reach the internet, but not your network, this page or the admin panel.')),
+			E('p', {}, _('Customers get their own network. They reach the internet, but not your network, this page or the admin panel. From your network you can open the pages of their routers.')),
 			E('div', { 'class': 'cbi-value' }, [ E('label', { 'class': 'cbi-value-title' }, _('Sockets for customers')),
 				E('div', { 'class': 'cbi-value-field' }, all.length ? all.map((one, i) => E('label', { 'style': 'display:block' }, [ boxes[i], ' ', one.port ])) :
 					_('No socket was found that can be moved.')) ]),
