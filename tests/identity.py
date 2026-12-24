@@ -70,10 +70,16 @@ with tempfile.TemporaryDirectory() as folder:
     assert not list(root.glob(".tls.*"))
     # A power cut at any moment leaves a complete pair, and the next attempt
     # clears up what the cut left behind.
-    cuts, seen = 0, set()
+    # The cuts spread over the time this machine needs for a whole rotation.
+    cuts, seen, needed = 0, set(), []
+    for _ in range(5):
+        start = time.monotonic()
+        run("tls-rotate", good=True)
+        needed.append(time.monotonic() - start)
+    whole = sorted(needed)[2]
     for step in range(120):
         job = subprocess.Popen([binary, "tls-rotate", root, ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(step % 40 * .0004)
+        time.sleep(step % 40 / 30 * whole)
         job.kill()
         cuts += job.wait() != 0
         ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
