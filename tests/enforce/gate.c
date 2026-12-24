@@ -105,13 +105,16 @@ int main(void)
     /* The notice page, and only at an address that the router has. */
     g.port=8080;
     memcpy(g.portal,(unsigned char[]){10,66,0,1},4);
-    assert(!gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"origin"));
+    assert(!gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"origin") && !strstr(text,"asked"));
     memcpy(g.self.a4[NFT_ADDRESSES-1],g.portal,4);
     assert(gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text);
     harmless(text);
     const char *up=strstr(text," ether saddr @allowed accept\n ip protocol tcp tcp dport 80 update @origin "
-        "{ ip saddr . tcp sport : ip daddr } ip daddr set 10.66.0.1 tcp dport set 8080 accept\n meta protocol { ip, ip6 } drop\n");
-    const char *down=strstr(text," ip saddr 10.66.0.1 tcp sport 8080 ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n");
+        "{ ip saddr . tcp sport : ip daddr } ip daddr set 10.66.0.1 tcp dport set 8080 accept\n"
+        " ip protocol udp udp dport 53 update @asked { ip saddr . udp sport . @th,64,16 : ip daddr } ip daddr set 10.66.0.1 accept\n"
+        " meta protocol { ip, ip6 } drop\n");
+    const char *down=strstr(text," ip saddr 10.66.0.1 tcp sport 8080 ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n"
+        " ip saddr 10.66.0.1 udp sport 53 ip saddr set ip daddr . udp dport . @th,64,16 map @asked\n}\n");
     assert(up && down && up<down && down>strstr(text,"chain answer {\n type filter hook egress device \"br-customer\" priority 10;"));
     assert(!strstr(text,"remind") && !strstr(text,"dscp")); /* nobody in the grace period */
     /* The reminder comes before the pass of the device, and only for connections to port 80. */
@@ -165,6 +168,12 @@ int main(void)
     snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
     strcat(list,tail+3);
     assert(parse(list,&g,&again) && again==sum); /* visitors are no foreign edit */
+    snprintf(list,sizeof list,"%s\t}\n\tmap asked { # handle 9\n\t}\n%s",head,tail+3);
+    assert(parse(list,&g,&again));
+    sum=again;
+    snprintf(list,sizeof list,"%s\t}\n\tmap asked { # handle 9\n\t\telements = { 10.66.0.12 . 4000 . 0x1234 expires 7s : 8.8.8.8,\n"
+        "\t\t\t     10.66.0.12 . 4000 . 0x1235 expires 7s : 1.1.1.1 }\n\t}\n%s",head,tail+3);
+    assert(parse(list,&g,&again) && again==sum); /* neither are their questions */
     static const char *const sets[]={"seen","fresh","remind","led","beyond","grace"};
     for (size_t i=0;i<sizeof sets/sizeof *sets;i++) {
         uint64_t before;
@@ -175,6 +184,9 @@ int main(void)
         strcat(list,tail+3);
         assert(parse(list,&g,&again) && (again==before)==(i<5)); /* only the list of devices is ours */
     }
+    snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
+    strcat(list,tail+3);
+    assert(parse(list,&g,&sum));
     snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
     strcat(list,tail+3);
     strstr(list,"1024")[0]='2';

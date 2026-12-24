@@ -73,8 +73,7 @@ static int64_t ticks(void)
 }
 
 /* Fixed wording. It makes no statement about an account or the internet. The
- * 403 is for a device whose address the router cannot confirm, see show().
- * After a restart the router knows a phone only when it asks for an address again. */
+ * 403 is for a device whose address belongs to another one, see show(). */
 static const struct { int status; const char *reason,*title,*text; } plain[]={
     {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
     {400,"Bad Request","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
@@ -203,7 +202,7 @@ static enum Seen witness(uint32_t peer,Witness *w)
     w->now=(uint64_t)t.tv_sec;
     w->day=(calendar.tm_year+1900)*10000+(calendar.tm_mon+1)*100+calendar.tm_mday;
     enum Seen seen=neighbour(portal.index,peer,w->mac);
-    return seen==KNOWN ? leases_for(portal.leases,peer,w->mac,portal.ip,w->now,&w->leases) : seen;
+    return seen==KNOWN ? leases_for(portal.leases,peer,w->mac,w->now,&w->leases) : seen;
 }
 
 static bool random_token(char out[TOKEN+1])
@@ -365,7 +364,9 @@ static void answer(Client *c,int status,const Ask *ask)
     if (status==200) status=ask->route==ACK ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c,ask->route);
     if (status==303) finish(c,303,"See Other","",0,0,"/done");
     else if (ask->site && !ask->check && online(c->peer)) onward(c,ask);
-    else if (status==302) finish(c,302,"Found","",0,0,"/");
+    /* Some devices and routers check with HEAD or unusual headers. Without
+     * internet every request for another site leads to the notice page. */
+    else if (status==302 || (status==400 && ask->site)) finish(c,302,"Found","",0,0,"/");
     else if (status) plainly(c,status);
 }
 

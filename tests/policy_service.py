@@ -132,6 +132,34 @@ s.sendall(b"GET /%s HTTP/1.1\\r\\n\\r\\n" % sys.argv[3].encode())
 print(s.recv(100).decode(), s.getpeername()[0])
 """
 
+# A name server that repeats the question behind its number, with its own name.
+NAMES = """
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind((sys.argv[1], 53))
+print("ready", flush=True)
+while True:
+    data, peer = s.recvfrom(4096)
+    s.sendto(data[:2] + sys.argv[2].encode() + b" " + data[2:], peer)
+"""
+# Old routers ask several servers from one fixed port. All go out before the first answer is read.
+QUESTION = """
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", 1024))
+s.settimeout(1)
+for i, host in enumerate(sys.argv[1:]): s.sendto(bytes([7, i]) + host.encode(), (host, 53))
+answers = {}
+try:
+    while len(answers) < len(sys.argv) - 1:
+        data, peer = s.recvfrom(4096)
+        answers[data[1]] = (peer[0], peer[1], data[0], data[2:].decode())
+except socket.timeout: pass
+for i, host in enumerate(sys.argv[1:]):
+    if i in answers: assert answers[i][:3] == (host, 53, 7), answers
+print("|".join(answers[i][3] if i in answers else "" for i in range(len(sys.argv) - 1)))
+"""
+
 
 def inside(ns):
     return ["nsenter", "-t", str(ns.pid), "-n"] if ns else []
@@ -185,6 +213,13 @@ def visit(ns, host, port=80, sign=""):
     p = subprocess.run([*inside(ns), sys.executable, "-c", VISIT, host, str(port), str(sign)], capture_output=True, timeout=20)
     assert p.returncode in (0, 3, 4), p.stderr
     return {3: None, 4: "refused"}[p.returncode] if p.returncode else p.stdout.decode().strip()
+
+
+def names_from(ns, *hosts):
+    """Who answers the question for each of these name servers. Every answer seems to come from the one asked."""
+    p = subprocess.run([*inside(ns), sys.executable, "-c", QUESTION, *hosts], capture_output=True, timeout=20)
+    assert not p.returncode, p.stderr
+    return p.stdout.decode().rstrip("\n").split("|")
 
 
 def reaches(ns, host, tries=3):
@@ -730,6 +765,9 @@ try:
     web(None, GATEWAY, 8080, "notice")
     assert visit(people["paid"], SERVER) == f"site 10.66.0.11 {SERVER}" and visit(people["blocked"], SERVER) is None
     assert visit(people["blocked"], GATEWAY, 8080) == f"notice 10.66.0.15 {GATEWAY}"
+    for ns, where, who in ((server, "0.0.0.0", "far"), (None, GATEWAY, "router")):
+        ready(subprocess.Popen([*inside(ns), sys.executable, "-c", NAMES, where, who], stdout=subprocess.PIPE))
+    assert names_from(people["blocked"], SERVER, GATEWAY) == ["", "router " + GATEWAY]
     process.terminate()
     assert process.wait(timeout=15) == 0
     process = start("policy", GATEWAY, "8080")
@@ -745,6 +783,12 @@ try:
     assert visit(people["paid"], SERVER) == f"site 10.66.0.11 {SERVER}"
     assert visit(people["paid"], SERVER, 8080) == f"other 10.66.0.11 {SERVER}"
     assert visit(home, SERVER) == f"site 10.77.0.2 {SERVER}"
+    # A check begins with a name. Blocked devices get it whichever server they ask, everybody else from the one asked.
+    for name in ("blocked", "stranger"):
+        hosts = (SERVER, "8.8.8.8", GATEWAY, "198.51.100.7")
+        assert names_from(people[name], *hosts) == ["router " + host for host in hosts], (name, listing())
+    assert names_from(people["paid"], SERVER, GATEWAY) == ["far " + SERVER, "router " + GATEWAY]
+    assert names_from(home, SERVER) == ["far " + SERVER]
     time.sleep(5)  # More than one full comparison and one collector round.
     assert [line for line in listing().splitlines() if "handle" in line] == table, listing()
     assert used().get(50, 0) == before, "the notice was counted as usage"
@@ -756,8 +800,8 @@ try:
     until(lambda: mode()[0] == ACTIVE and "chain answer" in listing(), "second notice address")
     ip("addr", "del", "10.66.0.3/24", "dev", "br-customer")
     until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone")
-    assert visit(people["blocked"], SERVER) is None
-    print("PASS blocked devices get the notice page for any web address, nothing else opens, nothing is counted")
+    assert visit(people["blocked"], SERVER) is None and names_from(people["blocked"], SERVER) == [""]
+    print("PASS blocked devices get the notice page for any web address and names from any server, nothing else opens, nothing is counted")
     ip("addr", "add", "10.66.0.3/24", "dev", "br-customer")
     until(lambda: "set remind" in listing(), "reminder rules")
     reminder()
