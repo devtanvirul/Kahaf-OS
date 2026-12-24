@@ -16,13 +16,15 @@ typedef struct {
     const char *grace_title,*grace_message,*expired_title,*expired_message;
     bool show_phone;
     const char *start_title,*start_message; /* For a device that is not registered. */
+    int seconds; /* The reminder in the grace period goes away after this time. */
 } PortalPrefs;
 
 typedef struct {
     enum Access access;
     Station station;
     bool pending;
-    int due,end;
+    int due,end;   /* The day the internet ends or ended, and the last paid day. */
+    int days,left; /* Full days since the bill was due, and until due. -1 without an end. */
     sqlite3_int64 version,settings_revision;
     uint64_t revision;
     int64_t fee,credit;
@@ -35,8 +37,14 @@ int portal_init(sqlite3 *db);
 int portal_read(sqlite3 *db,const Station *station,int today,Notice *out);
 int portal_ack(sqlite3 *db,const Station *station,int today,const Notice *displayed);
 int portal_render(FILE *out,const Notice *notice,const PortalPrefs *prefs);
-/* Adds the acknowledgment form. The token is 32 lowercase hex digits. */
-int portal_render_ack(FILE *out,const Notice *notice,const PortalPrefs *prefs,const char *token);
+/* PAGE_PREVIEW has no way on. PAGE_OPEN is the page of the portal with a button in the
+ * grace period. PAGE_TIMED is the reminder with a countdown: the caller sends the
+ * browser to /done after prefs->seconds. With a token, 32 lowercase hex digits,
+ * the button records that the customer has read it. */
+enum PortalView { PAGE_PREVIEW, PAGE_OPEN, PAGE_TIMED };
+int portal_render_page(FILE *out,const Notice *notice,const PortalPrefs *prefs,enum PortalView view,const char *token);
+/* The end of the reminder. bill offers the notice once more. */
+int portal_render_done(FILE *out,const PortalPrefs *prefs,bool bill);
 /* Without internet and without a bill: not registered yet, or blocked. The
  * address is the one the router sees for this very device, or NULL. */
 int portal_render_off(FILE *out,const PortalPrefs *prefs,bool blocked,const uint8_t mac[6]);

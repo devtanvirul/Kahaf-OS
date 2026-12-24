@@ -128,7 +128,7 @@ def clock(page, origin, password):
     dialog.get_by_role("button", name="Close").click()
     go(page, "Billing")
     page.get_by_role("button", name="Billing portal").click()
-    dialog.get_by_role("button", name="Preview and review").click()
+    dialog.get_by_role("button", name="Save", exact=True).click()
     expect(dialog).to_contain_text("The router clock is not reliable yet.")
     dialog.get_by_role("button", name="Close").click()
     expect(page.locator(".receipts")).to_contain_text("No matching receipts.")

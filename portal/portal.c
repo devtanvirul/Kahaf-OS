@@ -5,6 +5,7 @@
 #include "http.h"
 #include "identity.h"
 #include "guard.h"
+#include "../enforce/gate.h"
 #include "management.h"
 #include "portal_settings.h"
 #include <arpa/inet.h>
@@ -85,25 +86,33 @@ static const struct { int status; const char *reason,*title,*text; } plain[]={
     {503,"Service Unavailable","একটু পরে আবার চেষ্টা করুন","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।"}
 };
 
-static void head(FILE *f,int status,const char *reason,size_t size,int again)
+/* Tells the rules in enforce/gate.c what to do with the reminder of this device. */
+static void sign(Client *c,enum GateSign value)
+{
+    int field=(int)value<<2;
+    (void)setsockopt(c->fd,IPPROTO_IP,IP_TOS,&field,sizeof field);
+}
+
+/* With again the browser goes to this path after so many seconds. */
+static void head(FILE *f,int status,const char *reason,size_t size,int again,const char *to)
 {
     fprintf(f,"HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\n"
         "Connection: close\r\nCache-Control: no-store\r\n"
         "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
         "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n",status,reason,size);
-    if (again) fprintf(f,"Refresh: %d; url=/\r\n",again);
+    if (again) fprintf(f,"Refresh: %d; url=%s\r\n",again,to);
     if (status==302) fprintf(f,"Location: http://%s/\r\n",portal.host);
-    fprintf(f,"%s\r\n",status==303 ? "Location: /\r\n" : status==503 ? "Retry-After: 30\r\n" :
+    if (status==303) fprintf(f,"Location: %s\r\n",to);
+    fprintf(f,"%s\r\n",status==503 ? "Retry-After: 30\r\n" :
         status==405 ? "Allow: GET, POST\r\n" : "");
 }
 
-/* With again the browser asks for the notice once more after so many seconds. */
-static void finish(Client *c,int status,const char *reason,const char *body,size_t size,int again)
+static void finish(Client *c,int status,const char *reason,const char *body,size_t size,int again,const char *to)
 {
     FILE *f=open_memstream(&c->out,&c->size);
     if (f) {
-        head(f,status,reason,size,again);
+        head(f,status,reason,size,again,to);
         fwrite(body,1,size,f);
         if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
     }
@@ -124,7 +133,17 @@ static void neutral(Client *c,int status)
         "<main><h1>%s</h1><p>%s</p><a href=/>আবার খুলুন</a></main></html>",
         plain[i].title,plain[i].title,plain[i].text);
     finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0,
-        status==503 ? BUSY_AGAIN : 0);
+        status==503 ? BUSY_AGAIN : 0,"/");
+}
+
+/* Whatever is wrong here must not keep a phone from its internet. A page
+ * that says nothing about the bill ends the reminder, a request that cannot
+ * be read was for somebody else. */
+static void plainly(Client *c,int status)
+{
+    if (status==200 || status==403 || status==503) sign(c,SIGN_CLOSE);
+    if (status==400 || status==431) sign(c,SIGN_WAVE);
+    neutral(c,status);
 }
 
 static bool private_store(struct stat *st)
@@ -226,7 +245,7 @@ static bool claim(uint32_t peer,const char *body,int64_t now,Page *out)
     return found;
 }
 
-static int show(Client *c)
+static int show(Client *c,enum Route route)
 {
     Witness w,again;
     struct stat id;
@@ -240,24 +259,31 @@ static int show(Client *c)
     int rc=portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station);
     if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
     bool blocked=!rc && notice.access==DENY,off=blocked || rc==MISSING;
-    if (off) rc=portal_settings_read(db,&settings);
+    bool ended=!rc && route==DONE && (notice.access==ALLOW || notice.access==ALLOW_GRACE);
+    if (off || (ended && notice.access==ALLOW)) rc=portal_settings_read(db,&settings);
     if (sqlite3_close(db) || !current(&id) || rc) return 503;
     /* The address must not have changed hands while the page was made. */
     seen=witness(c->peer,&again);
     if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
-    if (notice.access==ALLOW) return 200;
+    if (notice.access==ALLOW && !ended) return 200;
+    if (route==DONE && !ended) {
+        finish(c,303,"See Other","",0,0,"/");
+        return 0;
+    }
+    bool grace=notice.access==ALLOW_GRACE,timed=grace && route==HOME;
     PortalPrefs prefs;
     char scratch[PORTAL_MAX+1],token[TOKEN+1]={0},*body=NULL;
     size_t size=0;
-    if (!portal_decode(settings.data,scratch,&prefs) || (notice.pending && !random_token(token))) return 503;
+    if (!portal_decode(settings.data,scratch,&prefs) || (!ended && notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=off ? portal_render_off(f,&prefs,blocked,w.mac) : portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
+    rc=off ? portal_render_off(f,&prefs,blocked,w.mac) : ended ? portal_render_done(f,&prefs,grace) :
+        portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : PAGE_OPEN,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
         return 503;
     }
-    if (notice.pending) {
+    if (notice.pending && !ended) {
         int64_t now=ticks();
         Page *p=slot(c->peer,now);
         *p=(Page){.until=now+PAGE_MS,.peer=c->peer,.store=id,.shown=notice};
@@ -266,10 +292,43 @@ static int show(Client *c)
         memcpy(p->mac,w.mac,6);
         memcpy(p->token,token,sizeof token);
     }
-    /* A payment or a registration then shows by itself. Not on a page with a form, which would lose its token. */
-    finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0);
+    if (ended) sign(c,SIGN_CLOSE);
+    else if (grace) sign(c,SIGN_HOLD);
+    /* A payment or a registration then shows by itself. The reminder goes away. */
+    finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,
+        timed ? prefs.seconds : off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0,timed ? "/done" : "/");
     free(body);
     return 0;
+}
+
+/* The reminder leads every web connection of a device here for a moment, also
+ * those of its apps. This device has internet, so they belong to their site. */
+static bool online(uint32_t peer)
+{
+    Witness w;
+    struct stat id;
+    if (witness(peer,&w)!=KNOWN) return false;
+    sqlite3 *db=store(false,&id);
+    if (!db) return false;
+    Station station;
+    Notice notice={0};
+    PortalSettings settings;
+    int rc=portal_resolve(db,&w.leases,w.now,peer,w.mac,&station);
+    if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
+    return !sqlite3_close(db) && !rc && (notice.access==ALLOW || notice.access==ALLOW_GRACE);
+}
+
+/* The same address again, with the same method. The rules let it through now. */
+static void onward(Client *c,const Ask *ask)
+{
+    sign(c,SIGN_WAVE);
+    FILE *f=open_memstream(&c->out,&c->size);
+    if (f) {
+        fprintf(f,"HTTP/1.1 307 Temporary Redirect\r\nContent-Length: 0\r\nConnection: close\r\n"
+            "Cache-Control: no-store\r\nLocation: http://%s%s\r\n\r\n",ask->site,ask->path);
+        if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
+    }
+    c->state=SENDING;
 }
 
 static int acknowledge(Client *c,const char *body)
@@ -301,12 +360,13 @@ static int acknowledge(Client *c,const char *body)
     return result;
 }
 
-static void answer(Client *c,int status,bool ack)
+static void answer(Client *c,int status,const Ask *ask)
 {
-    if (status==200) status=ack ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c);
-    if (status==303) finish(c,303,"See Other","",0,0);
-    else if (status==302) finish(c,302,"Found","",0,0);
-    else if (status) neutral(c,status);
+    if (status==200) status=ask->route==ACK ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c,ask->route);
+    if (status==303) finish(c,303,"See Other","",0,0,"/done");
+    else if (ask->site && !ask->check && online(c->peer)) onward(c,ask);
+    else if (status==302) finish(c,302,"Found","",0,0,"/");
+    else if (status) plainly(c,status);
 }
 
 static void drop(Client *c)
@@ -329,8 +389,8 @@ static void receive(Client *c)
     memcpy(copy,c->in,c->used);
     Ask ask;
     int status=http_head(copy,c->used,portal.host,&ask);
-    if (!status || (status==200 && ask.ack && c->used<ask.head+ACK_BYTES)) return;
-    answer(c,status,ask.ack);
+    if (!status || (status==200 && ask.route==ACK && c->used<ask.head+ACK_BYTES)) return;
+    answer(c,status,&ask);
 }
 
 static void transmit(Client *c)

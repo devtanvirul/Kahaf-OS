@@ -12,8 +12,15 @@ enum { GATE_MAX=2048, GATE_RATE=9999 };
 typedef struct {
     uint64_t key,group;
     uint16_t down,up;
-    unsigned char mac[6],zero[5],priority; /* Normal, High, Low as in policy/rates.h */
+    unsigned char mac[6],zero[4];
+    unsigned char grace;    /* 1: gets the reminder when it joins the Wi-Fi, see gate.c */
+    unsigned char priority; /* Normal, High, Low as in policy/rates.h */
 } Pass;
+
+/* What the portal writes into the DSCP field of an answer. The rules take it out
+ * again and act on it for the device that gets the answer. Nobody else can
+ * send a packet from the router's own address and port to that device. */
+enum GateSign { SIGN_CLOSE=1, SIGN_HOLD, SIGN_WAVE };
 
 /* LOST: the table or the interface is not the one we created. */
 enum GateResult { GATE_OK, GATE_LOST, GATE_FAILED };

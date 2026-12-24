@@ -26,6 +26,20 @@
  * how phones notice the page. The rewrite happens here and not with NAT, so the
  * request can only reach the router and no mistake elsewhere lets it out.
  *
+ * A device in the grace period keeps its internet, but gets a reminder each time
+ * it joins the Wi-Fi: only its connection check should find the notice page.
+ * A phone that joins asks for an address by broadcast. After SILENCE seconds
+ * without any packet that counts as a new connection, a short loss of signal
+ * does not. For at most ASKING seconds its new connections to TCP port 80 then
+ * lead to the portal. HTTPS and everything else is never touched. The portal
+ * answers with a sign, see gate.h:
+ *   CLOSE  the reminder is over, so the next check reaches the real server
+ *   HOLD   the page is open, so wait for its end, but at most OPEN seconds
+ *   WAVE   not a check. The device reaches this address directly from now on
+ * A portal that does not run is answered by the kernel with a reset, which also
+ * closes. If nothing answers at all, the time limit ends it. In every doubt,
+ * and when a set is full, the packet goes to the internet as usual.
+ *
  * Priority -10 runs before the collector at 0, which then never counts a
  * blocked packet. Accept ends only this chain, so fw4 still decides. */
 #include "gate.h"
@@ -38,6 +52,13 @@
 #ifndef GATE_VERIFY /* Shorter only in tests/policy_service.sh. */
 #define GATE_VERIFY 10
 #endif
+#ifndef GATE_SILENCE /* Shorter only in tests/policy_service.sh. */
+#define GATE_SILENCE 15
+#endif
+#ifndef GATE_ASKING
+#define GATE_ASKING 60
+#endif
+#define GATE_OPEN 75 /* The longest reminder takes 60 seconds. */
 
 bool gate_valid(const GateRequest *r,size_t bytes)
 {
@@ -49,11 +70,12 @@ bool gate_valid(const GateRequest *r,size_t bytes)
         const Pass *p=&r->rows[i];
         if (!p->key || p->key>INT64_MAX || !p->group || p->group>INT64_MAX ||
             p->down>GATE_RATE || p->up>GATE_RATE || (p->mac[0]&1) || !memcmp(p->mac,none,6) ||
-            memcmp(p->zero,none,5) || p->priority>2) return false;
+            memcmp(p->zero,none,4) || p->grace>1 || p->priority>2) return false;
         for (size_t j=0;j<i;j++) {
             const Pass *q=&r->rows[j];
             if (q->key==p->key || !memcmp(q->mac,p->mac,6) ||
-                (q->group==p->group && (q->down!=p->down || q->up!=p->up || q->priority!=p->priority))) return false;
+                (q->group==p->group && (q->down!=p->down || q->up!=p->up || q->grace!=p->grace ||
+                q->priority!=p->priority))) return false;
         }
     }
     return true;
@@ -89,6 +111,25 @@ bool gate_portal(const Gate *gate)
     return false;
 }
 
+static void addresses(Text *t,const Gate *next,const char *set,bool grace)
+{
+    bool some=false;
+    for (size_t i=0;i<next->count;i++) {
+        const unsigned char *m=next->rows[i].mac;
+        if (grace && !next->rows[i].grace) continue;
+        if (!some) nft_text(t,"add element " OWN " %s { ",set);
+        nft_text(t,"%s%02x:%02x:%02x:%02x:%02x:%02x",some ? "," : "",m[0],m[1],m[2],m[3],m[4],m[5]);
+        some=true;
+    }
+    if (some) nft_text(t," }\n");
+}
+
+static bool reminds(const Gate *next)
+{
+    for (size_t i=0;gate_portal(next) && i<next->count;i++) if (next->rows[i].grace) return true;
+    return false;
+}
+
 /* One transaction replaces the whole table. The kernel switches from the old
  * rules to the new ones at once, so there is no open or closed moment. */
 size_t gate_create(const Gate *next,char *out,size_t size)
@@ -102,20 +143,35 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         bucket(&t,'d',next->rows[i].group,next->rows[i].down);
         bucket(&t,'u',next->rows[i].group,next->rows[i].up);
     }
-    bool notice=gate_portal(next);
+    bool notice=gate_portal(next),remind=reminds(next);
     char page[16];
     snprintf(page,sizeof page,"%u.%u.%u.%u",next->portal[0],next->portal[1],next->portal[2],next->portal[3]);
     if (notice) nft_text(&t,"map origin { typeof ip saddr . tcp sport : ip daddr; size 1024; "
         "flags dynamic,timeout; timeout 1m; }\n");
+    /* Seen lately, first packet after a silence, being reminded, its connections
+     * to the portal, and the addresses that it reaches directly. */
+    if (remind) nft_text(&t,"set grace { type ether_addr; }\n"
+        "set seen { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n"
+        "set fresh { type ether_addr; size %d; flags dynamic,timeout; timeout 5s; }\n"
+        "set remind { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n"
+        "set led { typeof ip saddr . tcp sport . ip daddr; size 1024; flags dynamic,timeout; timeout 1m; }\n"
+        "set beyond { typeof ip saddr . ip daddr; size 4096; flags dynamic,timeout; timeout 2m; }\n",
+        GATE_MAX,GATE_SILENCE,GATE_MAX,GATE_MAX,GATE_ASKING);
     nft_text(&t,"set self4 { type ipv4_addr; }\nset self6 { type ipv6_addr; }\n"
         "set allowed { type ether_addr; }\n"
         "map down { type ether_addr : limit; }\nmap up { type ether_addr : limit; }\n"
-        "chain upload {\n type filter hook ingress device \"%s\" priority -10; policy accept;\n"
-        " meta pkttype != host accept\n vlan id != 0 accept\n ether type 8021ad vlan id != 0 accept\n"
+        "chain upload {\n type filter hook ingress device \"%s\" priority -10; policy accept;\n",next->device);
+    if (remind) nft_text(&t," ether saddr @grace ether saddr != @seen update @fresh { ether saddr }\n"
+        " ether saddr @grace update @seen { ether saddr }\n"
+        " udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n");
+    nft_text(&t," meta pkttype != host accept\n vlan id != 0 accept\n ether type 8021ad vlan id != 0 accept\n"
         " ether type { 8021q, 8021ad } meta protocol { 8021q, 8021ad } drop\n"
-        " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n"
-        " limit name ether saddr map @up drop\n"
-        " ether saddr @allowed accept\n",next->device);
+        " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n");
+    if (remind) nft_text(&t," tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind "
+        "ip saddr . ip daddr != @beyond update @led { ip saddr . tcp sport . ip daddr }\n"
+        " tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } "
+        "ip daddr set %s tcp dport set %u accept\n",page,next->port);
+    nft_text(&t," limit name ether saddr map @up drop\n ether saddr @allowed accept\n");
     /* A full map changes nothing, so the packet falls through and is dropped. */
     if (notice) nft_text(&t," ip protocol tcp tcp dport 80 update @origin { ip saddr . tcp sport : ip daddr } "
         "ip daddr set %s tcp dport set %u accept\n",page,next->port);
@@ -127,17 +183,20 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " limit name ether daddr map @down drop\n"
         " ether daddr @allowed accept\n meta protocol { ip, ip6 } drop\n}\n");
     /* After the collector, which must see the router as the sender. */
-    if (notice) nft_text(&t,"chain answer {\n type filter hook egress device \"%s\" priority 10; policy accept;\n"
-        " ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n}\n",
-        next->device,page,next->port);
+    if (notice) nft_text(&t,"chain answer {\n type filter hook egress device \"%s\" priority 10; policy accept;\n",next->device);
+    if (remind) nft_text(&t," ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 delete @remind { ether daddr }\n"
+        " ip saddr %s tcp sport %u tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }\n"
+        " ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout %ds }\n",
+        page,next->port,SIGN_CLOSE,page,next->port,page,next->port,SIGN_HOLD,GATE_OPEN);
+    if (notice) nft_text(&t," ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n",
+        page,next->port);
+    if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 ether daddr @remind update @beyond { ip daddr . ip saddr }\n",
+        page,SIGN_WAVE);
+    if (notice) nft_text(&t,"}\n");
     nft_text(&t,"}\n");
     nft_text_addresses(&t,OWN,&next->self);
-    for (size_t i=0;i<next->count;i++) {
-        const unsigned char *m=next->rows[i].mac;
-        nft_text(&t,"%s%02x:%02x:%02x:%02x:%02x:%02x",i ? "," : "add element " OWN " allowed { ",
-                 m[0],m[1],m[2],m[3],m[4],m[5]);
-    }
-    if (next->count) nft_text(&t," }\n");
+    addresses(&t,next,"allowed",false);
+    if (remind) addresses(&t,next,"grace",true);
     members(&t,next,'d');
     members(&t,next,'u');
     return nft_text_size(&t);
@@ -147,6 +206,14 @@ static bool ends(const char *line,const char *word)
 {
     const char *at=strstr(line,word);
     return at && (!at[strlen(word)] || at[strlen(word)]==' ');
+}
+
+/* Sets that change with the traffic. Their contents are no foreign edit. */
+static bool moves(const char *line)
+{
+    static const char *const names[]={"map origin ","set seen ","set fresh ","set remind ","set led ","set beyond "};
+    for (size_t i=0;i<sizeof names/sizeof *names;i++) if (!strncmp(line,names[i],strlen(names[i]))) return true;
+    return false;
 }
 
 static size_t passes(const char *line)
@@ -168,7 +235,7 @@ static size_t passes(const char *line)
 bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
 {
     size_t hooks=0,drops=0,found=0;
-    bool elements=false,allowed=false,origin=false;
+    bool elements=false,allowed=false,moving=false;
     *signature=0;
     for (char *line=listing,*next;line && *line;line=next) {
         next=strchr(line,'\n');
@@ -176,14 +243,14 @@ bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
         line+=strspn(line," \t");
         if (!strncmp(line,"set ",4)) allowed=!strncmp(line,"set allowed ",12);
         if (!strncmp(line,"chain ",6) || !strncmp(line,"map ",4)) allowed=false;
-        if (!strncmp(line,"map ",4)) origin=!strncmp(line,"map origin ",11);
+        if (!strncmp(line,"set ",4) || !strncmp(line,"map ",4)) moving=moves(line);
         if (!strncmp(line,"elements = ",11)) elements=true;
-        bool moving=origin && elements; /* visitors of the notice page */
+        bool skip=moving && elements;
         if (allowed && elements) found+=passes(line);
         if (strchr(line,'}')) elements=false;
         if (!strncmp(line,"type filter hook ",17) && strstr(line,gate->device)) hooks++;
         if (ends(line," drop")) drops++;
-        if (!moving) *signature+=nft_digest(line);
+        if (!skip) *signature+=nft_digest(line);
     }
     return hooks==(gate_portal(gate) ? 3u : 2u) && drops==5 && found==gate->count;
 }
