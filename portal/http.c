@@ -19,7 +19,7 @@ static bool probe(const char *site,const char *path)
 
 int http_head(char *data,size_t used,const char *host,Ask *out)
 {
-    *out=(Ask){0};
+    *out=(Ask){.agent=""};
     char *split=memmem(data,used,"\r\n\r\n",4);
     size_t head=split ? (size_t)(split-data)+4 : used;
     if (head>HEAD_MAX || (!split && used>=HEAD_MAX)) return 431;
@@ -51,6 +51,8 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
         else if (!strcasecmp(s,"Content-Type")) type=v;
         else if (!strcasecmp(s,"Content-Length")) length=v;
         else if (!strcasecmp(s,"Sec-Fetch-Site")) site=v;
+        else if (!strcasecmp(s,"User-Agent")) out->agent=v;
+        else if (!strcasecmp(s,"Accept")) out->browser=strstr(v,"application/xhtml+xml");
         else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Content-Encoding") ||
                  !strcasecmp(s,"Expect") || !strcasecmp(s,"Upgrade") ||
                  !strcasecmp(s,"Authorization") || !strcasecmp(s,"Forwarded") ||
@@ -69,9 +71,10 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
         *protocol=0;
         out->site=authority;
         out->path=path+1;
-        if (odd || length || head!=used || strncmp(data,"GET /",5)) return 400;
+        bool get=!strncmp(data,"GET /",5);
+        if (odd || length || head!=used || (!get && strncmp(data,"HEAD /",6))) return 400;
         out->check=probe(authority,out->path);
-        return 302;
+        return get ? 302 : 400;
     }
     if (odd) return 400;
     static const char *const pages[]={"/","/bill","/done"};

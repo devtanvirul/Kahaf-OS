@@ -13,6 +13,8 @@ typedef struct {
      * asks there whether it has internet. */
     const char *site,*path;
     bool check;
+    bool browser;       /* A page is wanted, so somebody looks at it. */
+    const char *agent;  /* The name of the program, or empty. */
 } Ask;
 
 /* Returns 0 until the head is complete, 200 for one of the supported

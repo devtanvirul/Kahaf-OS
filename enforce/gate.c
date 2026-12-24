@@ -47,6 +47,14 @@
  * closes. If nothing answers at all, the time limit ends it. In every doubt,
  * and when a set is full, the packet goes to the internet as usual.
  *
+ * A phone behind the router of a customer asks that router for its address, so
+ * nothing here shows that it joined. Its packets have one hop less, see gate.h.
+ * Connections of such devices to TCP port 80 lead to the portal during the whole
+ * grace period, and portal/crowd.c tells which check gets the page. An address
+ * that is asked for something else is then reached directly for BEYOND seconds.
+ * If the portal leaves a router without an answer for PATIENCE seconds, or
+ * refuses, that router is left alone for RECOVER seconds.
+ *
  * Priority -10 runs before the collector at 0, which then never counts a
  * blocked packet. Accept ends only this chain, so fw4 still decides. */
 #include "gate.h"
@@ -60,12 +68,21 @@
 #define GATE_VERIFY 10
 #endif
 #ifndef GATE_SILENCE /* Shorter only in tests/policy_service.sh. */
-#define GATE_SILENCE 15
+#define GATE_SILENCE 5
 #endif
 #ifndef GATE_ASKING
 #define GATE_ASKING 60
 #endif
 #define GATE_OPEN 75 /* The longest reminder takes 60 seconds. */
+#define GATE_BEYOND 600
+#ifndef GATE_PATIENCE
+#define GATE_PATIENCE 10
+#endif
+#ifndef GATE_RECOVER
+#define GATE_RECOVER 300
+#endif
+#define BEHIND " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @grace ip ttl != " GATE_DIRECT \
+    " ip saddr . ip daddr != @beyond"
 
 bool gate_valid(const GateRequest *r,size_t bytes)
 {
@@ -164,19 +181,23 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         "set fresh { type ether_addr; size %d; flags dynamic,timeout; timeout 5s; }\n"
         "set remind { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n"
         "set led { typeof ip saddr . tcp sport . ip daddr; size 1024; flags dynamic,timeout; timeout 1m; }\n"
-        "set beyond { typeof ip saddr . ip daddr; size 4096; flags dynamic,timeout; timeout 2m; }\n",
-        GATE_MAX,GATE_SILENCE,GATE_MAX,GATE_MAX,GATE_ASKING);
+        "set beyond { typeof ip saddr . ip daddr; size 8192; flags dynamic,timeout; timeout %ds; }\n"
+        "set waiting { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n"
+        "set patient { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n",
+        GATE_MAX,GATE_SILENCE,GATE_MAX,GATE_MAX,GATE_ASKING,GATE_BEYOND,GATE_MAX,GATE_RECOVER,GATE_MAX,GATE_PATIENCE);
     nft_text(&t,"set self4 { type ipv4_addr; }\nset self6 { type ipv6_addr; }\n"
         "set allowed { type ether_addr; }\n"
         "map down { type ether_addr : limit; }\nmap up { type ether_addr : limit; }\n"
         "chain upload {\n type filter hook ingress device \"%s\" priority -10; policy accept;\n",next->device);
     if (remind) nft_text(&t," ether saddr @grace ether saddr != @seen update @fresh { ether saddr }\n"
         " ether saddr @grace update @seen { ether saddr }\n"
-        " udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n");
+        " ip daddr 255.255.255.255 udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n");
     nft_text(&t," meta pkttype != host accept\n vlan id != 0 accept\n ether type 8021ad vlan id != 0 accept\n"
         " ether type { 8021q, 8021ad } meta protocol { 8021q, 8021ad } drop\n"
         " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n");
-    if (remind) nft_text(&t," tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind "
+    if (remind) nft_text(&t,BEHIND " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
+        BEHIND " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n"
+        " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip ttl " GATE_DIRECT " "
         "ip saddr . ip daddr != @beyond update @led { ip saddr . tcp sport . ip daddr }\n"
         " tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } "
         "ip daddr set %s tcp dport set %u accept\n",page,next->port);
@@ -199,9 +220,12 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " ip saddr %s tcp sport %u tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }\n"
         " ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout %ds }\n",
         page,next->port,SIGN_CLOSE,page,next->port,page,next->port,SIGN_HOLD,GATE_OPEN);
+    if (remind) nft_text(&t," ip saddr %s tcp sport %u tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @patient { ether daddr }\n"
+        " ip saddr %s tcp sport %u tcp flags & (fin | psh) != 0 delete @waiting { ether daddr }\n",
+        page,next->port,page,next->port);
     if (notice) nft_text(&t," ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n"
         " ip saddr %s udp sport 53 ip saddr set ip daddr . udp dport . @th,64,16 map @asked\n",page,next->port,page);
-    if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 ether daddr @remind update @beyond { ip daddr . ip saddr }\n",
+    if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 ether daddr @grace update @beyond { ip daddr . ip saddr }\n",
         page,SIGN_WAVE);
     if (notice) nft_text(&t,"}\n");
     nft_text(&t,"}\n");
@@ -222,7 +246,8 @@ static bool ends(const char *line,const char *word)
 /* Sets that change with the traffic. Their contents are no foreign edit. */
 static bool moves(const char *line)
 {
-    static const char *const names[]={"map origin ","map asked ","set seen ","set fresh ","set remind ","set led ","set beyond "};
+    static const char *const names[]={"map origin ","map asked ","set seen ","set fresh ","set remind ","set led ","set beyond ",
+        "set waiting ","set patient "};
     for (size_t i=0;i<sizeof names/sizeof *names;i++) if (!strncmp(line,names[i],strlen(names[i]))) return true;
     return false;
 }

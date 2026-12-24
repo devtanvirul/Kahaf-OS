@@ -375,8 +375,9 @@ def held(name):
 def reminder():
     """In the grace period the connection check finds the notice, once per connection. Nothing else changes."""
     site, page = "site 10.66.0.12 %s", "notice 10.66.0.12 %s"
-    other, missing, grace = "192.0.2.3", "198.51.100.7", people["grace"]
-    ip("addr", "add", other + "/24", "dev", "eth0", ns=server)
+    other, third, missing, grace = "192.0.2.3", "192.0.2.4", "198.51.100.7", people["grace"]
+    for address in (other, third):
+        ip("addr", "add", address + "/24", "dev", "eth0", ns=server)
     portal = web(None, "10.66.0.3", 8080, "notice")
     table = [line for line in listing().splitlines() if "handle" in line]
     flow = Flow(grace, SERVER, "10.66.0.12")
@@ -420,11 +421,36 @@ def reminder():
     portal.wait(timeout=5)
     join("grace")
     assert visit(grace, other) == "refused" and visit(grace, other) == site % other
+    # Behind the router of a customer the packets have one hop less, and nobody joins here.
+    subprocess.run([*inside(grace), "sh", "-c", "echo 63 >/proc/sys/net/ipv4/ip_default_ttl"], check=True, timeout=5)
+    until(lambda: MAC["grace"] not in held("seen"), "silence", 9)
+    assert visit(grace, other) == "refused" and visit(grace, other) == visit(grace, other) == site % other
+    portal = web(None, "10.66.0.3", 8080, "notice")
+    until(lambda: MAC["grace"] not in held("waiting"), "a portal that runs again", 12)
+    for _ in range(3):  # Each connection, for as long as the grace period lasts.
+        got = visit(grace, missing)
+        assert got == page % missing and MAC["grace"] not in held("remind"), (got, listing())
+        time.sleep(3)
+    # Something else than a check: this address opens directly, the others stay as they are.
+    assert visit(grace, third, sign=3) == page % third
+    assert visit(grace, third) == site % third and visit(grace, missing) == page % missing
+    assert visit(grace, SERVER, 8080) == f"other 10.66.0.12 {SERVER}" and reaches(grace, SERVER)
+    # A portal that hangs costs a moment, not the internet.
+    portal.send_signal(signal.SIGSTOP)
+    ask = subprocess.Popen([*inside(grace), sys.executable, "-c", VISIT, other, "80", ""], stdout=subprocess.PIPE)
+    time.sleep(2.5)
+    assert visit(grace, other) == site % other
+    portal.send_signal(signal.SIGCONT)
+    ask.communicate(timeout=20)
+    subprocess.run([*inside(grace), "sh", "-c", "echo 64 >/proc/sys/net/ipv4/ip_default_ttl"], check=True, timeout=5)
+    portal.kill()
+    portal.wait(timeout=5)
     time.sleep(2.5)  # One full comparison of the table.
     assert [line for line in listing().splitlines() if "handle" in line] == table and flow.moves(2), listing()
     flow.process.kill()
     flow.process.wait(timeout=5)
     print("PASS reminder in the grace period: each new connection, checks only, held, closed, time limit, no portal")
+    print("PASS behind another router: every connection, other addresses directly, refused or hanging portal is left alone")
 
 
 process, people = None, {}
