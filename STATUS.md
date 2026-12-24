@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.41.0, page for a new device
+Asked for by the owner on 2026-12-24 after connecting a phone to the freshly set up router, see CHANGELOG. Tested with kernel neighbours, the packaged programs and Chrome at 360 pixels. Not on the router yet.
+
 # Phase 12 · Package 0.40.0, second check before the image
 Asked for by the owner on 2026-12-23: check everything again, repair, make it lighter and tidier, then build the image. Money and dates were compared with an independent model in 989,770 operations without a difference. A full storage stopped the billing program, see FULL-STORAGE in BUGS. The largest synthetic store, 31 MB, answers every page within 85 ms on the test machine. Not on the router yet.
 
