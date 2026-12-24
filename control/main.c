@@ -5,7 +5,7 @@
  * because it writes /etc/config/kahaf, so it does as little as possible: it
  * turns three named options on or off and reloads the one service that
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
- * interface, one Wi-Fi for visitors and the internet connection with a way
+ * interface, the owner's personal Wi-Fi, one Wi-Fi for visitors and the internet connection with a way
  * back (wifi.c, radio.c, dhcp.c, guest.c, uplink.c, guard.c). It can also restart the router, at a planned time or on
  * request (schedule.c), and set how long usage history stays,
  * whether customer rules are paused and the speed that customers share
@@ -110,7 +110,7 @@ static void serve(int fd,uid_t uid)
     if (getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&size) || peer.uid!=uid ||
         setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&limit,sizeof limit)) return;
     ssize_t n=recv(fd,in,sizeof in,0);
-    if (n==WIFI_REQUEST && in[0]>=WIFI_READ && in[0]<=WIFI_UNDO) {
+    if (n==WIFI_REQUEST && ((in[0]>=WIFI_READ && in[0]<=WIFI_UNDO) || (in[0]>=HOME_READ && in[0]<=HOME_ADD))) {
         length=WIFI_REPLY;
         if (enabled("network")) wifi_request(in,out);
         else out[1]=WIFI_ABSENT;

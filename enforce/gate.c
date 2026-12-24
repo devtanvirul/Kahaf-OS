@@ -26,6 +26,13 @@
  * how phones notice the page. The rewrite happens here and not with NAT, so the
  * request can only reach the router and no mistake elsewhere lets it out.
  *
+ * A check begins with a name. A phone asks the router for it, but behind another
+ * router that has a name server of its own, such as 8.8.8.8, the question would
+ * be dropped here and the phone never looks for the page. So with a notice page
+ * the router answers the name questions (UDP port 53) of blocked devices, whoever they
+ * are for. They could ask it directly before, so this opens nothing new. The
+ * number of the question tells two servers apart that are asked from one port.
+ *
  * A device in the grace period keeps its internet, but gets a reminder each time
  * it joins the Wi-Fi: only its connection check should find the notice page.
  * A phone that joins asks for an address by broadcast. After SILENCE seconds
@@ -147,7 +154,9 @@ size_t gate_create(const Gate *next,char *out,size_t size)
     char page[16];
     snprintf(page,sizeof page,"%u.%u.%u.%u",next->portal[0],next->portal[1],next->portal[2],next->portal[3]);
     if (notice) nft_text(&t,"map origin { typeof ip saddr . tcp sport : ip daddr; size 1024; "
-        "flags dynamic,timeout; timeout 1m; }\n");
+        "flags dynamic,timeout; timeout 1m; }\n"
+        "map asked { typeof ip saddr . udp sport . @th,64,16 : ip daddr; size 2048; "
+        "flags dynamic,timeout; timeout 10s; }\n");
     /* Seen lately, first packet after a silence, being reminded, its connections
      * to the portal, and the addresses that it reaches directly. */
     if (remind) nft_text(&t,"set grace { type ether_addr; }\n"
@@ -174,7 +183,9 @@ size_t gate_create(const Gate *next,char *out,size_t size)
     nft_text(&t," limit name ether saddr map @up drop\n ether saddr @allowed accept\n");
     /* A full map changes nothing, so the packet falls through and is dropped. */
     if (notice) nft_text(&t," ip protocol tcp tcp dport 80 update @origin { ip saddr . tcp sport : ip daddr } "
-        "ip daddr set %s tcp dport set %u accept\n",page,next->port);
+        "ip daddr set %s tcp dport set %u accept\n"
+        " ip protocol udp udp dport 53 update @asked { ip saddr . udp sport . @th,64,16 : ip daddr } "
+        "ip daddr set %s accept\n",page,next->port,page);
     nft_text(&t," meta protocol { ip, ip6 } drop\n}\n"
         "chain download {\n type filter hook egress device \"%s\" priority -10; policy accept;\n",next->device);
     nft_text(&t," ether daddr & 01:00:00:00:00:00 == 01:00:00:00:00:00 accept\n"
@@ -188,8 +199,8 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " ip saddr %s tcp sport %u tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }\n"
         " ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout %ds }\n",
         page,next->port,SIGN_CLOSE,page,next->port,page,next->port,SIGN_HOLD,GATE_OPEN);
-    if (notice) nft_text(&t," ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n",
-        page,next->port);
+    if (notice) nft_text(&t," ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n"
+        " ip saddr %s udp sport 53 ip saddr set ip daddr . udp dport . @th,64,16 map @asked\n",page,next->port,page);
     if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 ether daddr @remind update @beyond { ip daddr . ip saddr }\n",
         page,SIGN_WAVE);
     if (notice) nft_text(&t,"}\n");
@@ -211,7 +222,7 @@ static bool ends(const char *line,const char *word)
 /* Sets that change with the traffic. Their contents are no foreign edit. */
 static bool moves(const char *line)
 {
-    static const char *const names[]={"map origin ","set seen ","set fresh ","set remind ","set led ","set beyond "};
+    static const char *const names[]={"map origin ","map asked ","set seen ","set fresh ","set remind ","set led ","set beyond "};
     for (size_t i=0;i<sizeof names/sizeof *names;i++) if (!strncmp(line,names[i],strlen(names[i]))) return true;
     return false;
 }

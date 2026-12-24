@@ -7,6 +7,11 @@
   - [ ] Install its file on the owner's own phone and computer and open the panel without a warning.
   - [x] Payment reminder in the grace period through the phone's connection check, with editable texts and {days} and {left} (0.45.0).
   - [ ] Try the reminder with a real Android, Samsung and iPhone, the list is in docs/REMINDER.md.
+- [ ] 12 Every device on every router, ordered by the owner on 2026-12-24 (0.47.0).
+  - [x] The notice page opens by itself behind old routers with a name server or an address of their own.
+  - [x] Country and channel for 5 GHz in Bangladesh with one button.
+  - [x] Personal Wi-Fi from the panel.
+  - [ ] On the owner's router: the Motorola phone sees 5 GHz, and a phone behind the old TP-Link and the D-Link is led to the page.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.
 - [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.
 - [x] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.

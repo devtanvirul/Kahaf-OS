@@ -90,8 +90,11 @@ def main():
     elif command == "revert":
         (ROOT / "staged" / rest[0]).unlink(missing_ok=True)
     elif command == "get":
-        name, section, option = rest[0].split(".")
+        name, section, *option = rest[0].split(".")
+        option = option[0] if option else ""
         for one in load(name):
+            if one[1] == section and not option:
+                return print(one[0])
             if one[1] == section and isinstance(one[2].get(option), str):
                 return print(one[2][option])
         return 1

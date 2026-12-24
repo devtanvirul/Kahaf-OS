@@ -1,6 +1,11 @@
 #define _GNU_SOURCE
-/* Channel, width and power of the radios that carry a customer Wi-Fi. Other
- * networks on the same radio move with it. guard.c keeps the way back. */
+/* Channel, width, power and country of the radios. All networks of a radio
+ * move with it. guard.c keeps the way back.
+ *
+ * Bangladesh allows only the upper channels of 5 GHz (5735 to 5835 MHz), and
+ * some phones there do not show a network on 36 to 48 at all. Without a
+ * country, on the other hand, OpenWrt starts an access point on 36 to 48 only. So
+ * the country and the channel are changed together. */
 #include "radio.h"
 #include "control.h"
 #include "guard.h"
@@ -11,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { const char *radio; char channel[8],mode[8],power[8]; } Wanted;
+typedef struct { const char *radio,*country; char channel[8],mode[8],power[8]; } Wanted;
 static const struct { const char *prefix; unsigned char standard; } modes[]={{"HT",4},{"VHT",5},{"HE",6},{"EHT",7}};
 
 /* All options of one radio at once. */
@@ -44,14 +49,19 @@ static int band(const char *text,const char *radio)
     return !strcmp(value,"2g") ? 2 : !strcmp(value,"5g") ? 5 : !strcmp(value,"6g") ? 6 : 0;
 }
 
-/* Channels that need no radar check. The country can still forbid some. */
-static bool allowed(int band,const unsigned char *want)
+/* Channels that need no radar check. What Bangladesh and a router without a
+ * country allow is known here. Another country can still forbid some. */
+static bool allowed(int band,const unsigned char *want,const char *country,const char *present)
 {
     unsigned char c=want[0],standard=want[1],width=want[2],power=want[3];
     if (band!=2 && band!=5) return false;
     bool two=band==2;
     if (c && c!=RADIO_SAME && !(two ? c<=11 : (c>=36 && c<=48 && !(c%4)) || (c>=149 && c<=161 && c%4==1))) return false;
     if (power>30 && power!=RADIO_SAME) return false;
+    bool set=want[4] || want[5],bangladesh=set || !strcmp(country,"BD"),none=!country[0] || !strcmp(country,"00");
+    if (set && (two || memcmp(want+4,"BD",2))) return false;
+    int next=c==RADIO_SAME ? atoi(present) : c;
+    if (!two && next && (set || c!=RADIO_SAME) && ((bangladesh && next<149) || (!bangladesh && none && next>48))) return false;
     if (standard==RADIO_SAME || width==RADIO_SAME) return standard==width;
     return (standard==6 || standard==(two ? 4 : 5)) && (width==20 || width==40 || (width==80 && !two));
 }
@@ -59,26 +69,31 @@ static bool allowed(int band,const unsigned char *want)
 static bool applied(const void *wanted)
 {
     const Wanted *want=wanted;
-    char text[2048],channel[64],mode[64],power[64];
+    char text[2048],channel[64],mode[64],power[64],country[64];
     read_radio(want->radio,text);
     read_option(text,want->radio,"channel",channel);
     read_option(text,want->radio,"htmode",mode);
     read_option(text,want->radio,"txpower",power);
-    return !strcmp(channel,want->channel) && !strcmp(mode,want->mode) && !strcmp(power,want->power);
+    read_option(text,want->radio,"country",country);
+    return !strcmp(country,want->country) && !strcmp(channel,want->channel) && !strcmp(mode,want->mode) && !strcmp(power,want->power);
 }
 
 static enum WifiResult change(const unsigned char *in)
 {
-    char radio[ZONES][64],value[64],script[512],text[2048];
+    char radio[ZONES][64],value[64],country[64],script[2048],text[2048];
     unsigned char now[8];
     int count=wifi_radios(radio,NULL),i=in[1],n=0;
     const unsigned char *to=in+10;
     if (i>=count) return WIFI_STALE;
     read_radio(radio[i],text);
-    if (!allowed(band(text,radio[i]),to)) return WIFI_REFUSED;
+    read_option(text,radio[i],"country",country);
+    read_option(text,radio[i],"channel",value);
+    if (!allowed(band(text,radio[i]),to,country,value)) return WIFI_REFUSED;
+    read_option(text,radio[i],"htmode",value);
+    if (to[4] && to[1]==RADIO_SAME && strstr(value,"160")) return WIFI_REFUSED; /* Wider than the allowed part. */
     if (guard_busy(GUARD_WIRELESS)) return WIFI_WAITING;
     if (!guard_revision(GUARD_WIRELESS,now) || memcmp(now,in+2,8)) return WIFI_STALE;
-    Wanted want={.radio=radio[i]};
+    Wanted want={.radio=radio[i],.country=country};
     const char *const names[]={"channel","htmode","txpower"};
     char *const values[]={want.channel,want.mode,want.power};
     const bool keep[]={to[0]==RADIO_SAME,to[1]==RADIO_SAME,to[3]==RADIO_SAME};
@@ -97,6 +112,11 @@ static enum WifiResult change(const unsigned char *in)
             n+=snprintf(script+n,sizeof script-(size_t)n,"set wireless.%s.%s='%s'\n",radio[i],names[o],values[o]);
         else if (value[0])
             n+=snprintf(script+n,sizeof script-(size_t)n,"delete wireless.%s.%s\n",radio[i],names[o]);
+    }
+    if (to[4]) {
+        /* The country counts for the whole router. */
+        strcpy(country,"BD");
+        for (int r=0;r<count;r++) n+=snprintf(script+n,sizeof script-(size_t)n,"set wireless.%s.country='BD'\n",radio[r]);
     }
     snprintf(script+n,sizeof script-(size_t)n,"commit wireless\n");
     return guard_change(GUARD_WIRELESS,script,applied,&want) ? WIFI_OK : WIFI_FAILED;
