@@ -801,6 +801,9 @@ if [ "$mode" = upgrade ]; then
     [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/admin ] || fail upgrade_program
     if kill -0 "$older" 2>/dev/null; then fail upgrade_older; fi
     [ "$(uci get kahaf.main.enabled)" = 1 ] || fail upgrade_switch
+    # The older package did not have these. They have to start after a restart too.
+    ls /etc/rc.d | grep kahaf
+    for one in kahaf kahaf-tunnel kahaf-luci; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
     /etc/init.d/kahaf stop && uci set kahaf.main.enabled=0 && uci commit kahaf || fail upgrade_stop
     gone
     rm "$key" /tmp/upload.apk && cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upgrade_clean
