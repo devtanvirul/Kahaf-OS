@@ -706,6 +706,8 @@ EOF
     [ "$(uci get network.@device[0].ports)" = 'lan3 lan2' ] && [ "$(uci get network.kahaf_customer_dev.ports)" = lan1 ] &&
         [ "$(uci get network.kahaf_customer.ipaddr)" = 10.66.1.1 ] && [ "$(uci get dhcp.kahaf_customer.interface)" = kahaf_customer ] &&
         [ "$(uci get firewall.kahaf_customer.input)" = REJECT ] && [ "$(uci get firewall.kahaf_customer_wan.dest)" = wan ] &&
+        [ "$(uci get firewall.kahaf_customer.masq)" = 1 ] && [ "$(uci get firewall.kahaf_customer_own.src)" = lan ] &&
+        [ "$(uci get firewall.kahaf_customer_own.dest)" = kcustomer ] &&
         [ "$(uci get wireless.kahaf_customer2.key)" = 'long "enough" 1' ] && [ "$(uci get wireless.radio1.disabled)" = 1 ] &&
         ! uci -q get wireless.kahaf_customer5 >/dev/null && [ -z "$(uci changes)" ] || fail setup_customer
     # The service that renews certificates came up with the panel, without a restart.
@@ -724,6 +726,10 @@ EOF
         [ "$(sed -n '/chain input_kremote /,/}/p' /tmp/remote.nft | grep -c accept)" = 1 ] &&
         sed -n '/chain input_kremote /,/}/p' /tmp/remote.nft | grep -q 'jump reject_from_kremote' &&
         ! sed -n '/chain forward_kremote /,/}/p' /tmp/remote.nft | grep -q accept || fail remote_zone
+    # The owner may open the pages of customer routers. Customers reach the internet only.
+    sed -n '/chain forward_lan /,/}/p' /tmp/remote.nft | grep -q 'jump accept_to_kcustomer' &&
+        sed -n '/chain srcnat_kcustomer /,/}/p' /tmp/remote.nft | grep -q 'ipv4 masquerade' &&
+        [ "$(sed -n '/chain forward_kcustomer /,/}/p' /tmp/remote.nft | grep -o 'jump accept_[a-z_]*')" = 'jump accept_to_wan' ] || fail customer_zone
     # The same with LuCI open: one more port in that zone, nothing anywhere else. Now it is closed.
     nft -c -f /tmp/luci-open.nft && grep 8444 /tmp/luci-open.nft &&
         sed -n '/chain input_kremote /,/}/p' /tmp/luci-open.nft | grep -q 'tcp dport 8444 .*accept.*Kahaf-LuCI-ZeroTier' &&
@@ -759,7 +765,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.47.0-r1
+version=0.47.1-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -830,10 +836,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.47.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.47.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.47.1-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.47.1-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.47.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.47.1-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -853,7 +859,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.47.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.47.1-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
