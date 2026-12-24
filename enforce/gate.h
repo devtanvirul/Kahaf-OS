@@ -22,6 +22,11 @@ typedef struct {
  * send a packet from the router's own address and port to that device. */
 enum GateSign { SIGN_CLOSE=1, SIGN_HOLD, SIGN_WAVE };
 
+/* Systems send with a time to live of 64, 128 or 255 and every router on the way
+ * takes one off. Anything else came through the router of a customer. */
+#define GATE_DIRECT "{ 64, 128, 255 }"
+static inline bool gate_behind(unsigned ttl) { return ttl!=64 && ttl!=128 && ttl!=255; }
+
 /* LOST: the table or the interface is not the one we created. */
 enum GateResult { GATE_OK, GATE_LOST, GATE_FAILED };
 enum GateOp { GATE_SET=1, GATE_CHECK };

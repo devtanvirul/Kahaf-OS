@@ -34,7 +34,7 @@ units=("$src"/enforce/*.c "$src"/traffic/{nft,split,follow}.c "$src"/backend/{bi
 lock=(-DLOCK="\"$tmp/lock\"")
 "${CC:-cc}" "${flags[@]}" -O2 "${lock[@]}" "${units[@]}" "$sql" -o "$tmp/untouched"
 "${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -Wl,--wrap=split_clock -DCLOCK_FILE="\"$tmp/clock\"" \
-    -DGATE_VERIFY=2 -DGATE_SILENCE=3 -DGATE_ASKING=8 "${units[@]}" tests/enforce/clock.c "$sql" -o "$tmp/policy"
+    -DGATE_VERIFY=2 -DGATE_SILENCE=3 -DGATE_ASKING=8 -DGATE_PATIENCE=2 -DGATE_RECOVER=8 "${units[@]}" tests/enforce/clock.c "$sql" -o "$tmp/policy"
 "${CC:-cc}" "${flags[@]}" -O2 -DLOCK="\"$tmp/traffic-lock\"" -Wl,--wrap=adjtimex \
     -DTRAFFIC_PERIOD=4 -DTRAFFIC_SETTLE=1 -DTRAFFIC_VERIFY=2 "$src"/traffic/*.c \
     "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours}.c tests/traffic/clock.c "$sql" -o "$tmp/traffic"
