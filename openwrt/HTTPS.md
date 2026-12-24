@@ -49,6 +49,16 @@ components. Never reuse it for LuCI, customer traffic or extensions.
 
 See [browser enrollment](ENROLLMENT.md) for the separately launched one-use mode.
 
+## Certificates: validity and renewal
+`/etc/init.d/kahaf-renewal` runs `/usr/libexec/rpcd/kahaf renewal` while main.enabled and main.https are 1. It looks every six hours. When less than 45 days are left it writes a new key and certificate for the same address, in a folder of its own, saves them to the disk and swaps the folders in one step. Then it restarts the listener, not the router. It covers /etc/kahaf/tls and, with main.remote, /etc/kahaf/remote/tls, which LuCI from outside shares. It waits while the clock is not set by a time service or a password window is open. A failure keeps the old pair, goes to the system log and to the LuCI page, and is tried again after an hour. `main.renewed` holds the time of the last automatic renewal. Keys never leave the router except inside a backup that the owner makes in LuCI.
+
+A certificate without an end does not exist. New ones last 820 days, by these rules, read on 2026-12-24:
+- Apple accepts at most 825 days for any server certificate, also a private one: https://support.apple.com/103769. Its limit of 398 days is only for the public authorities that come with the device: https://support.apple.com/102028.
+- Chrome limits the lifetime only for public authorities, not for those that a person added: https://chromium.googlesource.com/chromium/src/+/HEAD/net/docs/certificate_lifetimes.md. A test with 3650 days in Chrome and Firefox and with 825 in Safari: https://www.michalspacek.com/validity-period-of-https-certificates-issued-from-a-user-added-ca-is-essentially-2-years.
+- No browser documents a limit of its own for a certificate that signed itself. It is not trusted anyway, and the person continues past the warning.
+
+Warnings stay as long as the certificate signs itself. Chrome forgets the permission after one week and ties it to the fingerprint of the certificate: https://chromium.googlesource.com/chromium/src/+/52a28110827a3262670e05bd42bbf0c56cb26e85/components/security_interstitials/content/stateful_ssl_host_state_delegate.cc. So keeping the same key at a renewal would not save a single warning there. An authority of the owner's own, installed once on the owner's devices, would end them, also across renewals. It is not built.
+
 ## Test and rollback
 
 Use the disposable Ubuntu Actions runner specified in .github/workflows/sdk.yml.

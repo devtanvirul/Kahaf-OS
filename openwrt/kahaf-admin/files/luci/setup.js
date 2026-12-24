@@ -131,6 +131,17 @@ return view.extend({
 		poll.add(this.watcher, 3);
 	},
 
+	/* When a certificate ends and what the router did about it by itself. */
+	validity: function(cert) {
+		const renewal = this.state.renewal || {};
+		const day = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
+		return [ cert.valid ? '' : E('strong', {}, _('Expired.') + ' '),
+			_('Valid until %s. The router renews it by itself 45 days before.').format(day(cert.until)), ' ',
+			renewal.last ? _('Last automatic renewal: %s.').format(day(renewal.last)) + ' ' : '',
+			renewal.failed ? E('strong', { 'class': 'kahaf-renewal-failed' },
+				_('The automatic renewal failed on %s. The old certificate stays in use and the router tries again every hour. You can also renew it here.').format(day(renewal.failed)) + ' ') : '' ];
+	},
+
 	/* Runs while the code is on the screen. */
 	watch: function(left) {
 		return helper.status().then(state => {
@@ -173,7 +184,7 @@ return view.extend({
 				[ button(_('Create certificate'), 'cbi-button-action', busy, () => this.act('remote')), ' ', off ] ];
 		return [ [ state.remote ? _('Running at') : _('Not running yet. After a change it can take half a minute. The address is'), ' ', E('a', {
 			'id': 'kahaf-remote', 'href': this.panel(tunnel.address), 'target': '_blank', 'rel': 'noreferrer noopener'
-		}, this.panel(tunnel.address)), E('br'), _('SHA-256 fingerprint:'), E('br'),
+		}, this.panel(tunnel.address)), E('br'), ...this.validity(cert), _('SHA-256 fingerprint:'), E('br'),
 			E('code', { 'style': 'word-break:break-all' }, cert.fingerprint) ],
 			[ button(_('Renew certificate'), '', busy, () => this.confirm(_('Renew certificate'),
 				_('The fingerprint changes. Every browser asks about the panel again.'), 'remote')), ' ', off ] ];
@@ -209,7 +220,6 @@ return view.extend({
 		const busy = state.window === 'open';
 		const ready = chosen && fits && state.owner && !busy &&
 			uci.get('kahaf', 'main', 'enabled') === '1' && uci.get('kahaf', 'main', 'https') === '1';
-		const until = cert ? new Date(cert.until * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
 		const row = (title, text, control) => E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, title),
 			E('div', { 'class': 'cbi-value-field' }, [ E('div', { 'style': 'margin-bottom:.5em' }, [].concat(text)) ].concat(control || ''))
@@ -220,9 +230,8 @@ return view.extend({
 				_('Choose the two networks below, then Save & Apply.'),
 				customers.exists() ? button(_('Change customer sockets'), '', busy, () => customers.edit().catch(() => warn(errors.failed))) : button(_('Create customer network'), '', busy, () => customers.open(state.addresses || []).catch(() => warn(errors.failed)))),
 			row(_('2. Certificate'), !cert ? _('The panel only works over HTTPS. Create its certificate for the address above.') : [
-				cert.valid ? '' : E('strong', {}, _('Expired.') + ' '),
 				cert.address === saved || !saved ? '' : E('strong', {}, _('It belongs to %s. Renew it.').format(cert.address) + ' '),
-				_('Valid until %s. SHA-256 fingerprint:').format(until), E('br'),
+				...this.validity(cert), _('SHA-256 fingerprint:'), E('br'),
 				E('code', { 'id': 'kahaf-fingerprint', 'style': 'word-break:break-all' }, cert.fingerprint)
 			], !cert ? button(_('Create certificate'), 'cbi-button-action', !chosen || busy, () => this.act('certificate')) :
 				button(_('Renew certificate'), fits ? '' : 'cbi-button-action', !chosen || busy, () => this.confirm(_('Renew certificate'),
@@ -330,7 +339,7 @@ return view.extend({
 		poll.add(() => this.showing ? null : this.refresh(), 10);
 		return map.render().then(node => E('div', {}, [
 			E('h2', {}, _('Kahaf OS')),
-			E('div', { 'class': 'cbi-map-descr' }, _('Set up the panel here once. After that you only need this page to renew the certificate or reset the password.')),
+			E('div', { 'class': 'cbi-map-descr' }, _('Set up the panel here once. After that you only need this page for the way from outside and to reset the password.')),
 			this.place, node
 		]));
 	}

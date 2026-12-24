@@ -67,7 +67,15 @@
 #ifndef SHADOW_FILE
 #define SHADOW_FILE "/etc/shadow"
 #endif
-enum { SECONDS=300 };
+/* When the last automatic renewal failed. Gone with the next good one. */
+#ifndef RENEWAL_FILE
+#define RENEWAL_FILE "/var/run/kahaf-renewal"
+#endif
+#ifndef HOUR
+#define HOUR 3600
+#endif
+/* Certificates are renewed when less than this is left. */
+enum { SECONDS=300, RENEW_BEFORE=45*86400 };
 
 typedef struct { char management[64],customer[64],address[64]; } Place;
 typedef struct { char print[96],address[INET_ADDRSTRLEN]; long until; bool valid; } Identity;
@@ -332,6 +340,22 @@ static void networks(void)
     putchar(']');
 }
 
+/* When a certificate was last renewed without the owner, and when that last
+ * failed. 0 is never. */
+static void show_renewal(void)
+{
+    char last[64],text[32]={0};
+    long failed=0;
+    int fd=open(RENEWAL_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    get("kahaf.main.renewed",last);
+    if (fd>=0) {
+        if (read(fd,text,sizeof text-1)<=0 || sscanf(text,"%ld",&failed)!=1) failed=0;
+        close(fd);
+    }
+    if (!last[0] || strspn(last,"0123456789")!=strlen(last) || strlen(last)>12) strcpy(last,"0");
+    printf(",\"renewal\":{\"last\":%s,\"failed\":%ld}",last,failed);
+}
+
 static void show(const char *name,const Identity *id)
 {
     printf(",\"%s\":{\"fingerprint\":\"%s\",\"address\":\"%s\",\"until\":%ld,\"valid\":%s}",
@@ -376,6 +400,7 @@ static int status(void)
     printf(",\"window\":\"%s\",\"left\":%ld",open ? "open" : known && !pid ? (what ? "done" : "closed") : "",left);
     if (identity(HOME_DIR "/tls/server.crt",&id)) show("certificate",&id);
     if (identity(HOME_DIR "/remote/tls/server.crt",&id)) show("remote_certificate",&id);
+    show_renewal();
     show_tunnel();
     printf(",\"luci\":{\"on\":%s,\"serving\":%s,\"password\":%s}",chosen("kahaf.main.remote_luci") ? "true" : "false",
            luci_serving() ? "true" : "false",root_password() ? "true" : "false");
@@ -652,6 +677,59 @@ static int certificate(bool renew)
     return ok ? status() : fail("failed");
 }
 
+static bool due(const char *file,Identity *id)
+{
+    return identity(file,id) && id->address[0] && id->until-(long)time(NULL)<RENEW_BEFORE;
+}
+
+/* A new certificate for the same address. The old one stays when that fails:
+ * the program writes a complete new pair first and swaps the folders then. */
+static bool replace(const struct passwd *pw,const char *folder,const Identity *id)
+{
+    char *const args[]={PROGRAMS "admin","tls-rotate",(char *)folder,(char *)id->address,NULL};
+    return home(HOME_DIR,pw) && home(folder,pw) && finished(start(pw,args,-1));
+}
+
+/* One look at the certificates of the home panel and of the tunnel, which LuCI
+ * from outside shares. Returns the seconds until the next look. */
+static unsigned tend(void)
+{
+    const struct passwd *pw=account();
+    Identity own,far;
+    char text[96];
+    if (!pw) return HOUR;
+    if (!clock_ready()) return HOUR/60;
+    bool first=due(HOME_DIR "/tls/server.crt",&own);
+    bool second=chosen("kahaf.main.remote") && due(HOME_DIR "/remote/tls/server.crt",&far);
+    if (!first && !second) {
+        unlink(RENEWAL_FILE);
+        return 6*HOUR;
+    }
+    /* The owner is choosing a password with the certificate on the screen. */
+    int fd=window_take();
+    if (fd<0) return HOUR/6;
+    bool one=first && replace(pw,HOME_DIR,&own),two=second && replace(pw,HOME_DIR "/remote",&far);
+    bool ok=one==first && two==second;
+    long stamp=(long)time(NULL);
+    if (one || two) {
+        snprintf(text,sizeof text,"set kahaf.main.renewed='%ld'\ncommit kahaf\n",stamp);
+        batch(text);
+        service("kahaf-https","restart");
+        if (two && chosen("kahaf.main.remote_luci")) service("kahaf-luci","restart");
+        fputs("Certificate renewed\n",stderr);
+    }
+    if (ok) unlink(RENEWAL_FILE);
+    else {
+        int mark=open(RENEWAL_FILE,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+        snprintf(text,sizeof text,"%ld\n",stamp);
+        if (mark<0 || write(mark,text,strlen(text))<0) fputs("Cannot note the failed renewal\n",stderr);
+        if (mark>=0) close(mark);
+        fputs("A certificate could not be renewed. The old one stays. Next attempt in an hour\n",stderr);
+    }
+    close(fd);
+    return ok ? 6*HOUR : HOUR;
+}
+
 /* Runs on its own until the window ends. ready tells the caller once. */
 static void supervise(const struct passwd *pw,Place *p,bool recover,char code[33],int fd,int ready)
 {
@@ -814,6 +892,10 @@ int main(int argc,char **argv)
     if (geteuid()) return 1;
     if (argc==2 && !strcmp(argv[1],"repair")) return repair();
     if (argc==2 && !strcmp(argv[1],"luci")) return luci();
+    if (argc==2 && !strcmp(argv[1],"renewal")) for (;;) {
+        unsigned rest=tend();
+        sleep(rest ? rest : 1);
+    }
     if (argc==2 && !strcmp(argv[1],"list")) {
         puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{},\"luci_on\":{},\"luci_off\":{}}");
         return 0;

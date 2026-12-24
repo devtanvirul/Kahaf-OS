@@ -5,6 +5,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import time
 
 binary = sys.argv[1]
 ip = "10.23.1.1"
@@ -67,6 +68,30 @@ with tempfile.TemporaryDirectory() as folder:
     check("fd42:1::1")
     assert all(a != b for a, b in zip(before, pair()))
     assert not list(root.glob(".tls.*"))
+    # A power cut at any moment leaves a complete pair, and the next attempt
+    # clears up what the cut left behind.
+    cuts, seen = 0, set()
+    for step in range(120):
+        job = subprocess.Popen([binary, "tls-rotate", root, ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(step % 40 * .0004)
+        job.kill()
+        cuts += job.wait() != 0
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
+        assert sorted(one.name for one in tls.iterdir()) == [".kahaf-managed", "server.crt", "server.key"]
+        seen.add(cert.read_bytes())
+    assert cuts > 10 and len(seen) > 1, (cuts, len(seen))
+    foreign = root / ".tls.foreign"
+    foreign.symlink_to(root)
+    kept = root / ".tls.kept12"
+    kept.mkdir()
+    (kept / "unrelated").touch()
+    run("tls-rotate", good=True)
+    check(ip)
+    foreign.unlink()
+    assert (kept / "unrelated").exists()
+    (kept / "unrelated").unlink()
+    kept.rmdir()
+    assert not list(root.glob(".tls.*"))
     (tls / ".kahaf-managed").unlink()
     run("tls-rotate")
-print("PASS private TLS identity, IP SAN, no overwrite, rotation and unmanaged-file protection")
+print("PASS private TLS identity, IP SAN, no overwrite, rotation and unmanaged-file protection, power cuts")

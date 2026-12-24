@@ -200,6 +200,28 @@ test "$(cat "$tmp/luci-nft")" = 'delete table inet kahaf_luci'
 test "$(service_triggers)" = kahaf
 echo 'PASS LuCI from outside: off by default, two switches, certificate and cleanup'
 
+# Certificates are looked after while the panel is on, whatever else is off.
+sh -n "$dir/kahaf-renewal.init"
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'https main https 0') https=$web ;;
+        *) return 1 ;;
+    esac
+}
+. "$dir/kahaf-renewal.init"
+for gates in '0 0' '0 1' '1 0'; do
+    set -- $gates
+    flag=$1 web=$2
+    test -z "$(start_service)"
+done
+flag=1 web=1
+start_service >"$tmp/calls"
+grep -Fx 'command /usr/libexec/rpcd/kahaf renewal' "$tmp/calls"
+grep -Fx 'file /usr/libexec/rpcd/kahaf' "$tmp/calls"
+test "$(service_triggers)" = kahaf
+echo 'PASS certificate renewal: runs with the panel'
+
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-portal.init"
