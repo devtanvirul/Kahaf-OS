@@ -176,15 +176,23 @@ with tempfile.TemporaryDirectory() as folder:
     make("tls-rotate", root, ip, ca)
     assert verified(own, ip, trust) and (ca / "server.key").read_bytes() != kept
     # A cut at any moment leaves the old or the new one, and an end leaves nothing.
-    seen = set()
-    for step in range(60):
+    # Measured again: the disk of a shared machine is not always as fast as a minute ago.
+    needed = []
+    for _ in range(5):
+        start = time.monotonic()
+        make("ca-rotate", root, ip)
+        needed.append(time.monotonic() - start)
+    whole, seen, step = sorted(needed)[2], set(), 0
+    # If it gets slower on the way, the cuts come later until some attempts finish.
+    while step < 60 or (len(seen) < 2 and step < 180):
         job = subprocess.Popen([binary, "ca-rotate", root, ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(step % 30 / 20 * whole)
+        time.sleep(step % 30 / 20 * whole * 2 ** (step // 60))
         job.kill()
         job.wait()
         assert sorted(one.name for one in ca.iterdir()) == [".kahaf-managed", "server.crt", "server.key"]
         ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(trust, ca / "server.key")
         seen.add(trust.read_bytes())
+        step += 1
     assert len(seen) > 1
     (ca / "unrelated").touch()
     make("ca-end", root, good=False)
