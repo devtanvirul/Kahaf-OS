@@ -581,6 +581,17 @@ static bool luci_close(void)
     return ok;
 }
 
+/* The way to customer routers, which the panel opens (control/reach.c). */
+static bool customers_close(void)
+{
+    char name[64];
+    get("firewall.kahaf_remote_customers.name",name);
+    if (!name[0]) return true;
+    bool ok=batch("delete firewall.kahaf_remote_customers\ncommit firewall\n");
+    service("firewall","reload");
+    return ok;
+}
+
 /* Works whatever else is open or unsaved: closing must never have to wait. */
 static int luci_off(void)
 {
@@ -663,7 +674,8 @@ static int leave(void)
     if (unsaved("kahaf") || (installed && unsaved("zerotier"))) return fail("unsaved");
     int fd=window_take();
     if (fd<0) return fail("open");
-    bool ok=luci_close() && batch("set kahaf.main.remote='0'\ncommit kahaf\n");
+    bool ok=luci_close();
+    ok=customers_close() && ok && batch("set kahaf.main.remote='0'\ncommit kahaf\n");
     get("zerotier.kahaf.id",id);
     if (ok) service("kahaf-https","restart");
     if (ok && installed && id[0]) {

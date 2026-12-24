@@ -3,7 +3,7 @@ Off by default. The owner can reach the admin panel from outside through their o
 
 ## What it opens
 - One more listener of the panel, TCP 8443, bound to the interface `ztkahaf` and the address that ZeroTier gave this router. It has a certificate and a key of its own in /etc/kahaf/remote/tls. The panel in the private network does not depend on it.
-- A firewall zone `kremote` for that interface with input and forward on REJECT, and one rule for TCP 8443. SSH, the private network and the customer network are not reachable through it. LuCI is not either, unless the owner opens it, see below.
+- A firewall zone `kremote` for that interface with input and forward on REJECT, and one rule for TCP 8443. SSH, the private network and the customer network are not reachable through it. The web pages of customer routers are, once the owner turns that on in the panel, see [Customer routers from outside](../openwrt/SERVICE.md#customer-routers-from-outside). LuCI is not either, unless the owner opens it, see below.
 - No port on the internet side. ZeroTier works with outgoing UDP. Its request to an upstream router to open a port (UPnP, NAT-PMP) is switched off, and it leaves the bridges of the router alone.
 - ZeroTier has a control port of its own, TCP 9993. It answers only this router, and the zones of the customers, the internet and ZeroTier reject it.
 - It accepts no default route, no public routes and no name servers from the ZeroTier network. Private routes that the owner enters there are accepted, so enter none for a network that this router uses.

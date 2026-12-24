@@ -12,6 +12,8 @@
   - [x] Country and channel for 5 GHz in Bangladesh with one button.
   - [x] Personal Wi-Fi from the panel.
   - [x] The owner's own network opens the pages of customer routers, for new customer networks (0.47.1).
+  - [x] Customer routers through ZeroTier with a switch in the panel, and a link to each router on the Devices page (0.48.0).
+  - [ ] On the owner's router: enter the route at ZeroTier, turn the switch on and open a customer router over mobile data.
   - [ ] On the owner's router: the Motorola phone sees 5 GHz, and a phone behind the old TP-Link and the D-Link is led to the page.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.
 - [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.

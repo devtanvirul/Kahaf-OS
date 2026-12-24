@@ -677,8 +677,11 @@ assert wrong.returncode == 1, wrong
 assert call("status")["tunnel"]["address"] == FAR
 sh("ip", "address", "del", FAR + "/24", "dev", "tunnel")
 calls.write_text("")
+# The way to customer routers, opened in the panel, ends with the tunnel.
+firewall.write_text(firewall.read_text() + "\nconfig rule 'kahaf_remote_customers'\n\toption name 'Kahaf-Customers-ZeroTier'\n\toption src 'kremote'\n\toption target 'ACCEPT'\n\n")
 state = call("leave")
-assert not state["tunnel"]["joined"] and calls.read_text().splitlines() == ["kahaf-luci stop", "firewall reload", "kahaf-https restart", "zerotier stop"]
+assert not state["tunnel"]["joined"] and calls.read_text().splitlines() == ["kahaf-luci stop", "firewall reload", "firewall reload", "kahaf-https restart", "zerotier stop"]
+assert "Customers" not in firewall.read_text()
 assert not state["luci"]["on"] and "8444" not in firewall.read_text() and "kremote" in firewall.read_text()
 waits(lambda: not answers(FAR), "LuCI closed with the tunnel")
 assert option("kahaf.main.remote") == "0" and option("kahaf.main.remote_network") == NETWORK

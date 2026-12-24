@@ -708,7 +708,7 @@ config zone
 """
 
 
-def guests(base, keep, log, helper, again):
+def guests(base, keep, log, helper, again, option):
     """Guest Wi-Fi: four files that change, stay and return together."""
     names = ("network", "firewall", "dhcp", "wireless")
     before = {"network": NETWORK + WAN, "firewall": FIREWALL, "dhcp": DHCP, "wireless": WIRELESS}
@@ -862,7 +862,87 @@ config interface 'kahaf_guest'
     assert "br-kguest" in files()["network"] and "'Visitors 2'" in files()["wireless"] and not keep.exists()
     put(before)
     (base / "config/network").write_text(NETWORK)
+    reaches(base, keep, log, option)
     return helper
+
+
+REMOTE = """config zone 'kahaf_remote'
+\toption name 'kremote'
+\tlist device 'ztkahaf'
+\toption input 'REJECT'
+\toption output 'ACCEPT'
+\toption forward 'REJECT'
+
+"""
+CLIENTS = """config zone 'kahaf_customer'
+\toption name 'kcustomer'
+\tlist network 'clients'
+\toption input 'REJECT'
+
+"""
+
+
+def reaches(base, keep, log, option):
+    """Customer routers through ZeroTier: one rule, off by default, only in the right zones."""
+    live, ticket = base / "config/firewall", login()
+
+    def call(action, new=0, seen=0, ticket=ticket):
+        r = ask(b"\x01\x47" + ticket + bytes([action, new, seen]))
+        assert len(r) in (1, 13), r
+        return r
+    ready = FIREWALL + REMOTE + CLIENTS
+    live.write_text(ready)
+    assert call(33) == b"\0\0\0\1" + bytes(9)  # ZeroTier is not set up.
+    assert call(33, ticket=bytes(64)) == b"\2" and call(32) == call(35) == b"\4"
+    option("remote", "1")
+    for address in ("", "10.99.0", "::1"):
+        option("remote_address", address)
+        assert call(33)[3] == 1 and call(34, 1)[1] == 1, address
+    option("remote_address", "10.99.0.1")
+    # Zones that somebody changed, shares with another network, or has twice.
+    for text, missing in ((ready.replace("REJECT'\n\toption output", "ACCEPT'\n\toption output"), 1), (ready.replace("forward 'REJECT'", "forward 'ACCEPT'"), 1),
+                          (FIREWALL + CLIENTS, 1), (FIREWALL + REMOTE, 2), (ready.replace("network 'clients'", "network 'clients'\n\tlist network 'personal'"), 2),
+                          (ready + CLIENTS.replace("kahaf_customer", "other"), 2), (ready.replace("'kcustomer'", "'wan'"), 2), (ready.replace("'kcustomer'", "'k;x'"), 2)):
+        live.write_text(text)
+        assert call(33) == b"\0\0\0" + bytes([missing]) + bytes(9) and call(34, 1)[1] == 1 and live.read_text() == text, text
+    live.write_text(ready)
+    # The customer network is 10.66.4.0/23, the route one bit larger.
+    off, on = (b"\0\0" + bytes([one, 0, 10, 66, 4, 0, 22, 10, 99, 0, 1]) for one in (0, 1))
+    assert call(33) == off and call(34, 1, 1)[1] == 2 and call(34, 2)[1] == call(34, 0, 2)[1] == 1 and call(34)[1] == 0
+    (base / "staged/firewall").write_text('[["x", null, "zone"]]')
+    assert call(34, 1)[1] == 3
+    (base / "staged/firewall").unlink()
+    (build / "init/firewall").rename(build / "init/away")
+    assert call(34, 1)[1] == 5
+    (build / "init/away").rename(build / "init/firewall")
+    assert live.read_text() == ready and not keep.exists()
+    log.unlink()
+    assert call(34, 1) == on and call(33) == on and not keep.exists() and log.read_text().count("firewall reload") == 1
+    rule = """config rule 'kahaf_remote_customers'
+\toption name 'Kahaf-Customers-ZeroTier'
+\toption src 'kremote'
+\toption dest 'kcustomer'
+\toption proto 'tcp'
+\toption family 'ipv4'
+\toption dest_port '80 443 8080 8443'
+\toption target 'ACCEPT'
+
+"""
+    opened = FIREWALL + REMOTE + CLIENTS[:-1] + "\toption masq '1'\n\n"
+    assert live.read_text() == opened + rule, live.read_text()
+    # ZeroTier went away meanwhile. Turning it off always works.
+    option("remote", "0")
+    assert call(33) == b"\0\0\1\1" + bytes(9) and call(34, 0, 1)[1:4] == b"\0\0\1" and live.read_text() == opened
+    option("remote", "1")
+    # A rest that somebody else changed is replaced as a whole.
+    live.write_text(opened + rule.replace("ACCEPT", "DROP").replace("\toption proto", "\toption src_ip '10.99.0.7'\n\toption proto"))
+    assert call(33) == off and call(34, 1) == on and live.read_text() == opened + rule
+    assert call(34, 0, 1) == off and live.read_text() == opened
+    browse("reach")
+    assert live.read_text() == opened
+    option("remote", "0")
+    live.write_text(FIREWALL)
+    print("PASS customer routers from outside: one rule for web ports, only between the right zones, off again without a trace")
 
 
 def wireless(option, log, helper):
@@ -993,7 +1073,7 @@ def wireless(option, log, helper):
     radios(live, keep, call, ticket, option)
     personal(live, keep, call, option)
     addresses(base, keep, log, ticket, option)
-    helper = guests(base, keep, log, helper, again)
+    helper = guests(base, keep, log, helper, again, option)
     live.write_text(WIRELESS)
     browse("wifi")
     live.write_text(WIRELESS)
