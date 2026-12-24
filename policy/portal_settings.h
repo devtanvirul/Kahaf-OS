@@ -3,7 +3,9 @@
 #include "portal.h"
 
 /* Seven UTF-8 fields in PortalPrefs order separated by ASCII US, then
- * a final US and '0' or '1'. This is data, never HTML or a format string. */
+ * a final US and '0' or '1'. Own texts for unregistered devices follow as two
+ * more fields. Without them the standard texts apply, and packages before
+ * 0.41.0 can read the row. This is data, never HTML or a format string. */
 enum { PORTAL_MAX=5150 };
 typedef struct {
     sqlite3_int64 revision;

@@ -707,6 +707,8 @@ async function portalFrame(action, data, size, current) {
       !/^[0-9a-f]+$/.test(frame)) throw new Error("Invalid portal reply");
   return frame;
 }
+// The standard texts of policy/portal_settings.c. They are not stored, so earlier packages can read the row.
+const portalStart = ["আপনার ইন্টারনেট এখনও সচল হয়নি", "আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।"];
 const portalOffset = n => n.toString(16).padStart(4,"0");
 async function readPortal(current) {
   let revision = "0".repeat(16), bytes;
@@ -722,12 +724,15 @@ async function readPortal(current) {
     bytes.set(frame.slice(20,end).match(/../g).map(h => parseInt(h,16)),i);
   }
   const values = new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes).split("\x1f");
-  if (values.length!==8 || !["0","1"].includes(values[7])) throw new Error("Invalid fields");
+  if (values.length===8) values.push(...portalStart);
+  if (values.length!==10 || !["0","1"].includes(values[7])) throw new Error("Invalid fields");
   return {revision,values};
+}
+function portalPayload(values) {
+  return values.slice(0,portalStart.every((text,i) => text===values[8+i]) ? 8 : 10).join("\x1f");
 }
 async function reviewPortal(current,revision,payload) {
   const bytes = new TextEncoder().encode(payload);
-  if (bytes.length>5150) throw new Error("Too long");
   let token = "0".repeat(32);
   for (let i=0; i<bytes.length; i+=100) {
     const chunk = bytes.subarray(i,i+100);
@@ -753,14 +758,15 @@ portalButton.onclick = async () => {
   modal.setAttribute("aria-label","Billing portal");
   modal.append(node("h2","Billing portal"),node("p",(packaged ?
     "Saved for the customer portal. Customers see it while the portal service is turned on." : "Lab only.") +
-    " Messages can include {name}, {bill} and {date}."));
+    " Reminder and expiry texts can include {name}, {bill} and {date}. A device that is not registered yet sees the new device texts with a red icon and the support phone."));
   const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
-    "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone"];
-  const limits = [30,24,180,90,650,90,650];
+    "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone",
+    "New device title","New device message"];
+  const limits = [30,24,180,90,650,90,650,0,90,650];
   const fields = labels.map((label,i) => {
     const wrapper = node("label",label);
-    const input = document.createElement([2,4,6].includes(i) ? "textarea" : "input");
-    if (i>=2 && i<=6) input.lang = "bn";
+    const input = document.createElement([2,4,6,9].includes(i) ? "textarea" : "input");
+    if (i>=2 && i!==7) input.lang = "bn";
     if (i===7) {
       input.type = "checkbox";
       input.checked = settings.values[i]==="1";
@@ -771,9 +777,9 @@ portalButton.onclick = async () => {
       if (input.tagName==="TEXTAREA") input.rows = 4;
     }
     wrapper.append(input);
-    modal.append(wrapper);
     return input;
   });
+  for (const i of [0,1,8,9,2,3,4,5,6,7]) modal.append(fields[i].parentNode);
   const info = node("p",""), preview = node("section","");
   info.setAttribute("role","status");
   const review = node("button","Preview and review"), save = node("button","Confirm save");
@@ -800,13 +806,21 @@ portalButton.onclick = async () => {
       info.textContent = "Text contains invalid characters.";
       return;
     }
+    if (/\{(name|bill|date)\}/.test(data[8]+data[9])) {
+      info.textContent = "New device texts cannot include {name}, {bill} or {date}. The router does not know this customer yet.";
+      return;
+    }
+    const raw = portalPayload(data);
+    if (new TextEncoder().encode(raw).length>5150) {
+      info.textContent = "All texts together are too long. Shorten one of the messages.";
+      return;
+    }
     lock(true);
     try {
-      const raw = data.join("\x1f");
       approval = await reviewPortal(current,settings.revision,raw);
       snapshot = raw;
       preview.append(node("h3",data[0]),node("p","Template preview · Customer details are inserted later"));
-      for (const i of [3,5]) preview.append(node("h4",data[i]),node("p",data[i+1]));
+      for (const i of [8,3,5]) preview.append(node("h4",data[i]),node("p",data[i+1]));
       preview.append(node("p",data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),
         node("p",data[1] || "No support phone"),node("p",data[7]==="1" ? "Customer phone visible" : "Customer phone hidden"));
       save.hidden = false;
@@ -817,7 +831,7 @@ portalButton.onclick = async () => {
     } finally { lock(false); }
   };
   save.onclick = async () => {
-    if (!approval || snapshot!==values().join("\x1f")) return invalidate();
+    if (!approval || snapshot!==portalPayload(values())) return invalidate();
     lock(true);
     try {
       await portalFrame("confirm",approval,8,current);

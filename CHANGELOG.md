@@ -1,3 +1,11 @@
+## Phase 12 · Page for a new device 0.41.0-r1
+- A phone that is not registered yet sees "আপনার ইন্টারনেট এখনও সচল হয়নি" with a red icon, how to get in touch, the support phone and a call button. Before, it said that there is nothing to show.
+- Title and message of that page are edited under Billing, Billing portal, the number there is "Support phone".
+- A blocked customer sees the same design with the words of v7.3, "সংযোগ বন্ধ আছে", and still no bill.
+- The open page asks again every minute, so it changes by itself after a registration.
+- A phone whose address the router cannot confirm, for example after a restart, is still told to switch its Wi-Fi off and on.
+- Records keep their format. Own texts for new devices are stored in the row of the portal texts. Before going back to 0.40.0, set both to the standard texts, because 0.40.0 cannot read the row otherwise and shows "try again later" instead of notices.
+
 ## Phase 12 · Second check of everything 0.40.0-r1
 - A full storage no longer stops the panel. Before, a payment or a saved customer ended the record program, and after four times the router left it off until the next restart. Now the panel refuses the change, says that the storage is full and points to the Database page. Reading, deleting and signing in go on.
 - A program that ends is started again, unless it fails five times in quick succession. Before, three failures within an hour were enough to leave it off.
