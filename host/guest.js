@@ -93,6 +93,7 @@ async function answerGuest(action) {
   if (session !== generation) return;
   // The other parts share files with this one, so their revisions are old now.
   await loadWifi();
+  await loadHome();
   await loadRadios();
   await loadDhcp();
   await loadUplink();

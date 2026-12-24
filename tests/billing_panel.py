@@ -991,6 +991,7 @@ def wireless(option, log, helper):
     assert r[1] == 0 and r[13] == 1 and r[15] == 5 and live.read_text().count("isolate '1'") == 1
     assert call(6)[1] == 0 and live.read_text() == WIRELESS and seen()["flags"] == 1
     radios(live, keep, call, ticket, option)
+    personal(live, keep, call, option)
     addresses(base, keep, log, ticket, option)
     helper = guests(base, keep, log, helper, again)
     live.write_text(WIRELESS)
@@ -999,6 +1000,12 @@ def wireless(option, log, helper):
     # No timeout is under test here, and a slow machine needs more than 6 seconds.
     (build / "patient").touch()
     browse("radio")
+    live.write_text(WIRELESS.replace("\toption country 'BD'\n", "").replace("channel '100'", "channel '36'"))
+    browse("radio_local")
+    assert "channel '149'" in live.read_text() and live.read_text().count("country 'BD'") == 2 and "'HE80'" in live.read_text()
+    live.write_text(WIRELESS)
+    browse("own_wifi")
+    assert live.read_text().count("option network 'personal'") == 2 and "'kahaf_home5'" in live.read_text() and not keep.exists()
     (build / "patient").unlink()
     live.write_text(WIRELESS)
     browse("wifi_apart")
@@ -1010,8 +1017,8 @@ def wireless(option, log, helper):
 
 def radios(live, keep, wifi, ticket, option):
     """Channel, mode and power of the radios with a customer Wi-Fi."""
-    def call(action, index=0, revision=bytes(8), values=(255, 255, 255, 255), ticket=ticket):
-        r = ask(b"\x01\x40" + ticket + bytes([action, index]) + revision + bytes(values))
+    def call(action, index=0, revision=bytes(8), values=(255, 255, 255, 255), country=bytes(2), ticket=ticket):
+        r = ask(b"\x01\x40" + ticket + bytes([action, index]) + revision + bytes(values) + country)
         assert len(r) in (1, 21), r
         return r
     one, two = call(22), call(22, 1)
@@ -1023,8 +1030,12 @@ def radios(live, keep, wifi, ticket, option):
     for index, bad in ((0, (12, 6, 20, 0)), (0, (36, 6, 20, 0)), (0, (6, 6, 80, 0)), (0, (6, 5, 20, 0)), (0, (6, 7, 20, 0)),
                        (0, (6, 6, 30, 0)), (0, (6, 255, 20, 0)), (0, (6, 6, 255, 0)), (0, (6, 6, 20, 31)),
                        (1, (6, 6, 20, 0)), (1, (52, 6, 80, 0)), (1, (38, 6, 20, 0)), (1, (165, 6, 20, 0)), (1, (36, 4, 20, 0)),
-                       (1, (36, 6, 160, 0))):
+                       (1, (36, 6, 160, 0)), (1, (36, 6, 80, 0)), (1, (48, 255, 255, 255))):
         assert call(23, index, rev, bad)[1] == 1, bad
+    # Bangladesh allows the upper channels only, up to 80 MHz. The page sets no other country.
+    for index, bad, country in ((0, (6, 6, 20, 0), b"BD"), (1, (149, 6, 80, 0), b"IN"), (1, (149, 6, 80, 0), b"B\0"),
+                                (1, (149, 6, 80, 0), b"\0D"), (1, (255, 6, 80, 0), b"BD"), (1, (149, 255, 255, 0), b"BD")):
+        assert call(23, index, rev, bad, country)[1] == 1, (bad, country)
     assert call(23, 2, rev)[1] == 2 and call(23, 0, bytes(8), (6, 6, 20, 0))[1] == 2
     option("customer", "management")
     assert call(22)[1:3] == b"\0\0"
@@ -1036,7 +1047,7 @@ def radios(live, keep, wifi, ticket, option):
 
     r = call(23, 0, rev, (6, 6, 40, 10))
     assert r[1] == 0 and 0 < r[4] <= 6 and r[13:18] == bytes([2, 6, 6, 40, 10])
-    assert call(23, 1, r[5:13], (36, 6, 80, 0))[1] == 3 and wifi(4, 0, r[5:13], name=b"x")[1] == 3
+    assert call(23, 1, r[5:13], (149, 6, 80, 0))[1] == 3 and wifi(4, 0, r[5:13], name=b"x")[1] == 3
     assert wifi(5)[1] == 0 and not keep.exists()  # The Wi-Fi part keeps it.
     kept = WIRELESS.replace("band '2g'\n", "band '2g'\n\toption channel '6'\n\toption htmode 'HE40'\n\toption txpower '10'\n")
     assert live.read_text() == kept, live.read_text()
@@ -1050,7 +1061,75 @@ def radios(live, keep, wifi, ticket, option):
     while live.read_text() != kept or keep.exists():
         assert time.monotonic() < end, live.read_text()
         time.sleep(.05)
-    print("PASS radio channel, mode and power: valid values only, confirmed, undone and late")
+    # A new router has no country. Then only the lower channels start, unless the country comes with the channel.
+    fresh = WIRELESS.replace("\toption country 'BD'\n", "").replace("channel '100'", "channel '36'").replace("HE160", "HE80")
+    live.write_text(fresh)
+    r = call(22, 1)
+    assert r[13:] == bytes([5, 36, 6, 80, 23, 3, 0, 0])
+    for values, country in (((149, 6, 80, 0), bytes(2)), ((255, 255, 255, 255), b"BD"), ((44, 6, 80, 0), b"BD")):
+        assert call(23, 1, r[5:13], values, country)[1] == 1, (values, country)
+    assert call(23, 1, r[5:13], (44, 255, 255, 255))[1] == 0 and wifi(6)[1] == 0 and live.read_text() == fresh
+    r = call(23, 1, r[5:13], (149, 255, 255, 255), b"BD")
+    assert r[1] == 0 and r[13:] == bytes([5, 149, 6, 80, 23, 3]) + b"BD" and wifi(5)[1] == 0
+    assert live.read_text() == fresh.replace("channel '36'", "channel '149'").replace("band '2g'\n", "band '2g'\n\toption country 'BD'\n").replace(
+        "disabled '1'\n\nconfig wifi-iface 'home'", "disabled '1'\n\toption country 'BD'\n\nconfig wifi-iface 'home'"), live.read_text()
+    live.write_text(WIRELESS)
+    print("PASS radio channel, mode, power and country: valid values only, confirmed, undone and late")
+
+
+def personal(live, keep, wifi, option):
+    """The owner's own Wi-Fi: on the management network only, never open."""
+    r = wifi(30)
+    rev = r[5:13]
+    assert r[1:5] == b"\0\1\0\0" and r[13:17] == bytes([1, 2, 1 | 8 | 16, 2]) and r[18:23] == b"Owner", r
+    assert b"private" not in r and wifi(3)[18:30] == b"Rahim's shop"
+    key = b'own "$(id)" key'
+    for bad in ({"security": 0}, {"name": b""}, {"name": b"it's"}, {"security": 3}, {"key": b"short"}):
+        assert wifi(31, 0, rev, **{"name": b"x", "key": b"", **bad})[1] == 1, bad
+        assert wifi(32, 5, rev, **{"name": b"x", "key": key, **bad})[1] == 1, bad
+    assert wifi(31, 1, rev, name=b"x")[1] == wifi(31, 0, bytes(8), name=b"x")[1] == wifi(32, 5, bytes(8), name=b"x", key=key)[1] == 2
+    assert wifi(32, 5, rev, name=b"x")[1] == 4 and wifi(32, 5, rev, name=b"x", security=255, key=key)[1] == 1
+    for band in (0, 1, 3, 6, 255):
+        assert wifi(32, band, rev, name=b"x", key=key)[1] == 1, band
+    option("customer", "management")
+    assert wifi(30)[1:3] == b"\0\0" and wifi(32, 5, rev, name=b"x", key=key)[1] == 1
+    option("customer", "customer")
+    assert live.read_text() == WIRELESS and not keep.exists()
+    # A name change keeps the password and the security.
+    r = wifi(31, 0, rev, name="বাসা".encode(), security=255)
+    assert r[1] == 0 and r[4] and r[14] == 2 and wifi(3)[4] and wifi(32, 5, r[5:13], name=b"x", key=key)[1] == 3
+    assert live.read_text() == WIRELESS.replace("'Owner'", "'বাসা'").replace(
+        "private owner key'\n", "private owner key'\n\toption disabled '0'\n") and wifi(6)[1] == 0 and live.read_text() == WIRELESS
+    # An open one gets a password with the first change.
+    live.write_text(WIRELESS.replace("encryption 'sae'\n\toption key 'private owner key'", "encryption 'none'"))
+    rev = wifi(30)[5:13]
+    assert wifi(31, 0, rev, name=b"x", security=255)[1] == wifi(31, 0, rev, name=b"x", security=1)[1] == 4
+    live.write_text(WIRELESS)
+    r = wifi(32, 5, wifi(30)[5:13], name=b"Owner 5G", key=key)
+    assert r[1] == 0 and r[2] == 2 and key not in r and wifi(5)[1] == 0 and not keep.exists()
+    added = """config wifi-iface 'kahaf_home5'
+\toption device 'radio1'
+\toption mode 'ap'
+\toption network 'personal'
+\toption ssid 'Owner 5G'
+\toption encryption 'sae-mixed'
+\toption key 'own "$(id)" key'
+\toption isolate '0'
+\toption disabled '0'
+
+"""
+    assert live.read_text() == WIRELESS + added, live.read_text()
+    r = wifi(30, 1)
+    assert r[2] == 2 and r[13:17] == bytes([1, 1, 1 | 2 | 8, 5]) and r[18:26] == b"Owner 5G", r  # That radio is off.
+    assert wifi(32, 5, r[5:13], name=b"x", key=key)[1] == 1 and wifi(3)[2] == 2
+    # Nobody confirms.
+    assert wifi(32, 2, r[5:13], name=b"Lost", key=key, on=0)[1] == 0 and "kahaf_home2" in live.read_text()
+    end = time.monotonic() + 9
+    while live.read_text() != WIRELESS + added or keep.exists():
+        assert time.monotonic() < end, live.read_text()
+        time.sleep(.05)
+    live.write_text(WIRELESS)
+    print("PASS personal Wi-Fi: listed apart, never open, one new network per band, confirmed, undone and late")
 
 
 def uplinks(base, keep, log, ticket, option):

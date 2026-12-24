@@ -15,6 +15,7 @@ bool show(const char *config,const char *type,int i,char *text,size_t size,char 
 /* Address of an interface from the output of uci show, with /prefix or with a
  * separate netmask. */
 bool subnet(const char *text,const char *zone,uint32_t *address,unsigned *prefix);
-/* The logical interfaces on the customer device. */
+/* The logical interfaces on the customer device, or on the management device. */
 int zones(char out[ZONES][64]);
+int homes(char out[ZONES][64]);
 #endif

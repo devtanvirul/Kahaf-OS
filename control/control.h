@@ -21,16 +21,22 @@ enum { WIFI_READ=3, WIFI_SET=4, WIFI_KEEP=5, WIFI_UNDO=6, WIFI_REQUEST=109, WIFI
 enum WifiSecurity { WIFI_OPEN, WIFI_MIXED, WIFI_WPA3, WIFI_SAME=255 };
 enum WifiResult { WIFI_OK, WIFI_REFUSED, WIFI_STALE, WIFI_WAITING, WIFI_NEEDS_KEY, WIFI_FAILED, WIFI_ABSENT, WIFI_NOTHING };
 enum { WIFI_ON=1, WIFI_ISOLATE=2 };
-enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2, WIFI_ISOLATED=4 };
-/* The radios of those networks, with WifiResult. WIFI_KEEP and WIFI_UNDO
+enum { WIFI_HAS_KEY=1, WIFI_RADIO_OFF=2, WIFI_ISOLATED=4, WIFI_ADD_2GHZ=8, WIFI_ADD_5GHZ=16 };
+/* The owner's personal Wi-Fi in the same form, on the management interface.
+ * HOME_ADD takes the band (2 or 5) as its index and creates one network. The
+ * two flags ADD in every reply tell on which bands it can. These networks lead
+ * to the panel, so none may be open. WIFI_KEEP and WIFI_UNDO answer for them. */
+enum { HOME_READ=30, HOME_SET=31, HOME_ADD=32 };
+/* All radios of the router, with WifiResult. WIFI_KEEP and WIFI_UNDO
  * answer for a radio too: both live in the same file. A request has
  * RADIO_REQUEST bytes: action, index, revision (8), channel (0 for automatic),
- * Wi-Fi generation, width in MHz, power in dBm (0 for the maximum). RADIO_SAME
+ * Wi-Fi generation, width in MHz, power in dBm (0 for the maximum), country
+ * (2, zero leaves it alone, or BD). RADIO_SAME
  * leaves one alone, generation and width only together. A reply: zero, result,
  * radios, index, seconds left, revision (8), band, channel, generation, width,
  * power, flags, country (2, zero when it is not set). RADIO_SAME there means
  * a value that is not shown. */
-enum { RADIO_READ=22, RADIO_SET=23, RADIO_REQUEST=14, RADIO_REPLY=21, RADIO_SAME=255 };
+enum { RADIO_READ=22, RADIO_SET=23, RADIO_REQUEST=16, RADIO_REPLY=21, RADIO_SAME=255 };
 enum { RADIO_OFF=1, RADIO_SHARED=2 };
 /* Address assignment on the customer interface, with the same results. A
  * request has DHCP_REQUEST bytes: action, index, revision (8), enabled, first
