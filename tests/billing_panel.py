@@ -708,7 +708,7 @@ config zone
 """
 
 
-def guests(base, keep, log, helper, again):
+def guests(base, keep, log, helper, again, option):
     """Guest Wi-Fi: four files that change, stay and return together."""
     names = ("network", "firewall", "dhcp", "wireless")
     before = {"network": NETWORK + WAN, "firewall": FIREWALL, "dhcp": DHCP, "wireless": WIRELESS}
@@ -1073,7 +1073,7 @@ def wireless(option, log, helper):
     radios(live, keep, call, ticket, option)
     personal(live, keep, call, option)
     addresses(base, keep, log, ticket, option)
-    helper = guests(base, keep, log, helper, again)
+    helper = guests(base, keep, log, helper, again, option)
     live.write_text(WIRELESS)
     browse("wifi")
     live.write_text(WIRELESS)
