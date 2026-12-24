@@ -30,12 +30,17 @@ portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}
     "$src"/native/{credentials,service,status}.c "$sqlite" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "$sqlite" -lcrypto -o "$tmp/admin" &
 "${CC:-cc}" "${flags[@]}" -O2 backend/{billing,storage,registry}.c tests/portal/store.c "$sqlite" -o "$tmp/store" &
+# The rules that lead the connection check of a phone to this page.
+"${CC:-cc}" "${flags[@]}" -O2 -DLOCK="\"$tmp/lock\"" -DCLOCK_FILE="\"$tmp/rules-clock\"" -Wl,--wrap=split_clock -DGATE_SILENCE=3 \
+    -DGATE_ASKING=20 "$src"/enforce/*.c "$src"/traffic/{nft,split,follow}.c "$src"/backend/{billing,storage,registry}.c \
+    "$src"/policy/{clock,rates,traffic_state}.c tests/enforce/clock.c "$sqlite" -o "$tmp/policy" &
+echo "0 1" >"$tmp/rules-clock"
 for job in $(jobs -p); do wait "$job"; done
 if grep -aqE '/api/|kahaf_session|Set-Cookie|admin\.verifier|control\.sock|server\.key' "$tmp/portal"; then exit 1; fi
 if readelf -d "$tmp/portal" | grep -E 'NEEDED.*(libssl|libcrypto)'; then exit 1; fi
 echo 65 >"$tmp/clock-test"  # STA_PLL and STA_UNSYNC, as BusyBox ntpd leaves it.
 echo "PASS customer program has no admin route, cookie, credential or crypto dependency"
 python=$(command -v python3)
-run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/portal/service.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
+run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$python" tests/portal/service.py "$tmp" "$(id -u)" "$(id -g)" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"
