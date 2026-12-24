@@ -7,8 +7,8 @@ State on 2026-12-24, 20:20 UTC. Check it against main, the open pull requests an
 
 | Part | State |
 | --- | --- |
-| main | 0.47.1 (#159, merge 15d30d2), all checks passed. |
-| 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. Branch claude/project-thread-9btodt. The owner wants one .bin with everything, this one. |
+| main | 0.47.1 (#159, merge 15d30d2), then a fault of the customer-portal test (#160, merge 01bf0a8). |
+| 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. PR #161. The owner wants one .bin with everything, this one. |
 | 0.47.1 | New customer networks let the owner open the pages of customer routers, see CUSTOMER-ROUTER-PAGE in BUGS. PR #159. The owner's router has the two settings already, made by hand on 2026-12-25. |
 | 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. PR #158. |
 | 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. PR #157. |
@@ -19,7 +19,7 @@ State on 2026-12-24, 20:20 UTC. Check it against main, the open pull requests an
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image to use | Run [51558813819](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51558813819) on main, 0.45.0, kept for three days. SHA-256 of the .bin 9de409ba741642abca963b75c64327264d4c233f9c42a5e0aa10694bcd9bd92b. Older images (0.39.0 to 0.41.0) are replaced by it. |
+| Image to use | None yet: the owner wants one last .bin with everything, that is 0.48.0 (branch claude/project-thread-9btodt, a switch in the panel that lets ZeroTier reach customer routers). Until then the newest built one is run [51655678347](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51655678347) on main, 0.47.1, kept until 2026-12-27 19:57 UTC, SHA-256 of the .bin 3e5b638d74d9c45c176533c1bb83084423c8421b140072638b079d736e209a40. The owner was told not to install it. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
@@ -32,7 +32,7 @@ State on 2026-12-24, 20:20 UTC. Check it against main, the open pull requests an
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The owner installed 0.36.1 on 2026-12-23. "Flow offloading type" is None. The owner agreed that the internet may go down that evening for the tests. That is no yes for a reset, flashing, LAN4 or flow offloading. D1 gave 0.25 GB for about 0.28 GB of downloads. D2 passed by the owner's report: blocking and an expired plan stop the internet of the test phone, the notice page opens, and unblocking brings the internet back. Only one phone was tried. D3 works by the owner's report, without numbers. D4 runs since 21:06 Dhaka time with 125.33 MiB of memory available and 3.79 MiB of disk used, after half an hour of load on two phones 125.16 and 3.91. Not finished: one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
-0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.48.0, after the owner's yes: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
+0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.48.0, which the owner said on 2026-12-25 they will write themselves once it is delivered: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
 2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
 3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
