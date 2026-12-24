@@ -18,9 +18,9 @@ static size_t times(const char *part)
 int main(void)
 {
     Share s={.device="br-customer",.line="pppoe-wan",.down=20,.up=10};
-    rows[0]=(Pass){1,7,0,0,{2,0,0,0,0,1},{0},1};
-    rows[1]=(Pass){2,9,0,0,{2,0,0,0,0,2},{0},0};
-    rows[2]=(Pass){3,7,0,0,{2,0,0,0,0,3},{0},1};
+    rows[0]=(Pass){1,7,0,0,{2,0,0,0,0,1},{0},0,1};
+    rows[1]=(Pass){2,9,0,0,{2,0,0,0,0,2},{0},0,0};
+    rows[2]=(Pass){3,7,0,0,{2,0,0,0,0,3},{0},0,1};
     size_t used=share_lanes(rows,3,lanes);
     assert(used==2 && lanes[0].group==7 && lanes[0].priority==1 && lanes[1].group==9);
     size_t n=share_rules(&s,rows,3,lanes,used,text,sizeof text);
@@ -48,7 +48,7 @@ int main(void)
 
     /* The largest network still fits, and its classes stay below the shared one. */
     for (size_t i=0;i<GATE_MAX;i++)
-        rows[i]=(Pass){i+1,i+1,0,0,{2,0,0,0,(unsigned char)(i>>8),(unsigned char)i},{0},2};
+        rows[i]=(Pass){i+1,i+1,0,0,{2,0,0,0,(unsigned char)(i>>8),(unsigned char)i},{0},0,2};
     used=share_lanes(rows,GATE_MAX,lanes);
     assert(used==GATE_MAX && GATE_MAX<0xff00);
     s=(Share){.device="br-customer",.line="pppoe-wan",.down=1,.up=1};

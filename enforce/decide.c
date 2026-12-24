@@ -74,7 +74,7 @@ static int limits(sqlite3 *db,sqlite3_int64 owner,Pass *p)
 }
 
 /* Walk by key, so that no statement stays open across a decision. */
-static bool evaluate(Decider *d,int day)
+static bool evaluate(Decider *d,int day,bool exact)
 {
     sqlite3_int64 last=0;
     size_t count=0;
@@ -99,7 +99,11 @@ static bool evaluate(Decider *d,int day)
         bool usable=!(p.mac[0]&1) && strcmp(mac,"000000000000");
         if (!usable || (access!=ALLOW && access!=ALLOW_GRACE)) denied++;
         else if (count==GATE_MAX) { room=false; break; }
-        else d->next[count++]=p;
+        else {
+            /* The days are counted only with a clock that is right, and so is the reminder. */
+            p.grace=exact && access==ALLOW_GRACE;
+            d->next[count++]=p;
+        }
     }
     sqlite3_finalize(q);
     d->excess=!room;
@@ -127,7 +131,7 @@ static bool read_registry(Decider *d,int64_t wall,bool synced)
     int today=dhaka(wall);
     int clock=clock_state(synced && today,today,d->latest);
     int day=clock==CLOCK_UNSET ? d->latest : today;
-    if ((changed || day!=d->day || clock!=d->clock) && !evaluate(d,day)) return false;
+    if ((changed || day!=d->day || clock!=d->clock) && !evaluate(d,day,clock==CLOCK_READY)) return false;
     d->version=version;
     d->day=day;
     d->clock=clock;

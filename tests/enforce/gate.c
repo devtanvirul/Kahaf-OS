@@ -51,7 +51,7 @@ static const char tail[]="\t}\n\tmap down { # handle 7\n\t\ttype ether_addr : li
 int main(void)
 {
     static GateRequest r;
-    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0},0},{2,2,0,0,{2,0xab,0,0,0,2},{0},0}}};
+    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0},0,0},{2,2,0,0,{2,0xab,0,0,0,2},{0},0,0}}};
     size_t size=offsetof(GateRequest,rows)+2*sizeof(Pass);
     assert(gate_valid(&r,size) && !gate_valid(&r,size-1) && !gate_valid(&r,size+1) && !gate_valid(&r,3));
     r.op=0; assert(!gate_valid(&r,size)); r.op=3; assert(!gate_valid(&r,size));
@@ -64,6 +64,8 @@ int main(void)
     r.rows[1].mac[0]=3; assert(!gate_valid(&r,size)); r.rows[1].mac[0]=2;
     r.rows[1].zero[1]=1; assert(!gate_valid(&r,size)); r.rows[1].zero[1]=0;
     r.rows[1].group=0; assert(!gate_valid(&r,size)); r.rows[1].group=2;
+    r.rows[1].grace=2; assert(!gate_valid(&r,size)); r.rows[1].grace=1; assert(gate_valid(&r,size));
+    r.rows[1].group=1; assert(!gate_valid(&r,size)); r.rows[1].group=2; r.rows[1].grace=0; /* one customer, one state */
     r.rows[1].down=GATE_RATE+1; assert(!gate_valid(&r,size)); r.rows[1].down=GATE_RATE;
     assert(gate_valid(&r,size));
     r.rows[1].group=1; assert(!gate_valid(&r,size)); /* one customer, one limit */
@@ -79,7 +81,7 @@ int main(void)
     memset(g.self.a6,255,sizeof g.self.a6);
     for (int i=0;i<GATE_MAX;i++)
         g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,GATE_RATE,GATE_RATE,
-            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0};
+            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0,0};
     size_t n=gate_create(&g,text,sizeof text);
     assert(n<sizeof text && strlen(text)==n);
     harmless(text);
@@ -89,9 +91,9 @@ int main(void)
     assert(!strstr(text,"element netdev kahaf_policy allowed"));
     harmless(text);
     g.count=3;
-    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0},0};
-    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0},0};
-    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0},0};
+    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0},0,0};
+    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0},0,0};
+    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0},0,0};
     assert(gate_create(&g,text,sizeof text)<sizeof text);
     harmless(text);
     assert(strstr(text,"limit d7 { rate over 2500000 bytes/second burst 131072 bytes; }\nlimit u8 { rate over 375000 "
@@ -111,8 +113,32 @@ int main(void)
         "{ ip saddr . tcp sport : ip daddr } ip daddr set 10.66.0.1 tcp dport set 8080 accept\n meta protocol { ip, ip6 } drop\n");
     const char *down=strstr(text," ip saddr 10.66.0.1 tcp sport 8080 ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n");
     assert(up && down && up<down && down>strstr(text,"chain answer {\n type filter hook egress device \"br-customer\" priority 10;"));
+    assert(!strstr(text,"remind") && !strstr(text,"dscp")); /* nobody in the grace period */
+    /* The reminder comes before the pass of the device, and only for connections to port 80. */
+    g.count=3;
+    g.rows[1].grace=1;
+    assert(gate_create(&g,text,sizeof text)<sizeof text);
+    harmless(text);
+    const char *join=strstr(text," udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n meta pkttype != host accept\n");
+    const char *ask=strstr(text," tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip saddr . ip daddr != @beyond update @led "
+        "{ ip saddr . tcp sport . ip daddr }\n tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } "
+        "ip daddr set 10.66.0.1 tcp dport set 8080 accept\n limit name ether saddr map @up drop\n ether saddr @allowed accept\n");
+    assert(join && ask && join<ask && ask>strstr(text," ip daddr @self4 accept\n") && !strstr(text,"443"));
+    assert(strstr(text,"add element netdev kahaf_policy grace { 02:00:00:00:00:02 }\n") &&
+        strstr(text,"set remind { type ether_addr; size 2048; flags dynamic,timeout; timeout 60s; }\n"));
     g.port=0;
-    assert(!gate_portal(&g));
+    assert(!gate_portal(&g) && gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"remind"));
+    /* The largest table with a reminder for everybody. */
+    g.port=8080;
+    g.count=GATE_MAX;
+    for (int i=0;i<GATE_MAX;i++)
+        g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,GATE_RATE,GATE_RATE,
+            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},1,0};
+    assert(gate_create(&g,text,sizeof text)<sizeof text && strstr(text,"dscp"));
+    harmless(text);
+    g.count=0;
+    g.port=0;
+    puts("PASS reminder rules: only with a page and somebody in the grace period, web connections only");
     puts("PASS largest table fits, touches only its own table and drops only unlisted IP frames");
 
     static char list[4096];
@@ -139,6 +165,18 @@ int main(void)
     snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
     strcat(list,tail+3);
     assert(parse(list,&g,&again) && again==sum); /* visitors are no foreign edit */
+    static const char *const sets[]={"seen","fresh","remind","led","beyond","grace"};
+    for (size_t i=0;i<sizeof sets/sizeof *sets;i++) {
+        uint64_t before;
+        snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t}\n",head,sets[i]);
+        strcat(list,tail+3);
+        assert(parse(list,&g,&before));
+        snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t\telements = { 02:ab:00:00:00:01 expires 9s,\n\t\t\t 02:ab:00:00:00:02 expires 9s }\n\t}\n",head,sets[i]);
+        strcat(list,tail+3);
+        assert(parse(list,&g,&again) && (again==before)==(i<5)); /* only the list of devices is ours */
+    }
+    snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
+    strcat(list,tail+3);
     strstr(list,"1024")[0]='2';
     assert(parse(list,&g,&again) && again!=sum);
     g.port=8080;
