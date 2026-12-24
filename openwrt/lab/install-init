@@ -440,6 +440,35 @@ check_policy() {
     nft -a list table netdev kahaf_policy | tee /tmp/notice
     grep -q 'tcp dport 80 update @origin .* ip daddr set 10.23.2.1 tcp dport set 8080 accept' /tmp/notice &&
         grep -q 'chain answer' /tmp/notice && [ "$(grep -c ' drop' /tmp/notice)" = 5 ] || fail notice_rules
+    # Nobody is in the grace period here. The nft and kernel of this release must
+    # know what the rules of the reminder in enforce/gate.c are made of.
+    nft -f - <<'EOF' || fail reminder_rules
+table netdev kahaf_try {
+	map origin { typeof ip saddr . tcp sport : ip daddr; size 1024; flags dynamic,timeout; timeout 1m; }
+	set grace { type ether_addr; elements = { 02:ab:00:00:00:21 }; }
+	set seen { type ether_addr; size 2048; flags dynamic,timeout; timeout 15s; }
+	set fresh { type ether_addr; size 2048; flags dynamic,timeout; timeout 5s; }
+	set remind { type ether_addr; size 2048; flags dynamic,timeout; timeout 60s; }
+	set led { typeof ip saddr . tcp sport . ip daddr; size 1024; flags dynamic,timeout; timeout 1m; }
+	set beyond { typeof ip saddr . ip daddr; size 4096; flags dynamic,timeout; timeout 2m; }
+	chain upload {
+		type filter hook ingress device "eth1" priority -9; policy accept;
+		ether saddr @grace ether saddr != @seen update @fresh { ether saddr }
+		udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }
+		tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip saddr . ip daddr != @beyond update @led { ip saddr . tcp sport . ip daddr }
+		tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } ip daddr set 10.23.2.1 tcp dport set 8080 accept
+	}
+	chain answer {
+		type filter hook egress device "eth1" priority 11; policy accept;
+		ip saddr 10.23.2.1 tcp sport 8080 ip dscp 1 ip dscp set 0 delete @remind { ether daddr }
+		ip saddr 10.23.2.1 tcp sport 8080 tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }
+		ip saddr 10.23.2.1 tcp sport 8080 ip dscp 2 ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout 75s }
+		ip saddr 10.23.2.1 tcp sport 8080 ip saddr set ip daddr . tcp dport map @origin tcp sport set 80
+		ip saddr != 10.23.2.1 tcp sport 80 ip dscp 3 ip dscp set 0 ether daddr @remind update @beyond { ip daddr . ip saddr }
+	}
+}
+EOF
+    [ "$(nft list table netdev kahaf_try | grep -c '@remind')" = 6 ] && nft delete table netdev kahaf_try || fail reminder_listed
     uci set kahaf.main.portal=0 && uci -q delete kahaf.main.customer_address
     uci commit kahaf || fail notice_disable
     before_notice="$enforcer"
@@ -722,7 +751,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.44.0-r1
+version=0.45.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -793,10 +822,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.44.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.44.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.45.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.45.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.44.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.45.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -816,7 +845,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.44.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.45.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

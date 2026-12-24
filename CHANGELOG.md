@@ -1,3 +1,11 @@
+## Phase 12 · Payment reminder in the grace period 0.45.0-r1
+- During the grace period the notice page opens by itself each time the customer joins the Wi-Fi, through the sign-in window of the phone. The internet keeps working meanwhile. It needs "Customer page" and "Access by plan" switched on, and ends with the payment or with the grace period.
+- The page counts down and goes away after 10 seconds, or with "বুঝেছি". Then the connection check of the phone succeeds, so the phone can close its window. If it stays open, it says "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।". The payment details open on a page without a countdown.
+- New placeholders: {days} since the due date, {left} until the internet stops, both in Bengali digits, and {due} for the due date. {name}, {bill} and {date} work as before. In the grace period {date} is the last day with internet, not the due date, so the new standard message uses {due}. The words fit the last day and a grace period without an end.
+- Billing, Billing portal: a part of its own for the grace period, for an expired plan and for a new device, buttons that write a placeholder at the cursor, "Close after" from 5 to 60 seconds, a preview of all three pages as on a phone, "Save", and "Reset to default" with a confirmation.
+- Own texts stay as they are. The standard message of the grace period, if nobody changed it, becomes the new one.
+- Going back to 0.44.0 or older: own texts then show {days}, {left} and {due} as they are written. With a "Close after" other than 10 those versions cannot read the row and show "try again later" instead of notices, so set it to 10 and save first. Records keep their format, and backups fit both ways apart from that.
+
 ## Phase 12 · Certificates that renew themselves 0.44.0-r1
 - The router renews the certificates of the panel by itself, 45 days before they end: at home, through ZeroTier, and for LuCI from outside. Nobody has to press "Renew certificate" any more, the button stays.
 - New certificates last 820 days instead of 90. A certificate from an older version stays until 45 days before its end and is then replaced by a long one.
