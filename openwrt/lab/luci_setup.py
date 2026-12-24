@@ -102,12 +102,12 @@ def luci_outside(page, steps, chrome, root):
     expect(page.locator("body.modal-overlay-active")).to_have_count(0)
     ways = {source: reached(source) for source in ("10.99.0.2", "10.23.2.2", "10.23.1.2")}
     assert ways == {"10.99.0.2": True, "10.23.2.2": False, "10.23.1.2": False}, ways
-    # Never without encryption.
+    # Never without encryption. The server may close or just stay silent.
     with socket.create_connection(("10.99.0.1", 8444), timeout=5, source_address=("10.99.0.2", 0)) as plain:
         plain.sendall(b"GET /cgi-bin/luci HTTP/1.0\r\n\r\n")
         try:
             assert b"HTTP/" not in plain.recv(64)
-        except ConnectionError:
+        except (ConnectionError, TimeoutError):
             pass
     pem = ssl.get_server_certificate(("10.99.0.1", 8444), timeout=10)
     assert pem == ssl.get_server_certificate(("10.99.0.1", 8443), timeout=10)
