@@ -3,11 +3,11 @@ Read AGENTS.md and the linked project documents. Confirm the branch, git status,
 
 ## Current checkpoint · Package 0.48.0, every device on every router
 
-State on 2026-12-24, 20:20 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-24, 20:50 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.47.1 (#159, merge 15d30d2), then a fault of the customer-portal test (#160, merge 01bf0a8). |
+| main | 0.48.0 (#161, merge 255994f), all checks passed. |
 | 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. PR #161. The owner wants one .bin with everything, this one. |
 | 0.47.1 | New customer networks let the owner open the pages of customer routers, see CUSTOMER-ROUTER-PAGE in BUGS. PR #159. The owner's router has the two settings already, made by hand on 2026-12-25. |
 | 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. PR #158. |
@@ -19,7 +19,7 @@ State on 2026-12-24, 20:20 UTC. Check it against main, the open pull requests an
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image to use | None yet: the owner wants one last .bin with everything, that is 0.48.0 (branch claude/project-thread-9btodt, a switch in the panel that lets ZeroTier reach customer routers). Until then the newest built one is run [51655678347](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51655678347) on main, 0.47.1, kept until 2026-12-27 19:57 UTC, SHA-256 of the .bin 3e5b638d74d9c45c176533c1bb83084423c8421b140072638b079d736e209a40. The owner was told not to install it. |
+| Image to use | Run [51662380043](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51662380043) on main, 0.48.0, the one last .bin the owner asked for, kept until 2026-12-27 20:43 UTC. SHA-256 of the .bin 480528ecc1b5a2f04fb33ad06073adf83cd210e4fa481435a459e516ed22c391. Given to the owner with the install steps on 2026-12-25, not on the router yet. Older images are replaced by it. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
