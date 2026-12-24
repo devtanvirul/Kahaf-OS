@@ -1,12 +1,15 @@
 #include "../../policy/portal_settings.h"
 #include <assert.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
+static const char standard[]="প্রিয় {name}, আপনার বিল পরিশোধের তারিখ ছিল {due}। {days} দিন পার হয়ে গেছে। "
+    "সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।";
 static PortalPrefs prefs={"Kahaf OS","+৮৮০ ১৭০০ ০০০০০০","{name} · {bill} · {date}",
     "বিল পরিশোধের সময় হয়েছে","আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।",
     "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false,
-    "আপনার ইন্টারনেট এখনও সচল হয়নি","আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।"};
+    "আপনার ইন্টারনেট এখনও সচল হয়নি","আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।",10};
 
 static void settings_checks(sqlite3 *db)
 {
@@ -30,6 +33,13 @@ static void settings_checks(sqlite3 *db)
         "A\037\037\037g\037m\037e\037x\0370\037n\037 ",
         "A\037\037\037g\037m\037e\037x\0370\037n\nn\037t",
         "A\037\037\037g\037m\037e\037x\0370\037n\037t\037",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\0374",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\03761",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\03705",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\037100",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\0372x",
+        "A\037\037\037g\037m\037e\037x\0370\037n\037t\03720\0371",
+        "A\037\037\037g\037m\037e\037x\0370\03720",
         "A\037\037\037g\037m\037e\037x\r\0370",
         "A\037\037\037g\037m\037e\037\xff\0370"};
     for (size_t i=0;i<sizeof bad/sizeof *bad;i++) {
@@ -42,7 +52,14 @@ static void settings_checks(sqlite3 *db)
     assert(portal_decode(draft.data,scratch,&seen) && !strcmp(seen.start_title,prefs.start_title) &&
            !strcmp(seen.start_message,prefs.start_message));
     assert(portal_decode("A\037\037\037g\037m\037e\037x\0371\037নতুন\037এক\nদুই",scratch,&seen) && seen.show_phone &&
-           !strcmp(seen.start_title,"নতুন") && !strcmp(seen.start_message,"এক\nদুই"));
+           !strcmp(seen.start_title,"নতুন") && !strcmp(seen.start_message,"এক\nদুই") && seen.seconds==10);
+    assert(portal_decode("A\037\037\037g\037m\037e\037x\0370\037n\037t\0375",scratch,&seen) && seen.seconds==5);
+    assert(portal_decode("A\037\037\037g\037m\037e\037x\0370\037n\037t\03760",scratch,&seen) && seen.seconds==60);
+    /* The row that an earlier package made for everybody. Own words stay as they are. */
+    assert(portal_decode(old.data,scratch,&seen) && !strcmp(seen.grace_message,standard) &&
+           !strcmp(seen.grace_title,"বিল পরিশোধের সময় হয়েছে"));
+    assert(portal_decode("A\037\037\037g\037{date} {days}\037e\037x\0370",scratch,&seen) &&
+           !strcmp(seen.grace_message,"{date} {days}"));
     char message[1954]={0};
     for (int i=0;i<651;i++) memcpy(message+3*i,"ক",3);
     PortalPrefs view=prefs;
@@ -60,9 +77,45 @@ static void settings_checks(sqlite3 *db)
     puts("PASS settings revision, Unicode limits, multiline, unsafe dial and rollback");
 }
 
+/* The words of a page for a notice, without its style. */
+static void page(const Notice *n,const char *title,const char *message,const char *wanted)
+{
+    PortalPrefs p=prefs;
+    p.support="";
+    p.grace_title=p.expired_title=title;
+    p.grace_message=p.expired_message=message;
+    char *body=NULL,all[1024];
+    size_t size;
+    FILE *f=open_memstream(&body,&size);
+    assert(f && !portal_render(f,n,&p) && !fclose(f));
+    snprintf(all,sizeof all,"</header><h1>%s</p><section>",wanted);
+    if (!strstr(body,all)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
+    free(body);
+}
+
+/* Days, with proper words for the first, the last and no last one. */
+static void words(void)
+{
+    Notice n={.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.end=20240228,.due=20240311,.days=1,.left=11};
+    page(&n,"{name} {left}",standard,"&lt;রিমা&gt; ১১</h1><p>প্রিয় &lt;রিমা&gt;, আপনার বিল পরিশোধের তারিখ ছিল 28/02/2024। "
+        "১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ১১ দিনের মধ্যে ৳500 পরিশোধ করুন।");
+    n.days=12; n.left=0;
+    page(&n,"{days} {left}",standard,"১২ ০</h1><p>প্রিয় &lt;রিমা&gt;, আপনার বিল পরিশোধের তারিখ ছিল 28/02/2024। "
+        "১২ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আজকের মধ্যে ৳500 পরিশোধ করুন।");
+    n.days=1234; n.left=-1; n.due=0;
+    page(&n,"{left} {date}",standard,"সীমাহীন সীমাহীন</h1><p>প্রিয় &lt;রিমা&gt;, আপনার বিল পরিশোধের তারিখ ছিল 28/02/2024। "
+        "১২৩৪ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে যত দ্রুত সম্ভব ৳500 পরিশোধ করুন।");
+    /* The same words with the other spelling of one letter, and off on the day itself. */
+    n=(Notice){.access=NOTICE_ONLY,.name="রিমা",.end=20240331,.due=20240311};
+    page(&n,"{due} {date}","{days} দিন পার হয়ে গেছে। {days} দিন পার হ\xe0\xa6\xaf\xe0\xa6\xbcে গেছে। {days} {day}",
+        "11/03/2024 11/03/2024</h1><p>আজই শেষ তারিখ। আজই শেষ তারিখ। ০ {day}");
+    puts("PASS days since and until, first and last day, no last day, digits and both spellings");
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==4);
+    words();
     sqlite3 *db=NULL;
     assert(!store_open(argv[1],true,&db) && !registry_upgrade(db) && !portal_init(db));
     Plan p={20240228,28,1,500,0,false,false};
@@ -103,6 +156,7 @@ int main(int argc,char **argv)
     assert(!portal_read(db,&a,20240228,&n) && n.access==ALLOW && !*n.name);
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
     assert(!portal_read(db,&a,20240229,&n) && n.access==ALLOW_GRACE && n.pending && n.due==20240304);
+    assert(n.end==20240228 && n.days==1 && n.left==4);
     settings_checks(db);
     assert(portal_ack(db,&a,20240229,&n)==STALE);
     assert(!portal_read(db,&a,20240229,&n) && n.settings_revision==2);
@@ -119,8 +173,8 @@ int main(int argc,char **argv)
     assert(!sqlite3_close(db) && !store_open(argv[1],false,&db) && !portal_init(db));
     PortalSettings reloaded;
     assert(!portal_settings_read(db,&reloaded) && reloaded.revision==2);
-    assert(!portal_read(db,&b,20240304,&n) && !n.pending && n.access==ALLOW_GRACE);
-    assert(!portal_read(db,&a,20240305,&n) && n.access==NOTICE_ONLY && !n.pending);
+    assert(!portal_read(db,&b,20240304,&n) && !n.pending && n.access==ALLOW_GRACE && n.days==5 && !n.left);
+    assert(!portal_read(db,&a,20240305,&n) && n.access==NOTICE_ONLY && !n.pending && n.days==6 && !n.left);
     prefs.show_phone=true;
     prefs.support="javascript:alert(1)";
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
@@ -132,7 +186,7 @@ int main(int argc,char **argv)
     assert(!portal_read(db,&a,20240329,&n) && n.pending);
     assert(!store_policy(db,1,2,3,20240329,false,true));
     assert(portal_ack(db,&a,20240329,&n)==STALE);
-    assert(!portal_read(db,&a,20240330,&n) && n.access==NOTICE_ONLY && n.due==20240329);
+    assert(!portal_read(db,&a,20240330,&n) && n.access==NOTICE_ONLY && n.due==20240329 && n.days==1);
     assert(!store_policy(db,1,3,4,20240330,true,true));
     assert(!portal_read(db,&a,20240330,&n) && n.access==DENY && !*n.name);
     assert(portal_read(db,&a,20240329,&n)==CLOCK_BACK);

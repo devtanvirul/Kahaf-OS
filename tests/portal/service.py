@@ -22,6 +22,7 @@ PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
                                "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
+OVER = "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।"
 START, BLOCKED = "আপনার ইন্টারনেট এখনও সচল হয়নি", "সংযোগ বন্ধ আছে"
 
 if sys.argv[1] == "browse":  # Child in a customer station.
@@ -46,10 +47,28 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
             expect(page.locator("main")).to_contain_text("গ্রাহক চার")
             expect(page.locator("strong")).to_have_text("৳504")
+            expect(page.locator("main > p").first).to_contain_text("প্রিয় গ্রাহক চার, আপনার বিল পরিশোধের তারিখ ছিল ")
+            expect(page.locator("main > p").first).to_contain_text("। ১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ৪ দিনের মধ্যে ৳504 পরিশোধ করুন।")
+            assert page.locator("i").evaluate("e => e.getAnimations()[0].effect.getTiming().duration") == 9000
+            assert page.locator("u").evaluate("e => e.getBoundingClientRect().height") < 30  # One number at a time.
+            page.set_viewport_size({"width": 320, "height": 568})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.set_viewport_size({"width": 360, "height": 740})
             page.get_by_role("button", name="বুঝেছি").click()
-            expect(page.get_by_role("button")).to_have_count(0)
+            expect(heading).to_have_text(OVER)
+            assert page.url == ORIGIN + "/done"
+            page.screenshot(path=f"{shots}/done.png")
+            # The details stay as long as somebody reads them.
+            page.get_by_role("link", name="বিলের তথ্য দেখুন").click()
+            expect(page.locator("details p")).to_be_visible()
+            page.get_by_role("link", name="বুঝেছি").click()
+            expect(heading).to_have_text(OVER)
+            # The next connection. Nobody touches the page.
+            page.goto(ORIGIN + "/")
             expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
-            assert page.url == ORIGIN + "/"
+            begin = time.monotonic()
+            expect(heading).to_have_text(OVER, timeout=15000)
+            assert 8 < time.monotonic() - begin < 13
         elif who == "expired":
             expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
             expect(page.locator("form")).to_have_count(0)
@@ -83,7 +102,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(heading).to_have_text(text)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
-        assert {u for u in asked} <= {ORIGIN + "/", ORIGIN + "/ack", ORIGIN + "/favicon.ico"}, asked
+        assert {u for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/favicon.ico")}, asked
         assert not broken, broken
         chrome.close()
     sys.exit()
@@ -190,6 +209,9 @@ class Station:
         head, body = reply.split(b"\r\n\r\n", 1)
         head = head.decode()
         assert f"Content-Length: {len(body)}\r\n" in head
+        if head.startswith("HTTP/1.1 307 "):  # The answer in place of another site, without a page.
+            self.head = head
+            return 307, body.decode()
         for line in ("Cache-Control: no-store", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff",
                      "frame-ancestors 'none'", "Connection: close"):
             assert line in head
@@ -198,8 +220,8 @@ class Station:
         self.again = (re.findall(r"\r\nRefresh: ([^\r]*)", head) or [None])[0]
         return int(head.split()[1]), body.decode()
 
-    def get(self, extra="", host=HOST):
-        return self.raw(f"GET / HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n".encode())
+    def get(self, extra="", host=HOST, path="/"):
+        return self.raw(f"GET {path} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n".encode())
 
     def ack(self, token, origin=ORIGIN, extra=""):
         return self.raw((f"POST /ack HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
@@ -391,7 +413,7 @@ try:
     token = one.notice()
     assert token and two.notice() is None
     assert one.get()[1].count("<form") == 1 and "ইন্টারনেটের মেয়াদ শেষ" in two.get()[1]
-    assert two.again == "4; url=/" and one.again is None  # Never on a page with a token.
+    assert two.again == "4; url=/" and one.again == "10; url=/done"
     neutral(free.get(), 200, NONE)
     neutral(unknown.get(), 403, START)
     assert free.again is None and unknown.again == "4; url=/"
@@ -414,6 +436,25 @@ try:
     for ignored in ("X-Client-MAC: 02:ab:00:00:00:01\r\n", "Cookie: owner=1\r\n"):
         neutral(unknown.get(ignored), 403, START)
         assert NAMES[2] in two.get(ignored)[1]
+    # The reminder goes away and leaves the way back to the details, which stay.
+    assert "<i>১০<br>৯<br>" in one.get()[1] and "href=/bill>" in one.get()[1]
+    status, body = one.get(path="/bill")
+    assert status == 200 and NAMES[1] in body and "<details open>" in body and one.again is None and "timer" not in body
+    neutral(one.get(path="/done"), 200, OVER)
+    assert "href=/bill>" in one.get(path="/done")[1] and one.again is None
+    neutral(free.get(path="/done"), 200, OVER)
+    assert "href=/bill>" not in free.get(path="/done")[1]
+    # Never said to somebody without internet.
+    for station in (two, unknown):
+        assert station.get(path="/done") == (303, "") and "\r\nLocation: /\r\n" in station.head + "\r\n"
+    # A device with internet gets to every other site, with its own method and address.
+    for station in (one, free):
+        for raw in ("GET /a/b?c=1 HTTP/1.1", "HEAD / HTTP/1.1", "POST /send HTTP/1.1\r\nContent-Length: 2"):
+            assert station.raw(raw.encode() + b"\r\nHost: site.example:80\r\n\r\n" + b"xx" * raw.count("Length")) == (307, "")
+            assert f"\r\nLocation: http://site.example:80{raw.split()[1]}\r\n" in station.head + "\r\n", station.head
+    for station in (two, unknown):
+        assert station.raw(b"GET /a HTTP/1.1\r\nHost: site.example\r\n\r\n") == (302, "")
+        assert station.raw(b"HEAD /a HTTP/1.1\r\nHost: site.example\r\n\r\n")[0] == 400
     # A page of another site only gets the address of the notice, nothing about a customer.
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
     assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
@@ -423,7 +464,8 @@ try:
     # It may follow with the old protocol too.
     assert "<h1>" in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\nConnection: close\r\n\r\n".encode())[1]
     assert NAMES[2] in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\n\r\n".encode())[1]
-    assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
+    assert two.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
+    assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 307 and rows() == []
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
     print("PASS two customers see only their own notice, spoofed headers and admin paths give nothing")

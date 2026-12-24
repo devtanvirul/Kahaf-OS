@@ -190,7 +190,7 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         page,next->port,SIGN_CLOSE,page,next->port,page,next->port,SIGN_HOLD,GATE_OPEN);
     if (notice) nft_text(&t," ip saddr %s tcp sport %u ip saddr set ip daddr . tcp dport map @origin tcp sport set 80\n",
         page,next->port);
-    if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 update @beyond { ip daddr . ip saddr }\n",
+    if (remind) nft_text(&t," ip saddr != %s tcp sport 80 ip dscp %d ip dscp set 0 ether daddr @remind update @beyond { ip daddr . ip saddr }\n",
         page,SIGN_WAVE);
     if (notice) nft_text(&t,"}\n");
     nft_text(&t,"}\n");

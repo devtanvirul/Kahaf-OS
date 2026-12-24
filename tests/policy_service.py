@@ -759,6 +759,7 @@ try:
     assert visit(people["blocked"], SERVER) is None
     print("PASS blocked devices get the notice page for any web address, nothing else opens, nothing is counted")
     ip("addr", "add", "10.66.0.3/24", "dev", "br-customer")
+    until(lambda: "set remind" in listing(), "reminder rules")
     reminder()
     ip("addr", "del", "10.66.0.3/24", "dev", "br-customer")
     until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone again")
