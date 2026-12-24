@@ -7,8 +7,8 @@ State on 2026-12-24, 19:00 UTC. Check it against main, the open pull requests an
 
 | Part | State |
 | --- | --- |
-| main | 0.46.0 (#157, merge 7f458cf), all checks passed. |
-| 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. Branch claude/project-thread-e4glvo. The owner wants one .bin with it. |
+| main | 0.47.0 (#158, merge 02fcb31). All 18 checks passed on the last commit of the pull request. On main customer-portal failed once through a fault of the test, see PORTAL-ONCE in BUGS. |
+| 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. PR #158. Not on the router yet. |
 | 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. PR #157. |
 | 0.45.0 | Payment reminder in the grace period through the connection check of the phone, editable texts with {days}, {left} and {due}, see docs/REMINDER.md. Fourth of the four features. PR #156. |
 | 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. The local authority followed in 0.46.0. PR #155. |
@@ -17,7 +17,7 @@ State on 2026-12-24, 19:00 UTC. Check it against main, the open pull requests an
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image to use | Run [51558813819](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51558813819) on main, 0.45.0, kept for three days. SHA-256 of the .bin 9de409ba741642abca963b75c64327264d4c233f9c42a5e0aa10694bcd9bd92b. Older images (0.39.0 to 0.41.0) are replaced by it. |
+| Image to use | Run [51652698511](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51652698511) on main, 0.47.0, kept until 2026-12-27 19:34 UTC. SHA-256 of the .bin 2a171b1aba06537f37fcf72dac68eb9cf837e7d93a47e8644d654f80396b2341. Older images are replaced by it. 0.47.1 follows from another branch (#159) with a new default for new customer networks. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |

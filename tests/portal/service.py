@@ -435,7 +435,9 @@ def hold(seconds, code):
 
 try:
     ip("link", "set", "lo", "up")
-    ip("link", "add", "customer", "type", "bridge")
+    # A bridge without an address of its own takes the lowest one of its ports. It would change with a later
+    # port, and phones would keep asking the old one for some seconds.
+    ip("link", "add", "customer", "address", "02:ab:00:00:00:fe", "type", "bridge")
     ip("addr", "add", f"{ADDRESS}/24", "dev", "customer")
     ip("link", "set", "customer", "up")
     ip("link", "add", "management", "type", "bridge")
@@ -718,7 +720,7 @@ try:
     time.sleep(2.5)
     assert service.poll() is None
     assert not subprocess.run(["ss", "-Hltn", f"sport = :{PORT}"], capture_output=True).stdout
-    ip("link", "add", "customer", "type", "bridge")
+    ip("link", "add", "customer", "address", "02:ab:00:00:00:fe", "type", "bridge")
     ip("addr", "add", f"{ADDRESS}/24", "dev", "customer")
     ip("link", "set", "customer", "up")
     for n in (1, 2, 3, 4, 9):
@@ -841,7 +843,6 @@ while True:
     service = portal("portal")
     for i in range(200):
         status, page = one.get()
-        # Failed once on a hosted machine without saying how, see PORTAL-ONCE in BUGS.
         assert status == 200, (i, status, page, service.poll(), subprocess.run(
             ["ip", "-s", "neigh", "show", "dev", "customer"], capture_output=True, text=True, timeout=5).stdout)
     peak = re.search(r"VmHWM:\s+(\d+)", Path(f"/proc/{service.pid}/status").read_text())
