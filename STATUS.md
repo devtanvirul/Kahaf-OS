@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.48.0, customer routers from outside
+Asked for by the owner on 2026-12-25, with the switch in the panel. Tested with the rules that the real fw4 of OpenWrt 25.12.6 prints, in network namespaces with the real gate: a phone behind the ZeroTier interface opens the page of a customer router, also when the plan is over, and reaches neither its other ports nor the owner's network nor the internet, and the customer router does not reach the phone. A real ZeroTier network, phone and customer router took no part. Not on the router yet.
+
 # Phase 12 · Package 0.47.1, customer routers open from the owner's network
 Asked for by the owner on 2026-12-25. The owner made the same two settings by hand in LuCI, and the customer router's page opened. Tested here with the rules that the real fw4 of OpenWrt 25.12.6 prints, in network namespaces with the real gate: the owner reaches the customer router with a valid and with an expired plan, the customer router does not reach the owner's network or LuCI, and the notice page works as before. "Create customer network" itself is tested in LuCI on the emulated router only.
 

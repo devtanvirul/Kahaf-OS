@@ -30,15 +30,6 @@ typedef struct {
 } Guest;
 typedef struct { const char *name; uint32_t address; bool on; } Wanted;
 
-/* All options of one section, or nothing. */
-static bool section(const char *key,char text[2048])
-{
-    char *const args[]={UCI,"-q","-X","show",(char *)key,NULL};
-    if (run(args,NULL,text,2048)) return true;
-    text[0]=0;
-    return false;
-}
-
 /* The first radio of each band. */
 static void find_radios(Guest *g)
 {
@@ -51,12 +42,6 @@ static void find_radios(Guest *g)
         r->band=value[0];
         r->on=!option(text,"wireless",name,"disabled",value,sizeof value) || strcmp(value,"1");
     }
-}
-
-static bool equals(const char *text,const char *config,const char *name,const char *key,const char *wanted)
-{
-    char value[64];
-    return option(text,config,name,key,value,sizeof value) && !strcmp(value,wanted);
 }
 
 static void look(Guest *g)

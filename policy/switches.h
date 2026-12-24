@@ -9,9 +9,9 @@
  * and 55 pass on one Wi-Fi or DHCP request to the helper and its reply. 56 does
  * the same for the restart plan, 58 for the usage history and the mode, 59 for
  * the internet connection, 64 for a radio, 65 for the speed that customers
- * share and 66 for the guest Wi-Fi. */
+ * share, 66 for the guest Wi-Fi and 71 for customer routers from outside. */
 enum { SWITCH_READ=48, SWITCH_SET=53, SWITCH_WIFI=54, SWITCH_DHCP=55, SWITCH_PLAN=56, SWITCH_KEEP=58, SWITCH_UPLINK=59,
-       SWITCH_RADIO=64, SWITCH_LINE=65, SWITCH_GUEST=66 };
+       SWITCH_RADIO=64, SWITCH_LINE=65, SWITCH_GUEST=66, SWITCH_REACH=71 };
 bool switches_known(unsigned char op);
 size_t switches_request(Admin *admin,const unsigned char *in,size_t n,unsigned char *out,int64_t now);
 #endif

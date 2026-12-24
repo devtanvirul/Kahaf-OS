@@ -38,6 +38,7 @@ function module(firewall) {
 	config.firewall.kahaf_remote.masq = '1';
 	// LuCI was open in the old network. It is not in the next one.
 	config.firewall.kahaf_remote_luci = { '.type': 'rule', dest_port: '8444' };
+	config.firewall.kahaf_remote_customers = { '.type': 'rule', dest: 'kcustomer' };
 	config.kahaf.main.remote_luci = '1';
 	assert.equal(page.refusal(), null);
 	page.stage(id);
