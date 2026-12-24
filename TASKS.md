@@ -3,7 +3,8 @@
   - [x] MAC address on the portal page of an unregistered or blocked device (0.42.0).
   - [x] LuCI through ZeroTier: own switch, off by default, HTTPS only, never on WAN or for customers (0.43.0).
   - [x] Certificates renew by themselves at least 30 days before their end (0.44.0).
-  - [ ] A local certificate authority for the owner's own devices, only after the owner's yes.
+  - [x] A local certificate authority for the owner's own devices, chosen by the owner on 2026-12-24 (0.46.0).
+  - [ ] Install its file on the owner's own phone and computer and open the panel without a warning.
   - [x] Payment reminder in the grace period through the phone's connection check, with editable texts and {days} and {left} (0.45.0).
   - [ ] Try the reminder with a real Android, Samsung and iPhone, the list is in docs/REMINDER.md.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.

@@ -1,21 +1,22 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.40.0 and the firmware image
+## Current checkpoint · Package 0.45.0, four new features
 
-State on 2026-12-23, 22:45 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-24, 10:15 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.40.0 (#150, merge c6b661b). All 18 checks passed on the last commit of the pull request, all of main after the merge. |
+| main | 0.45.0 (#156, merge 339c3ff). All 18 checks passed on the last commit of each of the pull requests 153 to 156. |
+| 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. PR #157. |
 | 0.45.0 | Payment reminder in the grace period through the connection check of the phone, editable texts with {days}, {left} and {due}, see docs/REMINDER.md. Fourth of the four features. PR #156. |
-| 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. A local authority is recommended to the owner, not built: it needs the owner's yes. PR #155. |
+| 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. The local authority followed in 0.46.0. PR #155. |
 | 0.43.0 | LuCI through the owner's ZeroTier network, a switch of its own, off by default, see docs/REMOTE-ACCESS.md. Second of the four features. PR #154. |
 | 0.42.0 | The MAC address of the asking device on the page for unregistered devices and blocked customers. First of the four features ordered on 2026-12-24, the list is in TASKS. PR #153. |
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image to use | Run [51453935236](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51453935236) on main, kept until 2026-12-26. SHA-256 of the .bin 32a78fab979d48e43536cf2e396a3b7b97371504285c5112390f88dfc8609499. The same sum came from the pull request, so the build can be repeated. The older 0.39.0 image must not be written. |
+| Image to use | Run [51558813819](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51558813819) on main, 0.45.0, kept for three days. SHA-256 of the .bin 9de409ba741642abca963b75c64327264d4c233f9c42a5e0aa10694bcd9bd92b. Older images (0.39.0 to 0.41.0) are replaced by it. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
@@ -28,6 +29,7 @@ State on 2026-12-23, 22:45 UTC. Check it against main, the open pull requests an
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The owner installed 0.36.1 on 2026-12-23. "Flow offloading type" is None. The owner agreed that the internet may go down that evening for the tests. That is no yes for a reset, flashing, LAN4 or flow offloading. D1 gave 0.25 GB for about 0.28 GB of downloads. D2 passed by the owner's report: blocking and an expired plan stop the internet of the test phone, the notice page opens, and unblocking brings the internet back. Only one phone was tried. D3 works by the owner's report, without numbers. D4 runs since 21:06 Dhaka time with 125.33 MiB of memory available and 3.79 MiB of disk used, after half an hour of load on two phones 125.16 and 3.91. Not finished: one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
+0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.45.0, after the owner's yes: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
 2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
 3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
@@ -41,9 +43,10 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 - Every signed build has its own key. Without its archive LuCI says "UNTRUSTED signature". A router reset removes the key.
 - An OpenWrt backup holds files but no folders, and rpcd works with umask 0077. Test with that.
 - The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
-- The guest has no radio and no netifd, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
+- The guest has no radio, no netifd and only the device files that openwrt/lab/install-init makes, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
 - tests/billing_panel.sh runs as root and takes about 12 minutes, also side by side with other tests. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
 - A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 70 and helper actions 1 to 29 are taken.
+- The root file system of OpenWrt 25.12.6 for x86 is on Docker Hub, openwrt/rootfs:x86_64-v25.12.6. In a chroot with /dev/random, ubusd and rpcd its uhttpd and LuCI answer a browser. That finds faults of the web server in seconds instead of a run of clean-install.
 - No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. LuCI names the model "Cudy WR3000S v1", which is the stock layout and not ubootmod.
 
 ### Code notes

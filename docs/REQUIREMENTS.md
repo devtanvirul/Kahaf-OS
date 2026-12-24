@@ -19,7 +19,7 @@ Updated 2026-12-23 from the source tree and package recipe. "Packaged" means pre
 
 | # | Packaged | Lab only | Missing | Next step |
 | --- | --- | --- | --- | --- |
-| 1 Setup and overview | First setup, password reset and certificate renewal from LuCI (0.23.0), customer network with sockets and Wi-Fi from LuCI (0.26.0), later change of the sockets (0.29.0), sign-in, overview with router, links and account counts, themes (0.9.0), health lines (0.17.0), reminder before the certificate ends (0.24.0), look of v7.3 with side menu, bottom bar and router card (0.33.0) | | | Physical test |
+| 1 Setup and overview | First setup, password reset and certificate renewal from LuCI (0.23.0), customer network with sockets and Wi-Fi from LuCI (0.26.0), later change of the sockets (0.29.0), sign-in, overview with router, links and account counts, themes (0.9.0), health lines (0.17.0), reminder before the certificate ends (0.24.0), automatic renewal (0.44.0), own certificate authority (0.46.0), look of v7.3 with side menu, bottom bar and router card (0.33.0) | | | Physical test |
 | 2 Customers | Create, edit, devices, plan, block, expiry, search, search in all accounts at once (0.32.0), single deletion (0.9.0), portal preview and deletion of selected customers (0.12.0), default off | | | Physical test |
 | 3 Devices | Registered MAC bindings, online and unregistered devices on the customer network (0.9.0), last seen of registered devices (0.16.0), cable or Wi-Fi with port and filter (0.24.0) | IPv6 observation | | Physical test |
 | 4 Billing | Payment, correction, reversal, credit, grace, history, clock check, access enforcement (0.9.0, default off) | | | Physical test |

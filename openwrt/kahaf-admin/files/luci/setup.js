@@ -22,7 +22,9 @@ const helper = {
 	leave: call('leave'),
 	remote: call('remote'),
 	luci_on: call('luci_on'),
-	luci_off: call('luci_off')
+	luci_off: call('luci_off'),
+	trust: call('trust'),
+	distrust: call('distrust')
 };
 
 const errors = {
@@ -208,6 +210,40 @@ return view.extend({
 			button(_('Turn off'), 'cbi-button-negative', false, () => this.act('luci_off')) ];
 	},
 
+	/* One file for the owner's own devices, and no browser warns any more. */
+	trust: function(state, busy) {
+		const ca = state.authority, home = uci.get('kahaf', 'main', 'address');
+		const far = uci.get('kahaf', 'main', 'remote') === '1' && state.remote_certificate ? state.remote_certificate.address : '';
+		const wanted = [ home, far ].filter(one => one);
+		if (!ca)
+			return [ [ _('Off. Browsers warn about this router because it vouches for itself. With this on you install one file on each of your own devices, once, and they stop.'), ' ',
+				!state.serving ? _('Finish line 4 first. The panel has to run.') :
+				!far ? _('If you want the panel from outside too, finish line 5 first: a new address needs a new file.') : '' ],
+				button(_('Stop the warnings'), '', busy || !state.serving, () => this.confirm(_('Stop the warnings'), [
+					_('The router makes a file that can vouch for %s and for nothing else. Install it on your own devices only, never on a customer\'s.').format(wanted.join(_(' and '))), E('br'), E('br'),
+					_('Until a device has the file, its browser asks once more, because the certificates are new. Android then shows that the network may be monitored. That means this file and is no fault.'), E('br'), E('br'),
+					_('A backup made by LuCI holds the key of it. Keep such a backup to yourself.')
+				], 'trust')) ];
+		const missing = wanted.filter(one => !ca.covers.includes(one));
+		const old = !missing.length && (!ca.home || far && !ca.remote);
+		const link = 'https://%s:8443/kahaf-ca.crt'.format(this.away() && far ? far : home);
+		const item = (name, text) => E('li', {}, [ E('strong', {}, name + ':'), ' ', text ]);
+		return [ [ E('strong', {}, _('On.')), ' ', _('The file vouches for %s.').format(ca.covers.join(_(' and '))), ' ',
+			missing.length ? E('strong', {}, _('Not for %s. Make a new file and install it again.').format(missing.join(_(' and '))) + ' ') : '',
+			old ? E('strong', {}, _('A certificate is older than the file. Press "Renew certificate" above.') + ' ') : '',
+			_('Open this on each of your own devices and install it:'), ' ', E('a', {
+				'id': 'kahaf-authority', 'href': link, 'target': '_blank', 'rel': 'noreferrer noopener'
+			}, link), E('ul', {}, [
+				item('Android', _('after the download Settings, search for "CA certificate", Install anyway, choose the file.')),
+				item('iPhone', _('open it in Safari, Allow, then Settings, Profile Downloaded, Install. Then General, About, Certificate Trust Settings: switch it on.')),
+				item('Windows', _('open the file, Install Certificate, Current User, "Place all certificates in the following store", Trusted Root Certification Authorities. Restart the browser.'))
+			]), _('SHA-256 fingerprint:'), E('br'), E('code', { 'style': 'word-break:break-all' }, ca.fingerprint) ],
+			[ button(_('New file'), missing.length ? 'cbi-button-action' : '', busy, () => this.confirm(_('New file'),
+				_('The old file stops working. Every device needs the new one, and the old one can be deleted there.'), 'trust')), ' ',
+			button(_('Turn off'), 'cbi-button-negative', busy, () => this.confirm(_('Turn off'),
+				_('The browsers warn again. Delete the file "Kahaf router" on your devices too.'), 'distrust')) ] ];
+	},
+
 	draw: function(state) {
 		this.state = state;
 		/* The customer dialogs read the settings again. The next answer draws. */
@@ -251,6 +287,7 @@ return view.extend({
 		];
 		rows.push(row(_('5. Panel from outside'), ...this.outside(state, busy)));
 		rows.push(row(_('6. OpenWrt (LuCI) from outside'), ...this.luci(state, busy)));
+		rows.push(row(_('7. Browser warnings'), ...this.trust(state, busy)));
 		if (!state.clock)
 			rows.unshift(E('div', { 'class': 'alert-message warning' }, errors.clock));
 		if (window.location.protocol !== 'https:')

@@ -53,7 +53,7 @@ for (const device of [ 'ztabcdef12', [ 'wg0' ], 'eth+' ])
 assert(module({ mine: { '.type': 'zone', name: 'kremote' } }).page.refusal());
 
 // The last line of the page, step by step.
-function line(options, state, busy, back = 2) {
+function line(options, state, busy, row = 5) {
 	const main = { address: '10.23.1.1', remote: '1', remote_network: id, remote_address: '10.99.0.1', ...options };
 	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', 'outside', '_', 'E', 'L', 'window', read('setup.js'))(
 		{}, {}, { declare: () => () => null }, { get: (config, section, option) => option ? main[option] : main }, { createHandlerFn: () => null },
@@ -75,7 +75,7 @@ function line(options, state, busy, back = 2) {
 	page.place = { replaceChildren: (...all) => rows.push(...all) };
 	// Through the whole page, as LuCI gets it.
 	page.draw({ clock: true, window: busy ? 'open' : '', ...state });
-	walk(rows.at(-back).children[1]);
+	walk(rows.find(one => String(one.children[0].children).startsWith(row + '. ')).children[1]);
 	return { text: text.join(''), buttons, links };
 }
 const cert = { address: '10.99.0.1', valid: true, fingerprint: 'AA:BB', until: 1893456000 };
@@ -99,7 +99,7 @@ assert.match(line({}, { tunnel: up, remote_certificate: cert }).text, /^Not runn
 
 // LuCI from outside: its own line, closed until every condition is there.
 const ready = { tunnel: up, remote_certificate: cert, remote: true, luci: { on: false, serving: false, password: true } };
-const luci = (state, busy) => line({}, { ...ready, ...state }, busy, 1);
+const luci = (state, busy) => line({}, { ...ready, ...state }, busy, 6);
 assert.match(luci({}).text, /^Off\. .*HTTPS only\. $/);
 assert.deepEqual(luci({}).buttons, [ 'Open LuCI from outside' ]);
 for (const [ state, why ] of [ [ { remote: false }, /Finish line 5/ ], [ { luci: { on: false, password: false } }, /no password yet/ ], [ { luci: undefined }, /no password yet/ ] ]) {
