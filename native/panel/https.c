@@ -34,6 +34,12 @@
 #ifndef REMOTE_TLS_DIR
 #define REMOTE_TLS_DIR "/etc/kahaf/remote/tls/"
 #endif
+/* The certificate of the owner's own authority, for the owner's devices. It is
+ * public, its key never comes here. */
+#ifndef AUTHORITY_FILE
+#define AUTHORITY_FILE "/etc/kahaf/ca/server.crt"
+#endif
+#define AUTHORITY_LINE "GET /kahaf-ca.crt HTTP/1.1"
 #define PORT 8443
 #define SESSIONS 8           /* Browsers open spare connections, and each holds a place. */
 #define PATIENCE 12          /* Seconds for a request, and for each step of a file. */
@@ -67,8 +73,8 @@ static void asset(SSL *tls,const char *path,const char *type,int packed)
     if (!file) { reject(tls); return; }
     if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
     int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
-                   "Content-Type: %s; charset=utf-8\r\n%sContent-Length: %lld\r\n\r\n",
-                   type,packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
+                   "Content-Type: %s%s\r\n%sContent-Length: %lld\r\n\r\n",
+                   type,strncmp(type,"text/",5)?"":"; charset=utf-8",packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
     const int64_t end=ticks()+FILE_PATIENCE*1000;
     if (SSL_write(tls,buf,n)==n) {
         size_t len;
@@ -170,10 +176,11 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
 #ifdef PANEL_REPORTS
     /* Handle site denial like Origin so a separate POST body record is drained. */
     if (r.site && strcmp(r.site,"same-origin") && strcmp(r.site,"none")) {
-        /* The owner may follow a link, such as the one in LuCI. That opens the
-         * page in a tab of its own. It is the same for everybody and holds no
-         * data. No other file and no action can be reached this way. */
-        int visit=!strcmp(r.line,"GET / HTTP/1.1") && r.mode && !strcmp(r.mode,"navigate") &&
+        /* The owner may follow a link, such as the two in LuCI. That opens the
+         * page in a tab of its own, or saves the public file for a device. Both
+         * are the same for everybody and hold no data. No other file and no
+         * action can be reached this way. */
+        int visit=(!strcmp(r.line,"GET / HTTP/1.1") || !strcmp(r.line,AUTHORITY_LINE)) && r.mode && !strcmp(r.mode,"navigate") &&
                   r.dest && !strcmp(r.dest,"document");
         if (!visit) trusted=0;
     }
@@ -185,6 +192,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed); return; }
         if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css",packed); return; }
         if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript",packed); return; }
+        if (!gate && !strcmp(r.line,AUTHORITY_LINE)) { asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0); return; }
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";
             const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";

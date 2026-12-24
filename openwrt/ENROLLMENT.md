@@ -11,7 +11,8 @@ plugin `/usr/libexec/rpcd/kahaf` and used by the LuCI page Services → Kahaf OS
 
 * rpcd checks the LuCI session and the access group `kahaf-setup` before every
   call. The methods are `status`, `certificate`, `renew`, `password`, `recover`
-  and `cancel`. None takes an argument. Networks and address come from UCI and
+  and `cancel`, those of the way from outside (docs/REMOTE-ACCESS.md), and
+  `trust` and `distrust` (HTTPS.md). None takes an argument. Networks and address come from UCI and
   must exist on the router at that moment.
 * It requires a clock set by a time service, a valid certificate for the chosen
   address, and a missing (`password`) or existing (`recover`) store.

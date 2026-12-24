@@ -22,7 +22,7 @@ jobs:
         run: bash tests/browser.sh
   https:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
         with:
@@ -34,7 +34,9 @@ jobs:
       - name: Loopback HTTPS and Chrome login
         run: bash tests/https.sh
       - name: Owner setup helper of the LuCI page
-        run: bash tests/setup_page.sh
+        run: |
+          bash tests/policy/install-lab.sh libnss3-tools
+          bash tests/setup_page.sh
   billing-panel:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
