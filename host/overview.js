@@ -146,15 +146,16 @@ function overviewUsed(key, total, free) {
   overviewPut(key, overviewSize(used) + " of " + overviewSize(total) + " used (" + percent + "%)");
 }
 
-// The certificate of this very page. An expired one can still be renewed.
+// The certificate of this very page. The router renews it 45 days before its
+// end, so less than 30 means that this has failed for two weeks.
 function renderCertificate({certificate, clock}) {
   const known = certificate !== null && clock !== null, left = Math.floor((Number(certificate) - Number(clock)) / 86400);
   overviewPut("certificate", known ? "Valid until " + new Date(Number(certificate) * 1000).toLocaleDateString("en-GB",
     {timeZone:"Asia/Dhaka", dateStyle:"medium"}) : null);
-  overviewWarning.hidden = !known || left >= 14;
+  overviewWarning.hidden = !known || left >= 30;
   overviewWarning.textContent = overviewWarning.hidden ? "" : "The certificate of this panel " +
     (left < 0 ? "has expired" : left < 1 ? "ends today" : "ends in " + left + (left === 1 ? " day" : " days")) +
-    ". Renew it in LuCI under Services, Kahaf OS. Your browser asks about the panel once more after that.";
+    ", and the automatic renewal has not worked. Renew it in LuCI under Services, Kahaf OS. Your browser asks about the panel once more after that.";
 }
 
 function renderOverview({router, links, customers}) {

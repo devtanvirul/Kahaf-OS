@@ -909,7 +909,7 @@ def overview(page, origin, password):
     expect(row("Panel certificate")).to_have_text(re.compile(r"^Valid until \d+ \w+ \d{4}$"))
     warning = panel.locator(".overview-warning")
     expect(warning).to_be_hidden()
-    for left, text in ((13.5, "ends in 13 days"), (1.5, "ends in 1 day."), (.5, "ends today"), (-3, "has expired"), (14.5, None)):
+    for left, text in ((13.5, "ends in 13 days"), (1.5, "ends in 1 day,"), (.5, "ends today"), (-3, "has expired"), (29.5, "automatic renewal has not worked"), (30.5, None)):
         page.evaluate("left => renderCertificate({certificate: String(1.8e9 + left * 86400), clock: '1800000000'})", left)
         if text:
             expect(warning).to_contain_text(text)

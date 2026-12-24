@@ -1,3 +1,10 @@
+## Phase 12 · Certificates that renew themselves 0.44.0-r1
+- The router renews the certificates of the panel by itself, 45 days before they end: at home, through ZeroTier, and for LuCI from outside. Nobody has to press "Renew certificate" any more, the button stays.
+- New certificates last 820 days instead of 90. A certificate from an older version stays until 45 days before its end and is then replaced by a long one.
+- It happens only with a clock that has the time from the internet. A power cut at any moment leaves a complete certificate. If a renewal fails, the old one stays and the router tries again every hour.
+- LuCI, Services, Kahaf OS shows the end and the last automatic renewal, and a warning only after a failed one. The Overview of the panel warns only when less than 30 days are left.
+- After a renewal the browser asks about the panel once more, as after the button. See openwrt/HTTPS.md for what browsers accept.
+
 ## Phase 12 · LuCI from outside 0.43.0-r1
 - LuCI, Services, Kahaf OS has a new line 6 "OpenWrt (LuCI) from outside". It opens LuCI through the owner's own ZeroTier network, over HTTPS on port 8444. Off by default, switched on after a confirmation, switched off with one button.
 - It needs the panel from outside (line 5) and a router password. Turning line 5 off, or entering another ZeroTier network, closes it too. The switch survives a restart.

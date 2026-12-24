@@ -13,7 +13,7 @@ const done = {
 	certificate: { address: '10.23.1.1', valid: true, until: 1800000000, fingerprint: 'AA' }
 };
 
-function panel(options, state, reading) {
+function panel(options, state, reading, back = 3) {
 	const saved = { ...main, ...options }, rows = [];
 	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', 'outside', '_', 'E', 'L', 'window', source)(
 		{}, {}, { declare: () => () => null }, { get: (config, section, option) => reading ? null : option ? saved[option] : saved }, { createHandlerFn: () => null },
@@ -32,7 +32,7 @@ function panel(options, state, reading) {
 		if (one.name === 'a') links.push(one.attributes.href);
 		walk(one.children);
 	};
-	walk(rows.at(-3));
+	walk(rows.at(-back));
 	return { text: text.join(''), links };
 }
 
@@ -49,6 +49,13 @@ for (const [ options, state ] of [ [ { enabled: '0' }, {} ], [ { https: undefine
 	const early = panel(options, state);
 	assert(early.text.includes('It starts when the steps above are done') && !early.links.length, JSON.stringify([ options, state ]));
 }
+// The end of the certificate, and a word about the renewal only when there is one to say.
+const at = day => Date.UTC(2027, 0, day) / 1000, lasting = { ...done.certificate, until: Date.UTC(2029, 5, 15) / 1000 };
+const certificate = renewal => panel({}, { certificate: lasting, renewal }, false, 5).text;
+for (const renewal of [ undefined, { last: 0, failed: 0 } ])
+	assert.match(certificate(renewal), /^2\. CertificateValid until [^.]*2029\. The router renews it by itself 45 days before\. SHA-256/);
+assert.match(certificate({ last: at(5), failed: 0 }), /Last automatic renewal: [^.]*2027\. SHA-256/);
+assert.match(certificate({ last: 0, failed: at(5) }), /The automatic renewal failed on [^.]*2027\. The old certificate stays in use/);
 // While a customer dialog reads the settings again, the page stays as it is.
 assert.deepEqual(panel({}, { serving: true }, true), []);
 console.log('LuCI setup page: running, stuck with the way to the log, and not finished yet passed.');
