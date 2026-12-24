@@ -8,7 +8,7 @@ State on 2026-12-24, 10:15 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.45.0 (#156, merge 339c3ff). All 18 checks passed on the last commit of each of the pull requests 153 to 156. |
-| 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. |
+| 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. PR #157. |
 | 0.45.0 | Payment reminder in the grace period through the connection check of the phone, editable texts with {days}, {left} and {due}, see docs/REMINDER.md. Fourth of the four features. PR #156. |
 | 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. The local authority followed in 0.46.0. PR #155. |
 | 0.43.0 | LuCI through the owner's ZeroTier network, a switch of its own, off by default, see docs/REMOTE-ACCESS.md. Second of the four features. PR #154. |
