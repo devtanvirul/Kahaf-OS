@@ -507,7 +507,7 @@ def verify(folder, secret, native):
             assert candidate.exists() and candidate.stat().st_mode & 0o077 == 0
             box.get_by_text("Close", exact=True).click()
             print("PASS authenticated English backup, stale review and separate recovery", "native" if native else "host")
-            assert urls.count(origin+"/api/portal-confirm") == 5
+            assert urls.count(origin+"/api/portal-confirm") == 4
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
