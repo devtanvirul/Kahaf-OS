@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.44.0, certificates that renew themselves
+Third of the four features ordered on 2026-12-24. Tested with certificates close to their end, a missing clock, a failing renewal and 120 interrupted ones. A local authority, which would end the browser warnings, waits for the owner's decision. Not on the router yet.
+
 # Phase 12 · Package 0.43.0, LuCI from outside
 Second of the four features ordered on 2026-12-24, see [REMOTE-ACCESS](docs/REMOTE-ACCESS.md). Tested with real packets between network namespaces, and in the emulated router with the real LuCI, uhttpd and fw4: signed in, saved a setting and switched it off through the tunnel. No real ZeroTier network took part. Not on the router yet.
 

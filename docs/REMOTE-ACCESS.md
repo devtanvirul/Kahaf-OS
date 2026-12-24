@@ -17,7 +17,7 @@ LuCI, Services, Kahaf OS, line 5 "Panel from outside". Every step has one button
 2. "Set up", enter the Network ID, "Save and apply". LuCI takes this back when the router cannot be reached.
 3. "Connect". The helper removes the public example network "earth" of the package, joins the owner's network and shows the number of this router.
 4. Approve that number at ZeroTier.
-5. "Create certificate". The link and the fingerprint appear.
+5. "Create certificate". The link and the fingerprint appear. The router renews it by itself later, see openwrt/HTTPS.md.
 
 "Turn off" stops the listener and ZeroTier at once and keeps the Network ID. If ZeroTier gives the router another address, line 5 asks for a new certificate. A router with another ZeroTier network, or with a firewall zone that covers all ZeroTier interfaces, is refused.
 

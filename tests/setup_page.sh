@@ -16,7 +16,7 @@ place=(-DHOME_DIR="\"$tmp/private\"" -DADMIN="\"$tmp/programs/admin\"")
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/programs/httpsd" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie "${place[@]}" \
     -DACCOUNT='"nobody"' -DPROGRAMS="\"$tmp/programs/\"" -DSERVICES="\"$tmp/services/\"" \
-    -DWINDOW_FILE="\"$tmp/window\"" -DTUNNEL='"tunnel"' -DTUNNEL_DIR="\"$tmp/tunnel\"" -DSESSION_EDITS="\"$tmp/edits-\"" -DUCI="\"$tmp/uci\"" -DUHTTPD="\"$tmp/uhttpd\"" -DSHADOW_FILE="\"$tmp/shadow\"" -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex \
+    -DWINDOW_FILE="\"$tmp/window\"" -DTUNNEL='"tunnel"' -DTUNNEL_DIR="\"$tmp/tunnel\"" -DSESSION_EDITS="\"$tmp/edits-\"" -DUCI="\"$tmp/uci\"" -DUHTTPD="\"$tmp/uhttpd\"" -DSHADOW_FILE="\"$tmp/shadow\"" -DHOUR=1 -DRENEWAL_FILE="\"$tmp/renewal\"" -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex \
     "$src"/setup/main.c "$src"/control/tool.c tests/portal/clock.c -lcrypto -o "$tmp/setup" &
 for job in $(jobs -p); do wait "$job"; done
 run=(unshare --net -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/setup_page.py "$tmp" "$(id -u):$(id -g)" "$(readlink /proc/self/ns/net)")

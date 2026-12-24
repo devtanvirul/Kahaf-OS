@@ -78,7 +78,7 @@ function line(options, state, busy, back = 2) {
 	walk(rows.at(-back).children[1]);
 	return { text: text.join(''), buttons, links };
 }
-const cert = { address: '10.99.0.1', valid: true, fingerprint: 'AA:BB' };
+const cert = { address: '10.99.0.1', valid: true, fingerprint: 'AA:BB', until: 1893456000 };
 const up = { installed: true, joined: true, node: 'a1b2c3d4e5', address: '10.99.0.1' };
 assert.deepEqual(line({ remote: '0' }, { tunnel: up }).buttons, [ 'Set up' ]);
 assert.deepEqual(line({ remote_network: undefined }, {}).buttons, [ 'Set up' ]);
@@ -93,7 +93,8 @@ for (const [ options, one ] of [ [ {}, undefined ], [ {}, { ...cert, valid: fals
 	assert.deepEqual([ early.buttons, early.links ], [ [ 'Create certificate', 'Turn off' ], [] ]);
 }
 const done = line({}, { tunnel: up, remote_certificate: cert, remote: true });
-assert.deepEqual(done, { text: 'Running at https://10.99.0.1:8443/SHA-256 fingerprint:AA:BB ', buttons: [ 'Renew certificate', 'Turn off' ], links: [ 'https://10.99.0.1:8443/' ] });
+assert.match(done.text, /^Running at https:\/\/10\.99\.0\.1:8443\/Valid until .* 2030\. The router renews it by itself 45 days before\. SHA-256 fingerprint:AA:BB $/);
+assert.deepEqual({ ...done, text: '' }, { text: '', buttons: [ 'Renew certificate', 'Turn off' ], links: [ 'https://10.99.0.1:8443/' ] });
 assert.match(line({}, { tunnel: up, remote_certificate: cert }).text, /^Not running yet/);
 
 // LuCI from outside: its own line, closed until every condition is there.

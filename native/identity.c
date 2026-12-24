@@ -17,6 +17,12 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+/* A certificate without an end does not exist. Apple's limit for one that no
+ * public authority signed is 825 days, Chrome has none. See openwrt/HTTPS.md. */
+#ifndef VALID_DAYS
+#define VALID_DAYS 820L
+#endif
+
 static bool extension(X509 *cert,int nid,const char *value)
 {
     X509_EXTENSION *ext=X509V3_EXT_conf_nid(NULL,NULL,nid,value);
@@ -53,7 +59,7 @@ static bool issue(X509 *cert,EVP_PKEY *key,const char *ip)
             (const unsigned char *)"Kahaf private administration",-1,-1,0)==1 &&
         X509_set_issuer_name(cert,name)==1 && X509_set_pubkey(cert,key)==1 &&
         X509_gmtime_adj(X509_getm_notBefore(cert),-300) &&
-        X509_gmtime_adj(X509_getm_notAfter(cert),90L*86400) &&
+        X509_gmtime_adj(X509_getm_notAfter(cert),VALID_DAYS*86400) &&
         extension(cert,NID_basic_constraints,"critical,CA:FALSE") &&
         extension(cert,NID_key_usage,"critical,digitalSignature") &&
         extension(cert,NID_ext_key_usage,"serverAuth") &&
@@ -99,11 +105,37 @@ static int previous(void)
     return fd;
 }
 
+static void empty(int dir)
+{
+    unlinkat(dir,".kahaf-managed",0);
+    unlinkat(dir,"server.key",0);
+    unlinkat(dir,"server.crt",0);
+}
+
+/* What a power cut left of an earlier attempt: a new pair that never became
+ * the current one, or the old one after the exchange. */
+static void sweep(int parent)
+{
+    DIR *entries=fdopendir(dup(parent));
+    if (!entries) return;
+    rewinddir(entries);
+    for (struct dirent *e;(e=readdir(entries));) {
+        if (strncmp(e->d_name,".tls.",5) || strlen(e->d_name)!=11) continue;
+        int dir=openat(parent,e->d_name,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+        if (dir<0) continue;
+        empty(dir);
+        close(dir);
+        unlinkat(parent,e->d_name,AT_REMOVEDIR);
+    }
+    closedir(entries);
+}
+
 bool tls_identity(int parent,const char *ip,bool rotate)
 {
     if (!geteuid() || !getegid() || !private_ip(ip)) return false;
     int old=rotate ? previous() : -1;
     if (rotate && old<0) return false;
+    sweep(parent);
     char stage[]=".tls.XXXXXX";
     bool created=mkdtemp(stage)!=NULL;
     int dir=created ? open(stage,O_DIRECTORY|O_RDONLY|O_NOFOLLOW|O_CLOEXEC) : -1;
@@ -119,11 +151,7 @@ bool tls_identity(int parent,const char *ip,bool rotate)
                                      rotate ? RENAME_EXCHANGE : RENAME_NOREPLACE);
     bool ok=published && !fsync(parent);
     int cleanup=published ? old : dir;
-    if (cleanup>=0 && (!published || ok)) {
-        unlinkat(cleanup,".kahaf-managed",0);
-        unlinkat(cleanup,"server.key",0);
-        unlinkat(cleanup,"server.crt",0);
-    }
+    if (cleanup>=0 && (!published || ok)) empty(cleanup);
     if (dir>=0) close(dir);
     if (old>=0) close(old);
     if (created && (!published || rotate) && unlinkat(parent,stage,AT_REMOVEDIR)) ok=false;
