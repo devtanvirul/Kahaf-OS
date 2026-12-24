@@ -122,11 +122,19 @@ int main(void)
     g.rows[1].grace=1;
     assert(gate_create(&g,text,sizeof text)<sizeof text);
     harmless(text);
-    const char *join=strstr(text," udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n meta pkttype != host accept\n");
-    const char *ask=strstr(text," tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip saddr . ip daddr != @beyond update @led "
+    const char *join=strstr(text," ip daddr 255.255.255.255 udp dport 67 ether saddr @fresh update @remind { ether saddr } delete @fresh { ether saddr }\n meta pkttype != host accept\n");
+    const char *ask=strstr(text," tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip ttl { 64, 128, 255 } ip saddr . ip daddr != @beyond update @led "
         "{ ip saddr . tcp sport . ip daddr }\n tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } "
         "ip daddr set 10.66.0.1 tcp dport set 8080 accept\n limit name ether saddr map @up drop\n ether saddr @allowed accept\n");
     assert(join && ask && join<ask && ask>strstr(text," ip daddr @self4 accept\n") && !strstr(text,"443"));
+    /* Behind the router of a customer, without a request for an address. Given up when nobody answers. */
+#define FAR " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @grace ip ttl != { 64, 128, 255 } ip saddr . ip daddr != @beyond"
+    const char *far=strstr(text," ip6 daddr fe80::/10 accept\n"
+        FAR " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
+        FAR " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n");
+    assert(far && far<ask);
+    assert(gate_behind(63) && gate_behind(127) && gate_behind(254) && gate_behind(62) &&
+        !gate_behind(64) && !gate_behind(128) && !gate_behind(255));
     assert(strstr(text,"add element netdev kahaf_policy grace { 02:00:00:00:00:02 }\n") &&
         strstr(text,"set remind { type ether_addr; size 2048; flags dynamic,timeout; timeout 60s; }\n"));
     g.port=0;
@@ -174,7 +182,7 @@ int main(void)
     snprintf(list,sizeof list,"%s\t}\n\tmap asked { # handle 9\n\t\telements = { 10.66.0.12 . 4000 . 0x1234 expires 7s : 8.8.8.8,\n"
         "\t\t\t     10.66.0.12 . 4000 . 0x1235 expires 7s : 1.1.1.1 }\n\t}\n%s",head,tail+3);
     assert(parse(list,&g,&again) && again==sum); /* neither are their questions */
-    static const char *const sets[]={"seen","fresh","remind","led","beyond","grace"};
+    static const char *const sets[]={"seen","fresh","remind","led","beyond","waiting","patient","grace"};
     for (size_t i=0;i<sizeof sets/sizeof *sets;i++) {
         uint64_t before;
         snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t}\n",head,sets[i]);
@@ -182,7 +190,7 @@ int main(void)
         assert(parse(list,&g,&before));
         snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t\telements = { 02:ab:00:00:00:01 expires 9s,\n\t\t\t 02:ab:00:00:00:02 expires 9s }\n\t}\n",head,sets[i]);
         strcat(list,tail+3);
-        assert(parse(list,&g,&again) && (again==before)==(i<5)); /* only the list of devices is ours */
+        assert(parse(list,&g,&again) && (again==before)==(i<7)); /* only the list of devices is ours */
     }
     snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
     strcat(list,tail+3);

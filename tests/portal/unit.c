@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "../../portal/http.h"
 #include "../../portal/identity.h"
+#include "../../portal/crowd.h"
 #include "../../policy/guard.h"
 #include "../../policy/portal_settings.h"
 #include <assert.h>
@@ -102,6 +103,7 @@ static void requests(void)
         {true,302,"www.msftconnecttest.com:80","/redirect","GET /redirect HTTP/1.1\r\nHost: www.msftconnecttest.com:80\r\n\r\n"},
         {false,302,"site.example","/generate_2045","GET /generate_2045 HTTP/1.1\r\nHost: site.example\r\n\r\n"},
         {false,302,"xcaptive.apple.com","/a/b?c=d&e","GET /a/b?c=d&e HTTP/1.1\r\nHost: xcaptive.apple.com\r\n\r\n"},
+        {true,400,"site.example","/generate_204","HEAD /generate_204 HTTP/1.1\r\nHost: site.example\r\n\r\n"},
         {false,400,"site.example","/generate_204","POST /generate_204 HTTP/1.1\r\nHost: site.example\r\nContent-Length: 1\r\n\r\nx"},
         {false,400,"site.example","/","GET / HTTP/1.1\r\nAuthorization: Basic x\r\nHost: site.example\r\n\r\n"}
     };
@@ -111,6 +113,10 @@ static void requests(void)
         assert(http_head(copy,strlen(copy),HOST,&ask)==others[i].status && ask.check==others[i].check);
         assert(!strcmp(ask.site,others[i].site) && !strcmp(ask.path,others[i].path));
     }
+    char look[]="GET /generate_204 HTTP/1.1\r\nUser-Agent: Phone 1\r\nAccept: text/html,application/xhtml+xml,*/*;q=0.8\r\nHost: site.example\r\n\r\n";
+    assert(http_head(look,strlen(look),HOST,&ask)==302 && ask.check && ask.browser && !strcmp(ask.agent,"Phone 1"));
+    char plain[]="GET /generate_204 HTTP/1.1\r\nAccept: */*\r\nHost: site.example\r\n\r\n";
+    assert(http_head(plain,strlen(plain),HOST,&ask)==302 && ask.check && !ask.browser && !*ask.agent);
     const char *unclear="GET x HTTP/1.1\r\nHost: site.example\r\n\r\n";
     assert(parse(unclear,strlen(unclear),&ask)==400 && !ask.site);
     assert(parse("GET / HTTP/1.1\r\nHost: " HOST "\0\r\n\r\n",37,&ask)==400);
@@ -124,6 +130,42 @@ static void requests(void)
     for (int i=0;i<48;i++) sprintf(many+strlen(many),"H%d: x\r\n",i);
     strcat(many,"\r\n");
     assert(parse(many,strlen(many),&ask)==400);
+}
+
+/* Phones behind one router. Which check gets the page and which the answer of its server. */
+static void crowd(void)
+{
+    enum { MINUTE=60000, ANDROID=1, IPHONE };
+    int64_t t=1000;
+    /* Everybody who joins gets the page, whatever the others did. */
+    for (int i=0;i<5;i++) assert(!crowd_passes(1,ANDROID,false,t+i*1000) && !crowd_passes(1,IPHONE,true,t+i*1000));
+    assert(!crowd_passes(1,ANDROID,false,t+3*MINUTE) && !crowd_passes(1,ANDROID,false,t+9*MINUTE));
+    /* Six ignored it and ask again after ten minutes. Each of them passes, a seventh does not. */
+    for (int i=0;i<5;i++) assert(crowd_passes(1,ANDROID,false,t+10*MINUTE+i*1000));
+    assert(!crowd_passes(1,ANDROID,false,t+10*MINUTE+5000));
+    assert(crowd_passes(1,IPHONE,true,t+10*MINUTE+6000) && !crowd_passes(1,IPHONE,true,t+10*MINUTE+7000));
+    assert(crowd_passes(1,ANDROID,false,t+13*MINUTE+1000) && !crowd_passes(1,ANDROID,false,t+13*MINUTE+2000));
+    /* After a page everything passes for a moment, only behind this router. */
+    crowd_forget();
+    assert(!crowd_passes(1,ANDROID,false,t) && !crowd_passes(2,ANDROID,false,t));
+    crowd_closed(1,t+MINUTE);
+    assert(crowd_passes(1,ANDROID,false,t+MINUTE+1) && crowd_passes(1,IPHONE,true,t+MINUTE+AFTER_PAGE-1));
+    assert(!crowd_passes(2,ANDROID,false,t+MINUTE+2) && !crowd_passes(1,ANDROID,false,t+MINUTE+AFTER_PAGE));
+    /* The phone that had the page waits no more: only the new one of a moment ago does. */
+    assert(!crowd_passes(1,ANDROID,false,t+10*MINUTE));
+    assert(crowd_passes(1,ANDROID,false,t+11*MINUTE+AFTER_PAGE) && !crowd_passes(1,ANDROID,false,t+11*MINUTE+AFTER_PAGE));
+    /* Too late counts as a new connection. */
+    assert(!crowd_passes(3,ANDROID,false,t) && !crowd_passes(3,ANDROID,false,t+LAST+1));
+    /* More routers than places: the longest silent one is forgotten, the others stay. */
+    crowd_forget();
+    for (uint32_t i=0;i<=CROWD_ROUTERS;i++) assert(!crowd_passes(100+i,ANDROID,false,t+i));
+    assert(crowd_passes(101,ANDROID,false,t+10*MINUTE) && !crowd_passes(100,ANDROID,false,t+10*MINUTE));
+    /* More checks than places. */
+    crowd_forget();
+    for (int i=0;i<3*CROWD_CHECKS;i++) assert(!crowd_passes(1,ANDROID,false,t+i));
+    for (int i=0;i<CROWD_CHECKS;i++) assert(crowd_passes(1,ANDROID,false,t+10*MINUTE));
+    assert(!crowd_passes(1,ANDROID,false,t+10*MINUTE));
+    crowd_forget();
 }
 
 static void put(const char *text)
@@ -279,6 +321,7 @@ int main(int argc,char **argv)
     umask(022);
     requests();
     leases();
+    crowd();
     guards();
     page();
     assert(!clock_trusted());

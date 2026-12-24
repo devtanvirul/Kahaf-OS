@@ -22,6 +22,7 @@ PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
                                "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
+DUE = "বিল পরিশোধের সময় হয়েছে"
 OVER = "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।"
 START, BLOCKED = "আপনার ইন্টারনেট এখনও সচল হয়নি", "সংযোগ বন্ধ আছে"
 
@@ -139,7 +140,8 @@ if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of
         expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
         assert page.url == ORIGIN + "/" and ask(sites[0], check)[0] == 302
         if sys.argv[3] == "press":
-            page.get_by_role("link", name="বুঝেছি").click()
+            button = page.get_by_role("button", name="বুঝেছি")  # The first time it is also recorded.
+            button.or_(page.get_by_role("link", name="বুঝেছি")).click()
         expect(heading).to_have_text(OVER, timeout=15000)
         # Now the check succeeds, so that the phone can close its window.
         assert ask(sites[0], check) == (204, None, b"")
@@ -742,7 +744,7 @@ try:
     ip("addr", "add", "192.0.2.1/24", "dev", "wan")
     ip("link", "set", "wan", "up")
     ip("link", "set", "uplink", "up", ns=world)
-    for address in ("192.0.2.2", "192.0.2.3", "192.0.2.4"):
+    for address in ("192.0.2.2", "192.0.2.3", "192.0.2.4", "192.0.2.5"):
         ip("addr", "add", address + "/24", "dev", "uplink", ns=world)
     ip("route", "add", "10.23.2.0/24", "via", "192.0.2.1", ns=world)
     for station in (four, free):
@@ -828,12 +830,87 @@ while True:
         raise AssertionError(table())
 
     assert behind() == behind(ADDRESS) == START  # Not registered.
-    assert command(db, "register", "8", program="store") == 0
+    assert command(db, "late", "8", program="store") == 0
     listed(True)
-    assert behind(ADDRESS) == "online"
+    # In the grace period every phone that joins the Wi-Fi of the old router gets the page, although nothing
+    # here shows that it joined. The others and the apps go on.
+    android = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36"
+    iphone = "CaptiveNetworkSupport-481.40.17 wispr"
+    page, empty = (302, ORIGIN + "/", ""), (204, None, "")
+
+    def ask(path, agent, host="192.0.2.2", method="GET", accept="*/*"):
+        code = ("import http.client,json,sys\nc=http.client.HTTPConnection(sys.argv[1],timeout=5)\n"
+                "c.request(sys.argv[2],sys.argv[3],headers={'User-Agent':sys.argv[4],'Accept':sys.argv[5]})\n"
+                "r=c.getresponse()\nprint(json.dumps([r.status,r.getheader('Location'),r.read().decode()]))")
+        out = subprocess.run(["nsenter", "-t", str(inner.pid), "-n", sys.executable, "-c", code, host, method, path, agent, accept],
+                             check=True, capture_output=True, timeout=10).stdout
+        return tuple(json.loads(out))
+
+    def close():
+        assert "<h1>" + OVER in ask("/done", "Browser", f"{ADDRESS}:{PORT}")[2]
+
+    for _ in range(3):  # Three phones, one after the other.
+        assert ask("/generate_204", android) == page and ask("/hotspot-detect.html", iphone) == page
+    assert ask("/generate_204", android, method="HEAD") == page and ask("/connecttest.txt", "Microsoft NCSI") == page
+    assert behind(ADDRESS) == DUE
+    # An app: one step more for a new address, then directly.
+    assert ask("/feed", "App", "192.0.2.3") == (307, "http://192.0.2.3/feed", "")
+    assert ask("/feed", "App", "192.0.2.3") == (200, None, "GET /feed") and ask("/generate_204", android) == page
+    # One phone closes its page. Its next check succeeds as with the real server, that of a later phone does not.
+    close()
+    assert ask("/generate_204", android) == empty and ask("/ncsi.txt", "Microsoft NCSI") == (200, None, "Microsoft NCSI")
+    assert ask("/connecttest.txt", "Microsoft NCSI") == (200, None, "Microsoft Connect Test")
+    assert ask("/hotspot-detect.html", iphone) == (200, None, "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>")
+    assert ask("/generate_204", android, accept="text/html,application/xhtml+xml") == page  # Somebody opened it.
+    time.sleep(4)
+    assert ask("/generate_204", android) == page and ask("/hotspot-detect.html", iphone) == page
+    # The same with the browser of a phone, twice.
+    for how, app in (("press", "192.0.2.4"), ("wait", "192.0.2.5")):
+        phone = spawn("nsenter", "-t", str(inner.pid), "-n", sys.executable, __file__, "phone", "/generate_204", how,
+                      "192.0.2.2", app, env=env)
+        assert phone.wait(timeout=60) == 0, table()
+        time.sleep(4)
+    print("PASS grace period behind an old router: page for every phone that joins, internet for the others")
+    assert command(db, "pay", "8", program="store") == 0
+    for _ in range(50):
+        if router.mac not in (re.search(r"set grace \{.*?\n\t\}", table(), re.S) or [""])[0]:
+            break
+        time.sleep(.1)
+    assert behind(ADDRESS) == "online" and ask("/feed", "App") == (200, None, "GET /feed")
     assert command(db, "expire", "8", program="store") == 0
     listed(False)
     assert behind() == behind(ADDRESS) == "ইন্টারনেটের মেয়াদ শেষ"
+    # Two access points in a row, LAN to LAN. They only pass frames on, so each phone is a device here.
+    points = []
+    for n in (1, 2):
+        point = spawn("unshare", "--net", "sh", "-c", "echo ready; exec sleep 600", stdout=subprocess.PIPE)
+        assert point.stdout.readline() == b"ready\n"
+        ip("link", "add", "lan", "type", "bridge", ns=point)
+        ip("link", "set", "lan", "up", ns=point)
+        points.append(point)
+    ip("link", "add", "first", "type", "veth", "peer", "name", "up1", "netns", str(points[0].pid))
+    ip("link", "set", "first", "master", "customer", "up")
+    ip("link", "set", "up1", "master", "lan", "up", ns=points[0])
+    ip("link", "add", "down1", "netns", str(points[0].pid), "type", "veth", "peer", "name", "up2", "netns", str(points[1].pid))
+    ip("link", "set", "down1", "master", "lan", "up", ns=points[0])
+    ip("link", "set", "up2", "master", "lan", "up", ns=points[1])
+    phones = [Station(6), Station(7)]
+    for phone in phones:
+        ip("link", "set", f"port{phone.n}", "nomaster")
+        ip("link", "set", f"port{phone.n}", "netns", str(points[1].pid))
+        ip("link", "set", f"port{phone.n}", "master", "lan", "up", ns=points[1])
+        ip("route", "add", "default", "via", ADDRESS, ns=phone.ns)
+        assert command(db, "late", str(phone.n), program="store") == 0
+    for app, phone in (("192.0.2.3", phones[0]), ("192.0.2.4", phones[1]), ("192.0.2.5", phones[0])):
+        for _ in range(200):
+            seen = re.search(r"set seen \{.*?\n\t\}", table(), re.S)
+            if seen and phone.mac not in seen[0] and phone.mac in re.search(r"set grace \{.*?\n\t\}", table(), re.S)[0]:
+                break
+            time.sleep(.1)
+        p = spawn("nsenter", "-t", str(phone.ns.pid), "-n", sys.executable, __file__, "phone", "/generate_204", "press",
+                  "192.0.2.2", app, env=env)
+        assert p.wait(timeout=60) == 0, table()
+    print("PASS grace period behind two access points in a row: page for each phone, each time it joins")
     rules.terminate()
     assert rules.wait(timeout=15) == 0 and not table()
     stop(service)
@@ -853,7 +930,7 @@ while True:
     stop(service)
     admin.process.terminate()
     assert admin.process.wait(timeout=10) == 0
-    assert rows() == [[1], [4]]
+    assert rows() == [[1], [4], [6], [7], [8]]
     print(f"PASS release build under 16 MiB (peak {peak[1]} KiB)")
 finally:
     for p in reversed(processes):

@@ -5,12 +5,14 @@
 #include "http.h"
 #include "identity.h"
 #include "guard.h"
+#include "crowd.h"
 #include "../enforce/gate.h"
 #include "management.h"
 #include "portal_settings.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <net/if.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -35,6 +37,7 @@ enum { CLIENTS=48, PER_PEER=8, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
 typedef struct {
     int fd;
     uint32_t peer;
+    bool behind; /* Came through the router of a customer. */
     int64_t opened;
     enum { READING, SENDING, CLOSING } state;
     size_t used,sent,size;
@@ -291,6 +294,7 @@ static int show(Client *c,enum Route route)
         memcpy(p->mac,w.mac,6);
         memcpy(p->token,token,sizeof token);
     }
+    if (ended && grace && c->behind) crowd_closed(c->peer,ticks());
     if (ended) sign(c,SIGN_CLOSE);
     else if (grace) sign(c,SIGN_HOLD);
     /* A payment or a registration then shows by itself. The reminder goes away. */
@@ -301,20 +305,54 @@ static int show(Client *c,enum Route route)
 }
 
 /* The reminder leads every web connection of a device here for a moment, also
- * those of its apps. This device has internet, so they belong to their site. */
-static bool online(uint32_t peer)
+ * those of its apps. A device that has internet belongs to their site. */
+static enum Access access_now(uint32_t peer)
 {
     Witness w;
     struct stat id;
-    if (witness(peer,&w)!=KNOWN) return false;
+    if (witness(peer,&w)!=KNOWN) return DENY;
     sqlite3 *db=store(false,&id);
-    if (!db) return false;
+    if (!db) return DENY;
     Station station;
     Notice notice={0};
     PortalSettings settings;
     int rc=portal_resolve(db,&w.leases,w.now,peer,w.mac,&station);
     if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
-    return !sqlite3_close(db) && !rc && (notice.access==ALLOW || notice.access==ALLOW_GRACE);
+    return !sqlite3_close(db) && !rc ? notice.access : DENY;
+}
+
+static bool online(uint32_t peer)
+{
+    enum Access access=access_now(peer);
+    return access==ALLOW || access==ALLOW_GRACE;
+}
+
+/* A check from behind a router in the grace period. Unlike a phone here it
+ * cannot be let through to its server without the others behind that router,
+ * so the page answers as the server does. Only for a customer whose internet is
+ * on. A browser is always led to the page, because somebody opened it. */
+static bool settled(Client *c,const Ask *ask)
+{
+    if (!c->behind || ask->browser) return false;
+    enum Access access=access_now(c->peer);
+    if (access!=ALLOW && access!=ALLOW_GRACE) return false;
+    bool android=strstr(ask->path,"/generate_204") || strstr(ask->path,"/gen_204");
+    uint32_t kind=2166136261u;
+    for (const char *s=ask->agent;*s;s++) kind=(kind^(unsigned char)*s)*16777619u;
+    if (access==ALLOW_GRACE && !crowd_passes(c->peer,kind+android,!android,ticks())) return false;
+    const char *body=strstr(ask->path,"/connecttest.txt") ? "Microsoft Connect Test" :
+        strstr(ask->path,"/ncsi.txt") ? "Microsoft NCSI" :
+        "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>";
+    FILE *f=open_memstream(&c->out,&c->size);
+    if (f) {
+        if (android) fputs("HTTP/1.1 204 No Content\r\n",f);
+        else fprintf(f,"HTTP/1.1 200 OK\r\nContent-Type: text/%s\r\n",*body=='<' ? "html" : "plain");
+        fprintf(f,"Content-Length: %zu\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n%s",
+            android ? 0 : strlen(body),android ? "" : body);
+        if (fclose(f)) { free(c->out); c->out=NULL; c->size=0; }
+    }
+    c->state=SENDING;
+    return true;
 }
 
 /* The same address again, with the same method. The rules let it through now. */
@@ -363,6 +401,7 @@ static void answer(Client *c,int status,const Ask *ask)
 {
     if (status==200) status=ask->route==ACK ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c,ask->route);
     if (status==303) finish(c,303,"See Other","",0,0,"/done");
+    else if (ask->check && settled(c,ask)) return;
     else if (ask->site && !ask->check && online(c->peer)) onward(c,ask);
     /* Some devices and routers check with HEAD or unusual headers. Without
      * internet every request for another site leads to the notice page. */
@@ -448,10 +487,16 @@ static void admit(int64_t now)
     for (Client *c=clients;c<clients+CLIENTS && !full;c++) if (c->fd<0) free_slot=c;
     if (size!=sizeof from || from.sin_family!=AF_INET || peer==portal.ip ||
         (!free_slot && !(free_slot=unused(peer,full)))) {
+        /* The next try goes to the internet, if the device has it. */
+        sign(&(Client){.fd=fd},SIGN_WAVE);
         close(fd);
         return;
     }
     if (free_slot->fd>=0) drop(free_slot);
+    unsigned char first[64];
+    socklen_t length=sizeof first;
+    free_slot->behind=!getsockopt(fd,IPPROTO_TCP,TCP_SAVED_SYN,first,&length) && length>=20 &&
+        first[0]>>4==4 && gate_behind(first[8]);
     free_slot->fd=fd;
     free_slot->peer=peer;
     free_slot->opened=now;
@@ -468,10 +513,11 @@ static void attach(void)
         portal.listener=-1;
         for (Client *c=clients;c<clients+CLIENTS;c++) if (c->fd>=0) drop(c);
         memset(pages,0,sizeof pages);
+        crowd_forget();
     }
     if (!index) return;
     int fd=management_socket(portal.interface,portal.other,portal.address,portal.port);
-    if (fd>=0 && !listen(fd,16) && if_nametoindex(portal.interface)==index) {
+    if (fd>=0 && !setsockopt(fd,IPPROTO_TCP,TCP_SAVE_SYN,&(int){1},sizeof(int)) && !listen(fd,16) && if_nametoindex(portal.interface)==index) {
         portal.index=index;
         portal.listener=fd;
     } else if (fd>=0) close(fd);
@@ -503,7 +549,11 @@ static int run(void)
         for (int i=0;i<CLIENTS;i++) {
             Client *c=clients+i;
             if (c->fd<0) continue;
-            if (now-c->opened>=(c->state==READING ? REQUEST_MS : TOTAL_MS)) drop(c);
+            if (now-c->opened>=(c->state==READING ? REQUEST_MS : TOTAL_MS)) {
+                /* Not a web request, perhaps of an app that waits for its server to begin. */
+                if (c->state==READING) sign(c,SIGN_WAVE);
+                drop(c);
+            }
             else if (!p[i].revents) continue;
             else if (c->state==READING) receive(c);
             else if (c->state==SENDING) transmit(c);
