@@ -32,14 +32,18 @@ function module(firewall) {
 		rule: { '.type': 'rule', name: 'Kahaf-Panel-ZeroTier', src: 'kremote', proto: 'tcp', family: 'ipv4', dest_port: '8443', target: 'ACCEPT' }
 	};
 	assert.deepEqual([ config.firewall.kahaf_remote, config.firewall.kahaf_remote_panel ], [ want.zone, want.rule ]);
-	assert.deepEqual(config.kahaf.main, { '.type': 'service', remote_network: id, remote: '1' });
+	assert.deepEqual(config.kahaf.main, { '.type': 'service', remote_luci: '0', remote_network: id, remote: '1' });
 	// A second time, after somebody opened the zone by hand.
 	config.firewall.kahaf_remote.input = 'ACCEPT';
 	config.firewall.kahaf_remote.masq = '1';
+	// LuCI was open in the old network. It is not in the next one.
+	config.firewall.kahaf_remote_luci = { '.type': 'rule', dest_port: '8444' };
+	config.kahaf.main.remote_luci = '1';
 	assert.equal(page.refusal(), null);
 	page.stage(id);
 	assert.deepEqual(config.firewall.kahaf_remote, want.zone);
 	assert.equal(Object.keys(config.firewall).length, 3);
+	assert.equal(config.kahaf.main.remote_luci, '0');
 }
 // Another zone that would open LuCI and SSH to the same device.
 for (const device of [ 'ztkahaf', [ 'eth9', 'zt+' ], 'zt*', '+' ])
@@ -49,7 +53,7 @@ for (const device of [ 'ztabcdef12', [ 'wg0' ], 'eth+' ])
 assert(module({ mine: { '.type': 'zone', name: 'kremote' } }).page.refusal());
 
 // The last line of the page, step by step.
-function line(options, state, busy) {
+function line(options, state, busy, back = 2) {
 	const main = { address: '10.23.1.1', remote: '1', remote_network: id, remote_address: '10.99.0.1', ...options };
 	const page = new Function('form', 'poll', 'rpc', 'uci', 'ui', 'view', 'customers', 'outside', '_', 'E', 'L', 'window', read('setup.js'))(
 		{}, {}, { declare: () => () => null }, { get: (config, section, option) => option ? main[option] : main }, { createHandlerFn: () => null },
@@ -71,7 +75,7 @@ function line(options, state, busy) {
 	page.place = { replaceChildren: (...all) => rows.push(...all) };
 	// Through the whole page, as LuCI gets it.
 	page.draw({ clock: true, window: busy ? 'open' : '', ...state });
-	walk(rows.at(-1).children[1]);
+	walk(rows.at(-back).children[1]);
 	return { text: text.join(''), buttons, links };
 }
 const cert = { address: '10.99.0.1', valid: true, fingerprint: 'AA:BB' };
@@ -91,4 +95,21 @@ for (const [ options, one ] of [ [ {}, undefined ], [ {}, { ...cert, valid: fals
 const done = line({}, { tunnel: up, remote_certificate: cert, remote: true });
 assert.deepEqual(done, { text: 'Running at https://10.99.0.1:8443/SHA-256 fingerprint:AA:BB ', buttons: [ 'Renew certificate', 'Turn off' ], links: [ 'https://10.99.0.1:8443/' ] });
 assert.match(line({}, { tunnel: up, remote_certificate: cert }).text, /^Not running yet/);
+
+// LuCI from outside: its own line, closed until every condition is there.
+const ready = { tunnel: up, remote_certificate: cert, remote: true, luci: { on: false, serving: false, password: true } };
+const luci = (state, busy) => line({}, { ...ready, ...state }, busy, 1);
+assert.match(luci({}).text, /^Off\. .*HTTPS only\. $/);
+assert.deepEqual(luci({}).buttons, [ 'Open LuCI from outside' ]);
+for (const [ state, why ] of [ [ { remote: false }, /Finish line 5/ ], [ { luci: { on: false, password: false } }, /no password yet/ ], [ { luci: undefined }, /no password yet/ ] ]) {
+	assert.match(luci(state).text, why);
+	assert.deepEqual(luci(state).buttons, [ 'Open LuCI from outside (off)' ]);
+}
+assert.deepEqual(luci({}, true).buttons, [ 'Open LuCI from outside (off)' ]);
+// Turning it off is always possible.
+for (const busy of [ false, true ]) for (const remote of [ false, true ]) {
+	const open = luci({ remote, luci: { on: true, serving: true, password: true } }, busy);
+	assert.deepEqual([ open.buttons, open.links ], [ [ 'Turn off' ], [ 'https://10.99.0.1:8444/' ] ]);
+}
+assert.match(luci({ luci: { on: true, serving: false, password: true } }).text, /Not running yet/);
 console.log('LuCI panel from outside: network number, one closed zone with one rule, other zones and every step passed.');

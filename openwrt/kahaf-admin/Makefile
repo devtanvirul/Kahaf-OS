@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.42.0
+PKG_VERSION:=0.43.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -30,12 +30,14 @@ endef
 PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal policy/portal_page \
 	policy/portal_settings policy/payment_note policy/leases policy/guard
 
-# A running LuCI offers the page after the next sign-in.
+# A running LuCI offers the page after the next sign-in. OpenWrt enables the
+# start scripts of a new package only, not those that an update adds.
 define Package/kahaf-admin/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.*
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
+	for one in tunnel luci; do /etc/init.d/kahaf-$$one enable; done
 }
 exit 0
 endef
@@ -113,6 +115,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
 	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
 	$(INSTALL_BIN) ./files/kahaf-tunnel.init $(1)/etc/init.d/kahaf-tunnel
+	$(INSTALL_BIN) ./files/kahaf-luci.init $(1)/etc/init.d/kahaf-luci
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf

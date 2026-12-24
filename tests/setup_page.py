@@ -53,7 +53,7 @@ for name in ("config", "staged"):
 [ "$1" = -q ] || exit 1
 case "$2 $3" in
     'show network') cat {tmp}/networks ;;
-    'get kahaf.main.'*|'get zerotier.'*|'show zerotier'|'changes kahaf'|'changes zerotier'|'batch ')
+    'get kahaf.main.'*|'get zerotier.'*|'show zerotier'|'changes kahaf'|'changes zerotier'|'get firewall.kahaf_remote'*|'changes firewall'|'batch ')
         exec {sys.executable} -I {Path(__file__).resolve().parent}/fake_uci.py {tmp}/root "$@" ;;
     *) echo "unexpected $*" >> {calls}; exit 1 ;;
 esac
@@ -67,6 +67,9 @@ for name in ("kahaf", "kahaf-https", "kahaf-tunnel"):
 (tmp / "uci").chmod(0o755)
 choose()
 calls.touch()
+firewall, shadow = tmp / "root/config/firewall", tmp / "shadow"
+firewall.write_text("config zone\n\toption name 'lan'\n")
+shadow.write_text("root::0:0:99999:7:::\n")
 
 
 def call(name, stdin=b"{}"):
@@ -76,7 +79,8 @@ def call(name, stdin=b"{}"):
 
 
 def error(name, why):
-    assert call(name) == {"error": why}, name
+    reply = call(name)
+    assert reply == {"error": why}, (name, reply)
 
 
 def waits(check, what, limit=15):
@@ -107,7 +111,7 @@ def closed(result):
 
 helper = tmp / "setup"
 assert json.loads(subprocess.check_output([helper, "list"])) == {
-    name: {} for name in ("status", "certificate", "renew", "password", "recover", "cancel", "remote", "join", "leave")}
+    name: {} for name in ("status", "certificate", "renew", "password", "recover", "cancel", "remote", "join", "leave", "luci_on", "luci_off")}
 for bad in ([], ["call"], ["call", "reset"], ["call", "status", "extra"], ["status"]):
     assert subprocess.run([helper, *bad], capture_output=True, timeout=10).returncode == 1, bad
 assert subprocess.run([helper, "call", "status"], capture_output=True, timeout=10,
@@ -117,6 +121,7 @@ assert subprocess.run([helper, "call", "status"], capture_output=True, timeout=1
 state = call("status")
 assert state == {"clock": False, "owner": False, "serving": False, "remote": False,
                  "tunnel": {"installed": False, "joined": False, "node": "", "address": ""}, "window": "", "left": 0,
+                 "luci": {"on": False, "serving": False, "password": False},
                  "addresses": [{"device": "own", "address": ADDRESS}, {"device": "client", "address": "10.23.2.1"}],
                  "devices": state["devices"], "networks": ["lan", "wan"]}, state
 assert {"own", "client"} <= set(state["devices"]) and "lo" not in state["devices"] and not private.exists()
@@ -372,6 +377,133 @@ waits(lambda: call("status")["remote"], "tunnel is back")
 for one in (second, panel):
     one.kill()
     one.wait()
+
+# LuCI through the same tunnel. The web server is a stand-in with its options,
+# the rule that keeps other networks out is real.
+(tmp / "uhttpd").write_text(f"""#!{sys.executable} -I
+import json, os, socket, ssl, sys
+flags = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+open("{tmp}/uhttpd.args", "w").write(json.dumps([sys.argv[1], flags, dict(os.environ)]))
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.load_cert_chain(flags["-C"], flags["-K"])
+host, port = flags["-s"].split(":")
+with socket.create_server((host, int(port))) as door:
+    while True:
+        with door.accept()[0] as one:
+            try:
+                context.wrap_socket(one, server_side=True).sendall(b"LuCI")
+            except OSError:
+                pass
+""")
+(tmp / "uhttpd").chmod(0o755)
+(tmp / "services/kahaf-luci").write_text(f"""#!/bin/sh
+echo kahaf-luci "$*" >> {calls}
+[ ! -s {tmp}/luci.pid ] || kill "$(cat {tmp}/luci.pid)" 2>/dev/null
+: > {tmp}/luci.pid
+[ "$1" = stop ] || {{ {helper} luci 2>> {tmp}/luci.log & echo $! > {tmp}/luci.pid; }}
+""")
+(tmp / "services/kahaf-luci").chmod(0o755)
+atexit.register(subprocess.run, [tmp / "services/kahaf-luci", "stop"])
+(tmp / "services/firewall").write_text(f"#!/bin/sh\necho firewall \"$*\" >> {calls}\n")
+(tmp / "services/firewall").chmod(0o755)
+
+
+def answers(address, *prefix):
+    """What a browser gets there: LuCI, or nothing."""
+    code = (f"import socket, ssl\nc = ssl.create_default_context(cafile='{private}/remote/tls/server.crt')\n"
+            f"with c.wrap_socket(socket.create_connection(('{address}', 8444), timeout=3), server_hostname='{address}') as s: print(s.recv(9).decode())")
+    r = subprocess.run([*prefix, sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=10)
+    return r.stdout.strip() == "LuCI"
+
+
+saved = {**far, "remote_address": FAR}
+choose(**saved)
+calls.write_text("")
+assert not answers(FAR) and call("status")["luci"] == {"on": False, "serving": False, "password": False}
+for text in ("root::0:0:99999:7:::\n", "root:!:0::::::\n", "root:*:0::::::\n", "daemon:$1$a$b:0::::::\n", ""):
+    shadow.write_text(text)
+    error("luci_on", "root")
+shadow.write_text("daemon:*:0::::::\nroot:$1$salt$hash:20000:0:99999:7:::\n")
+error("luci_on", "zone")
+closed_zone = "config zone 'kahaf_remote'\n\toption name 'kremote'\n\toption input 'REJECT'\n"
+firewall.write_text(closed_zone.replace("REJECT", "ACCEPT"))
+error("luci_on", "zone")
+firewall.write_text(closed_zone)
+for change in ({"remote": "0"}, {"remote_address": "10.99.0.9"}, {"remote_address": ""}):
+    choose(**{**saved, **change})
+    error("luci_on", "remote")
+choose(**saved)
+edits = tmp / "edits-0" / "firewall"
+edits.write_text("firewall.lan.input='ACCEPT'\n")
+error("luci_on", "unsaved")
+edits.unlink()
+assert not calls.read_text() and firewall.read_text() == closed_zone
+state = call("luci_on")
+assert state["luci"] == {"on": True, "serving": True, "password": True}, (state, (tmp / "luci.log").read_text())
+assert calls.read_text().splitlines() == ["kahaf-luci restart", "firewall reload"]
+assert option("kahaf.main.remote_luci") == "1"
+assert firewall.read_text() == closed_zone + ("\nconfig rule 'kahaf_remote_luci'\n\toption name 'Kahaf-LuCI-ZeroTier'\n\toption src 'kremote'\n"
+    "\toption proto 'tcp'\n\toption family 'ipv4'\n\toption dest_port '8444'\n\toption target 'ACCEPT'\n\n")
+foreground, flags, environment = json.loads((tmp / "uhttpd.args").read_text())
+assert foreground == "-f" and flags["-s"] == FAR + ":8444" and flags["-x"] == "/cgi-bin" and "-p" not in flags, flags
+assert not set(environment) - {"PATH", "LC_CTYPE"}, environment
+assert answers(FAR)
+# Real packets: from the owner's device in the tunnel, and from a customer and
+# the home network, both sent to the tunnel's address.
+for name, peer, own, far_ip in (("owner", "tunnel", "10.99.0.2", FAR), ("farclient", "client", "10.23.2.9", "10.23.2.1"), ("farown", "own", "10.23.1.9", ADDRESS)):
+    sh("ip", "netns", "add", "k" + name)
+    atexit.register(subprocess.run, ["ip", "netns", "del", "k" + name])
+    sh("ip", "link", "set", name, "netns", "k" + name)
+    sh("ip", "-n", "k" + name, "address", "add", own + "/24", "dev", name)
+    sh("ip", "-n", "k" + name, "link", "set", name, "up")
+    if name != "owner":
+        sh("ip", "-n", "k" + name, "route", "add", FAR, "via", far_ip)
+inside = {name: ("ip", "netns", "exec", "k" + name) for name in ("owner", "farclient", "farown")}
+waits(lambda: answers(FAR, *inside["owner"]), "the owner's device")
+for name in ("farclient", "farown"):
+    assert not answers(FAR, *inside[name]), name
+    assert not answers("10.23.2.1" if name == "farclient" else ADDRESS, *inside[name]), name
+sh("nft", "delete", "table", "inet", "kahaf_luci")
+assert answers(FAR, *inside["farclient"]), "without the rule the test above would show nothing"
+# Off is off, also with unsaved edits and an open password window. On again works.
+edits.write_text("firewall.lan.input='ACCEPT'\n")
+calls.write_text("")
+assert call("luci_off")["luci"] == {"on": False, "serving": False, "password": True}
+edits.unlink()
+assert calls.read_text().splitlines() == ["kahaf-luci stop", "firewall reload"] and firewall.read_text().strip() == closed_zone.strip()
+assert not answers(FAR) and option("kahaf.main.remote_luci") == "0"
+assert subprocess.run([helper, "luci"], capture_output=True, timeout=10).returncode == 1  # Nor does the service start it.
+# A web server that does not start: everything closed again.
+(tmp / "uhttpd").chmod(0o644)
+error("luci_on", "luci")
+assert option("kahaf.main.remote_luci") == "0" and "8444" not in firewall.read_text()
+(tmp / "uhttpd").chmod(0o755)
+assert call("luci_on")["luci"]["on"]
+# After a restart of the router the tunnel comes later. No password, no LuCI.
+subprocess.run([tmp / "services/kahaf-luci", "stop"], check=True)
+sh("ip", "address", "del", FAR + "/24", "dev", "tunnel")
+subprocess.run([tmp / "services/kahaf-luci", "start"], check=True)
+time.sleep(1)
+assert not call("status")["luci"]["serving"] and call("status")["luci"]["on"]
+sh("ip", "address", "add", FAR + "/24", "dev", "tunnel")
+waits(lambda: answers(FAR, *inside["owner"]), "LuCI after the tunnel")
+kept = shadow.read_text()
+shadow.write_text("root::0:0:99999:7:::\n")
+subprocess.run([tmp / "services/kahaf-luci", "restart"], check=True)
+waits(lambda: "router password" in (tmp / "luci.log").read_text(), "refused without a password")
+assert not answers(FAR)
+shadow.write_text(kept)
+subprocess.run([tmp / "services/kahaf-luci", "restart"], check=True)
+waits(lambda: answers(FAR), "LuCI again")
+# A new certificate of the tunnel is a new one for LuCI too.
+before = ssl.get_server_certificate((FAR, 8444), timeout=5)
+assert call("remote")["luci"]["on"]
+waits(lambda: answers(FAR) and ssl.get_server_certificate((FAR, 8444), timeout=5) != before, "new certificate")
+for name in inside:
+    sh("ip", "-n", "k" + name, "link", "set", name, "netns", str(os.getpid()))
+    sh("ip", "link", "set", name, "up")
+waits(lambda: answers(FAR), "LuCI still there")
+print("PASS setup page: LuCI only over HTTPS, only from the tunnel, only with a password, closed by one call")
 # A certificate for another address does not start it.
 sh("ip", "address", "add", "10.99.0.3/24", "dev", "tunnel")
 wrong = subprocess.run([*command[:3], "10.99.0.3", "remote"], **who, capture_output=True, text=True, timeout=10)
@@ -381,7 +513,9 @@ assert call("status")["tunnel"]["address"] == FAR
 sh("ip", "address", "del", FAR + "/24", "dev", "tunnel")
 calls.write_text("")
 state = call("leave")
-assert not state["tunnel"]["joined"] and calls.read_text().splitlines() == ["kahaf-https restart", "zerotier stop"]
+assert not state["tunnel"]["joined"] and calls.read_text().splitlines() == ["kahaf-luci stop", "firewall reload", "kahaf-https restart", "zerotier stop"]
+assert not state["luci"]["on"] and "8444" not in firewall.read_text() and "kremote" in firewall.read_text()
+waits(lambda: not answers(FAR), "LuCI closed with the tunnel")
 assert option("kahaf.main.remote") == "0" and option("kahaf.main.remote_network") == NETWORK
 assert option("zerotier.global.enabled") == "0" and option("zerotier.kahaf.id") == "" and option("zerotier.global.secret") == KEY
 sh("ip", "link", "del", "tunnel")
