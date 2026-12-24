@@ -72,6 +72,13 @@ enum { LINE_READ=24, LINE_SET=25, LINE_REQUEST=9, LINE_REPLY=7, LINE_LIMIT=9999 
 enum { GUEST_READ=26, GUEST_SET=27, GUEST_KEEP=28, GUEST_UNDO=29, GUEST_REQUEST=107, GUEST_REPLY=50 };
 enum { GUEST_ON=1, GUEST_HAS_KEY=2, GUEST_FOREIGN=4, GUEST_NO_WAN=8 };
 enum { GUEST_2GHZ=1, GUEST_5GHZ=2 };
+/* Pages of customer routers through the owner's ZeroTier network, with
+ * WifiResult. A request has KEEP_REQUEST bytes: action, on, and the value that
+ * the owner saw. A reply: zero, result, on, what is missing (REACH_NO_TUNNEL,
+ * REACH_NO_ZONE or 0), and the route that the owner enters at ZeroTier once:
+ * network (4), prefix length, address of this router there (4). */
+enum { REACH_READ=33, REACH_SET=34, REACH_REPLY=13 };
+enum { REACH_NO_TUNNEL=1, REACH_NO_ZONE };
 /* The internet connection, with WifiResult. A request has UPLINK_REQUEST
  * bytes: action, revision (8), type, address (4), prefix length, gateway (4),
  * two DNS servers (4 each, zero for none), then user name and password, each

@@ -1,3 +1,12 @@
+## Phase 12 · Customer routers from outside 0.48.0-r1
+- Panel, Network page: "Customer routers from outside", off by default. While it is on, devices in the owner's ZeroTier network reach the sign-in pages of customer routers (TCP 80, 443, 8080 and 8443), and nothing else there. SSH, the owner's network and the internet stay closed for that way, and customers get no way back.
+- The page then shows the one route to enter once at ZeroTier, under Managed Routes. Without that route a phone does not know the way.
+- Panel, Devices page: "Open router page" beside every device that is there. It opens http:// and the address of the device in a new tab, at home and from outside. Phones have no such page.
+- It works also while the customer's plan is over, and does not count as the customer's usage. The router has to allow Remote Management from 10.66.0.1.
+- Turning on also ticks IPv4 Masquerading of the customers' firewall zone. Turning off removes the rule and leaves that tick.
+- LuCI, Kahaf OS, line 5: "Turn off" and a change to another ZeroTier network close this way too.
+- Going back to 0.47.1 or older: turn it off first, or delete the rule Kahaf-Customers-ZeroTier under Network, Firewall, Traffic Rules.
+
 ## Phase 12 · Customer routers open from the owner's network 0.47.1-r1
 - LuCI, Kahaf OS, "Create customer network" now also lets the owner's own network open devices on the customer network. Type the 10.66.0.x address of a customer router in the browser, for example http://10.66.0.21. Customers still reach neither the owner's network, LuCI nor the panel.
 - Customer routers see this router (10.66.0.1) as the visitor. So a TP-Link can allow this one address under Security, Remote Management, and its page opens for the owner even while the plan is over. This traffic does not count as the customer's usage.

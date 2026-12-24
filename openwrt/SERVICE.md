@@ -195,6 +195,16 @@ With `main.network=1` the Network page also sets up one Wi-Fi for visitors on th
 - The four files change as one. After a crash or a power cut either all old files return or all new ones stay. If somebody else changes one of them during the two minutes, all are left alone.
 - Switching it off keeps the network and the password. Every save writes the zone and its rules again. Package removal leaves the guest Wi-Fi in place. To remove it, delete the sections above.
 
+### Customer routers from outside
+With `main.network=1` the Network page can open the web pages of devices on the customer network to the owner's ZeroTier network (control/reach.c). Off by default.
+
+- It writes one rule, `kahaf_remote_customers`: from the zone `kremote` to the customers' zone, TCP 80, 443, 8080 and 8443, IPv4. It also sets `masq` of the customers' zone, so customer routers see this router as the visitor, and a router whose plan is over answers as well. Turning off deletes the rule and leaves `masq`, because the owner's own network uses it too.
+- It needs `main.remote=1` with an address, the zone `kahaf_remote` with input and forward on REJECT, and one firewall zone that covers the customer interface alone. Otherwise it refuses and says what is missing. Turning off always works, unless another change waits.
+- The change is checked, and a failed step brings the old file back. There is no question afterwards, because nothing here can lock the owner out.
+- The owner enters one route at ZeroTier, which the page shows: the customer network one bit larger, through the ZeroTier address of this router. ZeroTier does not set that route on the router itself.
+- Whoever knows the panel password can turn it on. What it opens are sign-in pages, so customer routers need passwords of their own.
+- "Turn off" of line 5 in LuCI and a change to another ZeroTier network delete the rule.
+
 ### Customer DHCP
 The same page changes `start`, `limit`, `leasetime` and `ignore` of a `dhcp` section whose `interface` has `main.customer` as its `device`. It uses the same copy, check, confirmation and return, with `/etc/config/dhcp` and `dnsmasq reload`. Only one change, Wi-Fi or DHCP, can wait for an answer at a time.
 

@@ -12,6 +12,9 @@ bool word(const char *s);
 bool option(const char *text,const char *config,const char *section,const char *name,char *out,size_t size);
 /* Prints section number i of a type and finds its name. */
 bool show(const char *config,const char *type,int i,char *text,size_t size,char section[64]);
+/* All options of one section by its key, such as firewall.name, or nothing. */
+bool section(const char *key,char text[2048]);
+bool equals(const char *text,const char *config,const char *name,const char *key,const char *wanted);
 /* Address of an interface from the output of uci show, with /prefix or with a
  * separate netmask. */
 bool subnet(const char *text,const char *zone,uint32_t *address,unsigned *prefix);

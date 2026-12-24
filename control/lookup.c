@@ -51,6 +51,21 @@ bool show(const char *config,const char *type,int i,char *text,size_t size,char 
     return word(section);
 }
 
+/* All options of one section, or nothing. */
+bool section(const char *key,char text[2048])
+{
+    char *const args[]={UCI,"-q","-X","show",(char *)key,NULL};
+    if (run(args,NULL,text,2048)) return true;
+    text[0]=0;
+    return false;
+}
+
+bool equals(const char *text,const char *config,const char *name,const char *key,const char *wanted)
+{
+    char value[64];
+    return option(text,config,name,key,value,sizeof value) && !strcmp(value,wanted);
+}
+
 bool subnet(const char *text,const char *zone,uint32_t *out,unsigned *prefix)
 {
     char address[64],mask[64];

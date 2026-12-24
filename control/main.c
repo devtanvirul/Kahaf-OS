@@ -6,7 +6,8 @@
  * turns three named options on or off and reloads the one service that
  * belongs to the option, and it edits Wi-Fi and DHCP of the customer
  * interface, the owner's personal Wi-Fi, one Wi-Fi for visitors and the internet connection with a way
- * back (wifi.c, radio.c, dhcp.c, guest.c, uplink.c, guard.c). It can also restart the router, at a planned time or on
+ * back (wifi.c, radio.c, dhcp.c, guest.c, uplink.c, guard.c). It opens and
+ * closes the pages of customer routers for the owner's tunnel (reach.c). It can also restart the router, at a planned time or on
  * request (schedule.c), and set how long usage history stays,
  * whether customer rules are paused and the speed that customers share
  * (setting.c). It has no network socket and accepts only the
@@ -16,6 +17,7 @@
 #include "guard.h"
 #include "guest.h"
 #include "radio.h"
+#include "reach.h"
 #include "schedule.h"
 #include "setting.h"
 #include "tool.h"
@@ -144,6 +146,10 @@ static void serve(int fd,uid_t uid)
     } else if (n==KEEP_REQUEST && (in[0]==MODE_READ || in[0]==MODE_SET)) {
         length=KEEP_REPLY;
         mode_request(in,out);
+    } else if (n==KEEP_REQUEST && (in[0]==REACH_READ || in[0]==REACH_SET)) {
+        length=REACH_REPLY;
+        if (enabled("network")) reach_request(in,out);
+        else out[1]=WIFI_ABSENT;
     } else if (n==4 && in[0]==CONTROL_SET && in[1]<CONTROL_OPTIONS && in[2]<2 && in[3]<2) {
         out[1]=(unsigned char)change(in[1],in[2],in[3]);
         fprintf(stderr,"kahaf-control: %s %s: result %u\n",names[in[1]],in[2] ? "on" : "off",out[1]);
