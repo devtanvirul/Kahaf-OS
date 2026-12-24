@@ -707,8 +707,14 @@ async function portalFrame(action, data, size, current) {
       !/^[0-9a-f]+$/.test(frame)) throw new Error("Invalid portal reply");
   return frame;
 }
-// The standard texts of policy/portal_settings.c. They are not stored, so earlier packages can read the row.
-const portalStart = ["আপনার ইন্টারনেট এখনও সচল হয়নি", "আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।"];
+// The standard texts of policy/portal_settings.c: grace period, expired and new device.
+const portalStandard = {3:"বিল পরিশোধের সময় হয়েছে",
+  4:"প্রিয় {name}, আপনার বিল পরিশোধের তারিখ ছিল {due}। {days} দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।",
+  5:"ইন্টারনেটের মেয়াদ শেষ",
+  6:"আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",
+  8:"আপনার ইন্টারনেট এখনও সচল হয়নি", 9:"আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।", 10:"10"};
+// Stored in place of the standard message of the grace period. Earlier packages know no other.
+const portalFirst = "আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।";
 const portalOffset = n => n.toString(16).padStart(4,"0");
 async function readPortal(current) {
   let revision = "0".repeat(16), bytes;
@@ -724,12 +730,31 @@ async function readPortal(current) {
     bytes.set(frame.slice(20,end).match(/../g).map(h => parseInt(h,16)),i);
   }
   const values = new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes).split("\x1f");
-  if (values.length===8) values.push(...portalStart);
-  if (values.length!==10 || !["0","1"].includes(values[7])) throw new Error("Invalid fields");
+  if (values.length===8) values.push(portalStandard[8],portalStandard[9]);
+  if (values.length===10) values.push(portalStandard[10]);
+  if (values.length!==11 || !["0","1"].includes(values[7]) || !/^([5-9]|[1-5]\d|60)$/.test(values[10])) throw new Error("Invalid fields");
+  if (values[4]===portalFirst) values[4] = portalStandard[4];
   return {revision,values};
 }
+// Standard texts and times of the last fields are left out, so earlier packages can read the row.
 function portalPayload(values) {
-  return values.slice(0,portalStart.every((text,i) => text===values[8+i]) ? 8 : 10).join("\x1f");
+  const parts = [...values];
+  if (parts[4]===portalStandard[4]) parts[4] = portalFirst;
+  if (parts[10]===portalStandard[10]) parts.pop();
+  if (parts.length===10 && [8,9].every(i => parts[i]===portalStandard[i])) parts.length = 8;
+  return parts.join("\x1f");
+}
+const bengaliDigits = n => String(n).replace(/\d/g,d => "০১২৩৪৫৬৭৮৯"[d]);
+// The words of policy/portal_page.c. left is -1 without a last day.
+function portalFill(text, sample) {
+  const own = {name:sample.name, bill:"৳" + sample.bill, date:sample.date, due:sample.due,
+    days:bengaliDigits(sample.days), left:sample.left<0 ? "সীমাহীন" : bengaliDigits(sample.left)};
+  return text.replace(/(আগামী )?\{left\} দিনের মধ্যে|\{days\} দিন পার হ(?:\u09df|\u09af\u09bc)ে গেছে|\{(name|bill|date|due|days|left)\}/g, (all,next,key) => {
+    if (key) return own[key];
+    if (all.includes("{left}") ? sample.left<=0 : !sample.days)
+      return !all.includes("{left}") ? "আজই শেষ তারিখ" : sample.left ? "যত দ্রুত সম্ভব" : "আজকের মধ্যে";
+    return all.replace("{left}",own.left).replace("{days}",own.days);
+  });
 }
 async function reviewPortal(current,revision,payload) {
   const bytes = new TextEncoder().encode(payload);
@@ -756,17 +781,16 @@ portalButton.onclick = async () => {
   editor = modal;
   modal.className = "customer-editor portal-editor";
   modal.setAttribute("aria-label","Billing portal");
-  modal.append(node("h2","Billing portal"),node("p",(packaged ?
-    "Saved for the customer portal. Customers see it while the portal service is turned on." : "Lab only.") +
-    " Reminder and expiry texts can include {name}, {bill} and {date}. A device that is not registered yet sees the new device texts with a red icon and the support phone."));
+  modal.append(node("h2","Billing portal"),node("p",packaged ?
+    "What customers see on the Wi-Fi portal while the portal service is turned on." : "Lab only."));
   const labels = ["Network name","Support phone (optional)","Payment instructions (optional)",
     "Reminder title","Reminder message","Expiry title","Expiry message","Show customer phone",
-    "New device title","New device message"];
-  const limits = [30,24,180,90,650,90,650,0,90,650];
+    "New device title","New device message","Close after (5 to 60 seconds)"];
+  const limits = [30,24,180,90,650,90,650,0,90,650,2];
   const fields = labels.map((label,i) => {
     const wrapper = node("label",label);
     const input = document.createElement([2,4,6,9].includes(i) ? "textarea" : "input");
-    if (i>=2 && i!==7) input.lang = "bn";
+    if (i>=2 && i!==7 && i!==10) input.lang = "bn";
     if (i===7) {
       input.type = "checkbox";
       input.checked = settings.values[i]==="1";
@@ -774,79 +798,174 @@ portalButton.onclick = async () => {
       input.maxLength = limits[i];
       input.value = settings.values[i];
       if (i===1) input.type = "tel";
-      if (input.tagName==="TEXTAREA") input.rows = 4;
+      if (i===10) Object.assign(input,{type:"number",min:5,max:60,step:1,inputMode:"numeric"});
+      if (input.tagName==="TEXTAREA") input.rows = i===2 ? 3 : 5;
     }
     wrapper.append(input);
     return input;
   });
-  for (const i of [0,1,8,9,2,3,4,5,6,7]) modal.append(fields[i].parentNode);
-  const info = node("p",""), preview = node("section","");
+  const info = node("p",""), preview = node("div",""), ask = node("div","");
   info.setAttribute("role","status");
-  const review = node("button","Preview and review"), save = node("button","Confirm save");
-  const cancel = node("button","Close");
-  let approval, snapshot, busy=false;
+  preview.className = "portal-phones";
+  // Buttons that write a placeholder where the cursor is, or was last, in the title or the message.
+  function inserts(name,pair,tokens) {
+    const row = node("div","");
+    let target = pair[1];
+    row.className = "inserts";
+    row.setAttribute("role","group");
+    row.setAttribute("aria-label","Insert into " + name);
+    for (const field of pair) field.onfocus = () => { target = field; };
+    for (const [label,token] of tokens) {
+      const button = node("button",label);
+      button.type = "button";
+      button.title = token;
+      button.onclick = () => {
+        const from = target.selectionStart, to = target.selectionEnd;
+        if (target.value.length-(to-from)+token.length > target.maxLength) {
+          info.textContent = "This text is full. Shorten it first.";
+          return;
+        }
+        target.setRangeText(token,from,to,"end");
+        target.focus();
+        invalidate();
+      };
+      row.append(button);
+    }
+    return row;
+  }
+  const common = [["Name","{name}"],["Bill","{bill}"],["Due date","{due}"],["Days passed","{days}"]];
+  const group = (title,text,...parts) => {
+    const box = node("section","");
+    box.append(node("h3",title),node("p",text),...parts);
+    return box;
+  };
+  const at = i => fields[i].parentNode;
+  modal.append(at(0),at(1),at(2),at(7),
+    group("Grace period","Shown each time the customer joins the Wi-Fi, until the bill is paid. The internet keeps working. Needs Access by plan.",
+      inserts("reminder text",[fields[3],fields[4]],[...common,["Days left","{left}"],["Last day","{date}"]]),at(3),at(4),at(10)),
+    group("Expired","Shown when the grace period is over and the internet is off.",
+      inserts("expiry text",[fields[5],fields[6]],common),at(5),at(6)),
+    group("New device","Shown to a device that is not registered yet, with a red icon and the support phone.",at(8),at(9)));
+  const show = node("button","Preview"), save = node("button","Save"), reset = node("button","Reset to default");
+  const cancel = node("button","Close"), yes = node("button","Reset and save"), no = node("button","Keep my texts");
+  let busy=false;
   function invalidate() {
-    approval = snapshot = null;
     preview.replaceChildren();
-    save.hidden = true;
+    ask.hidden = true;
     info.textContent = "";
   }
   function lock(state) {
     busy = state;
-    for (const field of [...fields,review,save,cancel]) field.disabled = state;
+    for (const field of modal.querySelectorAll("input,textarea,button")) field.disabled = state;
   }
-  const values = () => fields.map((f,i) => i===7 ? (f.checked ? "1" : "0") : f.value);
+  const values = () => fields.map((f,i) => i===7 ? (f.checked ? "1" : "0") : i===10 ? String(Number(f.value)) : f.value);
   modal.oninput = invalidate;
   modal.oncancel = e => { e.preventDefault(); if (!busy) closeEditor(); };
   cancel.onclick = closeEditor;
-  review.onclick = async () => {
+  // The reason why these values cannot be used, or nothing.
+  function problem(data) {
+    if (data.some(s=>s.includes("\x1f"))) return "Text contains invalid characters.";
+    if (/\{(name|bill|date|due|days|left)\}/.test(data[8]+data[9]))
+      return "New device texts cannot include placeholders such as {name}. The router does not know this customer yet.";
+    if (/\{left\}/.test(data[5]+data[6])) return "Expiry texts cannot include {left}. No days are left then.";
+    if (!/^([5-9]|[1-5]\d|60)$/.test(data[10])) return "Close after must be a whole number from 5 to 60.";
+    if (new TextEncoder().encode(portalPayload(data)).length>5150)
+      return "All texts together are too long. Shorten one of the messages.";
+    return "";
+  }
+  show.onclick = () => {
     invalidate();
     const data = values();
-    if (data.some(s=>s.includes("\x1f"))) {
-      info.textContent = "Text contains invalid characters.";
-      return;
-    }
-    if (/\{(name|bill|date)\}/.test(data[8]+data[9])) {
-      info.textContent = "New device texts cannot include {name}, {bill} or {date}. The router does not know this customer yet.";
-      return;
-    }
-    const raw = portalPayload(data);
-    if (new TextEncoder().encode(raw).length>5150) {
-      info.textContent = "All texts together are too long. Shorten one of the messages.";
-      return;
-    }
-    lock(true);
-    try {
-      approval = await reviewPortal(current,settings.revision,raw);
-      snapshot = raw;
-      preview.append(node("h3",data[0]),node("p","Template preview · Customer details are inserted later"));
-      for (const i of [8,3,5]) preview.append(node("h4",data[i]),node("p",data[i+1]));
-      preview.append(node("p",data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),
-        node("p",data[1] || "No support phone"),node("p",data[7]==="1" ? "Customer phone visible" : "Customer phone hidden"));
-      save.hidden = false;
-      preview.scrollIntoView({block:"start"});
-    } catch (error) {
-      info.textContent = refused(error) ? error.message :
-        "Check text and phone. Reopen if another user saved changes.";
-    } finally { lock(false); }
+    if ((info.textContent = problem(data))) return;
+    preview.append(...portalPhones(data));
+    preview.scrollIntoView({block:"start"});
   };
   save.onclick = async () => {
-    if (!approval || snapshot!==portalPayload(values())) return invalidate();
+    invalidate();
+    const data = values();
+    if ((info.textContent = problem(data))) return;
     lock(true);
+    let approval;
     try {
+      approval = await reviewPortal(current,settings.revision,portalPayload(data));
       await portalFrame("confirm",approval,8,current);
       closeEditor();
       message.textContent = "Billing portal saved.";
-    } catch {
-      invalidate();
-      info.textContent = "Save unconfirmed. Reopen and check settings.";
+    } catch (error) {
+      info.textContent = approval ? "Save unconfirmed. Reopen and check settings." : refused(error) ? error.message :
+        "Check text and phone. Reopen if another user saved changes.";
     } finally { lock(false); }
   };
+  reset.onclick = () => {
+    invalidate();
+    ask.hidden = false;
+    yes.focus();
+  };
+  no.onclick = invalidate;
+  yes.onclick = () => {
+    for (const [i,text] of Object.entries(portalStandard)) fields[i].value = text;
+    save.onclick();
+  };
+  yes.className = "danger";
+  ask.setAttribute("role","group");
+  ask.setAttribute("aria-label","Reset to default");
+  ask.append(node("p","Replace the texts of all three pages and the closing time by the standard ones? Your own texts are lost. " +
+    "Network name, phone and payment instructions stay."),yes,no);
   invalidate();
-  modal.append(info,review,preview,save,cancel);
+  modal.append(info,show,save,reset,cancel,ask,preview);
   document.body.append(modal);
   modal.showModal();
 };
+
+// The three pages with sample data, drawn like the ones of the router.
+function portalPhones(data) {
+  const day = n => new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"2-digit",year:"numeric"})
+    .format(Date.now() + n*86400000);
+  const el = (tag,name,text) => {
+    const item = node(tag,text);
+    if (name) item.className = name;
+    return item;
+  };
+  const phone = (title,...parts) => {
+    const box = node("figure",""), page = el("div","portal-page","");
+    page.lang = "bn";
+    page.append(...parts);
+    box.append(node("figcaption",title),page);
+    return box;
+  };
+  const bill = (title,text,sample,end) => {
+    const fee = node("section","মাসিক বিল"), who = el("p","","গ্রাহক · " + sample.name);
+    fee.append(node("strong","৳" + sample.bill));
+    if (data[7]==="1") who.append(node("br",""),"মোবাইল · 01700000000");
+    who.append(node("br",""),"জমা আছে · ৳0",node("br",""),end + " · " + sample.date);
+    return [el("p","preview-brand",data[0]),node("h3",portalFill(title,sample)),el("p","",portalFill(text,sample)),fee,who];
+  };
+  const contact = data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [];
+  const info = el("p","preview-info","বিল পরিশোধের তথ্য");
+  const grace = {name:"রহিম উদ্দিন",bill:500,due:day(-4),date:day(3),days:4,left:3};
+  const expired = {...grace,due:day(-8),date:day(-8),days:8,left:0};
+  const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  icon.setAttribute("viewBox","0 0 24 24");
+  icon.setAttribute("aria-hidden","true");
+  for (const d of ["M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01","M3 3l18 18"]) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg","path");
+    line.setAttribute("d",d);
+    icon.append(line);
+  }
+  const mac = el("section","preview-mac","আপনার ডিভাইসের MAC");
+  mac.append(node("strong","A6:3F:12:9B:44:E0"),el("span","","Private MAC"));
+  const pages = [
+    phone("Grace period · sample customer",el("p","preview-timer",bengaliDigits(data[10]) + " সেকেন্ড পরে বন্ধ হবে"),
+      ...bill(data[3],data[4],grace,"শেষ সময়"),el("p","preview-done","বুঝেছি"),info,...contact),
+    phone("Expired · sample customer",...bill(data[5],data[6],expired,"মেয়াদ শেষ"),info.cloneNode(true),
+      ...contact.map(one => one.cloneNode(true))),
+    phone("New device",el("p","preview-brand",data[0]),icon,node("h3",data[8]),el("p","",data[9]),mac,
+      ...(data[1] ? [el("p","preview-link","কল করুন · " + data[1])] : []))];
+  pages[2].lastChild.classList.add("preview-off");
+  const instructions = node("p","Payment instructions: " + portalFill(data[2] ||
+    "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",grace));
+  return [...pages,instructions];
+}
 
 // Show what replacing the live records with a copy would change.
 function ledgerImpact(frame, extra) {
