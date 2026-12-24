@@ -1,5 +1,6 @@
 """Owner setup from LuCI: certificate, one-time code, password and recovery."""
 import atexit
+import fcntl
 import gzip
 import hashlib
 import json
@@ -120,7 +121,7 @@ assert subprocess.run([helper, "call", "status"], capture_output=True, timeout=1
 # Nothing is there yet and a question changes nothing.
 state = call("status")
 assert state == {"clock": False, "owner": False, "serving": False, "remote": False,
-                 "tunnel": {"installed": False, "joined": False, "node": "", "address": ""}, "window": "", "left": 0,
+                 "tunnel": {"installed": False, "joined": False, "node": "", "address": ""}, "window": "", "left": 0, "renewal": {"last": 0, "failed": 0},
                  "luci": {"on": False, "serving": False, "password": False},
                  "addresses": [{"device": "own", "address": ADDRESS}, {"device": "client", "address": "10.23.2.1"}],
                  "devices": state["devices"], "networks": ["lan", "wan"]}, state
@@ -145,7 +146,7 @@ shown = state["certificate"]
 pem = (private / "tls/server.crt").read_text()
 print_of = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
 assert shown["fingerprint"].replace(":", "") == print_of and shown["address"] == ADDRESS and shown["valid"]
-assert 89 * 86400 < shown["until"] - time.time() < 90 * 86400
+assert 819 * 86400 < shown["until"] - time.time() < 820 * 86400
 for one in (private, private / "tls", private / "tls/server.key"):
     assert one.stat().st_uid == nobody.pw_uid and not one.stat().st_mode & 0o077, one
 error("certificate", "exists")
@@ -499,6 +500,95 @@ waits(lambda: answers(FAR), "LuCI again")
 before = ssl.get_server_certificate((FAR, 8444), timeout=5)
 assert call("remote")["luci"]["on"]
 waits(lambda: answers(FAR) and ssl.get_server_certificate((FAR, 8444), timeout=5) != before, "new certificate")
+# Renewal without the owner. The clock in the helper runs faster: an hour is a
+# second. An older package made certificates for 90 days; these are close to
+# their end.
+near = tmp / "near"
+near.mkdir()
+
+
+def ends(folder, address, days):
+    """The same key with a certificate that ends in so many days."""
+    key, cert = private / folder / "server.key", private / folder / "server.crt"
+    # As days are whole numbers for openssl, a minute is always gone.
+    sh("openssl", "req", "-x509", "-key", key, "-subj", "/CN=near", "-days", str(days), "-addext", f"subjectAltName=IP:{address}", "-out", near / "crt")
+    cert.write_bytes((near / "crt").read_bytes())
+    return cert.read_bytes()
+
+
+def look(what, limit=8):
+    """The service until something is true, and what it said."""
+    with (tmp / "renewal.log").open("w") as log:
+        service = subprocess.Popen([helper, "renewal"], stderr=log)
+        try:
+            waits(what, "renewal", limit)
+            assert service.poll() is None
+        finally:
+            service.kill()
+            service.wait()
+    return (tmp / "renewal.log").read_text()
+
+
+def pairs():
+    return {folder: ((private / folder / "server.key").read_bytes(), (private / folder / "server.crt").read_bytes()) for folder in ("tls", "remote/tls")}
+
+
+def still(seconds=1.5):
+    end = time.monotonic() + seconds
+    return lambda: time.monotonic() > end
+
+
+calls.write_text("")
+ends("tls", ADDRESS, 46), ends("remote/tls", FAR, 46)
+held = pairs()
+assert look(still()) == "" and pairs() == held and not calls.read_text()
+old = ends("tls", ADDRESS, 45), ends("remote/tls", FAR, 45)
+held = pairs()
+clock.unlink()  # Not without a clock that knows the time.
+assert look(still()) == "" and pairs() == held
+clock.touch()
+# Not while the owner reads the fingerprint in an open password window.
+with (tmp / "window").open() as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    assert look(still(2.5)) == "" and pairs() == held
+# The program that writes them fails: the old ones stay and work, and it shows.
+admin = tmp / "programs/admin"
+admin.rename(tmp / "programs/away")
+assert "The old one stays" in look(lambda: call("status")["renewal"]["failed"])
+state = call("status")
+assert abs(state["renewal"]["failed"] - time.time()) < 30 and state["renewal"]["last"] == 0 and state["certificate"]["valid"]
+assert pairs() == held and not calls.read_text()
+(tmp / "programs/away").rename(admin)
+assert look(lambda: call("status")["renewal"]["last"] and "kahaf-luci" in calls.read_text()).startswith("Certificate renewed\n")
+state = call("status")
+assert state["renewal"]["failed"] == 0 and abs(state["renewal"]["last"] - time.time()) < 30
+for name, address in (("certificate", ADDRESS), ("remote_certificate", FAR)):
+    assert state[name]["address"] == address and state[name]["until"] - time.time() > 819 * 86400
+fresh_pairs = pairs()
+assert all(a != b for folder in held for a, b in zip(held[folder], fresh_pairs[folder]))
+assert calls.read_text().splitlines() == ["kahaf-https restart", "kahaf-luci restart"]
+waits(lambda: answers(FAR), "LuCI with the renewed certificate")
+assert ssl.get_server_certificate((FAR, 8444), timeout=5).strip() == fresh_pairs["remote/tls"][1].decode().strip()
+# Once is enough. An ended one is renewed too, and only the one that needs it.
+calls.write_text("")
+assert look(still()) == "" and pairs() == fresh_pairs and not calls.read_text()
+sh("openssl", "req", "-x509", "-key", private / "tls/server.key", "-subj", "/CN=near", "-days", "1", "-addext", f"subjectAltName=IP:{ADDRESS}", "-out", private / "tls/server.crt")
+look(lambda: "kahaf-https" in calls.read_text())
+assert calls.read_text() == "kahaf-https restart\n" and pairs()["remote/tls"] == fresh_pairs["remote/tls"]
+# The tunnel is off: its certificate can wait, the other one cannot.
+choose(**{**saved, "remote": "0"})
+ends("tls", ADDRESS, 10), ends("remote/tls", FAR, 10)
+held = pairs()
+calls.write_text("")
+look(lambda: "kahaf-https" in calls.read_text())
+assert pairs()["tls"] != held["tls"]
+assert pairs()["remote/tls"] == held["remote/tls"]
+choose(**{**saved, "remote_luci": "1"})
+calls.write_text("")
+look(lambda: "kahaf-luci" in calls.read_text())
+assert pairs()["remote/tls"] != held["remote/tls"]
+waits(lambda: answers(FAR), "LuCI after the last renewal")
+print("PASS setup page: certificates renew by themselves, 45 days before the end, with a trusted clock, and stay when that fails")
 for name in inside:
     sh("ip", "-n", "k" + name, "link", "set", name, "netns", str(os.getpid()))
     sh("ip", "link", "set", name, "up")

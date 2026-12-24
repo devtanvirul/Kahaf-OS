@@ -31,7 +31,7 @@ admin files, verifier, database or credentials directory should exist.
 
 1. Reject the feed without its test key. Resolve dependencies by package name
    using the isolated signed repository. Confirm both UCI gates are off.
-2. Test a fresh 0.43.0-r1 install and a separate 0.5.0-r1 to 0.43.0-r1 upgrade.
+2. Test a fresh 0.44.0-r1 install and a separate 0.5.0-r1 to 0.44.0-r1 upgrade.
    Bootstrap a private empty database via the existing password pipe. Reject
    short and repeated setup. Preserve the verifier, database and custom
    management setting across the disabled upgrade.
@@ -74,7 +74,7 @@ Stop management before rotation. The init scripts never create credentials
 or enable networking on their own. Credentials and TLS files stay outside
 the web root. The helper uses OpenSSL libcrypto already required by the worker.
 
-A new P-256 key and self-signed 90-day server certificate with IP SAN are
+A new P-256 key and self-signed server certificate for 820 days with IP SAN are
 created under a private staging directory. The initial publish refuses
 replacement. Rotation exchanges the whole directory, requires the managed
 marker, checks file ownership and permissions and refuses extra entries.
