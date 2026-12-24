@@ -1,3 +1,9 @@
+## Phase 12 · LuCI from outside 0.43.0-r1
+- LuCI, Services, Kahaf OS has a new line 6 "OpenWrt (LuCI) from outside". It opens LuCI through the owner's own ZeroTier network, over HTTPS on port 8444. Off by default, switched on after a confirmation, switched off with one button.
+- It needs the panel from outside (line 5) and a router password. Turning line 5 off, or entering another ZeroTier network, closes it too. The switch survives a restart.
+- Nothing opens on the internet side or for customers, and SSH stays closed.
+- Before going back to 0.42.0, switch line 6 off. Otherwise a firewall rule for port 8444 stays in the ZeroTier zone, with nothing behind it.
+
 ## Phase 12 · MAC address on the portal 0.42.0-r1
 - The page for a device that is not registered, and the one of a blocked customer, show the MAC address of that device with a badge "Private MAC" or "Device MAC", so that a customer can read it out on the phone. Private means what it means on the Devices page: the phone made the address up for this network.
 - The address is the one the kernel and the DHCP lease agree on for this connection. Nothing in the request can change it. If the router cannot confirm it, the older page without an address appears.

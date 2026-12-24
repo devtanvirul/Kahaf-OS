@@ -13,6 +13,8 @@ grep -qw devtmpfs /proc/filesystems && mount -t devtmpfs devtmpfs /dev
 [ -c /dev/console ] || mknod /dev/console c 5 1
 [ -c /dev/null ] || mknod /dev/null c 1 3
 [ -c /dev/urandom ] || mknod /dev/urandom c 1 9
+# The TLS library of LuCI's web server asks this one. A real router always has it.
+[ -c /dev/random ] || mknod /dev/random c 1 8
 exec </dev/console >/dev/console 2>&1
 echo "Kahaf isolated guest starting"
 mkdir -p /tmp /var/run/ubus /var/lock /tmp/.uci /tmp/run
@@ -513,6 +515,7 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.enabled)" = 0 ] &&
     [ "$(uci -q get kahaf.main.https)" = 0 ] &&
     [ "$(uci -q get kahaf.main.remote)" != 1 ] &&
+    [ "$(uci -q get kahaf.main.remote_luci)" != 1 ] &&
     [ "$(uci -q get kahaf.main.billing)" != 1 ] &&
     [ "$(uci -q get kahaf.main.portal)" != 1 ] &&
     [ "$(uci -q get kahaf.main.traffic)" != 1 ] &&
@@ -521,7 +524,7 @@ check_disabled() {
     [ "$(uci -q get kahaf.main.network)" != 1 ] && [ ! -e /var/run/kahaf-control ] &&
     [ -z "$(pid)" ] && [ ! -e /var/run/kahaf-admin/control.sock ] &&
     [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ] &&
-    ! grep -qi ':20FB ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
+    ! grep -qiE ':20F[BC] ' /proc/net/tcp /proc/net/tcp6 || fail default_gate
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
@@ -632,12 +635,17 @@ EOF
 case "$1" in
     restart)
         ip link add name ztkahaf type bridge && ip link set ztkahaf up
+        ip link add link eth0 name eth0.7 type vlan id 7 && ip link set eth0.7 master ztkahaf && ip link set eth0.7 up
         (sleep 20; ip addr add 10.99.0.1/24 dev ztkahaf) >/dev/null 2>&1 & ;;
-    stop) ip link del ztkahaf ;;
+    stop) ip link del eth0.7; ip link del ztkahaf ;;
 esac
 EOF
     chmod 755 /etc/init.d/zerotier
     printf "config zerotier 'global'\n\toption enabled '0'\n\toption secret 'a1b2c3d4e5:0:public:private'\n\nconfig network 'earth'\n\toption id '8056c2e21c000001'\n" >/etc/config/zerotier
+    # No firewall runs here. What the real fw4 makes of the open switch is kept.
+    [ ! -e /etc/init.d/firewall ] || mv /etc/init.d/firewall /tmp/firewall.setup-init
+    printf '#!/bin/sh\n[ "$1" = reload ] || exit 0\n! uci -q get firewall.kahaf_remote_luci >/dev/null || fw4 print >/tmp/luci-open.nft\n' >/etc/init.d/firewall
+    chmod 755 /etc/init.d/firewall
     # First-boot steps of LuCI and its web server. This guest skips them.
     for one in /etc/uci-defaults/*; do
         case "$one" in *luci*|*uhttpd*|*rpcd*) (. "$one") >/dev/null 2>&1 ;; esac
@@ -681,7 +689,15 @@ EOF
         [ "$(sed -n '/chain input_kremote /,/}/p' /tmp/remote.nft | grep -c accept)" = 1 ] &&
         sed -n '/chain input_kremote /,/}/p' /tmp/remote.nft | grep -q 'jump reject_from_kremote' &&
         ! sed -n '/chain forward_kremote /,/}/p' /tmp/remote.nft | grep -q accept || fail remote_zone
-    rm -f /tmp/remote.nft
+    # The same with LuCI open: one more port in that zone, nothing anywhere else. Now it is closed.
+    nft -c -f /tmp/luci-open.nft && grep 8444 /tmp/luci-open.nft &&
+        sed -n '/chain input_kremote /,/}/p' /tmp/luci-open.nft | grep -q 'tcp dport 8444 .*accept.*Kahaf-LuCI-ZeroTier' &&
+        [ "$(sed -n '/chain input_kremote /,/}/p' /tmp/luci-open.nft | grep -c accept)" = 2 ] &&
+        [ "$(grep -c 8444 /tmp/luci-open.nft)" = 1 ] || fail luci_zone
+    [ "$(uci get kahaf.main.remote_luci)" = 0 ] && ! uci -q get firewall.kahaf_remote_luci >/dev/null &&
+        ! grep -qi ':20FC .* 0A ' /proc/net/tcp /proc/net/tcp6 && ! nft list table inet kahaf_luci >/dev/null 2>&1 || fail luci_closed
+    rm -f /tmp/remote.nft /tmp/luci-open.nft /etc/init.d/firewall
+    [ ! -e /tmp/firewall.setup-init ] || mv /tmp/firewall.setup-init /etc/init.d/firewall
     [ "$(ls -ld /etc/kahaf/tls /etc/kahaf/state | awk '{print $1, $3}' | sort -u)" = 'drwx------ kahaf' ] || fail setup_modes
     # Where the edits of a LuCI session lie, and that they go with it. See unsaved() in control/tool.c.
     sid="$(ubus call session create '{"timeout":60}' | jsonfilter -e '@.ubus_rpc_session')"
@@ -706,7 +722,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.42.0-r1
+version=0.43.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -777,16 +793,19 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.42.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.42.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.43.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.43.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.42.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.43.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
     [ "$(readlink "/proc/$running/exe")" = /usr/libexec/kahaf/admin ] || fail upgrade_program
     if kill -0 "$older" 2>/dev/null; then fail upgrade_older; fi
     [ "$(uci get kahaf.main.enabled)" = 1 ] || fail upgrade_switch
+    # The older package did not have these. They have to start after a restart too.
+    ls /etc/rc.d | grep kahaf
+    for one in kahaf kahaf-tunnel kahaf-luci; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
     /etc/init.d/kahaf stop && uci set kahaf.main.enabled=0 && uci commit kahaf || fail upgrade_stop
     gone
     rm "$key" /tmp/upload.apk && cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upgrade_clean
@@ -797,7 +816,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.42.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.43.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -901,7 +920,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/libexec/kahaf/policy ] && [ ! -e /etc/init.d/kahaf-policy ] &&
-    [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] && [ ! -e /etc/init.d/kahaf-tunnel ] &&
+    [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] && [ ! -e /etc/init.d/kahaf-tunnel ] && [ ! -e /etc/init.d/kahaf-luci ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
     [ ! -e /usr/libexec/kahaf/portal ] && [ ! -e /etc/init.d/kahaf-portal ] &&

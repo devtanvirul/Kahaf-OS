@@ -1,8 +1,9 @@
 /* First setup and password reset for the owner, started from LuCI.
  * rpcd runs this as root, once per call, only for a signed-in LuCI user with
  * the kahaf access group. No call takes a value: the networks and the address
- * come from /etc/config/kahaf. Only join, remote and leave change options:
- * those of the owner's way from outside, in kahaf and zerotier. */
+ * come from /etc/config/kahaf. Only join, remote, leave, luci_on and luci_off
+ * change options: those of the owner's way from outside, in kahaf, zerotier
+ * and one firewall rule. */
 #define _GNU_SOURCE
 #include "../control/tool.h"
 #include "../policy/clock_rule.h"
@@ -17,6 +18,7 @@
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
 #include <pwd.h>
+#include <shadow.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -51,6 +53,19 @@
 #endif
 #ifndef TUNNEL_DIR
 #define TUNNEL_DIR "/etc/kahaf-zerotier"
+#endif
+/* LuCI through that interface: a web server of its own, HTTPS only. */
+#ifndef LUCI_PORT
+#define LUCI_PORT "8444"
+#endif
+#ifndef UHTTPD
+#define UHTTPD "/usr/sbin/uhttpd"
+#endif
+#ifndef NFT
+#define NFT "/usr/sbin/nft"
+#endif
+#ifndef SHADOW_FILE
+#define SHADOW_FILE "/etc/shadow"
 #endif
 enum { SECONDS=300 };
 
@@ -97,9 +112,9 @@ static bool clock_ready(void)
     return adjtimex(&t)>=0 && clock_rule(t.status);
 }
 
-/* Someone listens on the panel port. mine: and it is our account.
+/* Someone listens on this port. mine: and it is our account.
  * where: and on this IPv4 address. */
-static bool listening(uid_t mine,const struct in_addr *where)
+static bool listens(unsigned long number,uid_t mine,const struct in_addr *where)
 {
     static const char *const tables[]={"/proc/net/tcp","/proc/net/tcp6"};
     char line[512],local[80];
@@ -112,12 +127,17 @@ static bool listening(uid_t mine,const struct in_addr *where)
             char *port;
             if (sscanf(line," %*[^:]: %79s %*s %x %*s %*s %*s %u",local,&state,&uid)!=3 || state!=10) continue;
             port=strrchr(local,':');
-            found=port && strtoul(port+1,NULL,16)==PORT && (!mine || uid==mine) &&
+            found=port && strtoul(port+1,NULL,16)==number && (!mine || uid==mine) &&
                 (!where || (!i && strtoul(local,NULL,16)==where->s_addr));
         }
         fclose(f);
     }
     return found;
+}
+
+static bool listening(uid_t mine,const struct in_addr *where)
+{
+    return listens(PORT,mine,where);
 }
 
 static bool there(const char *path)
@@ -226,6 +246,34 @@ static void tunnel(char out[INET_ADDRSTRLEN])
     freeifaddrs(all);
 }
 
+/* LuCI signs root in with this password, and without one it asks for none. */
+static bool root_password(void)
+{
+    FILE *f=fopen(SHADOW_FILE,"re");
+    bool found=false;
+    if (!f) return false;
+    for (struct spwd *one;!found && (one=fgetspent(f));)
+        found=!strcmp(one->sp_namp,"root") && one->sp_pwdp && one->sp_pwdp[0] && !strchr("!*",one->sp_pwdp[0]);
+    fclose(f);
+    return found;
+}
+
+static bool chosen(const char *key)
+{
+    char value[64];
+    get(key,value);
+    return !strcmp(value,"1");
+}
+
+/* LuCI answers in the tunnel right now. */
+static bool luci_serving(void)
+{
+    char address[64];
+    struct in_addr want;
+    get("kahaf.main.remote_address",address);
+    return inet_pton(AF_INET,address,&want)==1 && present(TUNNEL,&want) && listens(strtoul(LUCI_PORT,NULL,10),0,&want);
+}
+
 /* The lock lasts as long as the window. The text is "PID recovery end", and
  * "0 result 0" after it. A power cut clears /var/run and with it the window. */
 static int window_file(void)
@@ -329,6 +377,8 @@ static int status(void)
     if (identity(HOME_DIR "/tls/server.crt",&id)) show("certificate",&id);
     if (identity(HOME_DIR "/remote/tls/server.crt",&id)) show("remote_certificate",&id);
     show_tunnel();
+    printf(",\"luci\":{\"on\":%s,\"serving\":%s,\"password\":%s}",chosen("kahaf.main.remote_luci") ? "true" : "false",
+           luci_serving() ? "true" : "false",root_password() ? "true" : "false");
     fputs(",\"addresses\":[",stdout);
     struct ifaddrs *all=NULL;
     const char *comma="";
@@ -449,6 +499,93 @@ static int join(void)
     return ok ? status() : fail("failed");
 }
 
+/* Closes LuCI in the tunnel: the web server first, then its rule. */
+static bool luci_close(void)
+{
+    char name[64];
+    bool ok=batch("set kahaf.main.remote_luci='0'\ncommit kahaf\n");
+    service("kahaf-luci","stop");
+    get("firewall.kahaf_remote_luci.name",name);
+    if (name[0]) {
+        ok=batch("delete firewall.kahaf_remote_luci\ncommit firewall\n") && ok;
+        service("firewall","reload");
+    }
+    return ok;
+}
+
+/* Works whatever else is open or unsaved: closing must never have to wait. */
+static int luci_off(void)
+{
+    return luci_close() ? status() : fail("failed");
+}
+
+/* LuCI in the owner's tunnel, once the panel is there. The zone has to be as
+ * we wrote it: everything that is not named by a rule stays closed. */
+static int luci_on(void)
+{
+    char address[INET_ADDRSTRLEN],saved[64],name[64],input[64];
+    struct in_addr want;
+    Identity id;
+    if (!root_password()) return fail("root");
+    tunnel(address);
+    if (!address[0]) return fail("approval");
+    get("kahaf.main.remote_address",saved);
+    if (!chosen("kahaf.main.remote") || strcmp(saved,address) || inet_pton(AF_INET,address,&want)!=1 ||
+        !identity(HOME_DIR "/remote/tls/server.crt",&id) || !id.valid || strcmp(id.address,address)) return fail("remote");
+    get("firewall.kahaf_remote.name",name);
+    get("firewall.kahaf_remote.input",input);
+    if (strcmp(name,"kremote") || strcmp(input,"REJECT")) return fail("zone");
+    if (unsaved("kahaf") || unsaved("firewall")) return fail("unsaved");
+    int fd=window_take();
+    if (fd<0) return fail("open");
+    bool ok=batch("set firewall.kahaf_remote_luci=rule\nset firewall.kahaf_remote_luci.name='Kahaf-LuCI-ZeroTier'\n"
+        "set firewall.kahaf_remote_luci.src='kremote'\nset firewall.kahaf_remote_luci.proto='tcp'\n"
+        "set firewall.kahaf_remote_luci.family='ipv4'\nset firewall.kahaf_remote_luci.dest_port='" LUCI_PORT "'\n"
+        "set firewall.kahaf_remote_luci.target='ACCEPT'\ncommit firewall\n"
+        "set kahaf.main.remote_luci='1'\ncommit kahaf\n");
+    if (ok) {
+        service("kahaf-luci","restart");
+        service("firewall","reload");
+        for (int i=0;i<50 && !luci_serving();i++) usleep(100000);
+        ok=luci_serving();
+    }
+    /* Half open is closed again. */
+    if (!ok) luci_close();
+    close(fd);
+    return ok ? status() : fail("luci");
+}
+
+/* The web server of the service kahaf-luci. It waits for the tunnel, which can
+ * come minutes after the start of the router, and becomes uhttpd then. Its
+ * socket is bound to the address. The table keeps out whoever reaches that
+ * address over another network, whatever the zones of the firewall say. */
+static int luci(void)
+{
+    char address[64],listen[80];
+    struct in_addr want;
+    get("kahaf.main.remote_address",address);
+    if (!chosen("kahaf.main.remote") || !chosen("kahaf.main.remote_luci") || inet_pton(AF_INET,address,&want)!=1 || !private_ip(&want)) return 1;
+    while (!present(TUNNEL,&want)) sleep(2);
+    if (!root_password()) {
+        fputs("Not started: LuCI from outside needs a router password\n",stderr);
+        return 1;
+    }
+    char *const rules[]={NFT,"-f","/proc/self/fd/0",NULL};
+    if (!run(rules,"add table inet kahaf_luci\ndelete table inet kahaf_luci\ntable inet kahaf_luci {\n"
+        " chain input {\n  type filter hook input priority -10; policy accept;\n"
+        "  iifname != { \"" TUNNEL "\", \"lo\" } tcp dport " LUCI_PORT " reject with tcp reset\n }\n}\n",NULL,0)) {
+        fputs("Not started: the rule that keeps other networks out of LuCI\n",stderr);
+        return 1;
+    }
+    snprintf(listen,sizeof listen,"%s:" LUCI_PORT,address);
+    char *const args[]={UHTTPD,"-f","-h","/www","-r","OpenWrt","-x","/cgi-bin","-t","60","-T","30","-k","20","-A","1","-n","3","-N","30",
+        "-C",HOME_DIR "/remote/tls/server.crt","-K",HOME_DIR "/remote/tls/server.key","-s",listen,NULL};
+    char *const env[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin",NULL};
+    umask(0022);
+    execve(args[0],args,env);
+    return 1;
+}
+
 /* Ends the way from outside at once. The entry of the network stays, for a
  * later time, and so does everything of another owner of this package. */
 static int leave(void)
@@ -458,7 +595,7 @@ static int leave(void)
     if (unsaved("kahaf") || (installed && unsaved("zerotier"))) return fail("unsaved");
     int fd=window_take();
     if (fd<0) return fail("open");
-    bool ok=batch("set kahaf.main.remote='0'\ncommit kahaf\n");
+    bool ok=luci_close() && batch("set kahaf.main.remote='0'\ncommit kahaf\n");
     get("zerotier.kahaf.id",id);
     if (ok) service("kahaf-https","restart");
     if (ok && installed && id[0]) {
@@ -489,7 +626,10 @@ static int remote(void)
     snprintf(text,sizeof text,"set kahaf.main.remote_address='%s'\ncommit kahaf\n",address);
     /* The upper folder must be ours first. Nobody else can then put a link in it. */
     bool ok=home(HOME_DIR,pw) && home(HOME_DIR "/remote",pw) && finished(start(pw,args,-1)) && batch(text);
-    if (ok) service("kahaf-https","restart");
+    if (ok) {
+        service("kahaf-https","restart");
+        if (chosen("kahaf.main.remote_luci")) service("kahaf-luci","restart");
+    }
     close(fd);
     return ok ? status() : fail("failed");
 }
@@ -673,8 +813,9 @@ int main(int argc,char **argv)
     umask(0077);
     if (geteuid()) return 1;
     if (argc==2 && !strcmp(argv[1],"repair")) return repair();
+    if (argc==2 && !strcmp(argv[1],"luci")) return luci();
     if (argc==2 && !strcmp(argv[1],"list")) {
-        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{}}");
+        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{},\"luci_on\":{},\"luci_off\":{}}");
         return 0;
     }
     if (argc!=3 || strcmp(argv[1],"call")) return 1;
@@ -687,5 +828,7 @@ int main(int argc,char **argv)
     if (!strcmp(argv[2],"remote")) return remote();
     if (!strcmp(argv[2],"join")) return join();
     if (!strcmp(argv[2],"leave")) return leave();
+    if (!strcmp(argv[2],"luci_on")) return luci_on();
+    if (!strcmp(argv[2],"luci_off")) return luci_off();
     return 1;
 }
