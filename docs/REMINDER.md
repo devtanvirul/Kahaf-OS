@@ -23,7 +23,7 @@ All in Bangladesh time. The due date is the last paid day. {days} are full days 
 A phone that joins asks for an address by broadcast (DHCP). If the router heard nothing from it for 15 seconds before, that is a new connection. A shorter loss of signal is not. So Wi-Fi switched off and on within 15 seconds shows nothing.
 
 ## What is answered and what is not
-For at most 60 seconds after joining, or 75 after the page was opened, new connections to TCP port 80 lead to the portal. HTTPS, DNS and everything else are never touched. The portal gives its own address only to connection checks:
+For at most 60 seconds after joining, or 75 after the page was opened, new connections to TCP port 80 lead to the portal. HTTPS, DNS and everything else are never touched during the reminder. The portal gives its own address only to connection checks:
 
 - `/generate_204`, `/gen_204` (Android and its variants), `/hotspot-detect.html`, `/library/test/success.html` and `captive.apple.com` (Apple), `/connecttest.txt`, `/ncsi.txt`, `www.msftconnecttest.com`, `www.msftncsi.com` (Windows).
 

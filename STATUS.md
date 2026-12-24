@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.47.0, old routers, 5 GHz in Bangladesh, personal Wi-Fi
+Asked for by the owner on 2026-12-24 after trying several phones and old routers. The redirect is tested with real nftables rules, a translating router in between and a phone behind it that asks 8.8.8.8. By the owner's report the page opens there when its address is typed, so only the way to it was missing. The owner's 5 GHz radio runs on channel 36 without a country (LuCI, 2026-12-25). That this hides it from the Motorola phone is likely, not proven: it shows after the change. No real radio, old router or phone took part in the tests. Not on the router yet.
+
 # Phase 12 · Package 0.46.0, the owner's own certificate authority
 Chosen by the owner on 2026-12-24, see [HTTPS](openwrt/HTTPS.md#the-owners-own-authority). Tested with OpenSSL as a strict client, and in the emulated router with Chrome: refused before the file is installed, open afterwards at both addresses, also after a renewal, and refused for an address outside of it. No real Android, iPhone or Windows took part. Not on the router yet.
 
