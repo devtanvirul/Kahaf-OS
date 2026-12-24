@@ -144,6 +144,7 @@ check_control() {
     if [ -e /etc/config/network ]; then cp -p /etc/config/network /tmp/network.saved; else : >/etc/config/network; fi
     uci set network.shop=interface && uci set network.shop.proto=none && uci set network.shop.device=eth1 &&
         uci set network.shop.ipaddr=10.23.2.1/24 &&
+        uci set network.lan=interface && uci set network.lan.device=eth0 &&  # The management device here.
         uci commit network || fail wifi_network
     cat >/etc/config/wireless <<'EOF'
 config wifi-device 'radio9'
