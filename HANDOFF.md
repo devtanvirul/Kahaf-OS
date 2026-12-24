@@ -8,6 +8,7 @@ State on 2026-12-23, 22:45 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.40.0 (#150, merge c6b661b). All 18 checks passed on the last commit of the pull request, all of main after the merge. |
+| 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
 | Image to use | Run [51453935236](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51453935236) on main, kept until 2026-12-26. SHA-256 of the .bin 32a78fab979d48e43536cf2e396a3b7b97371504285c5112390f88dfc8609499. The same sum came from the pull request, so the build can be repeated. The older 0.39.0 image must not be written. |

@@ -71,13 +71,13 @@ Both packaged panels offer System, Light and Dark in the header. The choice is s
 - `portal_port` defaults to 8080. Ports below 1024 are refused, because the service has no privileges.
 - `portal_leases` defaults to `/tmp/dhcp.leases`.
 
-The listener is bound to that one device and address. A visitor is identified by the peer address of the connection, the kernel neighbour entry for it and the matching dnsmasq lease. All three must agree. Nothing in the request is used as identity. Everybody else gets the same neutral page. The page also stays neutral until a time service has set the clock since boot. The same clock rule applies as for the writer.
+The listener is bound to that one device and address. A visitor is identified by the peer address of the connection, the kernel neighbour entry for it and the matching dnsmasq lease. All three must agree. Nothing in the request is used as identity. A device that passes this but is not registered sees the owner's texts for new devices and the support phone, a blocked customer sees fixed words and the same phone, both without a bill. Everybody else gets the same neutral page. The page also stays neutral until a time service has set the clock since boot. The same clock rule applies as for the writer.
 
 A customer in the grace period can press বুঝেছি once. The service then writes one row to billing.db in a short transaction. It holds `.guard` in the state directory while it writes, and a restore holds the same lock while it replaces the file. If the lock is not free, the customer is asked to try again.
 
 The service does not block or allow internet access and adds no rule itself. A request for another site gets a short answer that points to the notice page and shows nothing else.
 
-**Opening by itself.** With `main.policy` on as well, access enforcement leads plain web requests (IPv4, TCP port 80) of blocked devices to this page. Phones make such a request when they join a network, so most of them offer to open the page. Encrypted pages cannot be led anywhere and just fail to load. Customers in good standing or in grace are never led to the page. An unregistered device sees only the neutral page. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
+**Opening by itself.** With `main.policy` on as well, access enforcement leads plain web requests (IPv4, TCP port 80) of blocked devices to this page. Phones make such a request when they join a network, so most of them offer to open the page. Encrypted pages cannot be led anywhere and just fail to load. Customers in good standing or in grace are never led to the page. An unregistered device sees that its internet is not active yet, with the support phone. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
 
 ## Traffic collector
 

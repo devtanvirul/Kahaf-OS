@@ -381,10 +381,44 @@ def verify(folder, secret, native):
             assert portal.evaluate("el => el.scrollWidth <= el.clientWidth")
             portal.get_by_label("Payment instructions").fill("যোগাযোগ করুন")
             expect(save).to_be_hidden()
+            start, words = portal.get_by_label("New device title"), portal.get_by_label("New device message")
+            standard = start.input_value()
+            expect(start).to_have_value("আপনার ইন্টারনেট এখনও সচল হয়নি")
+            expect(words).to_have_value("আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।")
+            start.fill("স্বাগতম {name}")
+            validate.click()
+            expect(portal).to_contain_text("New device texts cannot include")
+            start.fill("স্বাগতম")
+            texts = [body, portal.get_by_label("Expiry message"), words]
+            kept = [field.input_value() for field in texts]
+            for field in texts:
+                field.fill("ক"*650)
+            validate.click()
+            expect(portal).to_contain_text("All texts together are too long")
+            expect(save).to_be_hidden()
+            for field, text in zip(texts, kept):
+                field.fill(text)
+            validate.click()
+            expect(portal.locator("section")).to_contain_text("স্বাগতম")
+            save.click()
+            expect(portal).to_have_count(0)
+
+            def separators():
+                store = sqlite3.connect(db)
+                try:
+                    return store.execute("SELECT payload FROM portal_settings").fetchone()[0].count("\x1f")
+                finally:
+                    store.close()
+            assert separators() == 9
+            open_portal.click()
+            expect(start).to_have_value("স্বাগতম")
+            start.fill(standard)
             validate.click()
             save.click()
             expect(portal).to_have_count(0)
+            assert separators() == 7  # The standard texts are not stored.
             open_portal.click()
+            expect(start).to_have_value(standard)
             expect(body).to_have_value(draft)
             expect(portal.get_by_label("Show customer phone")).not_to_be_checked()
             body.fill("পুরোনো খসড়া")
@@ -444,7 +478,7 @@ def verify(folder, secret, native):
             assert candidate.exists() and candidate.stat().st_mode & 0o077 == 0
             box.get_by_text("Close", exact=True).click()
             print("PASS authenticated English backup, stale review and separate recovery", "native" if native else "host")
-            assert urls.count(origin+"/api/portal-confirm") == 2
+            assert urls.count(origin+"/api/portal-confirm") == 3
             assert urls.count(origin+"/api/confirm") == 4
             assert all(url.startswith(origin+"/") and "?" not in url for url in urls)
             assert not page.evaluate("document.cookie || localStorage.length || sessionStorage.length")
