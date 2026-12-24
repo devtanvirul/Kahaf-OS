@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.42.0, MAC address on the portal
+First of four features that the owner ordered on 2026-12-24, see TASKS. Tested with kernel neighbours and Chrome at 360 and 320 pixels. Not on the router yet.
+
 # Phase 12 · Package 0.41.0, page for a new device
 Asked for by the owner on 2026-12-24 after connecting a phone to the freshly set up router, see CHANGELOG. Tested with kernel neighbours, the packaged programs and Chrome at 360 pixels. Not on the router yet.
 
