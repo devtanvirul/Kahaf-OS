@@ -42,3 +42,7 @@ for mode in release sanitized; do
     tests/policy/portal.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal"
   "$tmp/portal" "$tmp/$mode-portal.db" "$tmp/$mode-grace.html" "$tmp/$mode-expired.html"
 done
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -D_POSIX_C_SOURCE=200809L "${flags[@]}" \
+  backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note}.c \
+  tests/portal_texts.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/texts"
+node tests/portal_texts.cjs "$tmp/texts"
