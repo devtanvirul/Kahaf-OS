@@ -3,6 +3,20 @@
 #include <string.h>
 #include <strings.h>
 
+/* What systems ask, from the makers' documentation and many phones. Android
+ * and its variants use the first path on hosts of their own. */
+static bool probe(const char *site,const char *path)
+{
+    static const char *const paths[]={"/generate_204","/gen_204","/hotspot-detect.html",
+        "/library/test/success.html","/connecttest.txt","/ncsi.txt"};
+    static const char *const sites[]={"captive.apple.com","www.msftconnecttest.com","www.msftncsi.com"};
+    size_t n=strcspn(path,"?"),host=strcspn(site,":");
+    for (size_t i=0;i<sizeof paths/sizeof *paths;i++) if (strlen(paths[i])==n && !strncmp(paths[i],path,n)) return true;
+    for (size_t i=0;i<sizeof sites/sizeof *sites;i++)
+        if (strlen(sites[i])==host && !strncasecmp(sites[i],site,host)) return true;
+    return false;
+}
+
 int http_head(char *data,size_t used,const char *host,Ask *out)
 {
     *out=(Ask){0};
@@ -18,6 +32,7 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
     data[head-2]=0;
     char *end=strstr(data,"\r\n"),*names[48];
     const char *authority=NULL,*origin=NULL,*type=NULL,*length=NULL,*site=NULL;
+    bool odd=false;
     if (!end) return 400;
     *end=0;
     size_t count=0;
@@ -39,29 +54,45 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
         else if (!strcasecmp(s,"Transfer-Encoding") || !strcasecmp(s,"Content-Encoding") ||
                  !strcasecmp(s,"Expect") || !strcasecmp(s,"Upgrade") ||
                  !strcasecmp(s,"Authorization") || !strcasecmp(s,"Forwarded") ||
-                 !strncasecmp(s,"X-Forwarded-",12) || !strcasecmp(s,"X-Real-IP")) return 400;
+                 !strncasecmp(s,"X-Forwarded-",12) || !strcasecmp(s,"X-Real-IP")) odd=true;
     }
     if (!authority) return 400;
     /* Access enforcement sends web requests of blocked devices here, whatever
      * site they were for. Only point to the notice page, and show nothing.
-     * iPhones ask with HTTP/1.0 when they join a network, and may follow with it. */
+     * iPhones ask with HTTP/1.0 when they join a network, and may follow with it.
+     * The caller sends a device that has internet to the site itself. */
     if (strcmp(authority,host)) {
         size_t line=strlen(data),tail=strlen(" HTTP/1.1");
-        const char *protocol=line>=tail ? data+line-tail : "";
-        return *authority && !length && head==used && !strncmp(data,"GET /",5) &&
-            (!strcmp(protocol," HTTP/1.1") || !strcmp(protocol," HTTP/1.0")) ? 302 : 400;
+        char *protocol=line>=tail ? data+line-tail : data+line,*path=strchr(data,' ');
+        if (!*authority || !path || path[1]!='/' || path>=protocol ||
+            (strcmp(protocol," HTTP/1.1") && strcmp(protocol," HTTP/1.0"))) return 400;
+        *protocol=0;
+        out->site=authority;
+        out->path=path+1;
+        if (odd || length || head!=used || strncmp(data,"GET /",5)) return 400;
+        out->check=probe(authority,out->path);
+        return 302;
     }
-    if (!strcmp(data,"GET / HTTP/1.1") || !strcmp(data,"GET / HTTP/1.0")) return length || head!=used ? 400 : 200;
+    if (odd) return 400;
+    static const char *const pages[]={"/","/bill","/done"};
+    size_t get=strncmp(data,"GET ",4) ? 0 : 4+strcspn(data+4," ");
+    for (int i=0;get && i<3;i++) {
+        if (strlen(pages[i])!=get-4 || strncmp(pages[i],data+4,get-4) ||
+            (strcmp(data+get," HTTP/1.1") && strcmp(data+get," HTTP/1.0"))) continue;
+        out->route=(enum Route)i;
+        return length || head!=used ? 400 : 200;
+    }
     if (!strcmp(data,"POST /ack HTTP/1.1")) {
         if (!length || strcmp(length,"38") || used>head+ACK_BYTES) return 400;
         /* The browser must state that our own page sent the form. */
         if (!origin || strncmp(origin,"http://",7) || strcmp(origin+7,host) ||
             (site && strcmp(site,"same-origin")) ||
             !type || strcmp(type,"application/x-www-form-urlencoded")) return 403;
-        out->ack=true;
+        out->route=ACK;
         return 200;
     }
     size_t n=strcspn(data," ");
-    bool known=!strncmp(data+n," / ",3) || !strncmp(data+n," /ack ",6);
+    bool known=!strncmp(data+n," / ",3) || !strncmp(data+n," /ack ",6) || !strncmp(data+n," /bill ",7) ||
+        !strncmp(data+n," /done ",7);
     return known ? 405 : 404;
 }

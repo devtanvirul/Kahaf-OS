@@ -59,6 +59,10 @@ static void requests(void)
         {400,"GET / HTTP/1.2\r\nHost: example.net\r\n\r\n"},{400,"GET / HTTP/0.9\r\nHost: example.net\r\n\r\n"},
         {400,"GET / HTTP/1.0\r\n\r\n"},{400,"POST / HTTP/1.0\r\nHost: example.net\r\n\r\n"},
         {200,"GET / HTTP/1.0\r\nHost: " HOST "\r\n\r\n"},
+        {200,"GET /done HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /bill HTTP/1.0\r\nHost: " HOST "\r\n\r\n"},
+        {404,"GET /done/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET /bill?x HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {405,"POST /done HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"HEAD /bill HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {400,"GET /done HTTP/1.1\r\nHost: " HOST "\r\n" SIZE "\r\n"},
         {400,"POST /ack HTTP/1.1\r\nHost: example.net\r\n\r\n"},{400,"GET\r\nHost: example.net\r\n\r\n"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\n" SIZE "\r\n"},{400,"GET / HTTP/1.1\r\nHost: example.net\r\n\r\nextra"},
         {400,"GET / HTTP/1.1\r\nHost: example.net\r\nX-Real-IP: 10.23.2.11\r\n\r\n"},{400,GET "host: " HOST "\r\n\r\n"},
@@ -88,7 +92,27 @@ static void requests(void)
         /* A cut request is incomplete or refused, never accepted. */
         for (size_t cut=0;rc==200 && cut<n;cut++) assert(!parse(cases[i].text,cut,&ask));
     }
-    assert(parse(POST SAME FORM SIZE "\r\ntoken=",strlen(POST SAME FORM SIZE "\r\ntoken="),&ask)==200 && ask.ack);
+    assert(parse(POST SAME FORM SIZE "\r\ntoken=",strlen(POST SAME FORM SIZE "\r\ntoken="),&ask)==200 && ask.route==ACK);
+    /* Which requests of other sites ask only for the state of the connection. */
+    static const struct { bool check; int status; const char *site,*path,*text; } others[]={
+        {true,302,"connectivitycheck.gstatic.com","/generate_204","GET /generate_204 HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\n\r\n"},
+        {true,302,"x.example:80","/gen_204?a=1","GET /gen_204?a=1 HTTP/1.1\r\nHost: x.example:80\r\n\r\n"},
+        {true,302,"Captive.Apple.com","/","GET / HTTP/1.0\r\nHost: Captive.Apple.com\r\n\r\n"},
+        {true,302,"www.apple.com","/library/test/success.html","GET /library/test/success.html HTTP/1.0\r\nHost: www.apple.com\r\n\r\n"},
+        {true,302,"www.msftconnecttest.com:80","/redirect","GET /redirect HTTP/1.1\r\nHost: www.msftconnecttest.com:80\r\n\r\n"},
+        {false,302,"site.example","/generate_2045","GET /generate_2045 HTTP/1.1\r\nHost: site.example\r\n\r\n"},
+        {false,302,"xcaptive.apple.com","/a/b?c=d&e","GET /a/b?c=d&e HTTP/1.1\r\nHost: xcaptive.apple.com\r\n\r\n"},
+        {false,400,"site.example","/generate_204","POST /generate_204 HTTP/1.1\r\nHost: site.example\r\nContent-Length: 1\r\n\r\nx"},
+        {false,400,"site.example","/","GET / HTTP/1.1\r\nAuthorization: Basic x\r\nHost: site.example\r\n\r\n"}
+    };
+    for (size_t i=0;i<sizeof others/sizeof *others;i++) {
+        char copy[256];
+        strcpy(copy,others[i].text);
+        assert(http_head(copy,strlen(copy),HOST,&ask)==others[i].status && ask.check==others[i].check);
+        assert(!strcmp(ask.site,others[i].site) && !strcmp(ask.path,others[i].path));
+    }
+    const char *unclear="GET x HTTP/1.1\r\nHost: site.example\r\n\r\n";
+    assert(parse(unclear,strlen(unclear),&ask)==400 && !ask.site);
     assert(parse("GET / HTTP/1.1\r\nHost: " HOST "\0\r\n\r\n",37,&ask)==400);
     char big[HEAD_MAX+40];
     memset(big,'a',sizeof big);
@@ -181,21 +205,48 @@ static void guards(void)
 static void page(void)
 {
     Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.name="<রিমা>"};
-    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&"};
+    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10};
     char *text[2]={0};
     size_t size;
     const char *token="0123456789abcdef0123456789abcdef";
     for (int i=0;i<2;i++) {
         FILE *f=open_memstream(text+i,&size);
-        assert(f && !portal_render_ack(f,&n,&p,i ? token : NULL) && !fclose(f));
+        assert(f && !portal_render_page(f,&n,&p,i ? PAGE_OPEN : PAGE_PREVIEW,i ? token : NULL) && !fclose(f));
         /* The panel previews this page, so only the portal may ask for a refresh. */
         assert(!strcasestr(text[i],"refresh"));
     }
     assert(!strstr(text[0],"<form") && strstr(text[0],"form-action 'none'") && strstr(text[0],"no-referrer"));
     assert(strstr(text[1],"action=/ack") && strstr(text[1],token) && strstr(text[1],"form-action 'self'") &&
            strstr(text[1],"content=same-origin") && !strstr(text[1],"<রিমা>"));
-    assert(portal_render_ack(stdout,&n,&p,"short")==BAD_INPUT &&
-           portal_render_ack(stdout,&n,&p,"0123456789abcdef0123456789abcde>")==BAD_INPUT);
+    assert(portal_render_page(stdout,&n,&p,PAGE_OPEN,"short")==BAD_INPUT &&
+           portal_render_page(stdout,&n,&p,PAGE_OPEN,"0123456789abcdef0123456789abcde>")==BAD_INPUT);
+    assert(!strstr(text[0],"বুঝেছি") && !strstr(text[0],"<div"));
+    free(text[0]);
+    free(text[1]);
+    /* The reminder counts down without a script. Its button works on every connection, read before or not. */
+    p.seconds=12;
+    for (int i=0;i<2;i++) {
+        FILE *f=open_memstream(text+i,&size);
+        assert(f && !portal_render_page(f,&n,&p,PAGE_TIMED,i ? token : NULL) && !fclose(f));
+        assert(strstr(text[i],"<i>১২<br>১১<br>১০<br>") && strstr(text[i],"<br>২<br>১</i></u> সেকেন্ড পরে বন্ধ হবে") &&
+               strstr(text[i],"animation:n 11s steps(11) forwards") && strstr(text[i],"href=/bill>বিল পরিশোধের তথ্য</a>") &&
+               strstr(text[i],"বুঝেছি") && !strstr(text[i],"<script") && !strstr(text[i],"<details"));
+    }
+    assert(strstr(text[0],"<a class=ok href=/done>") && !strstr(text[0],"<form") && strstr(text[1],"action=/ack"));
+    free(text[0]);
+    free(text[1]);
+    n.access=NOTICE_ONLY;
+    assert(portal_render_page(stdout,&n,&p,PAGE_TIMED,NULL)==BAD_INPUT);
+    for (int i=0;i<2;i++) {
+        FILE *f=open_memstream(text+i,&size);
+        assert(f && !portal_render_done(f,&p,i) && !fclose(f));
+        assert(strstr(text[i],"<h1>ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।</h1>") &&
+               !strstr(text[i],"<script") && !strcasestr(text[i],"refresh") && !strstr(text[i],"৳") &&
+               !strstr(text[i],"href=/bill")==!i);
+    }
+    p.seconds=4;
+    assert(portal_render_done(stdout,&p,false)==BAD_INPUT);
+    p.seconds=10;
     free(text[0]);
     free(text[1]);
     /* A device without internet: own words for a new one, fixed ones for a blocked one, never a bill. */

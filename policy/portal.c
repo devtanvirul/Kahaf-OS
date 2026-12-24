@@ -64,9 +64,12 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     memcpy(n->name,p.name,sizeof n->name);
     memcpy(n->phone,p.phone,sizeof n->phone);
     n->due=plan.end;
+    n->left=-1;
     if (state==GRACE) {
         n->due=billing_grace_end(&plan);
         if (n->due<0) return RANGE_ERROR;
+        n->days=billing_days(plan.end,today);
+        if (n->due) n->left=billing_days(today,n->due);
         return seen(db,s->owner,plan.end,today,&n->pending);
     }
     if (plan.forced) {
@@ -78,6 +81,8 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
         else if (sqlite3_column_int(q,0)) n->due=sqlite3_column_int(q,0);
         if (sqlite3_finalize(q)) rc=DB_ERROR;
     }
+    if (!rc) n->days=billing_days(n->due,today);
+    n->left=0;
     return rc;
 }
 
