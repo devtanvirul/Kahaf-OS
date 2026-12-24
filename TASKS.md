@@ -4,7 +4,8 @@
   - [x] LuCI through ZeroTier: own switch, off by default, HTTPS only, never on WAN or for customers (0.43.0).
   - [x] Certificates renew by themselves at least 30 days before their end (0.44.0).
   - [ ] A local certificate authority for the owner's own devices, only after the owner's yes.
-  - [ ] Payment reminder in the grace period through the phone's connection check, with editable texts and {days} and {left}.
+  - [x] Payment reminder in the grace period through the phone's connection check, with editable texts and {days} and {left} (0.45.0).
+  - [ ] Try the reminder with a real Android, Samsung and iPhone, the list is in docs/REMINDER.md.
 - [x] 01 Package v7.3 reference, shared instructions, tests and CI definition.
 - [x] 02 Verify hosted checks and run mobile browser suite. Record results in STATUS.md.
 - [x] 03 Develop pure C billing rules and date tests on host. Compare against v7.3.

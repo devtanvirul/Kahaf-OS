@@ -118,7 +118,8 @@ print("ready", flush=True)
 while True:
     s, peer = l.accept()
     s.settimeout(5)
-    s.recv(4096)
+    # The portal marks its answer like this, see enforce/gate.h.
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, int(s.recv(4096).split(b" ")[1][1:] or 0) << 2)
     s.sendall((sys.argv[3] + " " + peer[0]).encode())
     s.close()
 """
@@ -126,7 +127,8 @@ VISIT = """
 import socket, sys
 try: s = socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=2)
 except socket.timeout: sys.exit(3)
-s.sendall(b"GET / HTTP/1.1\\r\\n\\r\\n")
+except ConnectionRefusedError: sys.exit(4)
+s.sendall(b"GET /%s HTTP/1.1\\r\\n\\r\\n" % sys.argv[3].encode())
 print(s.recv(100).decode(), s.getpeername()[0])
 """
 
@@ -178,11 +180,11 @@ def web(ns, address, port, name):
     return ready(subprocess.Popen([*inside(ns), sys.executable, "-c", WEB, address, str(port), name], stdout=subprocess.PIPE))
 
 
-def visit(ns, host, port=80):
+def visit(ns, host, port=80, sign=""):
     """Who answers a web request, or None when it gets no answer."""
-    p = subprocess.run([*inside(ns), sys.executable, "-c", VISIT, host, str(port)], capture_output=True, timeout=20)
-    assert p.returncode in (0, 3), p.stderr
-    return None if p.returncode else p.stdout.decode().strip()
+    p = subprocess.run([*inside(ns), sys.executable, "-c", VISIT, host, str(port), str(sign)], capture_output=True, timeout=20)
+    assert p.returncode in (0, 3, 4), p.stderr
+    return {3: None, 4: "refused"}[p.returncode] if p.returncode else p.stdout.decode().strip()
 
 
 def reaches(ns, host, tries=3):
@@ -319,6 +321,75 @@ def access(*allowed):
     assert reaches(home, SERVER) and reaches(home, "10.77.0.1") and reaches(None, SERVER)
     # The server can open a path to the personal network as before.
     assert reaches(server, "10.77.0.2")
+
+
+def join(name, silent=True):
+    """A phone that joins the Wi-Fi asks everybody for an address."""
+    if silent:
+        until(lambda: MAC[name] not in held("seen"), "silence of " + name, 20)
+    raw = ("import socket\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\ns.setsockopt(1,socket.SO_BROADCAST,1)\n"
+           "s.bind(('0.0.0.0',68))\ns.sendto(bytes(300),('255.255.255.255',67))\n")
+    subprocess.run([*inside(people[name]), sys.executable, "-c", raw], check=True, timeout=10)
+
+
+def held(name):
+    """The contents of one changing set."""
+    return re.search(r"set %s \{.*?\n\t\}" % name, listing(), re.S)[0]
+
+
+def reminder():
+    """In the grace period the connection check finds the notice, once per connection. Nothing else changes."""
+    site, page = "site 10.66.0.12 %s", "notice 10.66.0.12 %s"
+    other, missing, grace = "192.0.2.3", "198.51.100.7", people["grace"]
+    ip("addr", "add", other + "/24", "dev", "eth0", ns=server)
+    portal = web(None, "10.66.0.3", 8080, "notice")
+    table = [line for line in listing().splitlines() if "handle" in line]
+    flow = Flow(grace, SERVER, "10.66.0.12")
+    assert flow.moves(5) and visit(grace, SERVER) == site % SERVER
+    until(lambda: MAC["grace"] not in held("fresh"), "a device that was there before", 12)
+    join("grace", silent=False)  # A short loss of signal, the connections go on.
+    assert visit(grace, SERVER) == site % SERVER and MAC["grace"] not in held("remind")
+    flow.process.kill()
+    flow.process.wait(timeout=5)
+    flow = Flow(people["paid"], SERVER, "10.66.0.11")
+    join("paid")
+    assert visit(people["paid"], SERVER) == f"site 10.66.0.11 {SERVER}" and \
+        not any(MAC["paid"] in held(name) for name in ("grace", "seen", "fresh", "remind"))
+    # Joined. The check finds the page, also on a second look. Everything else works.
+    join("grace")
+    assert visit(grace, SERVER) == page % SERVER and visit(grace, missing) == page % missing
+    assert visit(grace, SERVER, 8080) == f"other 10.66.0.12 {SERVER}" and reaches(grace, SERVER)
+    assert not IPV6 or reaches(grace, SERVER6)
+    # Something else than a check: this address opens directly, others do not yet.
+    assert visit(grace, SERVER, sign=3) == page % SERVER
+    assert visit(grace, SERVER) == site % SERVER and visit(grace, other) == page % other
+    # An open page holds the reminder longer than the limit for a phone that never looks.
+    assert visit(grace, missing, sign=2) == page % missing
+    time.sleep(9)
+    assert visit(grace, other) == page % other and flow.moves(2)
+    # Closed. The next check succeeds, and a short loss of signal opens nothing again.
+    assert visit(grace, "10.66.0.3", 8080, sign=1) == "notice 10.66.0.12 10.66.0.3"
+    assert visit(grace, other) == site % other
+    until(lambda: visit(grace, other) == site % other and MAC["grace"] not in held("fresh"), "a phone that was there before", 9)
+    join("grace", silent=False)
+    assert visit(grace, other) == site % other
+    # A closed or open sign alone starts nothing.
+    assert visit(grace, "10.66.0.3", 8080, sign=2) and visit(grace, other) == site % other
+    # The next connection is reminded again. Nobody looks: it ends by itself.
+    join("grace")
+    assert visit(grace, other) == page % other
+    until(lambda: MAC["grace"] not in held("remind"), "time limit", 9)
+    assert visit(grace, other) == site % other
+    # A portal that does not run: one refused request, then the real answer.
+    portal.kill()
+    portal.wait(timeout=5)
+    join("grace")
+    assert visit(grace, other) == "refused" and visit(grace, other) == site % other
+    time.sleep(2.5)  # One full comparison of the table.
+    assert [line for line in listing().splitlines() if "handle" in line] == table and flow.moves(2), listing()
+    flow.process.kill()
+    flow.process.wait(timeout=5)
+    print("PASS reminder in the grace period: each new connection, checks only, held, closed, time limit, no portal")
 
 
 process, people = None, {}
@@ -687,6 +758,11 @@ try:
     until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone")
     assert visit(people["blocked"], SERVER) is None
     print("PASS blocked devices get the notice page for any web address, nothing else opens, nothing is counted")
+    ip("addr", "add", "10.66.0.3/24", "dev", "br-customer")
+    until(lambda: "set remind" in listing(), "reminder rules")
+    reminder()
+    ip("addr", "del", "10.66.0.3/24", "dev", "br-customer")
+    until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone again")
     meter.terminate()
     assert meter.wait(timeout=15) == 0 and not listing("netdev kahaf_usage") and listing().count(" drop") == 5
     print("PASS with the collector in both orders: allowed traffic counted, blocked traffic not")

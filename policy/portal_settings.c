@@ -1,8 +1,9 @@
 #include "portal_settings.h"
 #include <string.h>
 
+#define FIRST_GRACE "আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।"
 static const char defaults[]="Kahaf OS\037\037\037"
-    "বিল পরিশোধের সময় হয়েছে\037আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।\037"
+    "বিল পরিশোধের সময় হয়েছে\037" FIRST_GRACE "\037"
     "ইন্টারনেটের মেয়াদ শেষ\037আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।\0370";
 
 bool portal_decode(const char *data,char scratch[PORTAL_MAX+1],PortalPrefs *view)
@@ -12,7 +13,8 @@ bool portal_decode(const char *data,char scratch[PORTAL_MAX+1],PortalPrefs *view
     while (n<=PORTAL_MAX && data[n]) n++;
     if (n>PORTAL_MAX) return false;
     memcpy(scratch,data,n+1);
-    char *s=scratch,*parts[7];
+    char *s=scratch;
+    const char *parts[7];
     for (int i=0;i<7;i++) {
         parts[i]=s;
         s=strchr(s,31);
@@ -21,14 +23,24 @@ bool portal_decode(const char *data,char scratch[PORTAL_MAX+1],PortalPrefs *view
     }
     if (*s!='0' && *s!='1') return false;
     const char *title="আপনার ইন্টারনেট এখনও সচল হয়নি",*message="আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।";
+    int seconds=CLOSE_AFTER;
     if (s[1]) {
-        char *next=s[1]==31 ? strchr(s+2,31) : NULL;
-        if (!next || strchr(next+1,31)) return false;
+        char *next=s[1]==31 ? strchr(s+2,31) : NULL,*last=next ? strchr(next+1,31) : NULL;
+        if (!next) return false;
         *next=0;
         title=s+2;
         message=next+1;
+        if (last) {
+            *last++=0;
+            if (last[0]<'1' || last[0]>'9' || (last[1] && (last[1]<'0' || last[1]>'9' || last[2]))) return false;
+            seconds=last[1] ? (last[0]-'0')*10+last[1]-'0' : last[0]-'0';
+        }
     }
-    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1',title,message};
+    if (!strcmp(parts[4],FIRST_GRACE)) {
+        parts[4]="প্রিয় {name}, আপনার বিল পরিশোধের তারিখ ছিল {due}। {days} দিন পার হয়ে গেছে। "
+            "সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।";
+    }
+    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1',title,message,seconds};
     return portal_valid(view);
 }
 

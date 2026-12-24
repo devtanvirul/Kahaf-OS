@@ -5,8 +5,11 @@
 /* Seven UTF-8 fields in PortalPrefs order separated by ASCII US, then
  * a final US and '0' or '1'. Own texts for unregistered devices follow as two
  * more fields. Without them the standard texts apply, and packages before
- * 0.41.0 can read the row. This is data, never HTML or a format string. */
-enum { PORTAL_MAX=5150 };
+ * 0.41.0 can read the row. After those the seconds of the reminder, when they
+ * are not 10, which packages before 0.45.0 cannot read.
+ * The standard message of the grace period is stored in its first wording, so
+ * a row that nobody edited shows the present one, and earlier packages theirs. This is data, never HTML or a format string. */
+enum { PORTAL_MAX=5150, CLOSE_AFTER=10, CLOSE_LEAST=5, CLOSE_MOST=60 };
 typedef struct {
     sqlite3_int64 revision;
     char data[PORTAL_MAX+1];

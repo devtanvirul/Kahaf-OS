@@ -1,7 +1,7 @@
 #define _GNU_SOURCE
 /* kahaf policy INTERFACE STATE RUNTIME [ADDRESS PORT] [share DOWN UP]
  *
- * ADDRESS and PORT name the notice page for blocked devices, see gate.c. DOWN
+ * ADDRESS and PORT name the notice page for blocked devices and the reminder, see gate.c. DOWN
  * and UP are the speeds in Mbit/s that the customers share, see share.c.
  *
  * Started as root by procd. It splits at once:

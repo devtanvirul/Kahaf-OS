@@ -18,16 +18,18 @@ static int sets,checks;
 static uint32_t sharing=1;
 static uint64_t mask; /* devices that may pass now */
 static Pass first; /* the row of device 1 */
+static uint64_t reminded; /* devices that get the reminder */
 
 static enum GateResult set(void *c,const Pass *rows,size_t n,bool *offload,uint32_t *share)
 {
     (void)c;
     sets++;
     if (set_result) return set_result;
-    mask=0;
+    mask=reminded=0;
     for (size_t i=0;i<n;i++) {
         mask|=1ULL<<rows[i].key;
         if (rows[i].key==1) first=rows[i];
+        if (rows[i].grace) reminded|=1ULL<<rows[i].key;
     }
     *offload=offloaded;
     *share=sharing;
@@ -100,6 +102,7 @@ int main(int argc,char **argv)
     step();
     expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
     assert(d.state.installed && d.state.allowed==4 && d.state.day==20270110);
+    assert(reminded==(GRACE_|FOREVER)); /* until they pay, also without an end */
     int before=sets;
     step(); step();
     assert(sets==before && checks>=2); /* only checks when nothing changed */
@@ -138,6 +141,7 @@ int main(int argc,char **argv)
     for (size_t i=0;i<sizeof wrong/sizeof *wrong;i++) {
         wall=wrong[i]; step(); expect(ACCESS_CLOCK,PAID|GRACE_|FOREVER,2);
         assert(d.state.day==20270114 && d.state.installed);
+        assert(!reminded); /* no reminder and no count of days by a wrong clock */
     }
     policy(1,20270114,true); step(); expect(ACCESS_CLOCK,GRACE_|FOREVER,3); /* blocks still apply */
     policy(1,20270114,false); step(); expect(ACCESS_CLOCK,PAID|GRACE_|FOREVER,2);

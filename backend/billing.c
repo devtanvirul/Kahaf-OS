@@ -164,6 +164,8 @@ enum Result billing_correct(Account *a, uint64_t req, int today,
     return post(a,req,today,old->before.plan,amount,basis,out);
 }
 
+int billing_days(int from,int to) { return ordinal(to)-ordinal(from); }
+
 int billing_grace_end(const Plan *p)
 {
     if (!valid(p)) return -1;

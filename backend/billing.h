@@ -28,6 +28,8 @@ enum Result { OK, BAD_INPUT, RANGE_ERROR, REPLAY, STALE, CLOCK_BACK };
 
 /* 0 unlimited, -1 invalid or beyond year 9999. */
 int billing_grace_end(const Plan *plan);
+/* Full days from one valid date to another. */
+int billing_days(int from,int to);
 enum State billing_state(const Plan *plan, int today);
 enum Result billing_amount(const Plan *plan, int months, int64_t *amount);
 enum Result billing_quote(const Plan *plan, int today, int64_t amount,
