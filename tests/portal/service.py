@@ -61,6 +61,16 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(page.locator("svg")).to_be_visible()
             expect(page.locator("strong")).to_have_text("+৮৮০ ১৭০০ ০০০০০০")
             assert page.get_by_role("link", name="কল করুন").get_attribute("href") == "tel:+8801700000000"
+            box = page.locator("div")
+            expect(box.locator("code")).to_have_text(sys.argv[4])
+            expect(box.locator("b")).to_have_text("Private MAC")
+            # Order, one line and a narrow phone.
+            assert page.evaluate("[...document.querySelector('main').children].map(e => e.tagName).join()") == \
+                "HEADER,svg,H1,P,DIV,SECTION,A,A"
+            page.set_viewport_size({"width": 320, "height": 568})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert box.locator("code").evaluate("e => e.scrollWidth<=e.clientWidth && e.getClientRects()[0].height<32")
+            page.screenshot(path=f"{shots}/{who}-320.png")
             page.get_by_role("link", name="আবার দেখুন").click()
             expect(heading).to_have_text(START)
             print("shown", flush=True)
@@ -206,7 +216,7 @@ class Station:
         return found and found[1]
 
     def browse(self, who, then=None):
-        p = self.child("browse", who, str(home), stdout=subprocess.PIPE if then else None)
+        p = self.child("browse", who, str(home), self.mac.upper(), stdout=subprocess.PIPE if then else None)
         if then:
             assert p.stdout.readline() == b"shown\n"
             then()
@@ -386,11 +396,17 @@ try:
     neutral(unknown.get(), 403, START)
     assert free.again is None and unknown.again == "4; url=/"
     assert "আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।" in unknown.get()[1] and "tel:" not in unknown.get()[1]
+    # The address comes from the kernel. Nothing in the request changes it, nobody sees another one.
+    assert f"<code>{unknown.mac.upper()}</code><b>Private MAC</b>" in unknown.get("X-Client-MAC: 04:00:00:00:00:01\r\n")[1]
+    assert unknown.get()[1].count("<code>") == 1 and not any(s.mac.upper() in unknown.get()[1] for s in stations)
+    for quiet in (one, two, free):
+        assert "MAC" not in quiet.get()[1]
     # Without a lease nothing is said. After a restart of the router a customer sees this too, until the
     # phone asks for an address again.
     usual(skip=(unknown,))
     neutral(unknown.get(), 403, STRANGER)
     assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1] and unknown.again is None
+    assert "MAC" not in unknown.get()[1]
     unknown.browse("unknown")
     usual()
     for spoof in ("X-Forwarded-For: 10.23.2.11\r\n", "Forwarded: for=10.23.2.11\r\n", "X-Real-IP: 10.23.2.11\r\n"):
@@ -423,6 +439,7 @@ try:
     neutral(free.get(), 200, NONE)
     assert command(db, "block", "4", program="store") == 0
     neutral(four.get(), 403, BLOCKED)
+    assert f"<code>{four.mac.upper()}</code>" in four.get()[1]
     assert phone in four.get()[1] and "নতুন" not in four.get()[1] and four.again == "4; url=/"
     assert command(db, "open", "4", program="store") == 0 and four.notice()
     assert admin.texts(lambda s: "\x1f".join(s.split("\x1f")[:8])) == 0

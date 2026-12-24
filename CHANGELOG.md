@@ -1,3 +1,7 @@
+## Phase 12 · MAC address on the portal 0.42.0-r1
+- The page for a device that is not registered, and the one of a blocked customer, show the MAC address of that device with a badge "Private MAC" or "Device MAC", so that a customer can read it out on the phone. Private means what it means on the Devices page: the phone made the address up for this network.
+- The address is the one the kernel and the DHCP lease agree on for this connection. Nothing in the request can change it. If the router cannot confirm it, the older page without an address appears.
+
 ## Phase 12 · Page for a new device 0.41.0-r1
 - A phone that is not registered yet sees "আপনার ইন্টারনেট এখনও সচল হয়নি" with a red icon, how to get in touch, the support phone and a call button. Before, it said that there is nothing to show.
 - Title and message of that page are edited under Billing, Billing portal, the number there is "Support phone".
