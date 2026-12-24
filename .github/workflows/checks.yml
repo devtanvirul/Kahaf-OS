@@ -59,6 +59,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install playwright==1.56.0
+      - name: Rules that lead a phone to the reminder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables iproute2 libsqlite3-dev
       - name: Packaged customer portal with kernel neighbours and restores
         run: bash tests/portal_service.sh
   traffic-collector:

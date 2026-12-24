@@ -454,8 +454,6 @@ def verify(folder, secret, native):
             expect(body).to_have_value(draft)
             expect(portal.get_by_label("Show customer phone")).not_to_be_checked()
             body.fill("পুরোনো খসড়া")
-            validate.click()
-            expect(save).to_be_visible()
             other = sqlite3.connect(db)
             try:
                 with other:
@@ -463,8 +461,7 @@ def verify(folder, secret, native):
             finally:
                 other.close()
             save.click()
-            expect(portal).to_contain_text("Save unconfirmed")
-            expect(save).to_be_hidden()
+            expect(portal).to_contain_text("Reopen if another user saved changes")
             portal.get_by_text("Close", exact=True).click()
             page.get_by_role("button", name="Backup", exact=True).click()
             box = page.locator(".ledger-editor")

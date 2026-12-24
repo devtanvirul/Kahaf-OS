@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.45.0, payment reminder in the grace period
+Fourth of the four features ordered on 2026-12-24, see [REMINDER](docs/REMINDER.md). Tested with real nftables rules and forwarded packets, and with a stand-in for a phone that joins, asks the connection check, opens the page in Chrome and leaves it. No real phone took part: Android, Samsung and iPhone have to be tried on the owner's router. Not on the router yet.
+
 # Phase 12 · Package 0.44.0, certificates that renew themselves
 Third of the four features ordered on 2026-12-24. Tested with certificates close to their end, a missing clock, a failing renewal and 120 interrupted ones. A local authority, which would end the browser warnings, waits for the owner's decision. Not on the router yet.
 
