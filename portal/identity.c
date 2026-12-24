@@ -107,11 +107,17 @@ static char *snapshot(const char *path)
     return data;
 }
 
+/* The kernel has already said which device answers at this address. A lease can
+ * only object: the DHCP server gave the address to another device. A missing
+ * lease is normal for a router with an address set by hand, and after a restart
+ * of this router, which empties the file while other routers keep their address
+ * for hours. An address that the device had before is no objection either. */
 enum Seen leases_for(const char *path,uint32_t peer,const uint8_t mac[6],
-                     uint32_t gateway,uint64_t now,LeaseTable *out)
+                     uint64_t now,LeaseTable *out)
 {
+    static const uint8_t none[6];
     *out=(LeaseTable){0};
-    char *data=NULL,*rows=NULL,wanted[18];
+    char *data=NULL,wanted[18];
     for (int i=0;i<4 && !data;i++) {
         if (i) nanosleep(&(struct timespec){.tv_nsec=15000000},NULL);
         data=snapshot(path);
@@ -119,44 +125,27 @@ enum Seen leases_for(const char *path,uint32_t peer,const uint8_t mac[6],
     if (!data) return UNCERTAIN;
     snprintf(wanted,sizeof wanted,"%02x:%02x:%02x:%02x:%02x:%02x",
              mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
-    size_t size=0;
-    FILE *f=open_memstream(&rows,&size);
-    bool ok=f!=NULL;
+    enum Seen seen=(mac[0]&1) || !memcmp(mac,none,6) ? STRANGER : KNOWN;
     char *next=data;
-    while (ok && *next) {
-        char *line=next,*part[5],*save=NULL;
+    while (*next) {
+        char *line=next,*part[4],*save=NULL;
         next=strchr(line,'\n');
         *next++=0;
         /* Only DHCPv6 rows follow this line. */
         if (!strncmp(line,"duid ",5)) break;
         int n=0;
-        for (char *p=strtok_r(line," ",&save);p && n<5;p=strtok_r(NULL," ",&save)) part[n++]=p;
+        for (char *p=strtok_r(line," ",&save);p && n<4;p=strtok_r(NULL," ",&save)) part[n++]=p;
         struct in_addr address;
         if (n<4 || strlen(part[0])>19 || strspn(part[0],"0123456789")!=strlen(part[0]) ||
-            inet_pton(AF_INET,part[2],&address)!=1) { ok=false; break; }
-        if (ntohl(address.s_addr)!=peer && strcasecmp(part[1],wanted)) continue;
-        /* Zero is dnsmasq's form of an unlimited lease. It is current now. */
-        if (!strcmp(part[0],"0")) fprintf(f,"%llu",(unsigned long long)now+1);
-        else fputs(part[0],f);
-        fprintf(f," %s %s * *\n",part[1],part[2]);
+            inet_pton(AF_INET,part[2],&address)!=1) { seen=UNCERTAIN; break; }
+        /* Zero is dnsmasq's form of an unlimited lease. */
+        uint64_t end=strtoull(part[0],NULL,10);
+        if (ntohl(address.s_addr)==peer && (!end || end>now) && strcasecmp(part[1],wanted)) seen=STRANGER;
     }
     free(data);
-    if (f && fclose(f)) ok=false;
-    enum Seen seen=UNCERTAIN;
-    if (ok) {
-        f=size ? fmemopen(rows,size,"r") : NULL;
-        if (!size) seen=STRANGER;
-        else if (f) {
-            /* A malformed or foreign row about this device is a conflict.
-             * lease_update() knows one /24. A larger customer network has
-             * devices outside the one of the router. */
-            uint32_t near=(peer>>8)==(gateway>>8) ? gateway : peer&~0xffU;
-            seen=lease_update(out,f,near,1,now)==LEASE_OK ? KNOWN : STRANGER;
-            fclose(f);
-        }
-    }
-    free(rows);
     if (seen!=KNOWN) return seen;
-    const Lease *lease=lease_lookup(out,mac,now);
-    return lease && lease->address==peer ? KNOWN : STRANGER;
+    *out=(LeaseTable){.count=1,.revision=1,.clock=now};
+    out->items[0]=(Lease){.address=peer,.expires=now+1};
+    memcpy(out->items[0].mac,mac,6);
+    return KNOWN;
 }

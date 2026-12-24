@@ -146,6 +146,36 @@ if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of
         chrome.close()
     sys.exit()
 
+if sys.argv[1] == "behind":  # Child behind another router that has a name server of its own.
+    import http.client
+    from urllib.parse import urlsplit
+
+    def resolve(name, server):
+        ask = b"\x12\x34\x01\x00\x00\x01" + bytes(6)
+        ask += b"".join(bytes([len(part)]) + part.encode() for part in name.split(".")) + b"\0\0\x01\0\x01"
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(2)
+            s.connect((server, 53))  # Only an answer from this very server counts.
+            s.send(ask)
+            return socket.inet_ntoa(s.recv(512)[-4:])
+
+    def fetch(url, method="GET"):
+        parts = urlsplit(url)
+        c = http.client.HTTPConnection(resolve(parts.hostname, sys.argv[2]) if parts.hostname[-1].isalpha() else parts.netloc,
+                                       timeout=5)
+        c.request(method, parts.path, headers={"Host": parts.netloc})
+        r = c.getresponse()
+        return r.status, r.getheader("Location"), r.read().decode()
+
+    try:
+        for method in ("HEAD", "GET"):
+            status, to, body = fetch("http://connectivitycheck.gstatic.com/generate_204", method)
+            assert status == 204 or (status, to) == (302, ORIGIN + "/"), (method, status, to)
+        print("online" if status == 204 else re.search("<h1>(.*?)</h1>", fetch(to)[2])[1])
+    except TimeoutError:
+        print("nothing")
+    sys.exit()
+
 if sys.argv[1] == "http":  # Child in a customer station. One JSON line per request.
     for line in sys.stdin:
         raw = bytes.fromhex(line)
@@ -462,9 +492,12 @@ try:
     assert unknown.get()[1].count("<code>") == 1 and not any(s.mac.upper() in unknown.get()[1] for s in stations)
     for quiet in (one, two, free):
         assert "MAC" not in quiet.get()[1]
-    # Without a lease nothing is said. After a restart of the router a customer sees this too, until the
-    # phone asks for an address again.
-    usual(skip=(unknown,))
+    # Without a lease the kernel still knows the device. After a restart of the router that is everybody.
+    usual(skip=(unknown, one))
+    neutral(unknown.get(), 403, START)
+    assert one.notice()
+    # Somebody else has this address, so nothing is said.
+    write_leases([(int(time.time())+3600, one.mac, unknown.address)])
     neutral(unknown.get(), 403, STRANGER)
     assert "ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন।" in unknown.get()[1] and unknown.again is None
     assert "MAC" not in unknown.get()[1]
@@ -493,7 +526,7 @@ try:
             assert f"\r\nLocation: http://site.example:80{raw.split()[1]}\r\n" in station.head + "\r\n", station.head
     for station in (two, unknown):
         assert station.raw(b"GET /a HTTP/1.1\r\nHost: site.example\r\n\r\n") == (302, "")
-        assert station.raw(b"HEAD /a HTTP/1.1\r\nHost: site.example\r\n\r\n")[0] == 400
+        assert station.raw(b"HEAD /a HTTP/1.1\r\nHost: site.example\r\n\r\n") == (302, "")
     # A page of another site only gets the address of the notice, nothing about a customer.
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
     assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
@@ -503,7 +536,7 @@ try:
     # It may follow with the old protocol too.
     assert "<h1>" in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\nConnection: close\r\n\r\n".encode())[1]
     assert NAMES[2] in two.raw(f"GET / HTTP/1.0\r\nHost: {HOST}\r\n\r\n".encode())[1]
-    assert two.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 400
+    assert two.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n") == (302, "")
     assert one.raw(b"POST /ack HTTP/1.1\r\nHost: evil.example\r\n\r\n")[0] == 307 and rows() == []
     for path in ("/api/login", "/app.js", "/index.html", "/ack/", "/../"):
         assert one.raw(f"GET {path} HTTP/1.1\r\nHost: {HOST}\r\n\r\n".encode())[0] == 404
@@ -529,21 +562,21 @@ try:
     token = one.notice()
     print("PASS own words and phone for a device that is not registered, fixed ones for a blocked customer")
 
-    # Each lease problem hides the notice from a real, unchanged station.
+    # No lease, an old one or a second one of the same device: a router with an address set by hand, or a restart here.
     now = int(time.time())
     good = (now+3600, one.mac, one.address)
-    for table in ([], [(now-1, *good[1:])], [(now+3600, two.mac, one.address)], [(now+3600, one.mac, "10.23.2.50")],
-                  [good, (now+3600, two.mac, one.address)], [good, (now+3600, one.mac, "10.23.2.50")]):
+    for table in ([], [(now-1, *good[1:])], [(now-1, two.mac, one.address)], [(now+3600, one.mac, "10.23.2.50")],
+                  [good, (now+3600, one.mac, "10.23.2.50")]):
+        write_leases(table)
+        token = one.notice()
+        assert token
+    # An address that is leased to another device hides the notice from a real, unchanged station.
+    for table in ([(now+3600, two.mac, one.address)], [(0, two.mac, one.address)], [good, (now+3600, two.mac, one.address)]):
         write_leases(table)
         neutral(one.get(), 403, STRANGER)
         neutral(one.ack(token), 403, STRANGER)
         write_leases([good])
         token = one.notice()
-    write_leases([(int(time.time())+2, one.mac, one.address)])
-    token = one.notice()
-    time.sleep(2.1)
-    neutral(one.get(), 403, STRANGER)
-    neutral(one.ack(token), 403, STRANGER)
     leases.write_text("damaged\n")
     neutral(one.get(), 503, LATER)
     leases.unlink()
@@ -559,7 +592,7 @@ try:
     ip("addr", "add", f"{unknown.address}/24", "dev", "uplink", ns=unknown.ns)
     ip("link", "set", "uplink", "up", ns=one.ns)
     ip("neigh", "flush", "dev", "customer")
-    print("PASS lease mismatch, conflict, expiry, damage and a taken address reveal nothing")
+    print("PASS a missing or old lease is no obstacle, an address of another device and a damaged file reveal nothing")
 
     token = one.notice()
     assert rows() == []
@@ -723,7 +756,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
-    do_GET = do_POST = answer
+    do_GET = do_POST = do_HEAD = answer
     def log_message(self, *unused): pass
 s = http.server.ThreadingHTTPServer(("0.0.0.0", 80), Site)
 print("ready", flush=True)
@@ -755,10 +788,54 @@ s.serve_forever()
         phone = spawn("nsenter", "-t", str(four.ns.pid), "-n", sys.executable, __file__, "phone", check, how,
                       "192.0.2.2", app, env=env)
         assert phone.wait(timeout=60) == 0, table()
+    print("PASS a phone in the grace period: check, page, countdown or button, check succeeds. Its apps go on")
+
+    # An old router of a customer, with its own network, name server 8.8.8.8 and an address set by hand. The
+    # phone behind it is unknown here, only the router counts.
+    spawn(sys.executable, "-c", """
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind((sys.argv[1], 53))
+while True:
+    data, peer = s.recvfrom(512)
+    s.sendto(data[:2] + b"\\x81\\x80\\0\\x01\\0\\x01" + bytes(4) + data[12:] + b"\\xc0\\x0c\\0\\x01\\0\\x01\\0\\0\\0\\x05\\0\\x04" + socket.inet_aton("192.0.2.2"), peer)
+""", ADDRESS)
+    router = Station(8)
+    ip("route", "add", "default", "via", ADDRESS, ns=router.ns)
+    inner = spawn("unshare", "--net", "sh", "-c", "echo ready; exec sleep 600", stdout=subprocess.PIPE)
+    assert inner.stdout.readline() == b"ready\n"
+    ip("link", "add", "lan", "netns", str(router.ns.pid), "type", "veth", "peer", "name", "wifi", "netns", str(inner.pid))
+    for name, address, ns in (("lan", "192.168.0.1/24", router.ns), ("wifi", "192.168.0.100/24", inner)):
+        ip("addr", "add", address, "dev", name, ns=ns)
+        ip("link", "set", name, "up", ns=ns)
+    ip("route", "add", "default", "via", "192.168.0.1", ns=inner)
+    subprocess.run(["nsenter", "-t", str(router.ns.pid), "-n", "sh", "-c", "echo 1 >/proc/sys/net/ipv4/ip_forward; "
+        "nft 'add table ip nat; add chain ip nat out { type nat hook postrouting priority 100; }; "
+        "add rule ip nat out oifname uplink masquerade'"], check=True, timeout=10)
+
+    def behind(server="8.8.8.8"):
+        return subprocess.run(["nsenter", "-t", str(inner.pid), "-n", sys.executable, __file__, "behind", server],
+                              check=True, capture_output=True, timeout=30, text=True).stdout.strip()
+
+    def listed(yes):
+        for _ in range(100):
+            assert rules.poll() is None
+            if (router.mac in re.search(r"set allowed \{.*?\n\t\}", table(), re.S)[0]) == yes:
+                return
+            time.sleep(.1)
+        raise AssertionError(table())
+
+    assert behind() == behind(ADDRESS) == START  # Not registered.
+    assert command(db, "register", "8", program="store") == 0
+    listed(True)
+    assert behind(ADDRESS) == "online"
+    assert command(db, "expire", "8", program="store") == 0
+    listed(False)
+    assert behind() == behind(ADDRESS) == "ইন্টারনেটের মেয়াদ শেষ"
     rules.terminate()
     assert rules.wait(timeout=15) == 0 and not table()
     stop(service)
-    print("PASS a phone in the grace period: check, page, countdown or button, check succeeds. Its apps go on")
+    print("PASS a phone behind an old router with its own name server: page for a new and for an expired customer")
 
     # The release build, with its peak memory after normal use.
     service = portal("portal")
