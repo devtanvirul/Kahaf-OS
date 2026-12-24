@@ -831,7 +831,7 @@ while True:
     assert behind(ADDRESS) == "online"
     assert command(db, "expire", "8", program="store") == 0
     listed(False)
-    assert behind() == behind(ADDRESS) == "ইন্টারনেটের মেয়াদ শেষ"
+    assert behind() == behind(ADDRESS) == "ইন্টারনেটের মেয়াদ শেষ"
     rules.terminate()
     assert rules.wait(timeout=15) == 0 and not table()
     stop(service)
