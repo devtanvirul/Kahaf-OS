@@ -1,3 +1,12 @@
+## Phase 12 · Old routers, 5 GHz in Bangladesh, personal Wi-Fi 0.47.0-r1
+- A phone behind an old router now reaches the notice page by itself. Such routers often ask a name server of their own, for example 8.8.8.8. After the plan ended these questions were dropped, so the connection check of the phone never started. While a device has no internet, this router now answers them itself, in the name of that server. Devices with internet keep their own name server.
+- The notice also appears for a router with an address set by hand, and after a restart of this router, when the list of addresses is still empty. The device is known by its hardware address on this very connection. An address that is leased to another device still shows nothing.
+- Unusual connection checks of old devices are led to the page too, instead of an error.
+- Network, Radios: 5 GHz has a button "Use a channel for Bangladesh". It sets the country BD on all radios together with channel 149, because one does not work without the other. Some phones in Bangladesh do not show 5 GHz on channels 36 to 48. The editor now offers only channels that the country allows.
+- Network, Personal Wi-Fi: lists the owner's own Wi-Fi, changes its name and password, and "Add personal Wi-Fi" makes a new one per band. No plan, no limit, never open. The two minutes to confirm apply here as well.
+- A phone that is connected while the plan ends may show the page only after its Wi-Fi was off and on. HTTPS pages cannot be led anywhere, a phone waits for its connection check.
+- Going back to 0.46.0 or older: personal networks, country and channel stay as they are. Change them in LuCI, Network, Wireless then.
+
 ## Phase 12 · No more browser warnings 0.46.0-r1
 - LuCI, Services, Kahaf OS has a line 7, "Browser warnings". "Stop the warnings" makes a certificate authority on the router. The owner installs its file once on each of their own devices, and Chrome, Edge and Safari open the panel at home, the panel from outside and LuCI from outside without a warning. Off until the owner presses it.
 - The file can vouch for the addresses of this router only. Whoever steals its key cannot imitate any other site with it.
