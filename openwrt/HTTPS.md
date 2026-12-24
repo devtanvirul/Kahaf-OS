@@ -57,7 +57,18 @@ A certificate without an end does not exist. New ones last 820 days, by these ru
 - Chrome limits the lifetime only for public authorities, not for those that a person added: https://chromium.googlesource.com/chromium/src/+/HEAD/net/docs/certificate_lifetimes.md. A test with 3650 days in Chrome and Firefox and with 825 in Safari: https://www.michalspacek.com/validity-period-of-https-certificates-issued-from-a-user-added-ca-is-essentially-2-years.
 - No browser documents a limit of its own for a certificate that signed itself. It is not trusted anyway, and the person continues past the warning.
 
-Warnings stay as long as the certificate signs itself. Chrome forgets the permission after one week and ties it to the fingerprint of the certificate: https://chromium.googlesource.com/chromium/src/+/52a28110827a3262670e05bd42bbf0c56cb26e85/components/security_interstitials/content/stateful_ssl_host_state_delegate.cc. So keeping the same key at a renewal would not save a single warning there. An authority of the owner's own, installed once on the owner's devices, would end them, also across renewals. It is not built.
+Warnings stay as long as the certificate signs itself. Chrome forgets the permission after one week and ties it to the fingerprint of the certificate: https://chromium.googlesource.com/chromium/src/+/52a28110827a3262670e05bd42bbf0c56cb26e85/components/security_interstitials/content/stateful_ssl_host_state_delegate.cc. So keeping the same key at a renewal would not save a single warning there. An authority of the owner's own, installed once on the owner's devices, ends them, also across renewals.
+
+## The owner's own authority
+Since 0.46.0, off until the owner presses "Stop the warnings" in line 7 of the LuCI page. The helper methods are `trust` and `distrust`.
+
+- /etc/kahaf/ca holds its key and certificate, both private to the account kahaf, written and swapped like the others. P-256, 7300 days, no further authority below it.
+- Its name constraints permit the address of the panel at home and the one in the tunnel, each as a single address, and as DNS name only kahaf.invalid, which cannot exist. Without the DNS part every name would be free. Chrome and Edge check these limits for installed authorities since version 112: https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/enforcelocalanchorconstraintsenabled. tests/authority_browser.py proves it with a real Chrome and forged certificates for another address and for a name. Apple documents no such check. The extension is not marked critical, so a client that does not know it still accepts the file.
+- Every new pair, by button or by the automatic renewal, is signed with it when it covers the address and lasts longer. Otherwise the pair signs itself: a browser lets the owner pass an unknown signer, but not a broken limit. A new address needs a new file.
+- The panel gives the certificate to everybody who reaches it, as /kahaf-ca.crt. It is public. The key is never served, logged or shown. A backup made by LuCI holds it, like the keys of the panel, because an upgrade with "Keep settings" uses the same list. The encrypted backup of the panel does not hold it.
+- Safari on the iPhone needs two steps, the profile and Settings, General, About, Certificate Trust Settings: https://support.apple.com/102390. Some versions of iOS 18 did not offer the second one, fixed by Apple in 18.2: https://developer.apple.com/forums/thread/764673. Android shows "Network may be monitored" afterwards: https://docs.samsungknox.com/admin/knox-platform-for-enterprise/kbas/kba-115013363628/. Firefox has a list of its own.
+
+Rollback: "Turn off", then delete "Kahaf router" on the devices. An older package ignores the folder and signs its next pair by itself.
 
 ## Test and rollback
 

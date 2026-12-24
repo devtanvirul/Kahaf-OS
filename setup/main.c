@@ -47,6 +47,9 @@
 #ifndef PORT
 #define PORT 8443
 #endif
+/* The owner's own certificate authority. Without this folder every certificate
+ * signs itself. */
+#define AUTHORITY HOME_DIR "/ca"
 /* The ZeroTier package and the one network interface it makes for us. */
 #ifndef TUNNEL
 #define TUNNEL "ztkahaf"
@@ -159,13 +162,19 @@ static bool owner(void)
     return there(HOME_DIR "/state/billing.db") && there(HOME_DIR "/state/admin.verifier");
 }
 
-static bool identity(const char *file,Identity *id)
+static X509 *read_certificate(const char *file)
 {
     int fd=open(file,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
     FILE *f=fd<0 ? NULL : fdopen(fd,"r");
-    if (!f) return false;
+    if (!f) return NULL;
     X509 *cert=PEM_read_X509(f,NULL,NULL,NULL);
     fclose(f);
+    return cert;
+}
+
+static bool identity(const char *file,Identity *id)
+{
+    X509 *cert=read_certificate(file);
     if (!cert) return false;
     unsigned char hash[EVP_MAX_MD_SIZE];
     unsigned size=0;
@@ -362,6 +371,39 @@ static void show(const char *name,const Identity *id)
            name,id->print,id->address,id->until,id->valid ? "true" : "false");
 }
 
+static bool signed_by(X509 *authority,const char *file)
+{
+    X509 *cert=read_certificate(file);
+    bool ok=cert && X509_verify(cert,X509_get0_pubkey(authority))==1;
+    X509_free(cert);
+    return ok;
+}
+
+/* The addresses that the owner's authority may vouch for, and which of the two
+ * certificates it has signed. */
+static void show_authority(void)
+{
+    const char *file=AUTHORITY "/server.crt",*comma="";
+    Identity id;
+    X509 *cert=read_certificate(file);
+    if (cert && identity(file,&id)) {
+        printf(",\"authority\":{\"fingerprint\":\"%s\",\"until\":%ld,\"home\":%s,\"remote\":%s,\"covers\":[",id.print,id.until,
+               signed_by(cert,HOME_DIR "/tls/server.crt") ? "true" : "false",signed_by(cert,HOME_DIR "/remote/tls/server.crt") ? "true" : "false");
+        NAME_CONSTRAINTS *limit=X509_get_ext_d2i(cert,NID_name_constraints,NULL,NULL);
+        for (int i=0;limit && i<sk_GENERAL_SUBTREE_num(limit->permittedSubtrees);i++) {
+            const GENERAL_NAME *one=sk_GENERAL_SUBTREE_value(limit->permittedSubtrees,i)->base;
+            char ip[INET_ADDRSTRLEN];
+            if (one->type!=GEN_IPADD || ASN1_STRING_length(one->d.iPAddress)!=8 ||
+                !inet_ntop(AF_INET,ASN1_STRING_get0_data(one->d.iPAddress),ip,sizeof ip)) continue;
+            printf("%s\"%s\"",comma,ip);
+            comma=",";
+        }
+        fputs("]}",stdout);
+        NAME_CONSTRAINTS_free(limit);
+    }
+    X509_free(cert);
+}
+
 /* The ZeroTier network that the owner entered: 16 hex digits. */
 static bool wanted(char id[64])
 {
@@ -400,6 +442,7 @@ static int status(void)
     printf(",\"window\":\"%s\",\"left\":%ld",open ? "open" : known && !pid ? (what ? "done" : "closed") : "",left);
     if (identity(HOME_DIR "/tls/server.crt",&id)) show("certificate",&id);
     if (identity(HOME_DIR "/remote/tls/server.crt",&id)) show("remote_certificate",&id);
+    show_authority();
     show_renewal();
     show_tunnel();
     printf(",\"luci\":{\"on\":%s,\"serving\":%s,\"password\":%s}",chosen("kahaf.main.remote_luci") ? "true" : "false",
@@ -631,6 +674,18 @@ static int leave(void)
     return ok ? status() : fail("failed");
 }
 
+/* A key and a certificate for one address, by our account. The folder of a pair
+ * that is there is replaced in one step, so the old one stays if this fails. */
+static bool make(const struct passwd *pw,const char *folder,const char *address)
+{
+    char tls[128];
+    snprintf(tls,sizeof tls,"%s/tls",folder);
+    char *const args[]={PROGRAMS "admin",there(tls) ? "tls-rotate" : "tls-init",(char *)folder,(char *)address,
+                        there(AUTHORITY) ? AUTHORITY : NULL,NULL};
+    /* The upper folder must be ours first. Nobody else can then put a link in it. */
+    return home(HOME_DIR,pw) && home(folder,pw) && finished(start(pw,args,-1));
+}
+
 /* A new certificate for the tunnel each time, also when its address is new. */
 static int remote(void)
 {
@@ -646,11 +701,8 @@ static int remote(void)
     if (unsaved("kahaf")) return fail("unsaved");
     int fd=window_take();
     if (fd<0) return fail("open");
-    const char *task=there(HOME_DIR "/remote/tls") ? "tls-rotate" : "tls-init";
-    char *const args[]={PROGRAMS "admin",(char *)task,HOME_DIR "/remote",address,NULL};
     snprintf(text,sizeof text,"set kahaf.main.remote_address='%s'\ncommit kahaf\n",address);
-    /* The upper folder must be ours first. Nobody else can then put a link in it. */
-    bool ok=home(HOME_DIR,pw) && home(HOME_DIR "/remote",pw) && finished(start(pw,args,-1)) && batch(text);
+    bool ok=make(pw,HOME_DIR "/remote",address) && batch(text);
     if (ok) {
         service("kahaf-https","restart");
         if (chosen("kahaf.main.remote_luci")) service("kahaf-luci","restart");
@@ -669,10 +721,41 @@ static int certificate(bool renew)
     if (there(HOME_DIR "/tls")!=renew) return fail(renew ? "missing" : "exists");
     int fd=window_take();
     if (fd<0) return fail("open");
-    char *const args[]={PROGRAMS "admin",renew ? "tls-rotate" : "tls-init",HOME_DIR,p.address,NULL};
-    bool ok=home(HOME_DIR,pw) && finished(start(pw,args,-1));
+    bool ok=make(pw,HOME_DIR,p.address);
     /* The listener reads its files once. Does nothing while the panel is off. */
     if (ok && renew) service("kahaf-https","restart");
+    close(fd);
+    return ok ? status() : fail("failed");
+}
+
+/* Both certificates again, and the listeners with them. */
+static bool make_both(const struct passwd *pw,const char *own,const char *far)
+{
+    bool one=make(pw,HOME_DIR,own),two=!far || make(pw,HOME_DIR "/remote",far);
+    service("kahaf-https","restart");
+    if (far && chosen("kahaf.main.remote_luci")) service("kahaf-luci","restart");
+    return one && two;
+}
+
+/* The owner's own authority, which ends the browser warnings on every device
+ * that has its certificate. It may vouch for the addresses of the panel at home
+ * and in the tunnel and for nothing else, so a new address needs a new one. */
+static int authority(bool wanted)
+{
+    const struct passwd *pw=account();
+    Place p;
+    Identity far;
+    if (!pw) return fail("failed");
+    if (!clock_ready()) return fail("clock");
+    if (!place(&p)) return fail("network");
+    if (!there(HOME_DIR "/tls")) return fail("certificate");
+    if (!wanted && !there(AUTHORITY)) return fail("missing");
+    int fd=window_take();
+    if (fd<0) return fail("open");
+    char *remote=chosen("kahaf.main.remote") && identity(HOME_DIR "/remote/tls/server.crt",&far) && far.address[0] ? far.address : NULL;
+    char *const on[]={PROGRAMS "admin",there(AUTHORITY) ? "ca-rotate" : "ca-init",HOME_DIR,p.address,remote,NULL};
+    char *const off[]={PROGRAMS "admin","ca-end",HOME_DIR,NULL};
+    bool ok=home(HOME_DIR,pw) && finished(start(pw,wanted ? on : off,-1)) && make_both(pw,p.address,remote);
     close(fd);
     return ok ? status() : fail("failed");
 }
@@ -680,14 +763,6 @@ static int certificate(bool renew)
 static bool due(const char *file,Identity *id)
 {
     return identity(file,id) && id->address[0] && id->until-(long)time(NULL)<RENEW_BEFORE;
-}
-
-/* A new certificate for the same address. The old one stays when that fails:
- * the program writes a complete new pair first and swaps the folders then. */
-static bool replace(const struct passwd *pw,const char *folder,const Identity *id)
-{
-    char *const args[]={PROGRAMS "admin","tls-rotate",(char *)folder,(char *)id->address,NULL};
-    return home(HOME_DIR,pw) && home(folder,pw) && finished(start(pw,args,-1));
 }
 
 /* One look at the certificates of the home panel and of the tunnel, which LuCI
@@ -708,7 +783,7 @@ static unsigned tend(void)
     /* The owner is choosing a password with the certificate on the screen. */
     int fd=window_take();
     if (fd<0) return HOUR/6;
-    bool one=first && replace(pw,HOME_DIR,&own),two=second && replace(pw,HOME_DIR "/remote",&far);
+    bool one=first && make(pw,HOME_DIR,own.address),two=second && make(pw,HOME_DIR "/remote",far.address);
     bool ok=one==first && two==second;
     long stamp=(long)time(NULL);
     if (one || two) {
@@ -897,7 +972,7 @@ int main(int argc,char **argv)
         sleep(rest ? rest : 1);
     }
     if (argc==2 && !strcmp(argv[1],"list")) {
-        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{},\"luci_on\":{},\"luci_off\":{}}");
+        puts("{\"status\":{},\"certificate\":{},\"renew\":{},\"password\":{},\"recover\":{},\"cancel\":{},\"remote\":{},\"join\":{},\"leave\":{},\"luci_on\":{},\"luci_off\":{},\"trust\":{},\"distrust\":{}}");
         return 0;
     }
     if (argc!=3 || strcmp(argv[1],"call")) return 1;
@@ -912,5 +987,7 @@ int main(int argc,char **argv)
     if (!strcmp(argv[2],"leave")) return leave();
     if (!strcmp(argv[2],"luci_on")) return luci_on();
     if (!strcmp(argv[2],"luci_off")) return luci_off();
+    if (!strcmp(argv[2],"trust")) return authority(true);
+    if (!strcmp(argv[2],"distrust")) return authority(false);
     return 1;
 }

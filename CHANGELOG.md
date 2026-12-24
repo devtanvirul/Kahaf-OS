@@ -1,3 +1,11 @@
+## Phase 12 · No more browser warnings 0.46.0-r1
+- LuCI, Services, Kahaf OS has a line 7, "Browser warnings". "Stop the warnings" makes a certificate authority on the router. The owner installs its file once on each of their own devices, and Chrome, Edge and Safari open the panel at home, the panel from outside and LuCI from outside without a warning. Off until the owner presses it.
+- The file can vouch for the addresses of this router only. Whoever steals its key cannot imitate any other site with it.
+- The automatic renewal signs with it, so the devices notice nothing. The file itself lasts 20 years.
+- Line 7 has the link to the file, the steps for Android, iPhone and Windows, and its fingerprint. It says so when an address is not covered, then a new file is needed. "Turn off" deletes the key and goes back to certificates that sign themselves.
+- The first time every browser asks once more, until its device has the file. Android shows afterwards that the network may be monitored. That means this file.
+- Going back to 0.45.0 or older: the certificates stay valid until their next renewal, the warnings come back then. Turn line 7 off first, so that no key is left behind.
+
 ## Phase 12 · Payment reminder in the grace period 0.45.0-r1
 - During the grace period the notice page opens by itself each time the customer joins the Wi-Fi, through the sign-in window of the phone. The internet keeps working meanwhile. It needs "Customer page" and "Access by plan" switched on, and ends with the payment or with the grace period.
 - The page counts down and goes away after 10 seconds, or with "বুঝেছি". Then the connection check of the phone succeeds, so the phone can close its window. If it stays open, it says "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।". The payment details open on a page without a countdown.

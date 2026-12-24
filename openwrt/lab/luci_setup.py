@@ -1,9 +1,14 @@
 """The owner's way through the first setup: LuCI, certificate, code, panel."""
 import hashlib
 import json
+import os
 import re
+import shutil
 import socket
 import ssl
+import subprocess
+import tempfile
+import urllib.request
 
 from playwright.sync_api import expect
 
@@ -24,7 +29,7 @@ def switch_on(page, name):
 def refused(page, base):
     """Without a LuCI session the helper answers nobody."""
     body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
-            for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off")]
+            for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off", "trust", "distrust")]
     seen = 0
     for path in ("/ubus", "/cgi-bin/luci/admin/ubus"):
         r = page.request.post(base + path, data=json.dumps(body), headers={"Content-Type": "application/json"})
@@ -137,7 +142,71 @@ def luci_outside(page, steps, chrome, root):
     print("PASS LuCI from outside: signed in and changed a setting through the tunnel only, refused for customers, turned off from there")
 
 
-def outside(page, steps, chrome, root):
+def no_warnings(page, steps, ip):
+    """One file on the owner's device, and Chrome opens both panels without a word."""
+    dialog = page.locator("#modal_overlay .modal")
+    link = page.locator("#kahaf-authority")
+    homes = [f"https://{ip}:8443/", "https://10.99.0.1:8443/"]
+    steps.get_by_role("button", name="Stop the warnings").click(timeout=60000)
+    expect(dialog).to_contain_text(f"can vouch for {ip} and 10.99.0.1 and for nothing else")
+    dialog.get_by_role("button", name="Stop the warnings").click()
+    expect(link).to_have_attribute("href", homes[0] + "kahaf-ca.crt", timeout=60000)
+    expect(page.locator("body.modal-overlay-active")).to_have_count(0)
+    expect(steps).not_to_contain_text("[object")
+    expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
+    expect(page.locator("#kahaf-remote")).to_be_visible(timeout=60000)
+    expect(steps).not_to_contain_text("Not running yet", timeout=60000)
+    # The owner compares the fingerprint by eye. Here nothing is known yet, like on a new device.
+    blind = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+    pem = blind.open(link.get_attribute("href"), timeout=20).read().decode()
+    fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
+    expect(steps).to_contain_text(":".join(re.findall("..", fingerprint)))
+    with tempfile.TemporaryDirectory() as device:
+        store = os.path.join(device, ".pki/nssdb")
+        os.makedirs(store)
+        file = os.path.join(device, "kahaf-ca.crt")
+        with open(file, "w") as out:
+            out.write(pem)
+
+        def opens():
+            """What a Chrome of that device says to both addresses."""
+            browser = page.context.browser.browser_type.launch(
+                executable_path=shutil.which("google-chrome"), args=["--no-proxy-server"], env={**os.environ, "HOME": device})
+            seen = []
+            for home in homes:
+                tab = browser.new_page()
+                try:
+                    tab.goto(home, timeout=30000)
+                    expect(tab.locator("#login #password")).to_be_visible(timeout=30000)
+                    seen.append("open")
+                except Exception as problem:
+                    seen.append(re.search("ERR_[A-Z_]+|$", str(problem)).group() or repr(problem))
+            browser.close()
+            return seen
+
+        subprocess.run(["certutil", "-d", "sql:" + store, "-N", "--empty-password"], check=True, timeout=30)
+        assert opens() == ["ERR_CERT_AUTHORITY_INVALID"] * 2
+        subprocess.run(["certutil", "-d", "sql:" + store, "-A", "-t", "C,,", "-n", "Kahaf", "-i", file], check=True, timeout=30)
+        seen = opens()
+        assert seen == ["open"] * 2, seen
+        # New certificates, as at a renewal. The device notices nothing.
+        before = ssl.get_server_certificate((ip, 8443), timeout=10)
+        steps.get_by_role("button", name="Renew certificate").first.click()
+        dialog.get_by_role("button", name="Renew certificate").click()
+        expect(page.locator("body.modal-overlay-active")).to_have_count(0, timeout=60000)
+        expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
+        assert ssl.get_server_certificate((ip, 8443), timeout=10) != before
+        seen = opens()
+        assert seen == ["open"] * 2, seen
+    steps.get_by_role("button", name="Turn off").last.click()
+    dialog.get_by_role("button", name="Turn off").click()
+    expect(link).to_have_count(0, timeout=60000)
+    expect(page.locator("body.modal-overlay-active")).to_have_count(0)
+    expect(page.locator("#kahaf-remote")).to_be_visible(timeout=60000)
+    print("PASS own authority: one file on a device ends the warnings of both panels in Chrome, also after a renewal, and it can be turned off")
+
+
+def outside(page, steps, chrome, root, ip):
     """The way through ZeroTier. A stand-in plays that package, see install-init."""
     dialog = page.locator("#modal_overlay .modal")
     steps.get_by_role("button", name="Set up").click()
@@ -160,6 +229,7 @@ def outside(page, steps, chrome, root):
     expect(steps).not_to_contain_text("[object")
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
     luci_outside(page, steps, chrome, root)
+    no_warnings(page, steps, ip)
     steps.get_by_role("button", name="Turn off").click()
     expect(steps.get_by_role("button", name="Set up")).to_be_visible(timeout=60000)
     expect(page.locator("#kahaf-panel")).to_be_visible(timeout=60000)
@@ -239,7 +309,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    outside(page, steps, chrome, root)
+    outside(page, steps, chrome, root, ip)
     # The setup page sends the owner there when the panel does not start.
     page.goto(base + "/cgi-bin/luci/admin/status/logs")
     expect(page.locator("#maincontent")).to_contain_text("System Log")

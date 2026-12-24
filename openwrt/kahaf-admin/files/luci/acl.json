@@ -9,7 +9,7 @@
 		},
 		"write": {
 			"ubus": {
-				"kahaf": [ "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off" ]
+				"kahaf": [ "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off", "trust", "distrust" ]
 			},
 			"uci": [ "kahaf", "network", "firewall", "dhcp", "wireless" ]
 		}

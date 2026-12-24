@@ -174,9 +174,12 @@ int main(int argc,char **argv)
 {
     bool daemon=argc>=2 && !strcmp(argv[1],"service");
     bool tls=argc>=2 && (!strcmp(argv[1],"tls-init") || !strcmp(argv[1],"tls-rotate"));
+    bool authority=argc>=2 && (!strcmp(argv[1],"ca-init") || !strcmp(argv[1],"ca-rotate"));
     /* Optional management, customer and WAN device names for the overview. */
     bool named=daemon && argc==7;
-    if (!named && argc!=((daemon || tls) ? 4 : 3)) return 2;
+    /* tls: an authority that signs. authority: a second address. */
+    bool more=(tls || authority) && argc==5;
+    if (!named && !more && argc!=((daemon || tls || authority) ? 4 : 3)) return 2;
     if (daemon && (!geteuid() || !getegid() || argv[2][0]!='/')) return 1;
     umask(0077);
     int dir=state_lock(argv[2]);
@@ -199,7 +202,11 @@ int main(int argc,char **argv)
         OPENSSL_cleanse(&w,sizeof w);
         if (ok) ok=provision(dir,"rotate");
     } else if (tls) {
-        ok=tls_identity(dir,argv[3],!strcmp(argv[1],"tls-rotate"));
+        ok=tls_identity(dir,argv[3],!strcmp(argv[1],"tls-rotate"),more ? argv[4] : NULL);
+    } else if (authority) {
+        ok=tls_authority(dir,(const char *const *)(argv+3),argc-3,!strcmp(argv[1],"ca-rotate"));
+    } else if (!strcmp(argv[1],"ca-end")) {
+        ok=tls_authority_end(dir);
     } else if (!strcmp(argv[1],"bootstrap")) ok=bootstrap(dir);
     else ok=provision(dir,argv[1]);
     close(dir);
