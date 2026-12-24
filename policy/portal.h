@@ -37,6 +37,7 @@ int portal_ack(sqlite3 *db,const Station *station,int today,const Notice *displa
 int portal_render(FILE *out,const Notice *notice,const PortalPrefs *prefs);
 /* Adds the acknowledgment form. The token is 32 lowercase hex digits. */
 int portal_render_ack(FILE *out,const Notice *notice,const PortalPrefs *prefs,const char *token);
-/* Without internet and without a bill: not registered yet, or blocked. */
-int portal_render_off(FILE *out,const PortalPrefs *prefs,bool blocked);
+/* Without internet and without a bill: not registered yet, or blocked. The
+ * address is the one the router sees for this very device, or NULL. */
+int portal_render_off(FILE *out,const PortalPrefs *prefs,bool blocked,const uint8_t mac[6]);
 #endif

@@ -252,7 +252,7 @@ static int show(Client *c)
     if (!portal_decode(settings.data,scratch,&prefs) || (notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=off ? portal_render_off(f,&prefs,blocked) : portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
+    rc=off ? portal_render_off(f,&prefs,blocked,w.mac) : portal_render_ack(f,&notice,&prefs,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
         return 503;
