@@ -98,7 +98,8 @@ def luci_outside(page, steps, chrome, root):
     dialog.get_by_role("button", name="Open LuCI from outside").click()
     link = page.locator("#kahaf-luci")
     expect(link).to_have_attribute("href", "https://10.99.0.1:8444/", timeout=60000)
-    expect(dialog).to_have_count(0)
+    # LuCI hides a closed dialog and keeps it in the page.
+    expect(page.locator("body.modal-overlay-active")).to_have_count(0)
     assert reached("10.99.0.2") and not reached("10.23.2.2") and not reached("10.23.1.2")
     # Never without encryption.
     with socket.create_connection(("10.99.0.1", 8444), timeout=5, source_address=("10.99.0.2", 0)) as plain:
