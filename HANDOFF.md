@@ -1,14 +1,15 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.47.0, every device on every router
+## Current checkpoint · Package 0.47.1, every device on every router
 
-State on 2026-12-24, 19:00 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-24, 19:40 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.46.0 (#157, merge 7f458cf), all checks passed. |
-| 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. Branch claude/project-thread-e4glvo. The owner wants one .bin with it. |
+| main | 0.47.0 (#158, merge 02fcb31). |
+| 0.47.1 | New customer networks let the owner open the pages of customer routers, see CUSTOMER-ROUTER-PAGE in BUGS. Branch claude/project-thread-9btodt. The owner wants it in a .bin. The owner's router has the two settings already, made by hand on 2026-12-25. |
+| 0.47.0 | Notice page behind old routers, country and channel for 5 GHz in Bangladesh, personal Wi-Fi in the panel, see CHANGELOG and PORTAL-DNS, PORTAL-LEASE, BD-5GHZ in BUGS. PR #158. |
 | 0.46.0 | The owner's own certificate authority, line 7 of the LuCI page, off until pressed, see openwrt/HTTPS.md. The owner chose it on 2026-12-24. PR #157. |
 | 0.45.0 | Payment reminder in the grace period through the connection check of the phone, editable texts with {days}, {left} and {due}, see docs/REMINDER.md. Fourth of the four features. PR #156. |
 | 0.44.0 | Certificates of the panel renew by themselves 45 days before their end and last 820 days. Third of the four features. The local authority followed in 0.46.0. PR #155. |
@@ -30,7 +31,7 @@ State on 2026-12-24, 19:00 UTC. Check it against main, the open pull requests an
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The owner installed 0.36.1 on 2026-12-23. "Flow offloading type" is None. The owner agreed that the internet may go down that evening for the tests. That is no yes for a reset, flashing, LAN4 or flow offloading. D1 gave 0.25 GB for about 0.28 GB of downloads. D2 passed by the owner's report: blocking and an expired plan stop the internet of the test phone, the notice page opens, and unblocking brings the internet back. Only one phone was tried. D3 works by the owner's report, without numbers. D4 runs since 21:06 Dhaka time with 125.33 MiB of memory available and 3.79 MiB of disk used, after half an hour of load on two phones 125.16 and 3.91. Not finished: one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
-0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.47.0, after the owner's yes: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
+0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.47.1, after the owner's yes: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
 2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
 3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
