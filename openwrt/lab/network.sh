@@ -29,12 +29,15 @@ ip rule add from 10.23.2.2 table 102
 ip route add 10.23.2.0/24 dev tap2 table 102
 ip route add 10.23.1.1/32 via 10.23.2.1 dev tap2 table 102
 # The owner's phone in the tunnel: a link of its own in the first cable. A
-# customer sends to the tunnel's address over the second one.
+# customer sends to the tunnel's address over the second cable.
 if (( tunnel )); then
     ip link add link tap1 name tap1.7 type vlan id 7
     ip addr add 10.99.0.2/24 dev tap1.7
     ip link set tap1.7 up
     ip route add 10.99.0.1/32 via 10.23.2.1 dev tap2 table 102
+    # A device at home does the same over the first one, outside the tunnel.
+    ip rule add from 10.23.1.2 to 10.99.0.1 table 101
+    ip route add 10.99.0.1/32 via 10.23.1.1 dev tap1 table 101
 fi
 if (( bindings )); then
     ip route add 10.23.1.3/32 via 10.23.2.1 dev tap2 table 102
