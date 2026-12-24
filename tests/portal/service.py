@@ -107,6 +107,45 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         chrome.close()
     sys.exit()
 
+if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of a phone, by its documentation.
+    from playwright.sync_api import sync_playwright, expect
+    import http.client
+    import shutil
+    check, sites = sys.argv[2], sys.argv[4:]
+
+    def ask(host, path, method="GET"):
+        c = http.client.HTTPConnection(host, timeout=5)
+        c.request(method, path)
+        r = c.getresponse()
+        return r.status, r.getheader("Location"), r.read()
+
+    # What the phone does right after it has an address.
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.bind(("0.0.0.0", 68))
+    s.sendto(bytes(300), ("255.255.255.255", 67))
+    s.close()
+    assert ask(sites[0], check) == (302, ORIGIN + "/", b"")
+    # An app beside it. The same request again reaches its server, also with a body.
+    assert ask(sites[1], "/feed?a=1", "POST") == (307, f"http://{sites[1]}/feed?a=1", b"")
+    assert ask(sites[1], "/feed?a=1", "POST") == (200, None, b"POST /feed?a=1")
+    assert ask(sites[0], check)[0] == 302
+    with sync_playwright() as pw:
+        chrome = pw.chromium.launch(executable_path=shutil.which("google-chrome"), chromium_sandbox=False,
+                                    args=["--no-proxy-server"])
+        page = chrome.new_page(viewport={"width": 360, "height": 740})
+        page.goto(f"http://{sites[0]}{check}")
+        heading = page.get_by_role("heading")
+        expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
+        assert page.url == ORIGIN + "/" and ask(sites[0], check)[0] == 302
+        if sys.argv[3] == "press":
+            page.get_by_role("link", name="বুঝেছি").click()
+        expect(heading).to_have_text(OVER, timeout=15000)
+        # Now the check succeeds, so that the phone can close its window.
+        assert ask(sites[0], check) == (204, None, b"")
+        chrome.close()
+    sys.exit()
+
 if sys.argv[1] == "http":  # Child in a customer station. One JSON line per request.
     for line in sys.stdin:
         raw = bytes.fromhex(line)
@@ -158,7 +197,7 @@ if sys.argv[1] == "idle":  # Child in a customer station. COUNT connections from
 build, uid, gid = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
 if socket.if_nameindex() != [(1, "lo")] or os.readlink("/proc/self/ns/net") == sys.argv[4]:
     raise RuntimeError("Expected an empty disposable network namespace")
-uid, gid = uid or 65534, gid or 65534
+uid, gid = uid or 41873, gid or 41873  # An unprivileged number that is not the one of kahaf-policy.
 lab, home = build / "lab", build / "home"
 os.chown(lab, uid, gid)
 home.mkdir()
@@ -656,6 +695,71 @@ try:
     stop(service)
     assert one.get()[0] is None
 
+    print("PASS interface recreation and clean stop")
+
+    # The whole way of a phone in the grace period, with the real rules and the real page.
+    service = portal()
+    if four.notice():
+        assert four.ack(four.notice())[0] == 303  # Read before. It is shown on each connection anyway.
+    world = spawn("unshare", "--net", "sh", "-c", "echo ready; exec sleep 600", stdout=subprocess.PIPE)
+    assert world.stdout.readline() == b"ready\n"
+    ip("link", "add", "wan", "type", "veth", "peer", "name", "uplink", "netns", str(world.pid))
+    ip("addr", "add", "192.0.2.1/24", "dev", "wan")
+    ip("link", "set", "wan", "up")
+    ip("link", "set", "uplink", "up", ns=world)
+    for address in ("192.0.2.2", "192.0.2.3", "192.0.2.4"):
+        ip("addr", "add", address + "/24", "dev", "uplink", ns=world)
+    ip("route", "add", "10.23.2.0/24", "via", "192.0.2.1", ns=world)
+    for station in (four, free):
+        ip("route", "add", "default", "via", ADDRESS, ns=station.ns)
+    Path("/proc/sys/net/ipv4/ip_forward").write_text("1")
+    server = spawn("nsenter", "-t", str(world.pid), "-n", sys.executable, "-c", """
+import http.server
+class Site(http.server.BaseHTTPRequestHandler):
+    def answer(self):
+        check = self.path in ("/generate_204", "/hotspot-detect.html")
+        body = b"" if check else (self.command + " " + self.path).encode()
+        self.send_response(204 if check else 200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    do_GET = do_POST = answer
+    def log_message(self, *unused): pass
+s = http.server.ThreadingHTTPServer(("0.0.0.0", 80), Site)
+print("ready", flush=True)
+s.serve_forever()
+""", stdout=subprocess.PIPE)
+    assert server.stdout.readline() == b"ready\n"
+    noted = build / "noted"
+    noted.mkdir(mode=0o700)
+    os.chown(noted, uid, gid)
+    # As on the router, where every user may write there.
+    rules = spawn(build / "policy", "customer", state, noted, ADDRESS, str(PORT))
+
+    def table():
+        out = subprocess.run(["nft", "list", "table", "netdev", "kahaf_policy"], capture_output=True, timeout=10)
+        return out.stdout.decode()
+
+    def quiet():
+        for _ in range(200):
+            assert rules.poll() is None
+            text = table()
+            if "set seen" in text and four.mac not in re.search(r"set seen \{.*?\n\t\}", text, re.S)[0]:
+                return
+            time.sleep(.1)
+        raise AssertionError(text)
+
+    for check, how, app in (("/generate_204", "press", "192.0.2.3"), ("/hotspot-detect.html", "wait", "192.0.2.4")):
+        quiet()
+        ip("neigh", "flush", "dev", "customer")
+        phone = spawn("nsenter", "-t", str(four.ns.pid), "-n", sys.executable, __file__, "phone", check, how,
+                      "192.0.2.2", app, env=env)
+        assert phone.wait(timeout=60) == 0, table()
+    rules.terminate()
+    assert rules.wait(timeout=15) == 0 and not table()
+    stop(service)
+    print("PASS a phone in the grace period: check, page, countdown or button, check succeeds. Its apps go on")
+
     # The release build, with its peak memory after normal use.
     service = portal("portal")
     for _ in range(200):
@@ -669,7 +773,7 @@ try:
     admin.process.terminate()
     assert admin.process.wait(timeout=10) == 0
     assert rows() == [[1], [4]]
-    print(f"PASS interface recreation, clean stop, release build under 16 MiB (peak {peak[1]} KiB)")
+    print(f"PASS release build under 16 MiB (peak {peak[1]} KiB)")
 finally:
     for p in reversed(processes):
         if p.poll() is None:
