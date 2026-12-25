@@ -1,3 +1,10 @@
+## Phase 12 · New look of the customer pages 0.52.0-r1
+- All pages that customers see have one new look with smaller text: a header with the network name, the bill as a table with names on the left and values on the right, buttons of one size, and one clear main button. The texts and what the pages do stay as they are, also the MAC address box and the countdown, which now runs along the line under the header.
+- "বুঝেছি" is now the last button, below the payment information and the phone number.
+- "Developed by" with a link to devtanvirul.com stands at the end of every customer page, of the panel and of the Kahaf OS page in LuCI. While a customer has no internet the link cannot open, because only this router answers then.
+- The previews in the panel follow the new look. "Portal preview" needs fewer requests than before, which helps over a slow link.
+- Records and settings do not change. Going back to 0.51.0 needs nothing.
+
 ## Phase 12 · Customer names on the Devices page 0.51.0-r1
 - Devices that are registered show the name that the owner saved for the customer as their heading. Before, they were called "Unnamed device" when the device itself sent no name, as routers often do. The name that the device sends, if there is one, stands below as "Device name". The button with the KH number stays.
 - A customer without a name shows the name of the device, or else the KH number. Devices that are not registered are shown as before.

@@ -407,7 +407,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 || op==73 ? 1611 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 208 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 ? 2 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 || op==73 ? 1611 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 ? 2 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_REPORTS
     if (op==5 && !reply[0]) return usage_reply(out,reply);
     if (op>=22 && !reply[0]) {

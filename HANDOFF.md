@@ -1,13 +1,15 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.50.0, other address servers
+## Current checkpoint · Package 0.52.0, new look of the customer pages
 
-State on 2026-12-25, 01:40 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-25, 14:10 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.50.0 (#165, merge 9df2347). |
+| main | 0.51.0 (#167) and 0.52.0, check the pull requests. |
+| 0.52.0 | New look of all customer pages with smaller text (policy/portal_page.c, one shared style in open_page, portal_render_note for the pages without a customer), the same look in the previews of the panel (host/reports.css), link to devtanvirul.com on every page, in the panel and in LuCI. |
+| 0.51.0 | The saved customer name on each registered device of the Devices page, and the search by it (operation 73, names_request in policy/find.c), see DEVICE-NAME in BUGS. PR #167. |
 | 0.50.0 | Other routers cannot hand out addresses on the customer network, warning on Overview and Devices (ports/, policy/foreign.c, host/foreign.js, kahaf-ports.init), see openwrt/SERVICE.md and FOREIGN-DHCP in BUGS. PR #165. |
 | 0.49.0 | The reminder of the grace period on every phone behind a customer's router (portal/crowd.c, enforce/gate.c), see docs/REMINDER.md and REMINDER-ROUTER in BUGS. PR #163. |
 | 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. PR #161. |
