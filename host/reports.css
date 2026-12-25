@@ -82,17 +82,7 @@
 .portal-editor [role=group][hidden]{display:none}
 .portal-phones figure{margin:16px auto;max-width:340px}
 .portal-phones figcaption{margin-bottom:6px;font-size:13px;font-weight:600}
-.portal-phones .portal-page{border:7px solid #172032;border-radius:28px;font:16px/1.6 system-ui}
 .portal-phones p,.portal-phones h3{color:inherit;font-size:inherit}
-.portal-phones .portal-page h3{font-size:21px;line-height:1.4}
-.portal-page .preview-timer{float:right;margin:2px 0;font-size:13px;color:#475067;border-bottom:4px solid #be3216}
-.portal-page .preview-info,.portal-page .preview-done{padding:12px;text-align:center;border-radius:12px;background:#be3216;color:#fff}
-.portal-page .preview-done{background:#172032}
-.preview-off{text-align:center}
-.preview-off svg{display:block;box-sizing:content-box;margin:16px auto;width:56px;height:56px;padding:22px;border-radius:50%;background:#fdeceb;fill:none;stroke:#d92d20;stroke-width:2;stroke-linecap:round}
-.preview-off .preview-mac{font-size:14px;color:#475067}
-.preview-off .preview-mac strong{font:700 19px/1.6 ui-monospace,Menlo,monospace;color:#172032}
-.preview-mac span{display:inline-block;padding:2px 12px;border-radius:99px;background:#8a4b00;color:#fff;font-size:13px}
 .portal-editor button[hidden]{display:none}
 .pair-report{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pair-report section section{background:var(--inset);padding:12px;border-radius:10px;margin-bottom:12px}
@@ -117,13 +107,32 @@
 .record-editor section p{margin:6px 0;color:var(--ink)}
 .choose[hidden],.receipt-tools [hidden],.record-editor button[hidden]{display:none}
 .customer-editor button.danger{background:#b3261e;color:#fff;border-color:#b3261e}
-.portal-page{background:#fff;color:#172032;padding:18px;border-radius:16px;border:1px solid var(--line)}
-.portal-page p,.portal-page h3{white-space:pre-wrap;margin:8px 0}
-.portal-page .preview-brand{font-weight:750;color:#b53212}
-.portal-page section{background:#fff3df;padding:12px;border-radius:12px}
-.portal-page section strong{display:block;font-size:24px}
-.portal-page summary,.portal-page .preview-link{padding:12px;text-align:center;border-radius:12px;background:#be3216;color:#fff}
-.portal-page .preview-link{background:#dff5e7;color:#173626}
+/* The small look of policy/portal_page.c. */
+.portal-page{padding:0 18px 14px;overflow:hidden;overflow-wrap:anywhere;font:14px/1.65 system-ui,sans-serif;background:#fff;color:#1b2433;border:1px solid var(--line);border-radius:18px}
+.portal-phones .portal-page{border:7px solid #1b2433;border-radius:28px}
+.portal-page p,.portal-page h3{margin:0;color:#566074;white-space:pre-wrap}
+.portal-page h3{margin-bottom:6px;font-size:18px;line-height:1.45;color:#1b2433}
+.portal-page .preview-brand{margin:0 -18px 18px;padding:14px 18px;font-size:15px;font-weight:650;color:#1b2433;border-bottom:1px solid #eceef2}
+.portal-page .preview-timer{float:right;padding:17px 0;font-size:12px}
+.portal-page section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:11px 14px;font-weight:600;background:#fdf6f1;border:1px solid #f0dfd3;border-radius:12px 12px 0 0}
+.portal-page section strong{font-size:20px;line-height:1.4;color:#a92c13}
+.portal-page dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0 0 16px;font-size:13px;border:1px solid #e4e7ec;border-top:0;border-radius:0 0 12px 12px}
+.portal-page :is(dt,dd){margin:0;padding:8px 14px;color:#667085}
+.portal-page dd{padding-left:0;text-align:right;font-weight:600;color:#1b2433}
+.portal-page dd~:is(dt,dd){border-top:1px solid #eff1f4}
+.portal-page :is(summary,.preview-info,.preview-link,.preview-call){margin-top:10px;padding:10px 14px;font-weight:600;text-align:center;color:#1b2433;border:1px solid #d5dae2;border-radius:12px}
+.portal-page :is(summary,.preview-info){color:#fff;background:#be3216;border-color:#be3216}
+.portal-page .preview-call{color:#fff;background:#18794e;border-color:#18794e}
+.portal-page summary{list-style:none}
+.portal-page summary::-webkit-details-marker{display:none}
+.portal-page details p{padding:8px 14px 0}
+.portal-page .preview-author{margin-top:16px;text-align:center;font-size:12px;color:#667085}
+.preview-off{text-align:center}
+.preview-off .preview-brand{text-align:left}
+.preview-off svg{display:block;box-sizing:border-box;margin:4px auto 14px;width:64px;height:64px;padding:17px;border-radius:50%;background:#fdecea;fill:none;stroke:#d92d20;stroke-width:2;stroke-linecap:round}
+.preview-off .preview-mac{display:block;padding:12px;font-size:12.5px;font-weight:400;color:#667085;background:#f9fafb;border-color:#e4e7ec;border-radius:12px}
+.preview-off .preview-mac strong{display:block;font:700 16px/1.6 ui-monospace,Menlo,monospace;color:#1b2433}
+.preview-mac span{display:inline-block;margin-top:4px;padding:1px 10px;font-size:11.5px;font-weight:600;color:#8a4b00;background:#fdf0dc;border-radius:99px}
 #totals select{min-height:44px;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 #totals .panel h2+b,#overview .panel h2+b{display:block;font-size:28px;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
 #overview .panel>button{width:100%;margin-top:14px}

@@ -48,4 +48,6 @@ int portal_render_done(FILE *out,const PortalPrefs *prefs,bool bill);
 /* Without internet and without a bill: not registered yet, or blocked. The
  * address is the one the router sees for this very device, or NULL. */
 int portal_render_off(FILE *out,const PortalPrefs *prefs,bool blocked,const uint8_t mac[6]);
+/* A page without a customer: unknown, busy or nothing to show. */
+int portal_render_note(FILE *out,const char *title,const char *words);
 #endif

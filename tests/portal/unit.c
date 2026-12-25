@@ -244,6 +244,8 @@ static void guards(void)
     assert(!symlink("leases",".guard") && store_guard(0)<0 && !unlink(".guard"));
 }
 
+#define AUTHOR "<a href=\"https://devtanvirul.com/\" rel=\"noopener noreferrer\">devtanvirul.com</a></footer>"
+
 static void page(void)
 {
     Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.name="<রিমা>"};
@@ -262,7 +264,7 @@ static void page(void)
            strstr(text[1],"content=same-origin") && !strstr(text[1],"<রিমা>"));
     assert(portal_render_page(stdout,&n,&p,PAGE_OPEN,"short")==BAD_INPUT &&
            portal_render_page(stdout,&n,&p,PAGE_OPEN,"0123456789abcdef0123456789abcde>")==BAD_INPUT);
-    assert(!strstr(text[0],"বুঝেছি") && !strstr(text[0],"<div"));
+    assert(!strstr(text[0],"বুঝেছি") && !strstr(text[0],"<div") && strstr(text[0],AUTHOR) && strstr(text[1],AUTHOR));
     free(text[0]);
     free(text[1]);
     /* The reminder counts down without a script. Its button works on every connection, read before or not. */
@@ -272,7 +274,7 @@ static void page(void)
         assert(f && !portal_render_page(f,&n,&p,PAGE_TIMED,i ? token : NULL) && !fclose(f));
         assert(strstr(text[i],"<i>১২<br>১১<br>১০<br>") && strstr(text[i],"<br>২<br>১</i></u> সেকেন্ড পরে বন্ধ হবে") &&
                strstr(text[i],"animation:n 11s steps(11) forwards") && strstr(text[i],"href=/bill>বিল পরিশোধের তথ্য</a>") &&
-               strstr(text[i],"বুঝেছি") && !strstr(text[i],"<script") && !strstr(text[i],"<details"));
+               strstr(text[i],"বুঝেছি") && strstr(text[i],AUTHOR) && !strstr(text[i],"<script") && !strstr(text[i],"<details"));
     }
     assert(strstr(text[0],"<a class=ok href=/done>") && !strstr(text[0],"<form") && strstr(text[1],"action=/ack"));
     free(text[0]);
@@ -284,7 +286,7 @@ static void page(void)
         assert(f && !portal_render_done(f,&p,i) && !fclose(f));
         assert(strstr(text[i],"<h1>ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।</h1>") &&
                !strstr(text[i],"<script") && !strcasestr(text[i],"refresh") && !strstr(text[i],"৳") &&
-               !strstr(text[i],"href=/bill")==!i);
+               !strstr(text[i],"href=/bill")==!i && strstr(text[i],AUTHOR));
     }
     p.seconds=4;
     assert(portal_render_done(stdout,&p,false)==BAD_INPUT);
@@ -297,7 +299,7 @@ static void page(void)
         p.support=i ? "+৮৮০ (১৭)-০১" : "";
         const uint8_t mac[2][6]={{0xa6,0x3f,0x12,0x9b,0x44,0xe0},{0x04,0x3f,0x12,0x9b,0x44,0xe0}};
         assert(f && !portal_render_off(f,&p,i,mac[i]) && !fclose(f));
-        assert(strstr(text[i],"<svg") && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>ন") &&
+        assert(strstr(text[i],"<svg class=state") && strstr(text[i],AUTHOR) && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>ন") &&
                !strstr(text[i],"৳") && !strstr(text[i],"<script"));
     }
     assert(strstr(text[0],"<h1>&lt;b&gt;নতুন</h1><p>{name}\n&amp;</p>") && !strstr(text[0],"tel:"));
@@ -309,6 +311,10 @@ static void page(void)
     p.support="";
     FILE *f=open_memstream(text,&size);
     assert(f && !portal_render_off(f,&p,false,NULL) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
+    free(text[0]);
+    f=open_memstream(text,&size);
+    assert(f && !portal_render_note(f,"ক<","খ&") && !fclose(f) && strstr(text[0],"<title>ক&lt;</title>") &&
+           strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
     p.support="javascript:1";
     assert(portal_render_off(stdout,&p,false,NULL)==BAD_INPUT);
     free(text[0]);

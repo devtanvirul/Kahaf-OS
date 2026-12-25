@@ -377,7 +377,9 @@ return view.extend({
 		return map.render().then(node => E('div', {}, [
 			E('h2', {}, _('Kahaf OS')),
 			E('div', { 'class': 'cbi-map-descr' }, _('Set up the panel here once. After that you only need this page for the way from outside and to reset the password.')),
-			this.place, node
+			this.place, node,
+			E('p', { 'id': 'kahaf-author', 'style': 'text-align:center;opacity:.7' }, [ 'Developed by Tanvirul Islam · ',
+				E('a', { 'href': 'https://devtanvirul.com/', 'target': '_blank', 'rel': 'noreferrer noopener' }, 'devtanvirul.com') ])
 		]));
 	}
 });

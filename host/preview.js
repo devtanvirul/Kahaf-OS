@@ -5,14 +5,14 @@ const previewKinds = ["No notice today. The portal tells this customer that the 
   "This customer is blocked. The portal shows no bill, only that access is not available.",
   "The router clock is behind the saved records, so the portal shows no bill."];
 const previewTags = {HEADER:"p", H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary",
-  BR:"br", A:"p"};
+  BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span", FOOTER:"p"};
 
 async function readPreview(customer) {
   const id = BigInt(customer).toString(16).padStart(16, "0");
   let bytes, mark, kind;
-  for (let i = 0; !bytes || i < bytes.length; i += 200) {
+  for (let i = 0; !bytes || i < bytes.length; i += 1600) {
     const {frame} = await post("preview", {frame:id + i.toString(16).padStart(4, "0")});
-    if (typeof frame !== "string" || !/^[0-9a-f]{414}$/.test(frame)) throw new Error("Invalid preview");
+    if (typeof frame !== "string" || !/^[0-9a-f]{3214}$/.test(frame)) throw new Error("Invalid preview");
     const total = parseInt(frame.slice(2, 6), 16);
     if (!bytes) {
       kind = parseInt(frame.slice(0, 2), 16);
@@ -20,7 +20,7 @@ async function readPreview(customer) {
       bytes = new Uint8Array(total);
       if (kind >= previewKinds.length || (kind === 1) !== total > 0) throw new Error("Invalid preview");
     } else if (total !== bytes.length || mark !== frame.slice(6, 14)) throw new Error("Page changed while reading");
-    const part = frame.slice(14, 14 + 2 * Math.min(total - i, 200));
+    const part = frame.slice(14, 14 + 2 * Math.min(total - i, 1600));
     if (total) bytes.set(part.match(/../g).map(h => parseInt(h, 16)), i);
   }
   return {kind, html:new TextDecoder("utf-8", {fatal:true}).decode(bytes)};
@@ -30,9 +30,10 @@ function previewCopy(from, to) {
   for (const child of from.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) to.append(child.data);
     else if (previewTags[child.nodeName]) {
-      const el = document.createElement(previewTags[child.nodeName]);
+      const el = document.createElement(from.nodeName === "FOOTER" ? "b" : previewTags[child.nodeName]);
       if (child.nodeName === "HEADER") el.className = "preview-brand";
-      if (child.nodeName === "A") el.className = "preview-link";
+      if (child.nodeName === "A" && from.nodeName !== "FOOTER") el.className = "preview-link";
+      if (child.nodeName === "FOOTER") el.className = "preview-author";
       previewCopy(child, el);
       to.append(el);
     }
@@ -60,7 +61,9 @@ async function openPreview(customer) {
     if (session !== generation || !box.isConnected) return;
     info.textContent = previewKinds[kind];
     if (kind !== 1) return;
-    previewCopy(new DOMParser().parseFromString(html, "text/html").querySelector("main"), page);
+    const shown = new DOMParser().parseFromString(html, "text/html");
+    previewCopy(shown.querySelector("main"), page);
+    previewCopy({childNodes:shown.querySelectorAll("footer")}, page);
     page.hidden = false;
   } catch {
     if (session === generation) info.textContent = "The preview could not be read. Close it and try again.";
