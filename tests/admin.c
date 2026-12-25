@@ -85,6 +85,29 @@ int main(int argc, char **argv)
     assert(!admin_login(&a,&v,pw,at,&t));
     for (int i=0;i<5;i++) assert(admin_login(&a,&v,"",at,&bad)==FORBIDDEN);
     assert(!admin_login(&a,&v,pw,at+60,&t));
+    /* A device that stays signed in. It outlives a restart and a pause, not
+     * its 30 days, a new password, a change or a clock from before. */
+    const int64_t wall=1798200000, month=30*86400;
+    Stay stay,other;
+    Admin again={0};
+    Verifier renewed;
+    assert(!admin_stay(&v,wall,&stay) && !admin_stay(&v,wall,&other) && memcmp(&stay,&other,sizeof stay));
+    assert(admin_stay(&v,-1,&other)==BAD_INPUT);
+    for (int i=0;i<5;i++) assert(admin_login(&again,&v,"",1,&bad)==FORBIDDEN);
+    assert(admin_login(&again,&v,pw,1,&bad)==THROTTLED);
+    assert(!admin_resume(&again,&v,&stay,1,wall,&old) && !admin_next_customer(&again,&old,1,db,0,&row));
+    assert(admin_login(&again,&v,pw,1,&bad)==THROTTLED);
+    assert(!admin_resume(&again,&v,&stay,2,wall+month-1,&bad) && memcmp(&old,&bad,sizeof old));
+    assert(admin_next_customer(&again,&old,2,db,0,&row)==FORBIDDEN && !admin_next_customer(&again,&bad,2,db,0,&row));
+    assert(admin_resume(&again,&v,&stay,3,wall+month,&old)==FORBIDDEN);
+    assert(admin_resume(&again,&v,&stay,3,wall-1,&old)==FORBIDDEN);
+    for (size_t i=0;i<sizeof stay;i++) {
+        other=stay;
+        ((unsigned char *)&other)[i]^=1;
+        assert(admin_resume(&again,&v,&other,3,wall,&old)==FORBIDDEN);
+    }
+    assert(!admin_next_customer(&again,&bad,3,db,0,&row)); /* A refusal ends nothing. */
+    assert(!admin_provision(pw,&renewed) && admin_resume(&again,&renewed,&stay,4,wall,&old)==FORBIDDEN);
     const int64_t now=at+60;
     Admin restarted={0};
     assert(admin_next_customer(&restarted,&t,now,db,0,&row)==FORBIDDEN);

@@ -43,8 +43,9 @@ function renderForeign({mode, rows}) {
         "A device that still has a wrong address gets the right one when its Wi-Fi is turned off and on." :
       mode === 2 ? "It is not blocked, because this router does not give out the addresses here itself, or the network shares its sockets with another one." :
       "The rules could not be installed. The router tries again by itself. If this stays, restart the router."));
-    if (server) note.append(node("p", "Devices that are connected to that other router itself still get a wrong address and no internet. " +
-      "Turn off its DHCP server, or set it to access point mode, or move the cable from its LAN socket to its WAN socket."));
+    if (server) note.append(node("p", "Devices that are connected to that other router itself can get a wrong address and no internet while it does this. " +
+      "Some access points, for example of TP-Link, do it only while they hear no answer from this router, and stop by themselves. " +
+      "If it keeps coming back, turn off the DHCP server of that router. A router that needs its own DHCP server belongs with its WAN socket on this cable."));
   }
 }
 
