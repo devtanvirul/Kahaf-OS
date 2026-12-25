@@ -3,11 +3,11 @@ Read AGENTS.md and the linked project documents. Confirm the branch, git status,
 
 ## Current checkpoint · Package 0.50.0, other address servers
 
-State on 2026-12-25, 00:45 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-25, 01:40 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.49.0 (#163, merge 307d401), then 0.50.0 (#165) when it is merged. |
+| main | 0.50.0 (#165, merge 9df2347). |
 | 0.50.0 | Other routers cannot hand out addresses on the customer network, warning on Overview and Devices (ports/, policy/foreign.c, host/foreign.js, kahaf-ports.init), see openwrt/SERVICE.md and FOREIGN-DHCP in BUGS. PR #165. |
 | 0.49.0 | The reminder of the grace period on every phone behind a customer's router (portal/crowd.c, enforce/gate.c), see docs/REMINDER.md and REMINDER-ROUTER in BUGS. PR #163. |
 | 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. PR #161. |
@@ -21,7 +21,7 @@ State on 2026-12-25, 00:45 UTC. Check it against main, the open pull requests an
 | 0.41.0 | Page for a device that is not registered, with a red icon, the support phone and texts edited under Billing portal, see CHANGELOG. PR #152. Not on the router yet. |
 | 0.40.0 | Second check asked for by the owner: full storage, fewer requests, tidier pages, see CHANGELOG. |
 | 0.39.0 | Every backup can be deleted, new Database page, sign-in page like v7.3, and the firmware image job. Merged, not on the router yet. |
-| Image to use | Run [51671783130](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51671783130) on main, 0.49.0, the one last .bin the owner asked for, kept until 2026-12-27 21:48 UTC. SHA-256 of the .bin ba214e7280f16e9ee82b65137ae9ce5c807ce2c4ce5d87e4968437566f12aae4. Given to the owner with the install steps on 2026-12-25, not on the router yet. Older images are replaced by it. |
+| Image to use | Run [51700063323](https://github.com/devtanvirul/Kahaf-OS/actions/runs/51700063323) on main, 0.50.0, kept until 2026-12-28 01:21 UTC. SHA-256 of the .bin d25192b39d7dd1d77a8821afbc5b1d53e7c9f1e068b8bd1d8e322e66041a4058. Given to the owner with the install steps on 2026-12-25, not on the router yet. It replaces 0.49.0 (run 51671783130) and all older images. |
 | Image | .github/workflows/image.yml builds it from OpenWrt's own image builder, compares it with the official file and starts it twice in QEMU. The owner allowed the working thread to start the build with the file on main. [IMAGE.md](docs/IMAGE.md) has the limits, the preparation and the way back. Nothing is written to the router yet. |
 | 0.38.2 | The panel opens over a slow link, first device in "Add customer", readable list in "Approve". Not on the router yet. |
 | 0.38.1 | On the router since 2026-12-23. The router joined the owner's ZeroTier network and line 5 says "Running at". From the phone on mobile data the sign-in page opens, signing in failed, see SLOW-LINK in BUGS. |
@@ -34,7 +34,7 @@ State on 2026-12-25, 00:45 UTC. Check it against main, the open pull requests an
 There is one router and it is in use. [The results](docs/PHASE11.md#results-on-the-owners-router): installation, customer Wi-Fi, panel, billing, reversal, deletion and restore work by the owner's report. The owner installed 0.36.1 on 2026-12-23. "Flow offloading type" is None. The owner agreed that the internet may go down that evening for the tests. That is no yes for a reset, flashing, LAN4 or flow offloading. D1 gave 0.25 GB for about 0.28 GB of downloads. D2 passed by the owner's report: blocking and an expired plan stop the internet of the test phone, the notice page opens, and unblocking brings the internet back. Only one phone was tried. D3 works by the owner's report, without numbers. D4 runs since 21:06 Dhaka time with 125.33 MiB of memory available and 3.79 MiB of disk used, after half an hour of load on two phones 125.16 and 3.91. Not finished: one day with everything (D4), real customers (E). Follow [BENCH.md](docs/BENCH.md) and ask for a yes before every stage. A yes for one stage is none for the next.
 
 ### Next steps
-0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.49.0, which the owner said on 2026-12-25 they will write themselves once it is delivered: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
+0. The owner reset the router on 2026-12-24 and set it up anew with 0.40.0. Which version runs now has to be read in System → Software. Then 0.50.0, which the owner writes themselves: fresh "Generate archive", "Keep settings" ticked, no reset afterwards. Then a phone gets 10.66.0.x on both bands, the panel names the D-Link while its DHCP server is on, and the access points on LAN 1 still work. Then the list for real phones in docs/REMINDER.md, and the file of line 7 on the owner's own devices.
 1. Check that main is green. ipv6-evidence can run out of its five minutes when the Ubuntu mirror is slow, then run it again once.
 2. Done on 2026-12-23: signed build 51343217743 (0.36.1) is installed. For a later build the owner starts "Signed package for the hardware test" personally, restores the key archive of that very build (the router restarts), updates the lists, uploads the .apk and restarts the router once if programs changed.
 3. Remove the hand-written chown line from System → Startup → Local Startup, after a yes.
