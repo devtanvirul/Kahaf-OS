@@ -197,3 +197,6 @@ Only PAIR_OFFLINE_LAB may create a TrafficReview. It copies the ordered IDs and 
 
 ## Search in all accounts
 The packaged writer answers POST /api/find with operation 69 (policy/find.h): the customer to continue after, an account state and up to 119 bytes of text. One read-only statement walks the accounts in the order of their number and returns at most 25 numbers and whether more follow. The browser then reads only those cards through the existing customers operation. The account state comes from billing_state(), the same rule as in the overview and the portal. The text never becomes SQL and never enters a URL. Longer text falls back to the search in the browser, which the read-only panel still uses.
+
+## Customer names for lists of devices
+POST /api/names is operation 73 (policy/find.h): the customer to continue after. One read-only statement returns the numbers and names of customers with a registered device, packed one behind the other in an answer of fixed size, and whether more follow. The Devices page asks once per 11 to 160 customers instead of once per customer, which matters on a slow way such as ZeroTier over mobile data. The names are shown as text only. If the answer fails, the page keeps the names it had, or shows the customer numbers.

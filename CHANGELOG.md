@@ -1,3 +1,10 @@
+## Phase 12 · Customer names on the Devices page 0.51.0-r1
+- Devices that are registered show the name that the owner saved for the customer as their heading. Before, they were called "Unnamed device" when the device itself sent no name, as routers often do. The name that the device sends, if there is one, stands below as "Device name". The button with the KH number stays.
+- A customer without a name shows the name of the device, or else the KH number. Devices that are not registered are shown as before.
+- The search on this page finds every customer by name. Before, only customers whose card was open already on the Customers page.
+- "Check connection" shows the same name.
+- Records and settings do not change. Going back to 0.50.0 needs nothing.
+
 ## Phase 12 · Other routers cannot hand out addresses any more 0.50.0-r1
 - When a router or access point on the customer network gives out addresses of its own, devices got for example 192.168.0.x instead of 10.66.0.x and had no internet. Which of the two answered first was chance, so one band worked and the other did not. This router now stops such answers at the socket or Wi-Fi they come from. It also stops foreign IPv6 router messages and devices that claim to be 10.66.0.1.
 - This router now always gives out its addresses. OpenWrt stays silent on a network if another address server answers while it starts, and then nobody gets a right address until the next restart. The customer network gets the setting "Force" under DHCP for that. A pool that the owner switched off stays off.
