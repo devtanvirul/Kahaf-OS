@@ -19,6 +19,8 @@
   - [x] New look of the customer pages with smaller text, and the devtanvirul.com link everywhere (0.52.0).
   - [x] This router answers new devices at once, so that access points do not start their own address server (0.53.0).
   - [x] "Stay signed in on this device" for the panel (0.53.0).
+  - [x] Addresses survive a restart of the router (0.54.0).
+  - [ ] The owner tells whether 10.66.0.88 answers while the TL-MR3420 is off, and later whether phones behind it stay connected.
   - [ ] On the owner's router: with 0.53.0 phones behind the Archer C64 in access point mode, its WAN socket on LAN 1, stay connected for a day, and the time in the warning of the panel does not renew.
   - [ ] On the owner's phone: the reminder, the page of an expired plan and the page for a new device in the new look.
   - [ ] On the owner's router: with 0.50.0 a phone gets 10.66.0.x on both bands every time, the panel names the D-Link while its DHCP server is on, and the access point chain on LAN 1 still works.

@@ -15,7 +15,7 @@ for mode in release sanitized; do
     extra=(-O2)
     if [[ $mode == sanitized ]]; then extra=("${clean[@]}"); fi
     mkdir -m 700 "$tmp/$mode"
-    "${CC:-cc}" "${flags[@]}" "${extra[@]}" ports/rules.c traffic/nft.c policy/foreign.c tests/ports/unit.c -o "$tmp/unit"
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" ports/rules.c ports/addresses.c traffic/nft.c policy/foreign.c tests/ports/unit.c -o "$tmp/unit"
     "$tmp/unit" "$tmp/$mode"
 done
 if [[ ${1:-} == unit ]]; then exit 0; fi
@@ -34,7 +34,14 @@ if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 
 # The answers of dnsmasq, with the option that kahaf-ports.init sets.
 dnsmasq=$(PATH="$PATH:/usr/sbin" command -v dnsmasq || true)
-if [[ -z $dnsmasq ]]; then echo "SKIP access point with a DHCP server for emergencies: no dnsmasq"; exit 0; fi
+if [[ -z $dnsmasq ]]; then echo "SKIP access point with a DHCP server for emergencies, and a restart of the router: no dnsmasq"; exit 0; fi
 run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/access_point.py "$tmp" "$dnsmasq" "$(readlink /proc/self/ns/net)")
+if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
+"${run[@]}"
+
+# Who had which address before the router restarted, with the program and the
+# start script of the package.
+run=(unshare --net --mount -- sh -c 'mount -t sysfs none /sys && exec "$@"' sh env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)"
+     tests/addresses.py "$tmp" "$dnsmasq" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"

@@ -162,6 +162,8 @@ grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
 test -x "$payload/etc/init.d/kahaf-ports"
 cmp "$payload/etc/init.d/kahaf-ports" "$repo/openwrt/kahaf-admin/files/kahaf-ports.init"
 test -x "$payload/usr/libexec/kahaf/ports"
+test -x "$payload/etc/init.d/kahaf-addresses"
+cmp "$payload/etc/init.d/kahaf-addresses" "$repo/openwrt/kahaf-admin/files/kahaf-addresses.init"
 test -x "$payload/etc/init.d/kahaf-control"
 cmp "$payload/etc/init.d/kahaf-control" "$repo/openwrt/kahaf-admin/files/kahaf-control.init"
 # LuCI setup page: its helper answers questions and takes no value from the page.
