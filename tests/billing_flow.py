@@ -289,6 +289,10 @@ def stay(page, origin, password):
     assert ended.value.status == 200
     expect(page.locator("#message")).to_have_text("Session expired.")
     # An old copy opens nothing any more, neither after its time nor before.
+    # The page clock may have missed one of the steps above, and gets it with the
+    # next document. So the time of the copy is taken from a fresh one.
+    page.reload()
+    expect(page.locator("#login")).to_be_visible()
     page.context.add_cookies(cookies)
     page.evaluate("""kept => sessionStorage.setItem('kahaf.session',
         JSON.stringify({csrf:JSON.parse(kept).csrf, until:Date.now() + 60000}))""", kept)
@@ -297,7 +301,7 @@ def stay(page, origin, password):
     try:
         expect(page.locator("#message")).to_contain_text("You were signed out.")
     except AssertionError:
-        # Failed once on a hosted machine, as if a minute had passed. See STAY-CLOCK in BUGS.md.
+        # Failed twice on a hosted machine, as if a minute had passed. See STAY-CLOCK in BUGS.md.
         print("Page clock and system clock:", before, page.evaluate("Date.now()"), time.time(), flush=True)
         raise
     for broken in ("{", "null", "{}", '{"csrf":"x","until":1}'):
