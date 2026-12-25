@@ -14,6 +14,8 @@
   - [x] The owner's own network opens the pages of customer routers, for new customer networks (0.47.1).
   - [x] Customer routers through ZeroTier with a switch in the panel, and a link to each router on the Devices page (0.48.0).
   - [x] The reminder of the grace period on every phone behind a customer's router and behind access points (0.49.0).
+  - [x] Other routers cannot hand out addresses on the customer network, and the panel names them (0.50.0).
+  - [ ] On the owner's router: with 0.50.0 a phone gets 10.66.0.x on both bands every time, the panel names the D-Link while its DHCP server is on, and the access point chain on LAN 1 still works.
   - [ ] On the owner's router: the reminder on two phones behind the old TP-Link, the list is in docs/REMINDER.md.
   - [ ] On the owner's router: enter the route at ZeroTier, turn the switch on and open a customer router over mobile data.
   - [ ] On the owner's router: the Motorola phone sees 5 GHz, and a phone behind the old TP-Link and the D-Link is led to the page.

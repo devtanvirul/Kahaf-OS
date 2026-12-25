@@ -79,6 +79,26 @@ The service does not block or allow internet access and adds no rule itself. A r
 
 **Opening by itself.** With `main.policy` on as well, access enforcement leads plain web requests (IPv4, TCP port 80) of blocked devices to this page. Phones make such a request when they join a network, so most of them offer to open the page. Encrypted pages cannot be led anywhere and just fail to load. Customers in good standing are never led to the page, those in the grace period only for a moment after they join, see [REMINDER](../docs/REMINDER.md). Then `/` counts down and goes on to `/done`, `/bill` stays, and a request that is no connection check gets a 307 to its own address. An unregistered device sees that its internet is not active yet, with the support phone. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
 
+## Other address servers
+
+`main.ports` is on by default (1), together with `main.enabled`, `main.billing` and `main.customer`. In plain OpenWrt mode it is off. The service is `/etc/init.d/kahaf-ports`. It keeps other routers from giving out addresses on the customer network, without which some devices get for example 192.168.0.x and no internet.
+
+**Why at the ports.** An answer of another router goes from one port of the bridge to the next. It never reaches the firewall or the rules on `main.customer`. So `table netdev kahaf_ports` has one ingress chain on every port of the customer bridge, and needs no further kernel module.
+
+**What is dropped when it comes in from a port.** DHCP answers (UDP to port 68), DHCPv6 answers (UDP 547 to 546), IPv6 router advertisements, and ARP that claims an address of this router on that network. Nothing else, and no customer or plan plays a role. Frames with a VLAN tag are not read.
+
+**Sockets.** Sockets of one switch exchange frames in hardware, where no rule sees them. So cabled ports of this bridge are set to `isolated`: they reach this router, the internet and the Wi-Fi, but not each other. A clean stop undoes that. Two customers on two sockets can no longer reach each other directly.
+
+**Force.** The DHCP pools of the customer network get `force` 1, if the owner has not set it either way, no other change of the DHCP settings waits, and the panel has no unconfirmed change. Without it OpenWrt gives out no address on that network if another server answers while dnsmasq starts.
+
+**Watch only.** If this router has no active DHCP pool there, somebody wants another server. Then nothing is dropped and no socket is separated, and the panel says so.
+
+**Processes.** One process runs as nobody with only CAP_NET_ADMIN, looks for new ports every two seconds and checks the table every ten. The other runs as the state owner without capabilities and writes `ports.state` in the runtime directory: up to eight devices of the last 24 hours, with MAC address, address and port. Overview and Devices show them.
+
+**Limits.** Devices behind the other router itself, or on a switch or access point together with it, get its answers without passing here. Turn off its DHCP server, use access point mode, or use its WAN socket. A device that has a wrong address keeps it until it asks again, for example after its Wi-Fi was off and on.
+
+Rollback: `uci set kahaf.main.ports=0; uci commit kahaf; reload_config`. That removes the table and joins the sockets again.
+
 ## Traffic collector
 
 Set `main.traffic` to 1 to count each registered device's traffic. It also needs `main.enabled`, `main.billing` and a `main.customer` interface that differs from `main.management` and is not `lo`. The option defaults to 0 and an upgrade never sets it. The service is `/etc/init.d/kahaf-traffic`. It needs `/usr/sbin/nft`, which firewall4 images include, and netdev ingress and egress hooks in the kernel. Without them it records nothing and logs the reason.

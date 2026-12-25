@@ -1230,7 +1230,7 @@ def undisturbed(page, origin, password):
         with page.expect_response("**/api/foreign"):
             go(page, name)
             page.locator(part).get_by_role("button", name="Refresh").click()
-        expect(page.locator(part + " .overview-warning:visible")).to_have_count(0)
+        expect(page.locator(part + " .foreign-warning:visible")).to_have_count(0)
     sign_out(page)
 
 
@@ -1239,7 +1239,7 @@ def disturbance(page, origin, password, title, *texts):
     for name, part in (("Overview", "#overview"), ("Devices", "#nearby")):
         go(page, name)
         page.locator(part).get_by_role("button", name="Refresh").click()
-        note = page.locator(part + " .overview-warning:visible")
+        note = page.locator(part + " .foreign-warning:visible")
         expect(note.locator("strong")).to_have_text(title)
         for text in texts:
             expect(note).to_contain_text(text)
@@ -1247,7 +1247,7 @@ def disturbance(page, origin, password, title, *texts):
     if os.environ.get("KAHAF_SHOTS"):
         page.screenshot(path=os.environ["KAHAF_SHOTS"] + "-" + title.split()[0].lower() + ".png")
     sign_out(page)
-    expect(page.locator(".overview-warning:visible")).to_have_count(0)
+    expect(page.locator(".foreign-warning:visible")).to_have_count(0)
 
 
 def disturbed(page, origin, password):
