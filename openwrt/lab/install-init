@@ -447,7 +447,7 @@ check_ports() {
     printf '#!/bin/sh\necho "$*" >>/tmp/ports.calls\n' >/etc/init.d/dnsmasq
     chmod 755 /etc/init.d/dnsmasq
     printf "config interface 'shop'\n\toption device 'eth1'\n\toption proto 'none'\n" >/etc/config/network
-    printf "config dhcp 'lan'\n\toption interface 'lan'\n\nconfig dhcp\n\toption interface 'shop'\n\toption start '20'\n" >/etc/config/dhcp
+    printf "config dnsmasq\n\toption authoritative '1'\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\nconfig dhcp\n\toption interface 'shop'\n\toption start '20'\n" >/etc/config/dhcp
     /etc/init.d/kahaf-ports start || fail ports_start
     count=0
     until [ "$(hexdump -v -s 16 -n 4 -e '4/1 "%02x"' /var/run/kahaf-admin/ports.state 2>/dev/null)" = 01000000 ]; do
@@ -459,6 +459,9 @@ check_ports() {
     grep -q 'hook ingress device' /tmp/table && [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table || fail ports_rules
     # Found by the device name. Without force the router may give out no addresses at all.
     [ "$(uci -q get dhcp.@dhcp[1].force)" = 1 ] && ! uci -q get dhcp.lan.force && [ "$(cat /tmp/ports.calls)" = reload ] || fail ports_force
+    # Answers at once, by the name that the start script of this release knows.
+    [ "$(uci -q get dhcp.@dnsmasq[0].noping)" = 1 ] || fail ports_noping
+    [ ! -e /tmp/dnsmasq.ports-init ] || grep -q 'noping "--no-ping"' /tmp/dnsmasq.ports-init || fail ports_noping_name
     keeper="$(ubus -t 2 call service list '{"name":"kahaf-ports"}' | jsonfilter -e '@["kahaf-ports"].instances.*.pid')"
     grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$keeper/status" && grep -q '^CapEff:.0000000000001000$' "/proc/$keeper/status" || fail ports_user
     /etc/init.d/kahaf-ports stop
@@ -822,7 +825,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.52.0-r1
+version=0.53.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -893,10 +896,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.52.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.52.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.53.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.53.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.52.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.53.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -916,7 +919,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.52.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.53.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key

@@ -318,6 +318,72 @@ def stay(page, origin, password):
     print("PASS reload keeps the sign-in of a tab, unused and copied ones end")
 
 
+def trusted(page, origin, password):
+    """A device that the owner trusts asks for no password, until its owner signs out."""
+    context = page.context.browser.new_context(viewport=page.viewport_size)
+    page = context.new_page()
+    page.clock.install()
+    page.goto(origin)
+    box, go_on = page.get_by_label("Stay signed in on this device"), page.get_by_role("button", name="Continue without password")
+    expect(box).not_to_be_checked()
+    expect(go_on).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.check()
+    with page.expect_response("**/api/stay") as given:
+        page.locator("#password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+    assert given.value.status == 200
+    page.wait_for_function("localStorage['kahaf.device'] === '1'")
+    key = next(one for one in context.cookies(origin + "/api/resume") if one["name"] == "__Secure-kahaf-stay")
+    assert key["httpOnly"] and key["secure"] and key["sameSite"] == "Strict" and key["path"] == "/api/resume"
+    assert 29 * 86400 < key["expires"] - time.time() <= 30 * 86400 and not page.evaluate("document.cookie")
+    # A new tab, and one that was put away for a while.
+    page.close()
+    page = context.new_page()
+    box, go_on = page.get_by_label("Stay signed in on this device"), page.get_by_role("button", name="Continue without password")
+    page.clock.install()
+    page.goto(origin)
+    expect(page.locator("#overview")).to_contain_text("Last updated")
+    expect(page.locator("#login")).to_be_hidden()
+    changed = next(one for one in context.cookies(origin + "/api/resume") if one["name"] == key["name"])
+    assert changed["value"] != key["value"]
+    with page.expect_response("**/api/logout"):
+        page.clock.fast_forward(31 * 60000)
+    expect(page.locator("#message")).to_have_text("Session expired.")
+    if os.environ.get("KAHAF_SHOTS"):
+        page.screenshot(path=os.environ["KAHAF_SHOTS"] + "-signin.png")
+    go_on.click()
+    expect(page.locator("#overview")).to_contain_text("Last updated")
+    # The owner looks at the phone again after a break.
+    with page.expect_response("**/api/logout"):
+        page.clock.fast_forward(31 * 60000)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator("#overview")).to_contain_text("Last updated")
+    # No key, or one that somebody changed.
+    context.add_cookies([{**changed, "value":changed["value"][:-1] + ("0" if changed["value"][-1] != "0" else "1")}])
+    page.evaluate("sessionStorage.clear()")
+    page.reload()
+    expect(page.locator("#message")).to_have_text("Please sign in with the password again.")
+    expect(go_on).to_be_hidden()
+    assert page.evaluate("localStorage.length") == 0
+    # Signing out ends it, also for a new tab.
+    box.check()
+    with page.expect_response("**/api/stay"):
+        page.locator("#password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+    page.wait_for_function("localStorage['kahaf.device'] === '1'")
+    expect(page.locator("#overview")).to_contain_text("Last updated")
+    page.locator("#exit").click()
+    expect(page.locator("#login")).to_be_visible()
+    expect(go_on).to_be_hidden()
+    page.wait_for_function("localStorage.length === 0")
+    assert not context.cookies(origin + "/api/resume")
+    page.reload()
+    expect(page.locator("#login")).to_be_visible()
+    context.close()
+    print("PASS a trusted device needs no password, until it signs out, loses its key or the key is changed")
+
+
 def typed(page, origin, password):
     """Numbers as people type them, the wrong field by its name, and a review that ends before its approval."""
     page.clock.install()
@@ -1260,7 +1326,7 @@ def disturbed(page, origin, password):
                 "Router 192.168.0.50 gives out addresses of its own · cable lan2 · MAC 02:00:00:00:00:50 · now",
                 "A device announces itself as an IPv6 router · Wi-Fi phy0-ap1 · MAC 02:00:00:00:00:51 · 2 hours ago",
                 "A device uses this router's address 10.66.0.1 · cable lan3 · MAC 02:00:00:00:00:52 · 10 minutes ago",
-                "This router blocks it.", "Turn off its DHCP server")
+                "This router blocks it.", "stop by themselves", "turn off the DHCP server of that router")
 
 
 def disturbance_watched(page, origin, password):
