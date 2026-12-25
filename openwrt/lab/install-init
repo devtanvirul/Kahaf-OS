@@ -448,6 +448,8 @@ check_ports() {
     chmod 755 /etc/init.d/dnsmasq
     printf "config interface 'shop'\n\toption device 'eth1'\n\toption proto 'none'\n" >/etc/config/network
     printf "config dnsmasq\n\toption authoritative '1'\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\nconfig dhcp\n\toption interface 'shop'\n\toption start '20'\n" >/etc/config/dhcp
+    [ ! -e /tmp/dhcp.leases ] || mv /tmp/dhcp.leases /tmp/leases.ports
+    echo "$(($(date +%s) + 60)) 02:00:00:00:00:21 10.23.2.21 shop *" >/tmp/dhcp.leases
     /etc/init.d/kahaf-ports start || fail ports_start
     count=0
     until [ "$(hexdump -v -s 16 -n 4 -e '4/1 "%02x"' /var/run/kahaf-admin/ports.state 2>/dev/null)" = 01000000 ]; do
@@ -471,6 +473,15 @@ check_ports() {
         [ "$count" -lt 30 ] || fail ports_stop
         sleep 1
     done
+    # After a restart of the router dnsmasq finds the devices again.
+    [ "$(ls -l /etc/kahaf/state/addresses | cut -c1-10)" = -rw------- ] && cmp /tmp/dhcp.leases /etc/kahaf/state/addresses || fail ports_saved
+    rm /tmp/dhcp.leases
+    /etc/init.d/kahaf-addresses boot
+    grep -q '^[0-9]* 02:00:00:00:00:21 10.23.2.21 shop [*]$' /tmp/dhcp.leases &&
+        [ "$(cut -d' ' -f1 /tmp/dhcp.leases)" -gt "$(($(date +%s) + 43000))" ] || { cat /tmp/dhcp.leases; fail ports_restored; }
+    for one in /etc/rc.d/S*dnsmasq; do [ ! -e "$one" ] || [ "${one#/etc/rc.d/S}" = 19dnsmasq ] || fail ports_order; done
+    rm /tmp/dhcp.leases /etc/kahaf/state/addresses
+    [ ! -e /tmp/leases.ports ] || mv /tmp/leases.ports /tmp/dhcp.leases
     rm /etc/init.d/dnsmasq /etc/config/network /etc/config/dhcp /var/run/kahaf-ports.lock
     [ ! -e /tmp/dnsmasq.ports-init ] || mv /tmp/dnsmasq.ports-init /etc/init.d/dnsmasq
     for one in network dhcp; do [ ! -e "/tmp/$one.ports" ] || mv "/tmp/$one.ports" "/etc/config/$one"; done
@@ -825,7 +836,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.53.0-r1
+version=0.54.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -896,10 +907,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.53.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.53.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.54.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.54.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.53.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.54.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -908,7 +919,7 @@ if [ "$mode" = upgrade ]; then
     [ "$(uci get kahaf.main.enabled)" = 1 ] || fail upgrade_switch
     # The older package did not have these. They have to start after a restart too.
     ls /etc/rc.d | grep kahaf
-    for one in kahaf kahaf-tunnel kahaf-luci kahaf-renewal kahaf-ports; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
+    for one in kahaf kahaf-tunnel kahaf-luci kahaf-renewal kahaf-ports kahaf-addresses; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
     /etc/init.d/kahaf stop && uci set kahaf.main.enabled=0 && uci commit kahaf || fail upgrade_stop
     gone
     rm "$key" /tmp/upload.apk && cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upgrade_clean
@@ -919,7 +930,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.53.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.54.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -1024,7 +1035,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/libexec/kahaf/policy ] && [ ! -e /etc/init.d/kahaf-policy ] &&
-    [ ! -e /usr/libexec/kahaf/ports ] && [ ! -e /etc/init.d/kahaf-ports ] &&
+    [ ! -e /usr/libexec/kahaf/ports ] && [ ! -e /etc/init.d/kahaf-ports ] && [ ! -e /etc/init.d/kahaf-addresses ] &&
     [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] && [ ! -e /etc/init.d/kahaf-tunnel ] && [ ! -e /etc/init.d/kahaf-luci ] && [ ! -e /etc/init.d/kahaf-renewal ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
