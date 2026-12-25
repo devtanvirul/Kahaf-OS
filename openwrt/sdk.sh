@@ -159,6 +159,9 @@ cmp "$payload/etc/init.d/kahaf-renewal" "$repo/openwrt/kahaf-admin/files/kahaf-r
 test -x "$payload/etc/init.d/kahaf-policy"
 cmp "$payload/etc/init.d/kahaf-policy" "$repo/openwrt/kahaf-admin/files/kahaf-policy.init"
 grep -aqw adjtimex "$payload/usr/libexec/kahaf/policy"
+test -x "$payload/etc/init.d/kahaf-ports"
+cmp "$payload/etc/init.d/kahaf-ports" "$repo/openwrt/kahaf-admin/files/kahaf-ports.init"
+test -x "$payload/usr/libexec/kahaf/ports"
 test -x "$payload/etc/init.d/kahaf-control"
 cmp "$payload/etc/init.d/kahaf-control" "$repo/openwrt/kahaf-admin/files/kahaf-control.init"
 # LuCI setup page: its helper answers questions and takes no value from the page.

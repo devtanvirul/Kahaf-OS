@@ -157,7 +157,7 @@ meter::-moz-meter-bar{background:var(--red);border-radius:5px}
 .bar{height:5px;margin:7px 0;overflow:hidden;background:var(--inset);border-radius:5px}
 .bar i{display:block;height:100%;background:var(--state,var(--red));border-radius:5px;transition:width .4s}
 .overview-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start;gap:18px;margin-top:18px}
-.overview-warning{margin:0 0 14px;padding:12px 16px;color:var(--amber);background:var(--sand);border:1px solid var(--caution);border-radius:14px}
+.overview-warning,.foreign-warning{margin:0 0 14px;padding:12px 16px;color:var(--amber);background:var(--sand);border:1px solid var(--caution);border-radius:14px}
 #overview>[role=status]:empty{display:none}
 
 .overview-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--gray);font-size:14px}

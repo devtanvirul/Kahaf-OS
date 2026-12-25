@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.49.0
+PKG_VERSION:=0.50.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -37,7 +37,7 @@ define Package/kahaf-admin/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.*
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
-	for one in tunnel luci renewal; do /etc/init.d/kahaf-$$one enable; done
+	for one in tunnel luci renewal ports; do /etc/init.d/kahaf-$$one enable; done
 }
 exit 0
 endef
@@ -53,7 +53,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/control ./src/setup $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/control ./src/setup $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -93,6 +93,10 @@ define Build/Compile
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
+		$(PKG_BUILD_DIR)/ports/*.c $(addprefix $(PKG_BUILD_DIR)/traffic/,nft.c split.c) \
+		$(PKG_BUILD_DIR)/policy/foreign.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-ports
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-Werror=implicit-function-declaration \
 		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c radio.c guest.c reach.c dhcp.c uplink.c schedule.c setting.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
@@ -113,6 +117,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-portal.init $(1)/etc/init.d/kahaf-portal
 	$(INSTALL_BIN) ./files/kahaf-traffic.init $(1)/etc/init.d/kahaf-traffic
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
+	$(INSTALL_BIN) ./files/kahaf-ports.init $(1)/etc/init.d/kahaf-ports
 	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
 	$(INSTALL_BIN) ./files/kahaf-tunnel.init $(1)/etc/init.d/kahaf-tunnel
 	$(INSTALL_BIN) ./files/kahaf-luci.init $(1)/etc/init.d/kahaf-luci
@@ -129,6 +134,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-portal $(1)/usr/libexec/kahaf/portal
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-traffic $(1)/usr/libexec/kahaf/traffic
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-policy $(1)/usr/libexec/kahaf/policy
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-ports $(1)/usr/libexec/kahaf/ports
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-control $(1)/usr/libexec/kahaf/control
 	# LuCI setup page. rpcd finds the helper by its place and offers it as "kahaf".
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/luci/menu.d $(1)/usr/share/rpcd/acl.d $(1)/www/luci-static/resources/view/kahaf

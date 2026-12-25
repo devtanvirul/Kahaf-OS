@@ -34,6 +34,7 @@
 #include "records.h"
 #include "cleanup.h"
 #include "seen.h"
+#include "foreign.h"
 #include "switches.h"
 #include "totals.h"
 #include "hours.h"
@@ -598,6 +599,40 @@ static size_t usage(Writer *w,unsigned char *in,size_t n,unsigned char *out,
 }
 
 /* 46 tells whether internet access is really enforced, and why not. */
+/* Other routers that interfere on the customer network. The request holds one
+ * byte, 1. Reply: status, enum ForeignMode, number of rows, then FOREIGN_MAX
+ * rows of kind, connection, MAC, IPv4 address, seconds since then (4) and port.
+ * Unused rows are zero. */
+static size_t foreign(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    enum { ROW=1+1+6+4+4+FOREIGN_PORT, REPLY=3+FOREIGN_MAX*ROW };
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    ForeignState state;
+    struct timespec boot;
+    foreign_read(w->runtime,&state);
+    if (clock_gettime(CLOCK_BOOTTIME,&boot)) return 1;
+    memset(out,0,REPLY);
+    out[1]=(unsigned char)state.mode;
+    out[2]=(unsigned char)state.count;
+    for (size_t i=0;i<state.count;i++) {
+        const ForeignRow *r=&state.rows[i];
+        unsigned char *p=out+3+ROW*i;
+        p[0]=r->kind;
+        p[1]=r->via;
+        memcpy(p+2,r->mac,6);
+        memcpy(p+8,r->address,4);
+        encode(p+12,4,boot.tv_sec>r->last ? (uint64_t)(boot.tv_sec-r->last) : 0);
+        memcpy(p+16,r->port,FOREIGN_PORT);
+    }
+    return REPLY;
+}
+
 static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
@@ -944,6 +979,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
