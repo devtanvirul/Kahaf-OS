@@ -99,10 +99,20 @@ def peer(name, mac, address=None):
 def plug(ns, name, mac, address=None):
     ip("link", "add", "dev", name, "type", "veth", "peer", "name", "eth0", "netns", str(ns.pid))
     ip("link", "set", "eth0", "address", mac, ns=ns)
+    # A real client reads its answers before it has an address. This one uses a
+    # plain socket, and Ubuntu drops packets from a sender without a route.
+    subprocess.run([*inside(ns), "sh", "-c", "echo 0 | tee /proc/sys/net/ipv4/conf/all/rp_filter > /proc/sys/net/ipv4/conf/eth0/rp_filter"],
+                   check=True, timeout=10)
     if address:
         ip("addr", "add", address, "dev", "eth0", ns=ns)
     ip("link", "set", "eth0", "up", ns=ns)
     ip("link", "set", "dev", name, "master", "br-customer", "up")
+    forwarding(name)
+
+
+def forwarding(*ports):
+    """The kernel opens a port up to a second after its link came up."""
+    until(lambda: all(Path(f"/sys/class/net/{p}/brport/state").read_text().strip() == "3" for p in ports), "open ports")
 
 
 def program(ns, text, *args):
@@ -194,7 +204,8 @@ def scenario(name):
     good = (ether(0x800, udp4("192.168.0.50", 53, 5353, b"kahaf-one")), six(58, bytes([136, 0, 0, 0]) + bytes(20) + b"kahaf-two"),
             ether(0x8100, bytes([0, 7, 8, 0]) + udp4("192.168.0.50", 67, 68, b"kahaf-tri")), arp("192.168.0.50", b"kahaf-for"))
     # Without the program the foreign router reaches the phone. This is the fault.
-    assert offers(phone) == ["10.66.0.1", "192.168.0.50"] and offers(shop) == ["10.66.0.1", "192.168.0.50"]
+    heard = offers(phone), offers(shop)
+    assert heard == (["10.66.0.1", "192.168.0.50"],) * 2, heard
     assert frames(*bad) == ["for", "one", "tri", "two"]
     process = start(name)
     until(lambda: found()[0] == BLOCKED and table(), "rules")
@@ -225,6 +236,7 @@ def scenario(name):
     until(lambda: apart() == ["lan1", "lan2"], "ports apart again")
     ip("link", "set", "dev", "br-customer", "down")
     ip("link", "set", "dev", "br-customer", "up")
+    forwarding("wlan0", "lan1", "lan2")
     assert offers(phone) == ["10.66.0.1"]
     print("PASS ports that come and go, a deleted table and a restarted network")
 
