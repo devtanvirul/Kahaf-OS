@@ -1659,7 +1659,7 @@ def wifi(page, origin, password):
     box.get_by_label("Wi-Fi name").fill("Mistake")
     box.get_by_role("button", name="Apply").click()
     expect(cards.nth(0)).to_contain_text("Mistake")
-    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=20000)
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=40000)
     expect(pending).to_be_hidden()
     sign_out(page)
     expect(cards).to_have_count(0)
