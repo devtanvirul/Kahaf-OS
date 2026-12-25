@@ -145,7 +145,7 @@ def disturbers():
         now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
         text = b"KPORTS1\0" + (now + beat).to_bytes(8, sys.byteorder) + mode.to_bytes(4, sys.byteorder) + len(rows).to_bytes(4, sys.byteorder)
         for age, mac, kind, via, address, port in rows:
-            text += (now - age).to_bytes(8, sys.byteorder) + bytes.fromhex(mac) + bytes([kind, via]) + socket.inet_aton(address) + port.ljust(20, b"\0")
+            text += (now - age).to_bytes(8, sys.byteorder, signed=True) + bytes.fromhex(mac) + bytes([kind, via]) + socket.inet_aton(address) + port.ljust(20, b"\0")
         file.unlink(missing_ok=True)
         file.write_bytes(text.ljust(344, b"\0"))
         file.chmod(0o600)
