@@ -99,6 +99,8 @@ The service does not block or allow internet access and adds no rule itself. A r
 
 **Limits.** Devices behind the other router itself, or on a switch or access point together with it, get its answers without passing here. Turn off its DHCP server, use access point mode, or use its WAN socket. An access point that starts before this router, for example after a power cut, can give out its own addresses until it hears the first answer. A device that has a wrong address keeps it until it asks again, for example after its Wi-Fi was off and on.
 
+**Addresses after a restart.** dnsmasq keeps its leases in `/tmp/dhcp.leases`. The second process copies the IPv4 rows to `addresses` in the state directory: five minutes at the latest after a device came or left, every three hours at most without that, and at a clean stop. `/etc/init.d/kahaf-addresses` puts them back at 18, before dnsmasq at 19, only while the router starts and only if the file is empty. Each address then stays with its device for at least twelve hours. Without this a device behind an access point, which does not notice the restart, shares its address with a new one.
+
 Rollback: `uci set kahaf.main.ports=0; uci commit kahaf; reload_config`. That removes the table and joins the sockets again.
 
 ## Traffic collector

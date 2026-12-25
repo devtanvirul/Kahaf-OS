@@ -1,9 +1,11 @@
 #define _GNU_SOURCE
+#include "../../ports/addresses.h"
 #include "../../ports/rules.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -105,9 +107,81 @@ static void state(const char *dir)
     puts("PASS state for the panel, also stale, damaged and missing");
 }
 
+static char leases[256],saved[256],shown_list[65536];
+
+static void give(const char *list,int second)
+{
+    FILE *f=fopen(leases,"w");
+    assert(f && fputs(list,f)>=0 && !fclose(f));
+    struct timeval at[2]={{second,0},{second,0}};
+    assert(!utimes(leases,at));
+}
+
+static const char *copy(void)
+{
+    FILE *f=fopen(saved,"r");
+    if (!f) return "";
+    shown_list[fread(shown_list,1,sizeof shown_list-1,f)]=0;
+    fclose(f);
+    return shown_list;
+}
+
+static void addresses(const char *dir)
+{
+#define ONE "1798268091 50:c7:bf:00:05:a8 10.66.0.120 * 01:50:c7:bf:00:05:a8\n"
+#define TWO "1798268091 50:c7:bf:00:05:83 10.66.0.83 shop *\n"
+#define LATER "1798278891 50:c7:bf:00:05:a8 10.66.0.120 * 01:50:c7:bf:00:05:a8\n"
+    Addressbook book={0};
+    struct stat st;
+    snprintf(leases,sizeof leases,"%s/dhcp.leases",dir);
+    snprintf(saved,sizeof saved,"%s/addresses",dir);
+    addresses_keep(&book,leases,dir,10,false);
+    give("",100);
+    addresses_keep(&book,leases,dir,15,false);
+    assert(access(saved,F_OK) && !book.at);
+    /* The first devices at once, without rows that are no IPv4 lease. */
+    give(ONE "1 50:c7:bf:00:05 10.66.0.9 * *\n1 50:c7:bf:00:05:zz 10.66.0.9 * *\n1 50:c7:bf:00:05:a9 10.66.0.999 * *\n"
+         "x\n1 50:c7:bf:00:05:a9 10.66.0.9\n1 50:c7:bf:00:05:a9 10.66.0.9 \x01 *\nduid 00:01\n" TWO,101);
+    addresses_keep(&book,leases,dir,20,false);
+    assert(!strcmp(copy(),ONE) && !stat(saved,&st) && (st.st_mode&0777)==0600);
+    /* Another device waits for the pause. */
+    give(ONE TWO,102);
+    addresses_keep(&book,leases,dir,20+ADDRESSES_PAUSE-1,false);
+    assert(!strcmp(copy(),ONE));
+    addresses_keep(&book,leases,dir,20+ADDRESSES_PAUSE,false);
+    assert(!strcmp(copy(),ONE TWO));
+    /* The same devices in any order with later ends are no reason to write before the age. */
+    give(TWO LATER,103);
+    addresses_keep(&book,leases,dir,20+2*ADDRESSES_PAUSE,false);
+    assert(!strcmp(copy(),ONE TWO));
+    addresses_keep(&book,leases,dir,20+ADDRESSES_PAUSE+ADDRESSES_AGE,false);
+    assert(!strcmp(copy(),TWO LATER));
+    /* An address that changed hands, at a clean stop without a pause. Nothing to do twice. */
+    give(LATER,104);
+    addresses_keep(&book,leases,dir,25+ADDRESSES_PAUSE+ADDRESSES_AGE,true);
+    assert(!strcmp(copy(),LATER) && !unlink(saved));
+    addresses_keep(&book,leases,dir,26+ADDRESSES_PAUSE+ADDRESSES_AGE,true);
+    assert(access(saved,F_OK));
+    /* A row that is still being written, and a list that dnsmasq just emptied. */
+    give(ONE "1798268091 50:c7",105);
+    addresses_keep(&book,leases,dir,27+ADDRESSES_PAUSE+ADDRESSES_AGE,true);
+    give("",106);
+    addresses_keep(&book,leases,dir,28+ADDRESSES_PAUSE+ADDRESSES_AGE,true);
+    assert(access(saved,F_OK));
+    /* No room or no directory: nothing is left behind, and the next try waits. */
+    give(TWO,107);
+    book=(Addressbook){0};
+    addresses_keep(&book,leases,"/nonexistent",30,false);
+    assert(book.at==30 && !book.devices);
+    addresses_keep(&book,leases,dir,30+ADDRESSES_PAUSE,false);
+    assert(!strcmp(copy(),TWO));
+    puts("PASS list of given addresses: only real rows, few writes, a clean stop, never an empty or half list");
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==2);
     rules();
     state(argv[1]);
+    addresses(argv[1]);
 }

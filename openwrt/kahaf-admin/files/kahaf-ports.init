@@ -80,7 +80,7 @@ start_service() {
 	fi
 	procd_open_instance
 	# Starts as root and drops privileges itself. See openwrt/SERVICE.md.
-	procd_set_param command /usr/libexec/kahaf/ports "$customer" "$state" "$runtime" "$how"
+	procd_set_param command /usr/libexec/kahaf/ports "$customer" "$state" "$runtime" "$how" /tmp/dhcp.leases
 	# A new package restarts it, also when the command stays the same.
 	procd_set_param file /usr/libexec/kahaf/ports
 	procd_set_param respawn 3600 5 0

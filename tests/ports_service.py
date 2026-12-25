@@ -156,7 +156,7 @@ def until(check, what, seconds=10):
 
 
 def start(name, how="block", interface="br-customer"):
-    p = subprocess.Popen([build / name, interface, state, runtime, how], env={"ASAN_OPTIONS": "detect_leaks=0"})
+    p = subprocess.Popen([build / name, interface, state, runtime, how, build / "dhcp.leases"], env={"ASAN_OPTIONS": "detect_leaks=0"})
     children.append(p)
     return p
 
