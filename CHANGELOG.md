@@ -1,3 +1,11 @@
+## Phase 12 · Addresses survive a restart of the router 0.54.0-r1
+- After a restart, a power cut or a new firmware this router remembers which device has which address. Before, the list was empty each time. Devices behind an access point or a switch do not notice the restart and use their address for hours without asking, so another device could get the same one. Both then lose the internet again and again, although each shows a correct address.
+- The list is saved within five minutes after a new device came, at a clean restart at once, and otherwise every three hours at most. After a power cut the devices of the last five minutes can be missing.
+- After the restart each saved address stays with its device for at least twelve hours.
+- The first start after installing 0.54.0 has no saved list yet. Switch the access points and customer routers off and on once after it, then every one of them asks anew.
+- Not covered: an address typed in by hand from 10.66.0.20 to 10.66.0.249. Take 10.66.0.2 to 10.66.0.19 for those.
+- The new start script is `kahaf-addresses`. It belongs to `main.ports` and does nothing when that is off. Records do not change. Going back to 0.53.0 needs nothing, the saved list then stays unused.
+
 ## Phase 12 · Access points stay quiet, and signing in without the password 0.53.0-r1
 - This router now offers an address at once. Before, it first looked for three seconds if a new address was free and answered nobody meanwhile, longer when several new phones came together. Some access points, for example of TP-Link, turn on an address server of their own when they hear no answer, and phones behind them then lose the internet. The setting is `noping` under DHCP. It is set only if this router gives out the addresses of the customer network and the owner has not set it either way.
 - Nothing has to be changed on the access points. A cable from LAN of this router to the WAN socket of an access point in access point mode is right, and so is LAN to LAN with its DHCP server off.

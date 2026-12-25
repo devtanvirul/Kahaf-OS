@@ -1,13 +1,14 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.53.0, quiet access points and signing in without the password
+## Current checkpoint · Package 0.54.0, addresses survive a restart
 
-State on 2026-12-25, 15:30 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-25, 19:15 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
 | main | 0.53.0 (#169, merged 2026-12-25). 0.51.0 and 0.52.0 came with #167 on the same day. |
+| 0.54.0 | The list of given addresses goes to flash and comes back before dnsmasq starts (ports/addresses.c, kahaf-addresses.init), see ADDRESS-TWICE in BUGS. Came out of a review for the TL-MR3420 of the owner, see OLD-ROUTER-STALLS. |
 | 0.53.0 | This router answers new devices at once (`noping`, kahaf-ports.init), so that access points do not turn on their own address server, see AP-SMART-DHCP in BUGS. "Stay signed in on this device" (operations 74 and 75, admin_stay and admin_resume in backend/admin.c, native/panel/stay.h, host/device.js), see openwrt/HTTPS.md. PR #169. |
 | 0.52.0 | New look of all customer pages with smaller text (policy/portal_page.c, one shared style in open_page, portal_render_note for the pages without a customer), the same look in the previews of the panel (host/reports.css), link to devtanvirul.com on every page, in the panel and in LuCI. |
 | 0.51.0 | The saved customer name on each registered device of the Devices page, and the search by it (operation 73, names_request in policy/find.c), see DEVICE-NAME in BUGS. PR #167. |

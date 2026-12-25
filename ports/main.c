@@ -1,17 +1,18 @@
 #define _GNU_SOURCE
-/* kahaf ports INTERFACE STATE RUNTIME block|watch
+/* kahaf ports INTERFACE STATE RUNTIME block|watch LEASES
  *
  * Keeps other address servers off the customer network, see rules.c. Started
  * as root by procd and splits at once:
  * parent  user nobody with CAP_NET_ADMIN only. Runs nft with text that it
  *         generates itself and keeps cabled sockets apart.
  * child   the owner of the state directory with no capability. Writes what the
- *         parent found for the panel.
+ *         parent found for the panel, and keeps a copy of the lease file.
  * It knows no customer and opens no database. A clean stop removes the table.
  *
  * Sockets of one switch exchange packets in hardware, where no rule sees them.
  * So cabled ports of the customer bridge are isolated from each other: they
  * reach the router and the Wi-Fi, but not one another. */
+#include "addresses.h"
 #include "rules.h"
 #include "../traffic/split.h"
 #include <arpa/inet.h>
@@ -254,24 +255,28 @@ static int serve(int fd,pid_t child,const char *device,bool block)
     return nft_remove(PORTS_TABLE) ? 0 : 1;
 }
 
-static int keep(int fd,const char *runtime)
+static int keep(int fd,const char *directory,const char *runtime,const char *leases)
 {
+    static Addressbook book;
     ForeignState state;
     ssize_t n;
-    while ((n=recv(fd,&state,sizeof state,0))==(ssize_t)sizeof state)
+    while ((n=recv(fd,&state,sizeof state,0))==(ssize_t)sizeof state) {
         if (state.mode==FOREIGN_OFF) foreign_clear(runtime);
         else foreign_write(runtime,&state);
+        addresses_keep(&book,leases,directory,boot(),false);
+    }
     foreign_clear(runtime);
+    addresses_keep(&book,leases,directory,boot(),true);
     return n ? 1 : 0;
 }
 
 int main(int argc,char **argv)
 {
     struct stat st,run;
-    size_t n=argc==5 ? strlen(argv[1]) : 0;
+    size_t n=argc==6 ? strlen(argv[1]) : 0;
     if (!n || n>=IF_NAMESIZE || strspn(argv[1],"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")!=n ||
         argv[1][0]=='.' || !strcmp(argv[1],"lo") || (strcmp(argv[4],"block") && strcmp(argv[4],"watch")) || geteuid() ||
-        argv[2][0]!='/' || argv[3][0]!='/' || !split_private(argv[2],(uid_t)-1,&st) || !st.st_uid || !st.st_gid ||
+        argv[2][0]!='/' || argv[3][0]!='/' || argv[5][0]!='/' || !split_private(argv[2],(uid_t)-1,&st) || !st.st_uid || !st.st_gid ||
         st.st_uid==NOBODY || !split_private(argv[3],st.st_uid,&run) || chdir("/")) {
         fprintf(stderr,"kahaf-ports: needs root, an interface, private state and valid options\n");
         return 1;
@@ -292,7 +297,7 @@ int main(int argc,char **argv)
     if (!child) {
         close(pair[0]);
         if (!split_drop(st.st_uid,st.st_gid,false)) _exit(1);
-        _exit(keep(pair[1],argv[3]));
+        _exit(keep(pair[1],argv[2],argv[3],argv[5]));
     }
     close(pair[1]);
     if (!split_drop(NOBODY,NOBODY,true)) {

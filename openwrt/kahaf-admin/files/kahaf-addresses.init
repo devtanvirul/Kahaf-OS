@@ -1,0 +1,31 @@
+#!/bin/sh /etc/rc.common
+# Gives dnsmasq back who had which address before the router restarted, see
+# ports/addresses.c. Only while the router starts, and before dnsmasq (19).
+START=18
+
+leases=/tmp/dhcp.leases
+saved=/etc/kahaf/state/addresses
+
+boot() {
+	local enabled ports
+	config_load kahaf || return 0
+	config_get_bool enabled main enabled 0
+	config_get_bool ports main ports 1
+	[ "$enabled" = 1 ] && [ "$ports" = 1 ] || return 0
+	[ -f "$saved" ] && [ ! -L "$saved" ] && [ ! -s "$leases" ] && [ ! -L "$leases" ] || return 0
+	# The clock starts at the last change on flash, and the saved end times can
+	# be up to three hours old. So everybody gets twelve more hours to ask again.
+	# An address that ended long ago is free. Zero has no end.
+	awk -v now="$(date +%s)" '
+		NF != 5 || $1 !~ /^[0-9]+$/ || length($1) > 10 || length($2) != 17 || $2 !~ /^[0-9a-f:]+$/ || $3 !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { next }
+		mac[$2]++ || address[$3]++ || (++count > 500) { next }
+		$1 == 0 { print; next }
+		$1 + 10800 < now { next }
+		{ if ($1 < now + 43200) $1 = sprintf("%.0f", now + 43200); print }
+	' "$saved" >"$leases" || : >"$leases"
+	return 0
+}
+
+# Later the list of the running dnsmasq is the right one.
+start() { return 0; }
+stop() { return 0; }

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.53.0
+PKG_VERSION:=0.54.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -37,7 +37,7 @@ define Package/kahaf-admin/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.*
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
-	for one in tunnel luci renewal ports; do /etc/init.d/kahaf-$$one enable; done
+	for one in tunnel luci renewal ports addresses; do /etc/init.d/kahaf-$$one enable; done
 }
 exit 0
 endef
@@ -118,6 +118,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-traffic.init $(1)/etc/init.d/kahaf-traffic
 	$(INSTALL_BIN) ./files/kahaf-policy.init $(1)/etc/init.d/kahaf-policy
 	$(INSTALL_BIN) ./files/kahaf-ports.init $(1)/etc/init.d/kahaf-ports
+	$(INSTALL_BIN) ./files/kahaf-addresses.init $(1)/etc/init.d/kahaf-addresses
 	$(INSTALL_BIN) ./files/kahaf-control.init $(1)/etc/init.d/kahaf-control
 	$(INSTALL_BIN) ./files/kahaf-tunnel.init $(1)/etc/init.d/kahaf-tunnel
 	$(INSTALL_BIN) ./files/kahaf-luci.init $(1)/etc/init.d/kahaf-luci

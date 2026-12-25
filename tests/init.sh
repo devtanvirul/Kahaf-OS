@@ -495,7 +495,7 @@ config_get() {
 }
 . "$tmp/ports-init"
 own=mgmt other=client flag=1 writer=1 gate=1 saved_mode=
-runs() { start_service >"$tmp/calls"; grep -Fxq "command /usr/libexec/kahaf/ports client $tmp/state $tmp/run $1" "$tmp/calls"; }
+runs() { start_service >"$tmp/calls"; grep -Fxq "command /usr/libexec/kahaf/ports client $tmp/state $tmp/run $1 /tmp/dhcp.leases" "$tmp/calls"; }
 for gates in '0 1 1' '1 0 1' '1 1 0'; do
     set -- $gates
     flag=$1 writer=$2 gate=$3
@@ -532,6 +532,45 @@ test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_ports'
 test "$(service_triggers)" = 'kahaf network dhcp'
 echo 'PASS other address servers: gates, own pool, force, answers at once and cleanup'
 config_load() { test "$1" = kahaf; }
+
+# Who had which address, put back before dnsmasq starts at 19.
+sh -n "$dir/kahaf-addresses.init"
+sed "s|/tmp/dhcp.leases|$tmp/leases|g;s|/etc/kahaf/state|$tmp/state|g" "$dir/kahaf-addresses.init" >"$tmp/addresses-init"
+. "$tmp/addresses-init"
+test "$START" -lt 19
+flag=1 gate=1
+boot; test ! -e "$tmp/leases" # nothing saved yet
+now=$(date +%s)
+cat >"$tmp/state/addresses" <<EOF
+$((now + 60)) 50:c7:bf:00:05:01 10.66.0.21 shop 01:50:c7:bf:00:05:01
+$((now + 90000)) 50:c7:bf:00:05:02 10.66.0.22 * *
+$((now - 10000)) 50:c7:bf:00:05:03 10.66.0.23 * *
+$((now - 20000)) 50:c7:bf:00:05:04 10.66.0.24 * *
+0 50:c7:bf:00:05:05 10.66.0.25 * *
+$((now + 60)) 50:c7:bf:00:05:06 10.66.0.21 * *
+$((now + 60)) 50:c7:bf:00:05:01 10.66.0.26 * *
+$((now + 60)) 50:c7:bf:00:05 10.66.0.27 * *
+$((now + 60)) 50:c7:bf:00:05:07 name * *
+x 50:c7:bf:00:05:08 10.66.0.28 * *
+$((now + 60)) 50:c7:bf:00:05:09 10.66.0.29 *
+EOF
+for gates in '0 1' '1 0'; do
+    set -- $gates
+    flag=$1 gate=$2
+    boot; test ! -e "$tmp/leases"
+done
+flag=1 gate=1
+start; stop; test ! -e "$tmp/leases" # only while the router starts
+boot
+test "$(cut -d' ' -f2- "$tmp/leases")" = "$(sed -n '1,3p;5p' "$tmp/state/addresses" | cut -d' ' -f2-)"
+# Twelve hours for everybody, a later end and no end stay.
+{ read -r a _; read -r b _; read -r c _; read -r d _; } <"$tmp/leases"
+test "$a" -ge $((now + 43200)) && test "$a" -le $((now + 43260)) && test "$b" = $((now + 90000)) && test "$c" = "$a" && test "$d" = 0
+echo own >"$tmp/leases"; boot; test "$(cat "$tmp/leases")" = own
+rm "$tmp/leases"; mv "$tmp/state/addresses" "$tmp/elsewhere"; ln -s "$tmp/elsewhere" "$tmp/state/addresses"
+boot; test ! -e "$tmp/leases"
+rm "$tmp/state/addresses" "$tmp/elsewhere"
+echo 'PASS addresses after a restart: gates, only at boot, times, and nothing but real rows'
 
 # Service control has the same gates and no interface to name.
 grep -q "option control '0'" "$dir/kahaf.config"
