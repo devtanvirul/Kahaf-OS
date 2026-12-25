@@ -51,6 +51,13 @@ function router(change) {
 }
 
 {
+	// Another router that answers first must not keep this one from giving out addresses.
+	const { config, page } = router();
+	page.stage({ ports: page.ports().slice(0, 1), address: '10.66.0.1', ssid: '' });
+	assert.equal(config.dhcp.kahaf_customer.force, '1');
+}
+
+{
 	// Both ways to write a list, a VLAN, an interface without a device and no zone at all.
 	const zone = config => config.firewall.cfg2;
 	const outside = change => router(change).page.outside();

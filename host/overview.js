@@ -243,6 +243,7 @@ function closeOverview() {
   overviewAt = 0;
   showShell(false);
   for (const {section} of views) section.hidden = true;
+  if (typeof closeForeign === "function") closeForeign();
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeTotals === "function") closeTotals();
   if (typeof closeToday === "function") closeToday();

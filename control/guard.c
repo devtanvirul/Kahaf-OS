@@ -33,6 +33,12 @@
 #ifndef FIREWALL_TOOL
 #define FIREWALL_TOOL "/etc/init.d/firewall"
 #endif
+#ifndef PORTS_TOOL
+#define PORTS_TOOL "/etc/init.d/kahaf-ports"
+#endif
+#ifndef PORTS_LOCK /* Written by ports/main.c, so the service was on since the start. */
+#define PORTS_LOCK "/var/run/kahaf-ports.lock"
+#endif
 #ifndef GUARD_WINDOW
 #define GUARD_WINDOW 120
 #endif
@@ -112,6 +118,9 @@ static bool reload(int which,bool back)
         char *const args[]={(char *)files[f].tool,"reload",NULL};
         ok&=run(args,NULL,NULL,0);
     }
+    /* Whether this router gives out addresses decides if others are blocked. */
+    char *const ports[]={PORTS_TOOL,"reload",NULL};
+    if ((which&GUARD_DHCP) && !access(PORTS_LOCK,F_OK)) run(ports,NULL,NULL,0);
     return ok;
 }
 
