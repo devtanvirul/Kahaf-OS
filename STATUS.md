@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.52.0, new look of the customer pages
+Asked for by the owner on 2026-12-25: more professional, smaller text, better aligned, and a working devtanvirul.com link everywhere. Tested with the real portal and kernel neighbours, in Chrome at 393, 360 and 320 pixels, with long names and large amounts. No real phone took part. Not on the router yet.
+
 # Phase 12 · Package 0.51.0, customer names on the Devices page
 Asked for by the owner on 2026-12-25 with a screenshot: two registered customer routers were called "Unnamed device". Tested with the real worker, several hundred customers, the longest names, and the panel in Chrome at 360 pixels, also with broken answers. Not on the router yet.
 

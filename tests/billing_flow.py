@@ -46,6 +46,7 @@ def sign_in(page, origin, password, customers):
     expect(page.locator("#directory")).to_be_visible()
     expect(page.locator("article")).to_have_count(customers)
     expect(page.locator("#more")).to_be_hidden()
+    expect(page.locator("footer a")).to_have_attribute("href", "https://devtanvirul.com/")
 
 
 def from_luci(page, origin, password):
@@ -1885,6 +1886,8 @@ def preview(page, origin, password):
     expect(shown).to_contain_text("মাসিক বিল")
     expect(shown).to_contain_text(NAME)
     expect(shown.locator("strong")).to_contain_text("৳")
+    expect(shown.locator("dd").first).to_have_text(NAME)
+    expect(shown.locator(".preview-author")).to_have_text("Developed by devtanvirul.com")
     shown.locator("summary").click()
     assert not shown.locator("a, form, button, input, script, style, img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

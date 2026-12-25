@@ -1628,9 +1628,9 @@ def previews():
     def page():
         first = call()
         size = int.from_bytes(first[2:4], "big")
-        assert len(first) == 208 and first[:2] == b"\0\1" and size > 1500
+        assert len(first) == 1608 and first[:2] == b"\0\1" and size > 1500
         text = first[8:]
-        for at in range(200, size, 200):
+        for at in range(1600, size, 1600):
             part = call(offset=at)
             assert part[:8] == first[:8]
             text += part[8:]

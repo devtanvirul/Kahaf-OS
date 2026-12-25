@@ -16,6 +16,8 @@
   - [x] The reminder of the grace period on every phone behind a customer's router and behind access points (0.49.0).
   - [x] Other routers cannot hand out addresses on the customer network, and the panel names them (0.50.0).
   - [x] The Devices page shows the saved customer name on each registered device (0.51.0).
+  - [x] New look of the customer pages with smaller text, and the devtanvirul.com link everywhere (0.52.0).
+  - [ ] On the owner's phone: the reminder, the page of an expired plan and the page for a new device in the new look.
   - [ ] On the owner's router: with 0.50.0 a phone gets 10.66.0.x on both bands every time, the panel names the D-Link while its DHCP server is on, and the access point chain on LAN 1 still works.
   - [ ] On the owner's router: the reminder on two phones behind the old TP-Link, the list is in docs/REMINDER.md.
   - [ ] On the owner's router: enter the route at ZeroTier, turn the switch on and open a customer router over mobile data.
