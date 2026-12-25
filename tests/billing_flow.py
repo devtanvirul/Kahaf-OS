@@ -1325,7 +1325,7 @@ def nearby(page, origin, password):
     expect(own.locator("h2")).to_have_text(NAME)
     expect(own.get_by_role("link")).to_have_attribute("aria-label", f"Open router page of {NAME}, 02:AB:00:00:00:21")
     own.get_by_role("button", name=f"Check connection of {NAME}, 02:AB:00:00:00:21").click()
-    expect(page.locator("#check > p").nth(1)).to_have_text(NAME)
+    expect(page.locator("#check > p").first).to_have_text(NAME)
     page.locator("#check").get_by_role("button", name="Close").click()
     section.locator("select").select_option("")
     look = section.get_by_label("Search devices")
