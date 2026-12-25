@@ -49,7 +49,7 @@ components. Never reuse it for LuCI, customer traffic or extensions.
 
 ### Staying signed in on a trusted device
 
-"Stay signed in on this device" is not ticked by default. After the password was
+"Stay signed in on this device" is part of the panel with billing and not ticked by default. After the password was
 accepted, `POST /api/stay` hands out a second cookie, `__Secure-kahaf-stay`, and
 `POST /api/resume` exchanges it for a new session and a new cookie.
 

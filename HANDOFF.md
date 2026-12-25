@@ -8,7 +8,7 @@ State on 2026-12-25, 15:30 UTC. Check it against main, the open pull requests an
 | Part | State |
 | --- | --- |
 | main | 0.51.0 (#167) and 0.52.0, check the pull requests. |
-| 0.53.0 | This router answers new devices at once (`noping`, kahaf-ports.init), so that access points do not turn on their own address server, see AP-SMART-DHCP in BUGS. "Stay signed in on this device" (operations 74 and 75, admin_stay and admin_resume in backend/admin.c, native/panel/stay.h, host/stay.js), see openwrt/HTTPS.md. |
+| 0.53.0 | This router answers new devices at once (`noping`, kahaf-ports.init), so that access points do not turn on their own address server, see AP-SMART-DHCP in BUGS. "Stay signed in on this device" (operations 74 and 75, admin_stay and admin_resume in backend/admin.c, native/panel/stay.h, host/device.js), see openwrt/HTTPS.md. |
 | 0.52.0 | New look of all customer pages with smaller text (policy/portal_page.c, one shared style in open_page, portal_render_note for the pages without a customer), the same look in the previews of the panel (host/reports.css), link to devtanvirul.com on every page, in the panel and in LuCI. |
 | 0.51.0 | The saved customer name on each registered device of the Devices page, and the search by it (operation 73, names_request in policy/find.c), see DEVICE-NAME in BUGS. PR #167. |
 | 0.50.0 | Other routers cannot hand out addresses on the customer network, warning on Overview and Devices (ports/, policy/foreign.c, host/foreign.js, kahaf-ports.init), see openwrt/SERVICE.md and FOREIGN-DHCP in BUGS. PR #165. |
