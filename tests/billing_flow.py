@@ -1762,6 +1762,14 @@ def radio(page, origin, password):
     expect(cards.nth(1)).to_contain_text("Wi-Fi 6 (ax), 160 MHz")
     expect(cards.nth(1)).to_contain_text("Country: BD · switched off")
     edit = cards.nth(1).get_by_role("button", name="Edit 5 GHz radio")
+    # While the settings are read again, a press would do nothing, so it is not offered.
+    page.evaluate("""() => {
+        const ask = askRadio;
+        askRadio = async frame => { await new Promise(go => { window.goOn = go; }); askRadio = ask; return ask(frame); };
+        loadRadios();
+    }""")
+    expect(edit).to_be_disabled()
+    page.evaluate("goOn()")
     edit.click()
     box = page.locator("#radioEditor")
     expect(box).to_contain_text("country of the router (BD)")
