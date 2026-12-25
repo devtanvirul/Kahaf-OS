@@ -633,6 +633,43 @@ static size_t foreign(Writer *w,const unsigned char *in,size_t n,unsigned char *
     return REPLY;
 }
 
+/* 74 lets the device of this session stay signed in. 75 opens a new session
+ * with what 74 gave out and gives out a new one, so a device in use never runs
+ * out. Both need a date that can be trusted. */
+static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int64_t wall)
+{
+    out[0]=4;
+    Ticket t;
+    Stay s;
+    if (in[1]==74) {
+        if (n!=67 || in[66]!=1) return 1;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_authorized(&w->service.admin,&t,now);
+        OPENSSL_cleanse(&t,sizeof t);
+        if (!allowed) { out[0]=2; return 1; }
+    } else if (n!=2+sizeof s) return 1;
+    int latest;
+    enum ClockState state;
+    out[0]=5;
+    if (!clock_now(w,report_day(wall),&latest,&state)) return 1;
+    if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
+    size_t size=1;
+    if (in[1]==75) {
+        memcpy(&s,in+2,sizeof s);
+        int rc=admin_resume(&w->service.admin,&w->service.verifier,&s,now,wall,&t);
+        OPENSSL_cleanse(&s,sizeof s);
+        if (rc) { out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
+        memcpy(out+1,&t,sizeof t);
+        OPENSSL_cleanse(&t,sizeof t);
+        size+=sizeof t;
+    }
+    if (admin_stay(&w->service.verifier,wall,&s)) return 1;
+    memcpy(out+size,&s,sizeof s);
+    OPENSSL_cleanse(&s,sizeof s);
+    out[0]=0;
+    return size+sizeof s;
+}
+
 static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
@@ -982,6 +1019,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);

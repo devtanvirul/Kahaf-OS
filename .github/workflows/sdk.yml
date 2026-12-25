@@ -27,6 +27,7 @@ on:
       - 'host/shell.js'
       - 'host/arrange.js'
       - 'host/stay.js'
+      - 'host/device.js'
       - 'host/health.js'
       - 'host/overview.js'
       - 'host/nearby.js'

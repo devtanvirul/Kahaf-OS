@@ -47,6 +47,27 @@ components. Never reuse it for LuCI, customer traffic or extensions.
   portal, billing write or general-purpose file API. Service failure clears
   displayed records and requires fresh authentication.
 
+### Staying signed in on a trusted device
+
+"Stay signed in on this device" is part of the panel with billing and not ticked by default. After the password was
+accepted, `POST /api/stay` hands out a second cookie, `__Secure-kahaf-stay`, and
+`POST /api/resume` exchanges it for a new session and a new cookie.
+
+* The cookie is Secure, HttpOnly, SameSite=Strict and has the path `/api/resume`,
+  so no other request carries it. The page only remembers that there is one.
+* It holds a date, 16 random bytes and an HMAC-SHA256 seal over both. The key of
+  the seal is the password verifier. Nothing is stored on the router, so it
+  survives a restart, and a new admin password ends every cookie at once.
+* It is valid for 30 days and each use gives out a new one. Without a set clock
+  (STATUS_CLOCK) the router neither gives one out nor accepts one.
+* There is still one session at a time. The usual end after half an hour without
+  use stays, and the page then opens a new session when somebody looks at it.
+* "Sign out" deletes the cookie of that browser. A copy that somebody took out of
+  the browser before, or a lost phone, is only locked out by a new password.
+* An older cookie is not refused after its renewal, because an answer can get
+  lost on the way. A wrong cookie neither ends a session nor counts as a wrong
+  password: 256 bits cannot be guessed.
+
 See [browser enrollment](ENROLLMENT.md) for the separately launched one-use mode.
 
 ## Certificates: validity and renewal

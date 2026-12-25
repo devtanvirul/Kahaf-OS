@@ -31,3 +31,10 @@ run=(unshare --net --mount -- sh -c 'mount -t sysfs none /sys && exec "$@"' sh e
      tests/ports_service.py "$tmp" "$(readlink /proc/self/ns/net)")
 if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
 "${run[@]}"
+
+# The answers of dnsmasq, with the option that kahaf-ports.init sets.
+dnsmasq=$(PATH="$PATH:/usr/sbin" command -v dnsmasq || true)
+if [[ -z $dnsmasq ]]; then echo "SKIP access point with a DHCP server for emergencies: no dnsmasq"; exit 0; fi
+run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/access_point.py "$tmp" "$dnsmasq" "$(readlink /proc/self/ns/net)")
+if [[ $(id -u) != 0 ]]; then run=(sudo "${run[@]}"); fi
+"${run[@]}"

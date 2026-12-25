@@ -18,8 +18,9 @@ function keepStay() {
 
 // Refreshes of the page itself do not count as use, so tell the router too.
 function endStay() {
-  post("logout", {}).catch(() => {});
+  const told = post("logout", {}).catch(() => {});
   clearSession("Session expired.");
+  return told;
 }
 
 for (const name of ["pointerdown", "keydown"]) addEventListener(name, () => {
@@ -41,17 +42,17 @@ clearSession = function clearAndForget(text) {
   clearOnce(text);
 };
 
-function resumeStay() {
+async function resumeStay() {
   let kept;
   try { kept = JSON.parse(sessionStorage.getItem(stayKey)); } catch { /* As if there was none. */ }
   if (csrf || !kept) return;
   const left = kept.until - Date.now();
   if (!/^[0-9a-f]{64}$/.test(kept.csrf) || !(left <= stayFor)) forgetStay();
   else if (left <= 0) clearSession("Session expired.");
-  else enter(kept.csrf).catch(error => { message.textContent = error.message; });
+  else await enter(kept.csrf).catch(error => { message.textContent = error.message; });
 }
 
 // A page that is left shows nothing any more, but its tab may come back.
 leavePage = () => clearOnce("");
 addEventListener("pageshow", event => { if (event.persisted) resumeStay(); });
-document.addEventListener("DOMContentLoaded", resumeStay);
+document.addEventListener("DOMContentLoaded", () => resumeStay());
