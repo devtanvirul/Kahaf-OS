@@ -165,7 +165,8 @@ return baseclass.extend({
 		add('network', 'device', name + '_dev', Object.assign({ name: bridge, type: 'bridge', bridge_empty: '1' },
 			choice.ports.length ? { ports: choice.ports.map(one => one.port) } : {}));
 		add('network', 'interface', name, { device: bridge, proto: 'static', ipaddr: choice.address, netmask: '255.255.255.0' });
-		add('dhcp', 'dhcp', name, { interface: name, start: '20', limit: '230', leasetime: '12h' });
+		/* Without force OpenWrt gives out no addresses while another router there does. */
+		add('dhcp', 'dhcp', name, { interface: name, start: '20', limit: '230', leasetime: '12h', force: '1' });
 		add('firewall', 'zone', name, Object.assign({ name: zone, network: [ name ], input: 'REJECT', output: 'ACCEPT', forward: 'REJECT' },
 			home ? { masq: '1' } : {}));
 		add('firewall', 'forwarding', name + '_wan', { src: zone, dest: 'wan' });

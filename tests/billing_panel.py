@@ -137,6 +137,41 @@ def login():
     return reply[1:]
 
 
+def disturbers():
+    """Other routers on the customer network, as ports/main.c reports them."""
+    file, ticket = runtime / "ports.state", login()
+
+    def report(mode, *rows, beat=0, user=uid):
+        now = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        text = b"KPORTS1\0" + (now + beat).to_bytes(8, sys.byteorder) + mode.to_bytes(4, sys.byteorder) + len(rows).to_bytes(4, sys.byteorder)
+        for age, mac, kind, via, address, port in rows:
+            text += (now - age).to_bytes(8, sys.byteorder) + bytes.fromhex(mac) + bytes([kind, via]) + socket.inet_aton(address) + port.ljust(20, b"\0")
+        file.unlink(missing_ok=True)
+        file.write_bytes(text.ljust(344, b"\0"))
+        file.chmod(0o600)
+        os.chown(file, user, gid)
+    off, request = bytes(251), b"\x01\x48" + ticket + b"\1"
+    assert ask(request) == off and ask(request[:-1]) == ask(request[:-1] + b"\2") == b"\4" and ask(b"\x01\x48" + bytes(64) + b"\1") == b"\2"
+    server = (3, "020000000050", 1, 1, "192.168.0.50", b"lan2")
+    report(1, server)
+    r = ask(request)
+    assert len(r) == 251 and r[:17] == b"\0\1\1\1\1" + bytes.fromhex("020000000050") + bytes([192, 168, 0, 50]) + bytes(2), r
+    assert r[17] == 0 and 3 <= r[18] < 9 and r[19:].rstrip(b"\0") == b"lan2", r
+    for bad in ({"beat": -60}, {"beat": 60}, {"user": 0}):
+        report(1, server, **bad)
+        assert ask(request) == off, bad
+    report(1)
+    browse("undisturbed")
+    report(1, server, (7300, "020000000051", 2, 2, "0.0.0.0", b"phy0-ap1"), (600, "020000000052", 3, 1, "10.66.0.1", b"lan3"))
+    browse("disturbed")
+    report(2, server)
+    browse("disturbance_watched")
+    report(3)
+    browse("disturbance_failed")
+    file.unlink()
+    print("PASS other routers on the customer network: private, fresh and complete")
+
+
 def transfers():
     """Private protocol rules that a normal browser never exercises."""
     phrase = b"synthetic passphrase"
@@ -1372,11 +1407,17 @@ def addresses(base, keep, log, ticket, option):
     for action, result in ((3, 0), (5, 7), (6, 7)):
         w = ask(b"\x01\x36" + ticket + bytes([action, 0]) + blank)
         assert w[1] == result and w[4] == 0
-    assert call(9)[1] == 0 and not keep.exists()
+    # The rules against other address servers follow, but only where that service runs.
+    follower = build / "init/kahaf-ports"
+    follower.write_text(f'#!/bin/sh\necho "ports $*" >> {log}\n')
+    follower.chmod(0o755)
+    assert call(9)[1] == 0 and not keep.exists() and "ports" not in log.read_text()
     changed = live.read_text()
+    (build / "ports.lock").touch()
     assert changed == DHCP.replace("'20'", "'210'").replace("'2h'", "'30m'").replace(
         "\tlist dhcp_option '6,9.9.9.9'\n", "\tlist dhcp_option '6,9.9.9.9'\n\toption ignore '1'\n"), changed
-    assert call(8, call(7)[5:13], start=5)[1] == 0
+    assert call(8, call(7)[5:13], start=5)[1] == 0 and "ports reload" in log.read_text()
+    (build / "ports.lock").unlink()
     end = time.monotonic() + 9
     while keep.exists():
         assert time.monotonic() < end
@@ -1866,6 +1907,7 @@ try:
     browse("menu")
     browse("overview")
     browse("access")
+    disturbers()
     link_totals()
     nearby()
     probes()

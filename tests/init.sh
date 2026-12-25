@@ -451,6 +451,83 @@ test "$(cat "$tmp/tc-calls")" = "$(printf 'qdisc del dev pppoe-wan root\nqdisc d
 test "$(service_triggers)" = kahaf
 echo 'PASS access enforcement triple opt-in, separate interfaces, unlimited restarts and cleanup'
 
+# Other address servers. On with billing and a customer network, off by one option.
+grep -q "option ports '1'" "$dir/kahaf.config"
+sh -n "$dir/kahaf-ports.init"
+printf '#!/bin/sh\n[ "$*" != "-q changes dhcp" ] || cat "%s"\n[ "$2" = changes ] || echo "$*" >>"%s"\n' "$tmp/changes" "$tmp/uci-calls" >"$tmp/uci"
+printf '#!/bin/sh\necho "dnsmasq $*" >>"%s"\n' "$tmp/uci-calls" >"$tmp/dnsmasq"
+chmod +x "$tmp/uci" "$tmp/dnsmasq"
+: >"$tmp/changes"
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g;s|/usr/sbin/nft|$tmp/nft|g;s|/sbin/uci|$tmp/uci|g;s|/etc/init.d/dnsmasq|$tmp/dnsmasq|g;s|/etc/kahaf-control|$tmp/pending|g" \
+    "$dir/kahaf-ports.init" >"$tmp/ports-init"
+config_load() { return 0; }
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        'ports main ports 1') ports=$gate ;;
+        'ignore '*' ignore 0') eval "ignore=\${$2_ignore:-0}" ;;
+        *) return 1 ;;
+    esac
+}
+# Three interfaces and their pools. cfg2 is the customer network.
+config_foreach() {
+    if [ "$2" = interface ]; then for each in home shop away; do $1 $each; done
+    else for each in cfg1 cfg2 cfg3; do $1 $each; done; fi
+}
+config_get() {
+    case "$*" in
+        'management main management') management=$own ;;
+        'customer main customer') customer=$other ;;
+        'mode main mode kahaf') mode=${saved_mode:-kahaf} ;;
+        'device home device') device=br-lan ;;
+        'device shop device') device=client ;;
+        'device away device') device= ;;
+        'interface cfg1 interface') interface=home ;;
+        'interface cfg2 interface') interface=shop ;;
+        'interface cfg3 interface') interface=away ;;
+        'dynamic '*' dhcpv4 server') eval "dynamic=\${$2_dhcpv4:-server}" ;;
+        'force '*' force') eval "force=\${$2_force:-}" ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/ports-init"
+own=mgmt other=client flag=1 writer=1 gate=1 saved_mode=
+runs() { start_service >"$tmp/calls"; grep -Fxq "command /usr/libexec/kahaf/ports client $tmp/state $tmp/run $1" "$tmp/calls"; }
+for gates in '0 1 1' '1 0 1' '1 1 0'; do
+    set -- $gates
+    flag=$1 writer=$2 gate=$3
+    rm -f "$tmp/nft-calls"
+    test -z "$(start_service)"
+    test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_ports'
+done
+flag=1 writer=1 gate=1 saved_mode=openwrt
+test -z "$(start_service)"
+saved_mode= other=
+test -z "$(start_service)" # no customer network yet is no fault
+for other in mgmt lo; do if start_service >"$tmp/calls"; then exit 1; fi; done
+other=client
+test ! -e "$tmp/uci-calls"
+runs block
+test "$(cat "$tmp/uci-calls")" = "$(printf -- '-q set dhcp.cfg2.force=1\n-q commit dhcp\ndnsmasq reload')"
+rm "$tmp/uci-calls"
+# The owner's own choice, unsaved changes and an unconfirmed one stay as they are.
+cfg2_force=0; runs block; cfg2_force=
+echo "dhcp.lan.start='5'" >"$tmp/changes"; runs block; : >"$tmp/changes"
+mkdir "$tmp/pending"; runs block; rmdir "$tmp/pending"
+# Where this router gives out no addresses, another one is wanted.
+cfg2_ignore=1; runs watch; cfg2_ignore=
+cfg2_dhcpv4=disabled; runs watch; cfg2_dhcpv4=
+test ! -e "$tmp/uci-calls"
+follows ports
+grep -Fx 'respawn 3600 5 0' "$tmp/calls"
+rm -f "$tmp/nft-calls"
+service_stopped
+test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_ports'
+test "$(service_triggers)" = 'kahaf network dhcp'
+echo 'PASS other address servers: gates, own pool, force and cleanup'
+config_load() { test "$1" = kahaf; }
+
 # Service control has the same gates and no interface to name.
 grep -q "option control '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-control.init"

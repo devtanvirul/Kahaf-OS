@@ -91,6 +91,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
       - name: Packaged access enforcement on live connections in namespaces
         run: bash tests/policy_service.sh
+      - name: Other address servers on a real bridge in namespaces
+        run: bash tests/ports_service.sh
   billing:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

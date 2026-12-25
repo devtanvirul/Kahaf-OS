@@ -1224,6 +1224,49 @@ def access(page, origin, password):
     print("PASS access status is enforced, waiting, offloaded, failed, silent or off as reported")
 
 
+def undisturbed(page, origin, password):
+    sign_in(page, origin, password, 1)
+    for name, part in (("Overview", "#overview"), ("Devices", "#nearby")):
+        with page.expect_response("**/api/foreign"):
+            go(page, name)
+            page.locator(part).get_by_role("button", name="Refresh").click()
+        expect(page.locator(part + " .overview-warning:visible")).to_have_count(0)
+    sign_out(page)
+
+
+def disturbance(page, origin, password, title, *texts):
+    sign_in(page, origin, password, 1)
+    for name, part in (("Overview", "#overview"), ("Devices", "#nearby")):
+        go(page, name)
+        page.locator(part).get_by_role("button", name="Refresh").click()
+        note = page.locator(part + " .overview-warning:visible")
+        expect(note.locator("strong")).to_have_text(title)
+        for text in texts:
+            expect(note).to_contain_text(text)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if os.environ.get("KAHAF_SHOTS"):
+        page.screenshot(path=os.environ["KAHAF_SHOTS"] + "-" + title.split()[0].lower() + ".png")
+    sign_out(page)
+    expect(page.locator(".overview-warning:visible")).to_have_count(0)
+
+
+def disturbed(page, origin, password):
+    disturbance(page, origin, password, "Another router disturbs the customer network",
+                "Router 192.168.0.50 gives out addresses of its own · cable lan2 · MAC 02:00:00:00:00:50 · now",
+                "A device announces itself as an IPv6 router · Wi-Fi phy0-ap1 · MAC 02:00:00:00:00:51 · 2 hours ago",
+                "A device uses this router's address 10.66.0.1 · cable lan3 · MAC 02:00:00:00:00:52 · 10 minutes ago",
+                "This router blocks it.", "Turn off its DHCP server")
+
+
+def disturbance_watched(page, origin, password):
+    disturbance(page, origin, password, "Another router disturbs the customer network", "It is not blocked")
+
+
+def disturbance_failed(page, origin, password):
+    disturbance(page, origin, password, "Protection against other routers is not working", "The rules could not be installed.")
+    print("PASS another router on the customer network, on Overview and Devices")
+
+
 def away(page, origin, password):
     sign_in(page, origin, password, 1)
     go(page, "Devices")
