@@ -4,7 +4,7 @@ const foreignNotes = [];
 let foreignBusy = false;
 
 function foreignNote() {
-  const note = block("overview-warning");
+  const note = block("foreign-warning");
   note.hidden = true;
   foreignNotes.push(note);
   return note;
