@@ -73,6 +73,7 @@ async function loadToday(now) {
   try {
     const rows = await readNearby().catch(() => null);
     if (session !== generation) return;
+    loadForeign();
     const put = ({count}, fits) => {
       count.textContent = rows ? rows.filter(fits).length : "Unavailable";
       count.classList.toggle("missing", !rows);

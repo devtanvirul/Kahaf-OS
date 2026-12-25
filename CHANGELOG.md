@@ -1,3 +1,12 @@
+## Phase 12 · Other routers cannot hand out addresses any more 0.50.0-r1
+- When a router or access point on the customer network gives out addresses of its own, devices got for example 192.168.0.x instead of 10.66.0.x and had no internet. Which of the two answered first was chance, so one band worked and the other did not. This router now stops such answers at the socket or Wi-Fi they come from. It also stops foreign IPv6 router messages and devices that claim to be 10.66.0.1.
+- This router now always gives out its addresses. OpenWrt stays silent on a network if another address server answers while it starts, and then nobody gets a right address until the next restart. The customer network gets the setting "Force" under DHCP for that. A pool that the owner switched off stays off.
+- Overview and Devices show a warning while it happens and for 24 hours after: the address, MAC address and socket or Wi-Fi of the other router, and what to change there.
+- LAN sockets of the customer network no longer reach each other directly, only this router, the internet and the Wi-Fi. Otherwise the switch would pass the wrong answers on by itself. Access point chains, customer routers, the notice page and the reminder work as before.
+- Limit: devices that are connected to the other router itself, or to a switch or access point together with it, still get its addresses, because that traffic never comes here. Its DHCP server has to be turned off there.
+- A device that already has a wrong address gets the right one when its Wi-Fi is turned off and on.
+- On after the update without a setting. To turn it off: `main.ports` 0. Records do not change.
+
 ## Phase 12 · Reminder on every phone in the grace period 0.49.0-r1
 - In the grace period the page now also opens on phones behind the router of a customer, each time a phone joins its Wi-Fi, as the page for an expired plan does. The customer's router needs no setting. Before, it came only after that router was restarted.
 - Behind access points (LAN to LAN) it came already, now also tested with two in a row. Wi-Fi switched off and on counts as a new connection after 5 seconds instead of 15.

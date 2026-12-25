@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "line", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")

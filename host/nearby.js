@@ -24,7 +24,7 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
   nearbyFind.autocomplete = "off";
   nearbyFind.placeholder = "Name, KH number, MAC or IP";
   nearbyFind.setAttribute("aria-label", "Search devices");
-  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), nearbyStatus, nearbyList, nearbyMore,
+  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
     node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
       "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."),
@@ -179,6 +179,7 @@ async function loadNearby() {
   try {
     const rows = await readNearby(), known = await readSeen();
     if (session !== generation) return;
+    loadForeign();
     nearbyRows = rows || [];
     const here = nearbyRows.length, strangers = nearbyRows.filter(row => row.owner === "0").length;
     for (const row of nearbyRows) {

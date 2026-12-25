@@ -1,13 +1,14 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.49.0, every device on every router
+## Current checkpoint · Package 0.50.0, other address servers
 
-State on 2026-12-24, 21:50 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-25, 00:45 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
-| main | 0.49.0 (#163, merge 307d401). |
+| main | 0.49.0 (#163, merge 307d401), then 0.50.0 (#165) when it is merged. |
+| 0.50.0 | Other routers cannot hand out addresses on the customer network, warning on Overview and Devices (ports/, policy/foreign.c, host/foreign.js, kahaf-ports.init), see openwrt/SERVICE.md and FOREIGN-DHCP in BUGS. PR #165. |
 | 0.49.0 | The reminder of the grace period on every phone behind a customer's router (portal/crowd.c, enforce/gate.c), see docs/REMINDER.md and REMINDER-ROUTER in BUGS. PR #163. |
 | 0.48.0 | Customer routers through ZeroTier: switch on the Network page (control/reach.c, host/reach.js), link on the Devices page. PR #161. |
 | 0.47.1 | New customer networks let the owner open the pages of customer routers, see CUSTOMER-ROUTER-PAGE in BUGS. PR #159. The owner's router has the two settings already, made by hand on 2026-12-25. |
@@ -49,7 +50,7 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 - The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
 - The guest has no radio, no netifd and only the device files that openwrt/lab/install-init makes, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
 - tests/billing_panel.sh runs as root and takes about 12 minutes, also side by side with other tests. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
-- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 71 and helper actions 1 to 34 are taken.
+- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 72 and helper actions 1 to 34 are taken.
 - The root file system of OpenWrt 25.12.6 for x86 is on Docker Hub, openwrt/rootfs:x86_64-v25.12.6. In a chroot with /dev/random, ubusd and rpcd its uhttpd and LuCI answer a browser. That finds faults of the web server in seconds instead of a run of clean-install.
 - No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. LuCI names the model "Cudy WR3000S v1", which is the stock layout and not ubootmod.
 

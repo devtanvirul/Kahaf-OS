@@ -437,6 +437,42 @@ check_line() {
     if tc qdisc show | grep -q 4b41 || nft list table netdev kahaf_share 2>/dev/null; then fail line_cleanup; fi
     echo KAHAF_LINE_PASS
 }
+# Rules against other address servers, on the kernel, nft and procd of this
+# release. Packets and bridges are covered by tests/ports_service.sh.
+check_ports() {
+    for one in network dhcp; do
+        [ ! -e "/etc/config/$one" ] || cp -p "/etc/config/$one" "/tmp/$one.ports" || fail ports_save
+    done
+    [ ! -e /etc/init.d/dnsmasq ] || mv /etc/init.d/dnsmasq /tmp/dnsmasq.ports-init
+    printf '#!/bin/sh\necho "$*" >>/tmp/ports.calls\n' >/etc/init.d/dnsmasq
+    chmod 755 /etc/init.d/dnsmasq
+    printf "config interface 'shop'\n\toption device 'eth1'\n\toption proto 'none'\n" >/etc/config/network
+    printf "config dhcp 'lan'\n\toption interface 'lan'\n\nconfig dhcp\n\toption interface 'shop'\n\toption start '20'\n" >/etc/config/dhcp
+    /etc/init.d/kahaf-ports start || fail ports_start
+    count=0
+    until [ "$(hexdump -v -s 16 -n 4 -e '4/1 "%02x"' /var/run/kahaf-admin/ports.state 2>/dev/null)" = 01000000 ]; do
+        count=$((count + 1))
+        [ "$count" -lt 30 ] || { nft list ruleset; ps w; logread | tail; fail ports_state; }
+        sleep 1
+    done
+    nft list table netdev kahaf_ports | tee /tmp/table
+    grep -q 'hook ingress device' /tmp/table && [ "$(grep -c ' drop' /tmp/table)" = 4 ] && grep -q '10.23.2.1' /tmp/table || fail ports_rules
+    # Found by the device name. Without force the router may give out no addresses at all.
+    [ "$(uci -q get dhcp.@dhcp[1].force)" = 1 ] && ! uci -q get dhcp.lan.force && [ "$(cat /tmp/ports.calls)" = reload ] || fail ports_force
+    keeper="$(ubus -t 2 call service list '{"name":"kahaf-ports"}' | jsonfilter -e '@["kahaf-ports"].instances.*.pid')"
+    grep -Eq '^Uid:.65534.65534.65534.65534$' "/proc/$keeper/status" && grep -q '^CapEff:.0000000000001000$' "/proc/$keeper/status" || fail ports_user
+    /etc/init.d/kahaf-ports stop
+    count=0
+    while nft list table netdev kahaf_ports >/dev/null 2>&1 || [ -e /var/run/kahaf-admin/ports.state ] || pidof ports >/dev/null; do
+        count=$((count + 1))
+        [ "$count" -lt 30 ] || fail ports_stop
+        sleep 1
+    done
+    rm /etc/init.d/dnsmasq /etc/config/network /etc/config/dhcp /var/run/kahaf-ports.lock
+    [ ! -e /tmp/dnsmasq.ports-init ] || mv /tmp/dnsmasq.ports-init /etc/init.d/dnsmasq
+    for one in network dhcp; do [ ! -e "/tmp/$one.ports" ] || mv "/tmp/$one.ports" "/etc/config/$one"; done
+    echo KAHAF_PORTS_PASS
+}
 # Enforcement on the actual OpenWrt kernel, nft and procd. The clock was set
 # by the collector check. Packets are covered by tests/policy_service.sh.
 check_policy() {
@@ -582,7 +618,7 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy'
+services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy kahaf-ports'
 # Until every service runs a program file that exists, in a new process.
 await_replaced() {
     count=0
@@ -591,7 +627,7 @@ await_replaced() {
             number="$(ubus -t 2 call service list "{\"name\":\"$one\"}" | jsonfilter -e "@['$one'].instances.*.pid")"
             echo "$one $number $(readlink "/proc/$number/exe")"
         done >/tmp/programs
-        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 6 ] &&
+        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 7 ] &&
             ! grep -Fqxf /tmp/programs.old /tmp/programs; then
             # Not one that ends at once and is started again and again.
             [ "$settled" != "$(cat /tmp/programs)" ] || break
@@ -625,7 +661,7 @@ check_replace() {
     cp /tmp/kahaf.gates /etc/config/kahaf || fail replace_restore
     for one in $services; do "/etc/init.d/$one" reload || fail replace_restore; done
     count=0
-    while pidof portal traffic policy control billing httpsd-billing >/dev/null; do
+    while pidof portal traffic policy ports control billing httpsd-billing >/dev/null; do
         count=$((count + 1))
         [ "$count" -lt 30 ] || fail replace_stop
         sleep 1
@@ -786,7 +822,7 @@ EOF
     sleep 2
     echo KAHAF_SETUP_PASS
 }
-version=0.49.0-r1
+version=0.50.0-r1
 [ "$mode" = upgrade ] && version=0.5.0-r1
 if apk --no-network --no-cache --repositories-file /dev/null \
     --repository file:///feed/packages.adb add "kahaf-admin=$version" >/tmp/untrusted 2>&1; then
@@ -857,10 +893,10 @@ if [ "$mode" = upgrade ]; then
     uci set kahaf.main.enabled=1 && uci commit kahaf && /etc/init.d/kahaf start || fail upgrade_start
     await_ready 0
     older="$running"
-    key="/etc/apk/keys/kahaf-admin-0.49.0-r1.pem"
-    sysupgrade --restore-backup /signed/kahaf-admin-0.49.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
+    key="/etc/apk/keys/kahaf-admin-0.50.0-r1.pem"
+    sysupgrade --restore-backup /signed/kahaf-admin-0.50.0-r1-key.tar.gz && [ -s "$key" ] || fail upgrade_key
     cp -a /etc/apk/repositories.d /tmp/repositories && : >/etc/apk/repositories.d/distfeeds.list &&
-        cp /signed/kahaf-admin-0.49.0-r1.apk /tmp/upload.apk || fail upgrade_copy
+        cp /signed/kahaf-admin-0.50.0-r1.apk /tmp/upload.apk || fail upgrade_copy
     page install /tmp/upload.apk || { cat /tmp/page; fail upgrade; }
     await_ready "$older"
     # The new program runs, not the deleted one.
@@ -869,7 +905,7 @@ if [ "$mode" = upgrade ]; then
     [ "$(uci get kahaf.main.enabled)" = 1 ] || fail upgrade_switch
     # The older package did not have these. They have to start after a restart too.
     ls /etc/rc.d | grep kahaf
-    for one in kahaf kahaf-tunnel kahaf-luci kahaf-renewal; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
+    for one in kahaf kahaf-tunnel kahaf-luci kahaf-renewal kahaf-ports; do "/etc/init.d/$one" enabled || fail "upgrade_enabled $one"; done
     /etc/init.d/kahaf stop && uci set kahaf.main.enabled=0 && uci commit kahaf || fail upgrade_stop
     gone
     rm "$key" /tmp/upload.apk && cp -a /tmp/repositories/. /etc/apk/repositories.d/ || fail upgrade_clean
@@ -880,7 +916,7 @@ if [ "$mode" = upgrade ]; then
     [ "$before" = "$(fingerprint)" ] || fail lost_state
     echo KAHAF_UPGRADE_PASS
 fi
-awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.49.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
+awk '/^P:/ {pkg=($0=="P:kahaf-admin")} pkg && $0=="V:0.50.0-r1" {found=1} END {exit !found}' /lib/apk/db/installed || fail version
 if /probe tls-rotate; then fail implicit_rotation; fi
 /probe tls-init || fail issue
 first="$(sha256sum /etc/kahaf/tls/server.key)" || fail key
@@ -938,6 +974,7 @@ if [ "$mode" = fresh ]; then
     check_control
     check_traffic
     check_policy
+    check_ports
     before="$(fingerprint)" || fail billing_state
     switch_billing 0 admin httpsd
     echo KAHAF_BROWSER_READONLY
@@ -984,6 +1021,7 @@ if grep -qi ':20FB .* 0A ' /proc/net/tcp /proc/net/tcp6; then fail listening; fi
     [ ! -e /usr/libexec/kahaf/billing ] && [ ! -e /usr/libexec/kahaf/httpsd-billing ] &&
     [ ! -e /usr/libexec/kahaf/traffic ] && [ ! -e /etc/init.d/kahaf-traffic ] &&
     [ ! -e /usr/libexec/kahaf/policy ] && [ ! -e /etc/init.d/kahaf-policy ] &&
+    [ ! -e /usr/libexec/kahaf/ports ] && [ ! -e /etc/init.d/kahaf-ports ] &&
     [ ! -e /usr/libexec/kahaf/control ] && [ ! -e /etc/init.d/kahaf-control ] && [ ! -e /etc/init.d/kahaf-tunnel ] && [ ! -e /etc/init.d/kahaf-luci ] && [ ! -e /etc/init.d/kahaf-renewal ] &&
     [ ! -e /usr/share/kahaf/billing/app.js ] &&
     [ ! -e /usr/share/kahaf/panel/app.js ] && [ ! -e /etc/init.d/kahaf ] &&
