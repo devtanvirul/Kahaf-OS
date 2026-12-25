@@ -125,17 +125,14 @@ static void neutral(Client *c,int status)
 {
     size_t i=0;
     while (plain[i].status!=status) i++;
-    char body[2048];
-    int n=snprintf(body,sizeof body,"<!doctype html><html lang=bn><meta charset=utf-8>"
-        "<meta name=viewport content='width=device-width, initial-scale=1'><title>%s</title>"
-        "<style>body{background:#f6f7f9;color:#172032;font:17px/1.6 system-ui;margin:0;padding:16px}"
-        "main{margin:6vh auto;max-width:420px;background:white;padding:22px;border-radius:20px}"
-        "h1{font-size:24px;line-height:1.35}a{display:block;padding:12px;text-align:center;"
-        "border-radius:12px;color:#173626;background:#dff5e7;text-decoration:none}</style>"
-        "<main><h1>%s</h1><p>%s</p><a href=/>আবার খুলুন</a></main></html>",
-        plain[i].title,plain[i].title,plain[i].text);
-    finish(c,status,plain[i].reason,body,n>0 && (size_t)n<sizeof body ? (size_t)n : 0,
+    char *body=NULL;
+    size_t size=0;
+    FILE *f=open_memstream(&body,&size);
+    int rc=f ? portal_render_note(f,plain[i].title,plain[i].text) : DB_ERROR;
+    if (f && fclose(f)) rc=DB_ERROR;
+    finish(c,status,plain[i].reason,body,rc ? 0 : size,
         status==503 ? BUSY_AGAIN : 0,"/");
+    free(body);
 }
 
 /* Whatever is wrong here must not keep a phone from its internet. A page

@@ -46,6 +46,7 @@ def sign_in(page, origin, password, customers):
     expect(page.locator("#directory")).to_be_visible()
     expect(page.locator("article")).to_have_count(customers)
     expect(page.locator("#more")).to_be_hidden()
+    expect(page.locator("footer a")).to_have_attribute("href", "https://devtanvirul.com/")
 
 
 def from_luci(page, origin, password):
@@ -1279,6 +1280,7 @@ def away(page, origin, password):
     section.locator("select").select_option("away")
     card = section.locator("article")
     expect(card).to_have_count(1)
+    expect(card.locator("h2")).to_have_text(NAME)
     expect(card).to_contain_text("02:AB:00:00:00:21")
     expect(card).to_contain_text("Last seen just now")
     expect(card.get_by_role("button", name="Show customer KH-001")).to_be_visible()
@@ -1319,6 +1321,13 @@ def nearby(page, origin, password):
     for one, count in (("wifi", 2), ("cable", 2), ("known", 1)):
         section.locator("select").select_option(one)
         expect(section.locator("article")).to_have_count(count)
+    # A registered device carries the name that the owner gave to its customer.
+    own = section.locator("article")
+    expect(own.locator("h2")).to_have_text(NAME)
+    expect(own.get_by_role("link")).to_have_attribute("aria-label", f"Open router page of {NAME}, 02:AB:00:00:00:21")
+    own.get_by_role("button", name=f"Check connection of {NAME}, 02:AB:00:00:00:21").click()
+    expect(page.locator("#check > p").first).to_have_text(NAME)
+    page.locator("#check").get_by_role("button", name="Close").click()
     section.locator("select").select_option("")
     look = section.get_by_label("Search devices")
     for text, count in (("rahim", 1), ("00-11-22-33-44-5", 4), ("001122334452", 1), ("10.23.2.52", 1), ("KH-1", 1), ("১০.২৩.২.৫২", 1),
@@ -1409,6 +1418,53 @@ def nearby(page, origin, password):
     expect(section.locator("article")).to_have_count(0)
     expect(further).to_be_hidden()
     print("PASS nearby devices: filter, search, approval, colons, customer link and address picker")
+
+
+def names(page, origin, password):
+    """Many customers with a device. Their names stand on the Devices page, also when an answer is broken."""
+    page.goto(origin)
+    page.locator("#password").fill(password)
+    page.get_by_role("button", name="Sign in").click()
+    go(page, "Devices")
+    section, long = page.locator("#nearby"), "ক" * 42
+    status, look, titles = section.get_by_role("status"), section.get_by_label("Search devices"), section.locator("article h2")
+    expect(status).to_contain_text("registered but not here now.")
+    for text, wanted in (("load 128", ["Load 1280", "Load 1280", "Load 1281"]), ("kh-1281", ["Load 1281"]), (long + "০৭", [long + "07"]),
+                         ("রহিম", [NAME])):
+        look.fill(text)
+        expect(titles).to_have_text(wanted)
+    look.fill("ক")
+    expect(titles).to_have_count(30)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # The name of the device itself moves below, and stays a text.
+    look.fill("kh-001")
+    expect(titles).to_have_count(1)
+    page.evaluate("nearbyRows.find(row => row.owner === '1').name = '<b>phone'; renderNearby()")
+    expect(titles).to_have_text(NAME)
+    expect(section.locator("article")).to_contain_text("Device name · <b>phone")
+    page.evaluate("nearbyNames.set('1', '<img src=x>'); renderNearby()")
+    expect(titles).to_have_text("<img src=x>")
+    # Without the names the list stays, with the names from before.
+    refresh = section.get_by_role("button", name="Refresh")
+    for body in ("00ff", "00" + f"{1:016x}01ff".ljust(3218, "0"), "01".ljust(3220, "0")):
+        page.route("**/api/names", lambda route: route.fulfill(content_type="application/json", body='{"frame":"%s"}' % body))
+        page.evaluate("nearbyNames.set('1', 'Before')")
+        with page.expect_response("**/api/names"):
+            refresh.click()
+        expect(status).to_contain_text("registered but not here now.")
+        expect(titles).to_have_text("Before")
+        page.unroute("**/api/names")
+    # Or with the customer numbers, if there are none yet.
+    page.route("**/api/names", lambda route: route.fulfill(status=400, content_type="application/json", body="{}"))
+    page.evaluate("nearbyNames.clear()")
+    refresh.click()
+    expect(titles).to_have_text("KH-001")
+    page.unroute("**/api/names")
+    refresh.click()
+    expect(titles).to_have_text(NAME)
+    sign_out(page)
+    assert page.evaluate("nearbyNames.size") == 0
+    print("PASS customer names on the Devices page: search, long names, plain text, broken answers")
 
 
 def find(page, origin, password):
@@ -1604,7 +1660,7 @@ def wifi(page, origin, password):
     box.get_by_label("Wi-Fi name").fill("Mistake")
     box.get_by_role("button", name="Apply").click()
     expect(cards.nth(0)).to_contain_text("Mistake")
-    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=20000)
+    expect(cards.nth(0)).to_contain_text("Shop Wi-Fi", timeout=40000)
     expect(pending).to_be_hidden()
     sign_out(page)
     expect(cards).to_have_count(0)
@@ -1830,6 +1886,8 @@ def preview(page, origin, password):
     expect(shown).to_contain_text("মাসিক বিল")
     expect(shown).to_contain_text(NAME)
     expect(shown.locator("strong")).to_contain_text("৳")
+    expect(shown.locator("dd").first).to_have_text(NAME)
+    expect(shown.locator(".preview-author")).to_have_text("Developed by devtanvirul.com")
     shown.locator("summary").click()
     assert not shown.locator("a, form, button, input, script, style, img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

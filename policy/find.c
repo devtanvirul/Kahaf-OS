@@ -138,3 +138,37 @@ size_t find_request(Admin *admin,sqlite3 *db,const unsigned char *in,size_t n,
     if (sqlite3_finalize(q) || step!=SQLITE_DONE) { out[0]=4; return 1; }
     return FIND_REPLY;
 }
+
+size_t names_request(Admin *admin,sqlite3 *db,const unsigned char *in,size_t n,
+                     unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n!=74) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    uint64_t after=0;
+    for (int i=0;i<8;i++) after=after<<8|in[66+i];
+    if (after>INT64_MAX) return 1;
+    memset(out,0,NAMES_REPLY);
+    sqlite3_stmt *q=NULL;
+    int step=sqlite3_prepare_v2(db,"SELECT c.id,c.name FROM customer c WHERE c.id>? AND EXISTS("
+            "SELECT 1 FROM device d WHERE d.owner=c.id AND d.mac IS NOT NULL) ORDER BY c.id",-1,&q,NULL) ||
+        sqlite3_bind_int64(q,1,(sqlite3_int64)after) ? SQLITE_ERROR : SQLITE_ROW;
+    size_t used=2;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        const void *name=sqlite3_column_text(q,1);
+        int size=sqlite3_column_bytes(q,1);
+        if (!name || size>UINT8_MAX) { step=SQLITE_ERROR; break; }
+        if (used+9+(size_t)size>NAMES_REPLY) { out[1]=1; step=SQLITE_DONE; break; }
+        uint64_t id=(uint64_t)sqlite3_column_int64(q,0);
+        for (int i=8;i--;id>>=8) out[used+(size_t)i]=(unsigned char)id;
+        out[used+8]=(unsigned char)size;
+        memcpy(out+used+9,name,(size_t)size);
+        used+=9+(size_t)size;
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) { out[0]=4; return 1; }
+    return NAMES_REPLY;
+}

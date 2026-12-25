@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -929,15 +929,15 @@ function portalPhones(data) {
   const phone = (title,...parts) => {
     const box = node("figure",""), page = el("div","portal-page","");
     page.lang = "bn";
-    page.append(...parts);
+    page.append(...parts,el("p","preview-author","Developed by devtanvirul.com"));
     box.append(node("figcaption",title),page);
     return box;
   };
   const bill = (title,text,sample,end) => {
-    const fee = node("section","মাসিক বিল"), who = el("p","","গ্রাহক · " + sample.name);
+    const fee = node("section","মাসিক বিল"), who = document.createElement("dl");
     fee.append(node("strong","৳" + sample.bill));
-    if (data[7]==="1") who.append(node("br",""),"মোবাইল · 01700000000");
-    who.append(node("br",""),"জমা আছে · ৳0",node("br",""),end + " · " + sample.date);
+    for (const [name,value] of [["গ্রাহক",sample.name],...(data[7]==="1" ? [["মোবাইল","01700000000"]] : []),
+      ["জমা আছে","৳0"],[end,sample.date]]) who.append(node("dt",name),node("dd",value));
     return [el("p","preview-brand",data[0]),node("h3",portalFill(title,sample)),el("p","",portalFill(text,sample)),fee,who];
   };
   const contact = data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [];
@@ -956,11 +956,11 @@ function portalPhones(data) {
   mac.append(node("strong","A6:3F:12:9B:44:E0"),el("span","","Private MAC"));
   const pages = [
     phone("Grace period · sample customer",el("p","preview-timer",bengaliDigits(data[10]) + " সেকেন্ড পরে বন্ধ হবে"),
-      ...bill(data[3],data[4],grace,"শেষ সময়"),el("p","preview-done","বুঝেছি"),info,...contact),
+      ...bill(data[3],data[4],grace,"শেষ সময়"),info,...contact,el("p","preview-link","বুঝেছি")),
     phone("Expired · sample customer",...bill(data[5],data[6],expired,"মেয়াদ শেষ"),info.cloneNode(true),
       ...contact.map(one => one.cloneNode(true))),
     phone("New device",el("p","preview-brand",data[0]),icon,node("h3",data[8]),el("p","",data[9]),mac,
-      ...(data[1] ? [el("p","preview-link","কল করুন · " + data[1])] : []))];
+      ...(data[1] ? [el("p","preview-call","কল করুন · " + data[1])] : []))];
   pages[2].lastChild.classList.add("preview-off");
   const instructions = node("p","Payment instructions: " + portalFill(data[2] ||
     "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",grace));

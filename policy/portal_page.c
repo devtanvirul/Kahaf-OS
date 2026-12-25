@@ -3,6 +3,10 @@
 #include <inttypes.h>
 #include <string.h>
 
+#define WAVES "<path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/>"
+#define PHONE "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2.5" \
+    "A14 14 0 0 1 7.500 10L10 8z'/></svg>"
+
 static bool valid(const char *s,int limit)
 {
     return s && *s && panel_text(s,strlen(s)+1,limit);
@@ -125,6 +129,45 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
     return portal_render_page(f,n,p,PAGE_PREVIEW,NULL);
 }
 
+/* One look for every page. Small, because phones show some of these pages in a
+ * little window over the connection check. Nothing is loaded. */
+static void open_page(FILE *f,const char *title,const char *brand,const char *head,const char *style)
+{
+    fprintf(f,"<!doctype html><html lang=bn><meta charset=utf-8>"
+          "<meta name=viewport content='width=device-width, initial-scale=1'>%s<title>",head);
+    text(f,title);
+    fputs("</title><style>*{box-sizing:border-box}"
+          "body{margin:0;padding:max(16px,5vh) 16px 20px;background:#f3f4f6;color:#1b2433;"
+          "font:14px/1.65 system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
+          "main{max-width:400px;margin:0 auto;padding:0 20px 20px;overflow:hidden;background:#fff;border:1px solid #e4e7ec;"
+          "border-radius:18px;box-shadow:0 1px 2px #1018280a,0 12px 32px -12px #1018281f;overflow-wrap:anywhere}"
+          "header{position:relative;display:flex;align-items:center;gap:10px;min-height:60px;margin:0 -20px 20px;padding:10px 20px;"
+          "border-bottom:1px solid #eceef2;font-size:15px;font-weight:650;line-height:1.35}"
+          "header>svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:#be3216;color:#fff}"
+          "header>span{flex:1;min-width:0}"
+          "svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
+          "h1{margin:0 0 6px;font-size:18px;font-weight:700;line-height:1.45;text-wrap:balance}"
+          "main>p{margin:0;color:#566074;white-space:pre-wrap}"
+          "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;"
+          "margin-top:10px;padding:8px 14px;border:1px solid #d5dae2;border-radius:12px;background:#fff;color:#1b2433;font:inherit;"
+          "font-weight:600;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}"
+          "main>a:active,button:active,summary:active{filter:brightness(.95)}"
+          ":focus-visible{outline:2px solid #be3216;outline-offset:2px}"
+          "main>a>svg{flex:none;width:17px;height:17px;color:#18794e}"
+          "footer{margin-top:16px;text-align:center;font-size:12px;color:#667085}footer a{color:inherit;font-weight:600}",f);
+    fprintf(f,"%s</style><main>",style);
+    if (!brand) return;
+    fputs("<header><svg viewBox='0 0 24 24' aria-hidden=true>" WAVES "</svg><span>",f);
+    text(f,brand);
+    fputs("</span>",f);
+}
+
+static void close_page(FILE *f)
+{
+    fputs("</main><footer>Developed by <a href=\"https://devtanvirul.com/\" rel=\"noopener noreferrer\">devtanvirul.com</a>"
+          "</footer></html>",f);
+}
+
 /* No script: the numbers are one column that moves up by a line each second. */
 static void countdown(FILE *f,int seconds)
 {
@@ -158,48 +201,46 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     if (n->due) day(date,n->due);
     if (!grace && view==PAGE_TIMED) return BAD_INPUT;
     bool button=grace && view!=PAGE_PREVIEW;
-    fprintf(f,"<!doctype html><html lang=bn><meta charset=utf-8>"
-          "<meta name=viewport content='width=device-width, initial-scale=1'>"
-          "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
-          "style-src 'unsafe-inline'; form-action %s; base-uri 'none'\">"
-          "<meta name=referrer content=%s><title>",
-          token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
-    text(f,p->brand);
-    fputs("</title><style>body{background:#f6f7f9;color:#172032;font:17px/1.6 system-ui;margin:0;padding:16px}"
-          "main{margin:6vh auto;max-width:420px;background:white;padding:22px;border-radius:20px;"
-          "overflow-wrap:anywhere;box-shadow:0 6px 24px #1620310c}h1{font-size:24px;line-height:1.35}"
-          "header{font-weight:750;color:#b53212}section{background:#fff3df;padding:14px;border-radius:12px}"
-          "strong{font-size:26px;display:block}summary,a{display:block;background:#be3216;color:white;"
-          "padding:12px;text-align:center;border-radius:12px;cursor:pointer;text-decoration:none}"
-          "a{margin-top:12px;color:#173626;background:#dff5e7}main>p,details p{white-space:pre-wrap}"
-          ,f);
-    if (button) fputs("button,.ok{width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border:0;border-radius:12px;"
-                      "font:inherit;color:white;background:#172032;cursor:pointer}",f);
-    if (view==PAGE_TIMED) fprintf(f,"main{margin:2vh auto}h1{margin:12px 0}.info{color:white;background:#be3216}"
-        "div{float:right;font-size:14px;color:#475067}u{display:inline-block;height:1.6em;overflow:hidden;"
-        "vertical-align:bottom;text-decoration:none;font-weight:700;color:#172032}"
+    char head[256],timer[640]="";
+    snprintf(head,sizeof head,"<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
+             "style-src 'unsafe-inline'; form-action %s; base-uri 'none'\"><meta name=referrer content=%s>",
+             token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
+    /* The line under the header runs out with the seconds. */
+    if (view==PAGE_TIMED) snprintf(timer,sizeof timer,
+        "div{flex:none;font-size:12px;font-weight:400;color:#667085}u{display:inline-block;height:1.35em;overflow:hidden;"
+        "vertical-align:bottom;text-decoration:none;font-weight:700;color:#1b2433}"
         "i{display:block;font-style:normal;text-align:right;animation:n %ds steps(%d) forwards}"
-        "s{display:block;height:4px;border-radius:4px;background:#be3216;transform-origin:left;"
+        "s{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#be3216;transform-origin:left;"
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
-    fputs("</style><main>",f);
+    char style[2048];
+    snprintf(style,sizeof style,
+          "section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:11px 14px;"
+          "border:1px solid #f0dfd3;border-radius:12px 12px 0 0;background:#fdf6f1;font-weight:600}"
+          "strong{font-size:20px;line-height:1.4;color:#a92c13;font-variant-numeric:tabular-nums}"
+          "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0 0 16px;border:1px solid #e4e7ec;border-top:0;"
+          "border-radius:0 0 12px 12px;font-size:13px}dt,dd{margin:0;padding:8px 14px}dt{color:#667085}"
+          "dd{padding-left:0;text-align:right;font-weight:600}dd~dt,dd~dd{border-top:1px solid #eff1f4}"
+          "summary,.info{border-color:#be3216!important;background:#be3216!important;color:#fff!important}"
+          "summary{list-style:none}summary::-webkit-details-marker{display:none}"
+          "details[open]{margin-top:10px;border:1px solid #e4e7ec;border-radius:12px}"
+          "[open] summary{justify-content:flex-start;min-height:0;margin:0;padding:11px 14px 0;border:0;"
+          "background:none!important;color:inherit!important}"
+          "details p{margin:0;padding:4px 14px 12px;color:#566074;white-space:pre-wrap}form{margin:0}%s",timer);
+    open_page(f,p->brand,p->brand,head,style);
     if (view==PAGE_TIMED) countdown(f,p->seconds);
-    fputs("<header>",f);
-    text(f,p->brand);
     fputs("</header><h1>",f);
     fill(f,title,n,date);
     fputs("</h1><p>",f);
     fill(f,message,n,date);
-    fprintf(f,"</p><section>মাসিক বিল<strong>৳%" PRId64 "</strong></section><p>গ্রাহক · ",n->fee);
+    fprintf(f,"</p><section>মাসিক বিল<strong>৳%" PRId64 "</strong></section><dl><dt>গ্রাহক</dt><dd>",n->fee);
     text(f,n->name);
-    if (p->show_phone && *n->phone) { fputs("<br>মোবাইল · ",f); text(f,n->phone); }
-    fprintf(f,"<br>জমা আছে · ৳%" PRId64 "<br>%s · %s</p>",n->credit,
+    if (p->show_phone && *n->phone) { fputs("</dd><dt>মোবাইল</dt><dd>",f); text(f,n->phone); }
+    fprintf(f,"</dd><dt>জমা আছে</dt><dd>৳%" PRId64 "</dd><dt>%s</dt><dd>%s</dd></dl>",n->credit,
             grace ? "শেষ সময়" : "মেয়াদ শেষ",date);
     if (view==PAGE_TIMED) {
         /* Reading takes longer than the countdown, so the details open on a page that stays. */
-        if (token) acknowledge(f,token);
-        else fputs(CLOSE_LINK,f);
         fputs("<a class=info href=/bill>বিল পরিশোধের তথ্য</a>",f);
     } else {
         fprintf(f,"<details%s><summary>বিল পরিশোধের তথ্য</summary><p>",button ? " open" : "");
@@ -207,72 +248,51 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
         fputs("</p></details>",f);
     }
     if (*phone) {
-        fprintf(f,"<a href=\"tel:%s\">যোগাযোগ করুন · ",phone);
+        fprintf(f,"<a href=\"tel:%s\">" PHONE "<span>যোগাযোগ করুন · ",phone);
         text(f,p->support);
-        fputs("</a>",f);
+        fputs("</span></a>",f);
     }
-    if (button && view!=PAGE_TIMED) {
+    if (button) {
         if (token) acknowledge(f,token);
         else fputs(CLOSE_LINK,f);
     }
-    fputs("</main></html>",f);
+    close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }
+
+/* The same place for the sign and the words on every page without a bill. */
+#define CENTERED "main{text-align:center}header{text-align:left}" \
+    ".state{display:block;width:64px;height:64px;margin:4px auto 14px;padding:17px;border-radius:50%%;" \
+    "background:%s;color:%s}"
 
 int portal_render_done(FILE *f,const PortalPrefs *p,bool bill)
 {
     if (!f || !p || !portal_valid(p)) return BAD_INPUT;
-    fputs("<!doctype html><html lang=bn><meta charset=utf-8>"
-          "<meta name=viewport content='width=device-width, initial-scale=1'><title>",f);
-    text(f,p->brand);
-    fputs("</title><style>body{background:linear-gradient(#e3f5ea,#f6f7f9 340px) no-repeat #f6f7f9;color:#172032;"
-          "font:17px/1.6 system-ui;margin:0;padding:16px}"
-          "main{margin:5vh auto;max-width:420px;box-sizing:border-box;background:white;padding:26px 22px 22px;"
-          "border-radius:24px;text-align:center;overflow-wrap:anywhere;box-shadow:0 10px 34px #0f4d2f17}"
-          "header{font-weight:750;color:#b53212}"
-          "svg{display:block;margin:22px auto;width:64px;height:64px;padding:26px;border-radius:50%;"
-          "background:#e8f6ee;box-shadow:0 0 0 10px #f4fbf7;fill:none;stroke:#18794e;stroke-width:2;stroke-linecap:round}"
-          "h1{font-size:23px;line-height:1.45;margin:0;text-wrap:balance}"
-          "a{display:block;margin-top:20px;padding:13px;border-radius:14px;color:#173626;background:#dff5e7;"
-          "text-decoration:none}</style><main><header>",f);
-    text(f,p->brand);
-    fprintf(f,"</header><svg viewBox='0 0 24 24' aria-hidden=true><path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0"
-          "M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/></svg>"
-          "<h1>ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।</h1>%s</main></html>",
+    char style[512];
+    snprintf(style,sizeof style,CENTERED "h1{margin:0 0 8px;font-size:17px}main>a{margin-top:14px}","#e7f5ed","#18794e");
+    open_page(f,p->brand,p->brand,"",style);
+    fprintf(f,"</header><svg class=state viewBox='0 0 24 24' aria-hidden=true>" WAVES "</svg>"
+          "<h1>ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।</h1>%s",
           bill ? "<a href=/bill>বিলের তথ্য দেখুন</a>" : "");
+    close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }
 
-/* The icon is part of the page, so nothing is loaded and no script runs. */
 int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked,const uint8_t mac[6])
 {
-    char phone[17]={0};
+    char phone[17]={0},style[1536];
     if (!f || !p || !portal_valid(p) || (*p->support && !dial(p->support,phone))) return BAD_INPUT;
-    fputs("<!doctype html><html lang=bn><meta charset=utf-8>"
-          "<meta name=viewport content='width=device-width, initial-scale=1'><title>",f);
-    text(f,p->brand);
-    fputs("</title><style>body{background:linear-gradient(#fde8e6,#f6f7f9 340px) no-repeat #f6f7f9;color:#172032;"
-          "font:17px/1.6 system-ui;margin:0;padding:16px}"
-          "main{margin:5vh auto;max-width:420px;box-sizing:border-box;background:white;padding:26px 22px 22px;"
-          "border-radius:24px;text-align:center;overflow-wrap:anywhere;box-shadow:0 10px 34px #8a1c1217}"
-          "header{font-weight:750;color:#b53212}"
-          "svg{display:block;margin:22px auto;width:64px;height:64px;padding:26px;border-radius:50%;"
-          "background:#fdeceb;box-shadow:0 0 0 10px #fef6f5;fill:none;stroke:#d92d20;stroke-width:2;"
-          "stroke-linecap:round}"
-          "h1,p{text-wrap:balance}h1{font-size:25px;line-height:1.4;margin:0 0 8px}p{margin:0;color:#475067;white-space:pre-wrap}"
-          "section{margin-top:20px;padding:14px;border-radius:16px;background:#f6f7f9;color:#475067;font-size:15px}"
-          "strong{display:block;font-size:25px;line-height:1.4;color:#172032}"
-          "a{display:block;margin-top:12px;padding:13px;border-radius:14px;color:#173626;background:#dff5e7;"
-          "text-decoration:none}"
-          "div{margin-top:20px;padding:14px 8px;border-radius:16px;background:#e8f6ee;color:#475067;font-size:14px}"
-          "code{display:block;margin:2px 0 8px;font:700 20px/1.4 ui-monospace,Menlo,monospace;white-space:nowrap;"
-          "color:#172032}b{display:inline-block;padding:2px 12px;border-radius:99px;background:#18794e;color:white;"
-          "font-size:13px}.private{background:#fff3df}.private b{background:#8a4b00}"
-          "section+a{color:white;background:#18794e;font-weight:650}</style><main><header>",f);
-    text(f,p->brand);
-    fputs("</header><svg viewBox='0 0 24 24' aria-hidden=true><path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0"
-          "M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/><path stroke=#fdeceb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"
-          "</svg><h1>",f);
+    snprintf(style,sizeof style,CENTERED
+          "main>p{text-wrap:balance}div,section{margin-top:18px;padding:12px;border:1px solid #e4e7ec;border-radius:12px;"
+          "background:#f9fafb;font-size:12.5px;color:#667085}div+section{margin-top:10px}"
+          "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#1b2433;white-space:nowrap}"
+          "code{font-family:ui-monospace,Menlo,monospace;font-size:16px}"
+          "b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#e7f5ed;color:#146c43;"
+          "font-size:11.5px;font-weight:600}.private b{background:#fdf0dc;color:#8a4b00}"
+          "section+a{border-color:#18794e;background:#18794e;color:#fff}section+a>svg{color:#fff}","#fdecea","#d92d20");
+    open_page(f,p->brand,p->brand,"",style);
+    fputs("</header><svg class=state viewBox='0 0 24 24' aria-hidden=true>" WAVES
+          "<path stroke=#fdecea stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/></svg><h1>",f);
     text(f,blocked ? "সংযোগ বন্ধ আছে" : p->start_title);
     fputs("</h1><p>",f);
     text(f,blocked ? "সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।" : p->start_message);
@@ -286,8 +306,23 @@ int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked,const uint8_t ma
     if (*phone) {
         fputs("<section>যোগাযোগের নম্বর<strong>",f);
         text(f,p->support);
-        fprintf(f,"</strong></section><a href=\"tel:%s\">কল করুন</a>",phone);
+        fprintf(f,"</strong></section><a href=\"tel:%s\">" PHONE "কল করুন</a>",phone);
     }
-    fputs("<a href=/>আবার দেখুন</a></main></html>",f);
+    fputs("<a href=/>আবার দেখুন</a>",f);
+    close_page(f);
+    return fflush(f) || ferror(f) ? DB_ERROR : OK;
+}
+
+/* Nothing to pay and nothing to read twice: the words of the portal itself. */
+int portal_render_note(FILE *f,const char *title,const char *words)
+{
+    if (!f || !title || !words) return BAD_INPUT;
+    open_page(f,title,NULL,"","main{padding-top:22px;text-align:center}h1{font-size:17px}main>a{margin-top:16px}");
+    fputs("<h1>",f);
+    text(f,title);
+    fputs("</h1><p>",f);
+    text(f,words);
+    fputs("</p><a href=/>আবার খুলুন</a>",f);
+    close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }

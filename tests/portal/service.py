@@ -78,7 +78,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         elif who == "new":
             assert reply.status == 403
             expect(heading).to_have_text(START)
-            expect(page.locator("svg")).to_be_visible()
+            expect(page.locator(".state")).to_be_visible()
             expect(page.locator("strong")).to_have_text("+৮৮০ ১৭০০ ০০০০০০")
             assert page.get_by_role("link", name="কল করুন").get_attribute("href") == "tel:+8801700000000"
             box = page.locator("div")
@@ -102,6 +102,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             page.get_by_role("link", name="আবার খুলুন").click()
             expect(heading).to_have_text(text)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        expect(page.get_by_role("link", name="devtanvirul.com")).to_have_attribute("href", "https://devtanvirul.com/")
         assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
         assert {u for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/favicon.ico")}, asked
         assert not broken, broken
@@ -286,7 +287,9 @@ class Station:
         for line in ("Cache-Control: no-store", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff",
                      "frame-ancestors 'none'", "Connection: close"):
             assert line in head
-        assert "Set-Cookie" not in head and b"http://" not in body and b"https://" not in body
+        assert "Set-Cookie" not in head and b"http://" not in body
+        # One link in the last line, and nothing that a page would load.
+        assert b"https://" not in body.replace(b'<a href="https://devtanvirul.com/"', b"", 1)
         self.head = head
         self.again = (re.findall(r"\r\nRefresh: ([^\r]*)", head) or [None])[0]
         return int(head.split()[1]), body.decode()
