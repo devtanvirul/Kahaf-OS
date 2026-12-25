@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.51.0, customer names on the Devices page
+Asked for by the owner on 2026-12-25 with a screenshot: two registered customer routers were called "Unnamed device". Tested with the real worker, several hundred customers, the longest names, and the panel in Chrome at 360 pixels, also with broken answers. Not on the router yet.
+
 # Phase 12 · Package 0.50.0, other address servers on the customer network
 Asked for by the owner on 2026-12-25 with three screenshots: the same phone has 10.66.0.86 on one connection and 192.168.0.98 with gateway 192.168.0.50 on another. At that address the owner found the sign-in page of a D-Link R15. See [SERVICE](openwrt/SERVICE.md#other-address-servers) and FOREIGN-DHCP in BUGS. Tested with real nftables rules, bridges and packets in network namespaces, and the panel in Chrome. That OpenWrt refuses to serve beside another server was shown with its real 25.12.6 start script and udhcpc; whether that happened on the owner's router is not known. The separation of the cabled sockets inside the switch chip needs the real router: no test here has that chip. Not on the router yet.
 

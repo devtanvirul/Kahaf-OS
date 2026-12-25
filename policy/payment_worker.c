@@ -415,7 +415,7 @@ static bool open_ledger(Writer *w)
 #define TRANSFER_IDLE 60
 #endif
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
-_Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT,"device pages fit");
+_Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
 static void close_transfer(Writer *w)
 {
@@ -969,6 +969,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return probe_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==FIND)
         return find_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=2 && in[0]==1 && in[1]==NAMES)
+        return names_request(&s->admin,s->billing,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==SEEN) {
         struct timespec boot;
         if (clock_gettime(CLOCK_BOOTTIME,&boot)) return 1;

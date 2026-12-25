@@ -1709,7 +1709,43 @@ def finds():
         assert call(state=2) == (expired[:25], True) and call(state=2, after=expired[24]) == (expired[25:], False)
         assert call(state=6) == (sorted(expired + [1262])[:25], True) and call("kh-1262", 5) == ([1262], False)
         assert call(state=1) == ([1260], False) and call(state=3) == ([1261], False) and call("kh-1234", 2) == ([], False)
+        # The names for the list of devices: only customers who have one, in parts.
+        def names(after=0, ticket=ticket):
+            r = ask(b"\x01\x49" + ticket + after.to_bytes(8, "big"))
+            if len(r) == 1:
+                return r
+            assert len(r) == 1611 and r[0] == 0 and r[1] <= 1, r[:9]
+            found, at = {}, 2
+            while at + 9 <= len(r) and any(r[at:at + 8]):
+                id, end = int.from_bytes(r[at:at + 8], "big"), at + 9 + r[at + 8]
+                assert id > max([after, *found]) and end <= len(r)
+                found[id] = r[at + 9:end].decode()
+                at = end
+            assert not any(r[at:])
+            return found, bool(r[1])
+        assert names(ticket=bytes(64)) == b"\2" and names(2**63) == b"\4" and ask(b"\x01\x49" + ticket) == b"\4"
+        own = conn.execute("SELECT name FROM customer WHERE id=1").fetchone()[0]
+        assert own and names() == ({1: own, 1280: "Load 1280", 1281: "Load 1281"}, False), names()
+        assert names(1280) == ({1281: "Load 1281"}, False) and names(1281) == ({}, False)
         assert db.read_bytes() == before
+        # The longest names, 128 bytes each. A page ends before the one that does not fit.
+        conn.execute("BEGIN IMMEDIATE")
+        conn.executemany("UPDATE customer SET name=? WHERE id=?", [("ক" * 42 + f"{id % 100:02}", id) for id in range(1100, 1130)])
+        conn.executemany("INSERT INTO device(owner,mac) VALUES(?,?)", [(id, f"02CE00AB{id}") for id in range(1100, 1130)])
+        conn.execute("COMMIT")
+        everyone, after, pages, more = {}, 0, 0, True
+        while more:
+            part, more = names(after)
+            assert part and pages < 9
+            everyone, after, pages = everyone | part, max(part), pages + 1
+        assert pages == 3 and everyone == {1: own, 1280: "Load 1280", 1281: "Load 1281",
+                                           **{id: "ক" * 42 + f"{id % 100:02}" for id in range(1100, 1130)}}, (pages, everyone)
+        browse("names")
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM device WHERE owner BETWEEN 1100 AND 1129")
+        conn.executemany("UPDATE customer SET name=? WHERE id=?", [(f"Load {id}", id) for id in range(1100, 1130)])
+        conn.execute("COMMIT")
+        before = db.read_bytes()
         browse("find")
         assert db.read_bytes() == before
         browse("crowd")

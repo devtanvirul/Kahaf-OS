@@ -1,5 +1,6 @@
 // Packaged billing only. Devices that the router sees on the customer network
-// now. Names come from the devices, so they are shown as plain text only.
+// now. A registered device carries the name of its customer. Other names come
+// from the devices. All of them are shown as plain text only.
 const nearby = document.createElement("section");
 nearby.id = "nearby";
 nearby.hidden = true;
@@ -8,6 +9,7 @@ const nearbyShow = document.createElement("select");
 const nearbyRefresh = iconButton("refresh", "Refresh", () => loadNearby());
 const nearbyFind = document.createElement("input");
 let nearbyRows = [], nearbyBusy = false, nearbyMost = 60;
+let nearbyNames = new Map(); // Customer number to name, "" for a customer without one.
 const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60; renderNearby(); });
 
 {
@@ -25,8 +27,8 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
   nearbyFind.placeholder = "Name, KH number, MAC or IP";
   nearbyFind.setAttribute("aria-label", "Search devices");
   nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
-    node("p", "Online means that the router reached the device within about the last minute. Names come from the devices " +
-      "and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
+    node("p", "Online means that the router reached the device within about the last minute. A registered device shows the name of its customer. Names " +
+      "of other devices come from the devices and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."),
     node("p", "Open router page works for a customer router that allows Remote Management from the address of this router there, usually 10.66.0.1, or for an access point. " +
       "Use your own network, or ZeroTier with \"Customer routers from outside\" on the Network page."));
@@ -80,6 +82,32 @@ async function readSeen() {
   return rows;
 }
 
+// Names of the customers with a device, as many as fit in each answer.
+async function readNames() {
+  const names = new Map(), decoder = new TextDecoder("utf-8", {fatal:true});
+  for (let after = "0".repeat(16), rest = true, page = 0; rest && page < 200; page++) {
+    const {frame} = await post("names", {frame:after});
+    if (typeof frame !== "string" || !/^0[01][0-9a-f]{3218}$/.test(frame)) throw new Error("Invalid names");
+    const bytes = Uint8Array.from(frame.match(/../g), v => parseInt(v, 16)), start = after;
+    for (let at = 1; at + 9 <= bytes.length;) {
+      const id = frame.slice(2 * at, 2 * at + 16), end = at + 9 + bytes[at + 8];
+      if (/^0+$/.test(id)) break;
+      if (id <= after || end > bytes.length) throw new Error("Invalid names");
+      names.set(BigInt("0x" + id).toString(), decoder.decode(bytes.subarray(at + 9, end)));
+      after = id;
+      at = end;
+    }
+    rest = bytes[0] === 1;
+    if (rest && after === start) throw new Error("Invalid names");
+  }
+  return names;
+}
+
+// The customer first, because that is the name the owner gave.
+function deviceTitle(row) {
+  return row.owner === "0" ? row.name || "Unnamed device" : nearbyNames.get(row.owner) || row.name || customerId(row.owner);
+}
+
 function seenText({age, day}) {
   const step = age === null ? null : age < 120 ? "just now" : age < 7200 ? Math.floor(age / 60) + " minutes ago" :
     age < 172800 ? Math.floor(age / 3600) + " hours ago" : Math.floor(age / 86400) + " days ago";
@@ -96,18 +124,14 @@ function showCustomer(owner) {
 }
 
 // Part of the device name, the customer's name or number, the IP or the MAC.
-// Customer names are known only for cards that are loaded already.
 function nearbyMatch() {
   const text = plain(nearbyFind.value).trim().normalize().toLowerCase();
   if (!text) return () => true;
   const compact = text.replace(/[:.\s-]/g, ""), mac = /^[0-9a-f]{2,12}$/.test(compact) ? compact : "";
   const number = /^kh-0*(\d+)$/.exec(text)?.[1];
-  return row => {
-    const owner = row.owner === "0" ? null : records.find(item => item.row.id === row.owner);
-    return [row.name, row.address, row.owner === "0" ? "" : customerId(row.owner), owner?.row.name || ""]
-      .some(part => part.normalize().toLowerCase().includes(text)) || row.owner === number ||
-      (mac && row.mac.replaceAll(":", "").toLowerCase().includes(mac));
-  };
+  return row => [row.name, row.address, row.owner === "0" ? "" : customerId(row.owner), nearbyNames.get(row.owner) || ""]
+    .some(part => plain(part).normalize().toLowerCase().includes(text)) || row.owner === number ||
+    (mac && row.mac.replaceAll(":", "").toLowerCase().includes(mac));
 }
 
 // The same review and confirmation as Add device on a customer card.
@@ -129,11 +153,13 @@ function renderNearby() {
   const rows = nearbyRows.filter(fits[wanted] || (() => true)).filter(match);
   nearbyMore.hidden = rows.length <= nearbyMost;
   nearbyList.replaceChildren(...rows.slice(0, nearbyMost).map(row => {
+    const title = deviceTitle(row), label = row.owner === "0" ? row.name || row.mac : title + ", " + row.mac;
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
-        node("h2", row.name || (row.state === 4 ? "Registered device" : "Unnamed device")),
+        node("h2", title),
         row.owner === "0" ? chip("Not registered", "warn") : null, node("code", row.mac)),
       node("p", state[row.state] + (row.address ? " · " + row.address : "")));
+    if (row.name && title !== row.name) card.append(node("p", "Device name · " + row.name));
     if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
     if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
     if (row.owner !== "0") {
@@ -157,12 +183,12 @@ function renderNearby() {
       page.rel = "noopener noreferrer";
       page.className = "button";
       page.textContent = "Open router page";
-      page.setAttribute("aria-label", "Open router page of " + (row.name || row.mac));
+      page.setAttribute("aria-label", "Open router page of " + label);
       card.append(" ", page);
     }
     if (row.state !== 4) {
-      const check = overviewButton("Check connection", () => openCheck(row.mac, row.name));
-      check.setAttribute("aria-label", "Check connection of " + (row.name || row.mac));
+      const check = overviewButton("Check connection", () => openCheck(row.mac, title));
+      check.setAttribute("aria-label", "Check connection of " + label);
       check.prepend(icon("pulse"));
       card.append(" ", check);
     }
@@ -178,8 +204,11 @@ async function loadNearby() {
   nearbyStatus.textContent = "Checking…";
   try {
     const rows = await readNearby(), known = await readSeen();
+    // Without the names the list still helps. It then shows the customer numbers.
+    const names = known.size ? await readNames().catch(() => nearbyNames) : new Map();
     if (session !== generation) return;
     loadForeign();
+    nearbyNames = names;
     nearbyRows = rows || [];
     const here = nearbyRows.length, strangers = nearbyRows.filter(row => row.owner === "0").length;
     for (const row of nearbyRows) {
@@ -203,6 +232,7 @@ async function loadNearby() {
 
 function closeNearby() {
   nearbyRows = [];
+  nearbyNames = new Map();
   nearbyMost = 60;
   nearbyMore.hidden = true;
   nearbyBusy = nearbyRefresh.ariaDisabled = false;

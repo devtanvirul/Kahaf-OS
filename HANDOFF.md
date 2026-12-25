@@ -50,7 +50,7 @@ There is one router and it is in use. [The results](docs/PHASE11.md#results-on-t
 - The panel uses a self-signed certificate. The owner passes the browser's warning and signs in personally.
 - The guest has no radio, no netifd and only the device files that openwrt/lab/install-init makes, so Wi-Fi and network reloads are never proven there. SDK and guest tests run only in GitHub Actions.
 - tests/billing_panel.sh runs as root and takes about 12 minutes, also side by side with other tests. native, storage, admin and https refuse root. tests/policy_service.sh can miss its speed limit by a hair on a slow machine.
-- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 72 and helper actions 1 to 34 are taken.
+- A version number stands in openwrt/kahaf-admin/Makefile, openwrt/INSTALL.md, openwrt/lab/install.sh and openwrt/lab/install-init. Worker operations 48 to 73 and helper actions 1 to 34 are taken.
 - The root file system of OpenWrt 25.12.6 for x86 is on Docker Hub, openwrt/rootfs:x86_64-v25.12.6. In a chroot with /dev/random, ubusd and rpcd its uhttpd and LuCI answer a browser. That finds faults of the web server in seconds instead of a run of clean-install.
 - No file with ubootmod in its name: Cudy's recovery cannot bring back a changed bootloader. LuCI names the model "Cudy WR3000S v1", which is the stock layout and not ubootmod.
 
