@@ -1110,7 +1110,10 @@ def wireless(option, log, helper):
     addresses(base, keep, log, ticket, option)
     helper = guests(base, keep, log, helper, again, option)
     live.write_text(WIRELESS)
+    # The page shows the new name before it goes back by itself. That takes a slow machine more than 6 seconds.
+    (build / "browsed").touch()
     browse("wifi")
+    (build / "browsed").unlink()
     live.write_text(WIRELESS)
     # No timeout is under test here, and a slow machine needs more than 6 seconds.
     (build / "patient").touch()
