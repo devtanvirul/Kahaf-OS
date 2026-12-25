@@ -21,6 +21,10 @@
 #endif
 #define SEAL "; Path=/; Secure; HttpOnly; SameSite=Strict\r\n"
 
+/* Only sent to /api/resume, so no other request carries it. */
+#define STAY_COOKIE "__Secure-kahaf-stay="
+#define STAY_SEAL "; Path=/api/resume; Secure; HttpOnly; SameSite=Strict\r\n"
+
 int64_t panel_certificate;
 
 #ifndef PANEL_LIBRARY
@@ -242,6 +246,7 @@ static int refused(FILE *out,unsigned status)
 
 #ifdef PANEL_BILLING
 #include "transfer.h"
+#include "stay.h"
 #endif
 #ifdef PANEL_STATUS
 #include "overview.h"
@@ -275,6 +280,8 @@ int panel_request(FILE *out,const char *route,const char *cookie,
 #ifdef PANEL_BILLING
     if (!strncmp(route,"/api/backup-",12) || !strncmp(route,"/api/record-",12) || !strcmp(route,"/api/clock"))
         return transfer_request(out,route,cookie,csrf,body,len);
+    if (!strcmp(route,"/api/stay") || !strcmp(route,"/api/resume"))
+        return stay_request(out,!strcmp(route,"/api/resume"),cookie,csrf,body,len);
 #endif
     if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review") && strcmp(route,"/api/uplink")) ||
         memchr(body,0,len)) return error_reply(out,400);

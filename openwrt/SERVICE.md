@@ -91,11 +91,13 @@ The service does not block or allow internet access and adds no rule itself. A r
 
 **Force.** The DHCP pools of the customer network get `force` 1, if the owner has not set it either way, no other change of the DHCP settings waits, and the panel has no unconfirmed change. Without it OpenWrt gives out no address on that network if another server answers while dnsmasq starts.
 
+**Answers at once.** The dnsmasq section gets `noping` 1 under the same conditions. Otherwise dnsmasq pings each new address for three seconds and answers nobody else meanwhile. An access point that asks then hears nothing, and some of them (TP-Link calls it Smart DHCP) start a server of their own until they hear an answer. The setting holds for every pool of this router. A device that finds its new address in use declines it and gets another one. For addresses that are typed into a device take 10.66.0.2 to 10.66.0.19, outside the pool. To keep the ping, set `noping` 0: it is never overwritten.
+
 **Watch only.** If this router has no active DHCP pool there, somebody wants another server. Then nothing is dropped and no socket is separated, and the panel says so.
 
 **Processes.** One process runs as nobody with only CAP_NET_ADMIN, looks for new ports every two seconds and checks the table every ten. The other runs as the state owner without capabilities and writes `ports.state` in the runtime directory: up to eight devices of the last 24 hours, with MAC address, address and port. Overview and Devices show them.
 
-**Limits.** Devices behind the other router itself, or on a switch or access point together with it, get its answers without passing here. Turn off its DHCP server, use access point mode, or use its WAN socket. A device that has a wrong address keeps it until it asks again, for example after its Wi-Fi was off and on.
+**Limits.** Devices behind the other router itself, or on a switch or access point together with it, get its answers without passing here. Turn off its DHCP server, use access point mode, or use its WAN socket. An access point that starts before this router, for example after a power cut, can give out its own addresses until it hears the first answer. A device that has a wrong address keeps it until it asks again, for example after its Wi-Fi was off and on.
 
 Rollback: `uci set kahaf.main.ports=0; uci commit kahaf; reload_config`. That removes the table and joins the sockets again.
 

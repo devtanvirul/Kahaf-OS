@@ -473,6 +473,7 @@ config_get_bool() {
 # Three interfaces and their pools. cfg2 is the customer network.
 config_foreach() {
     if [ "$2" = interface ]; then for each in home shop away; do $1 $each; done
+    elif [ "$2" = dnsmasq ]; then $1 cfg0
     else for each in cfg1 cfg2 cfg3; do $1 $each; done; fi
 }
 config_get() {
@@ -488,6 +489,7 @@ config_get() {
         'interface cfg3 interface') interface=away ;;
         'dynamic '*' dhcpv4 server') eval "dynamic=\${$2_dhcpv4:-server}" ;;
         'force '*' force') eval "force=\${$2_force:-}" ;;
+        'noping cfg0 noping') noping=${cfg0_noping:-} ;;
         *) return 1 ;;
     esac
 }
@@ -509,10 +511,13 @@ for other in mgmt lo; do if start_service >"$tmp/calls"; then exit 1; fi; done
 other=client
 test ! -e "$tmp/uci-calls"
 runs block
-test "$(cat "$tmp/uci-calls")" = "$(printf -- '-q set dhcp.cfg2.force=1\n-q commit dhcp\ndnsmasq reload')"
+test "$(cat "$tmp/uci-calls")" = "$(printf -- '-q set dhcp.cfg2.force=1\n-q set dhcp.cfg0.noping=1\n-q commit dhcp\ndnsmasq reload')"
 rm "$tmp/uci-calls"
 # The owner's own choice, unsaved changes and an unconfirmed one stay as they are.
-cfg2_force=0; runs block; cfg2_force=
+cfg2_force=0; cfg0_noping=0; runs block
+cfg0_noping=; runs block; cfg2_force=
+test "$(cat "$tmp/uci-calls")" = "$(printf -- '-q set dhcp.cfg0.noping=1\n-q commit dhcp\ndnsmasq reload')"
+rm "$tmp/uci-calls"
 echo "dhcp.lan.start='5'" >"$tmp/changes"; runs block; : >"$tmp/changes"
 mkdir "$tmp/pending"; runs block; rmdir "$tmp/pending"
 # Where this router gives out no addresses, another one is wanted.
@@ -525,7 +530,7 @@ rm -f "$tmp/nft-calls"
 service_stopped
 test "$(cat "$tmp/nft-calls")" = 'delete table netdev kahaf_ports'
 test "$(service_triggers)" = 'kahaf network dhcp'
-echo 'PASS other address servers: gates, own pool, force and cleanup'
+echo 'PASS other address servers: gates, own pool, force, answers at once and cleanup'
 config_load() { test "$1" = kahaf; }
 
 # Service control has the same gates and no interface to name.

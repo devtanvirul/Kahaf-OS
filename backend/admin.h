@@ -5,6 +5,10 @@
 /* Private, single-worker host API. Never send verifier or session state to a client. */
 typedef struct { unsigned char salt[16], digest[32]; } Verifier;
 typedef struct { unsigned char session[32], csrf[32]; } Ticket;
+/* Opens a new session on one device without the password, until a date in
+ * seconds of the wall clock. The seal depends on the verifier, so a new
+ * password ends every one of them, and nothing has to be stored here. */
+typedef struct { unsigned char until[8], nonce[16], seal[32]; } Stay;
 typedef struct {
     Ticket live;
     int64_t last, expires, limit, retry;
@@ -17,6 +21,10 @@ enum { FORBIDDEN=-5, THROTTLED=-6, AUTH_ERROR=-7 };
 int admin_provision(const char *password, Verifier *out);
 int admin_login(Admin *admin, const Verifier *verifier, const char *password,
                 int64_t now, Ticket *out);
+/* The caller has checked the wall clock and, for admin_stay, the session. */
+int admin_stay(const Verifier *verifier, int64_t wall, Stay *out);
+int admin_resume(Admin *admin, const Verifier *verifier, const Stay *stay,
+                 int64_t now, int64_t wall, Ticket *out);
 /* For what the page asks by itself: it does not postpone the end. */
 bool admin_valid(Admin *a, const Ticket *t, int64_t now);
 bool admin_authorized(Admin *a, const Ticket *t, int64_t now);

@@ -78,6 +78,8 @@ async function loadRadios() {
   if (radioBusy || !csrf) return;
   const session = generation;
   radioBusy = true;
+  // Otherwise a press meanwhile would be lost without a word.
+  for (const one of radioList.querySelectorAll("button")) one.disabled = true;
   try {
     const rows = [], first = await askRadio(radioFrame(22));
     if (session !== generation) return;

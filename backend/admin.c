@@ -1,13 +1,14 @@
 #include "admin.h"
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
+#include <openssl/hmac.h>
 #include <openssl/rand.h>
 #include <string.h>
 
 /* A sign-in ends an hour after its last request and 12 hours after it began.
  * Five wrong passwords bring a pause. Every further five double it, up to 16
  * minutes. So a password of six digits takes years to guess on the page. */
-enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4 };
+enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4, STAY=30*86400 };
 
 static int derive(const char *password, const unsigned char salt[16], unsigned char key[32])
 {
@@ -44,6 +45,20 @@ static bool tick(Admin *a, int64_t now)
     return true;
 }
 
+/* One session at a time. */
+static int begin(Admin *a, int64_t now, Ticket *out)
+{
+    revoke(a);
+    if (RAND_bytes(a->live.session,32)!=1 || RAND_bytes(a->live.csrf,32)!=1) {
+        revoke(a);
+        return AUTH_ERROR;
+    }
+    a->expires=now+LIFETIME;
+    a->limit=now+LONGEST;
+    *out=a->live;
+    return OK;
+}
+
 int admin_login(Admin *a, const Verifier *v, const char *password,
                 int64_t now, Ticket *out)
 {
@@ -64,17 +79,53 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
         }
         return FORBIDDEN;
     }
-    revoke(a);
-    if (RAND_bytes(a->live.session,32)!=1 || RAND_bytes(a->live.csrf,32)!=1) {
-        revoke(a);
-        return AUTH_ERROR;
+    rc=begin(a,now,out);
+    if (!rc) {
+        a->failures=a->pauses=0;
+        a->retry=0;
     }
-    a->expires=now+LIFETIME;
-    a->limit=now+LONGEST;
-    a->failures=a->pauses=0;
-    a->retry=0;
-    *out=a->live;
-    return OK;
+    return rc;
+}
+
+static bool seal(const Verifier *v, const Stay *s, unsigned char out[32])
+{
+    static const char use[]="Kahaf stay signed in 1";
+    unsigned char text[sizeof use+sizeof s->until+sizeof s->nonce];
+    unsigned size=0;
+    memcpy(text,use,sizeof use);
+    memcpy(text+sizeof use,s->until,sizeof s->until);
+    memcpy(text+sizeof use+sizeof s->until,s->nonce,sizeof s->nonce);
+    return HMAC(EVP_sha256(),v->digest,sizeof v->digest,text,sizeof text,out,&size) && size==32;
+}
+
+int admin_stay(const Verifier *v, int64_t wall, Stay *out)
+{
+    if (!v || !out || wall<0 || wall>INT64_MAX-STAY) return BAD_INPUT;
+    Stay s;
+    uint64_t until=(uint64_t)(wall+STAY);
+    for (int i=7;i>=0;i--,until>>=8) s.until[i]=(unsigned char)until;
+    int rc=RAND_bytes(s.nonce,sizeof s.nonce)==1 && seal(v,&s,s.seal) ? OK : AUTH_ERROR;
+    if (!rc) *out=s;
+    OPENSSL_cleanse(&s,sizeof s);
+    return rc;
+}
+
+/* Guessing 256 bits is hopeless, so this neither counts as a wrong password
+ * nor waits for the pause after some. */
+int admin_resume(Admin *a, const Verifier *v, const Stay *s, int64_t now,
+                 int64_t wall, Ticket *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Ticket){0};
+    if (!a || !v || !s || wall<0 || wall>INT64_MAX-STAY || !tick(a,now)) return FORBIDDEN;
+    unsigned char right[32];
+    if (!seal(v,s,right)) return AUTH_ERROR;
+    int bad=CRYPTO_memcmp(right,s->seal,sizeof right);
+    OPENSSL_cleanse(right,sizeof right);
+    uint64_t until=0;
+    for (int i=0;i<8;i++) until=until<<8|s->until[i];
+    if (bad || until<=(uint64_t)wall || until>(uint64_t)(wall+STAY)) return FORBIDDEN;
+    return begin(a,now,out);
 }
 
 bool admin_valid(Admin *a, const Ticket *t, int64_t now)

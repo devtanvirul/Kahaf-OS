@@ -137,6 +137,25 @@ def login():
     return reply[1:]
 
 
+def trusted():
+    """The keys of devices that stay signed in: 74 gives one out, 75 takes one and renews it."""
+    ticket = login()
+    first = ask(b"\x01\x4a" + ticket + b"\1")
+    assert first[0] == 0 and len(first) == 57
+    again = ask(b"\x01\x4b" + first[1:])
+    assert again[0] == 0 and len(again) == 121 and again[65:] != first[1:]
+    # The new session replaces the old one, and both keys go on.
+    assert ask(b"\x01\x4a" + ticket + b"\1") == b"\2"
+    assert ask(b"\x01\x4b" + first[1:])[0] == 0
+    last = ask(b"\x01\x4b" + again[65:])
+    assert last[0] == 0 and ask(b"\x01\x4a" + last[1:65] + b"\1")[0] == 0
+    for at in (0, 7, 8, 23, 24, 55):
+        assert ask(b"\x01\x4b" + bytes(v ^ (i == at) for i, v in enumerate(first[1:]))) == b"\2", at
+    assert ask(b"\x01\x4b" + first[1:-1]) == b"\4" and ask(b"\x01\x4a" + last[1:65] + b"\2") == b"\4"
+    assert ask(b"\x01\x4a" + bytes(64) + b"\1") == b"\2"
+    print("PASS keys of trusted devices: renewed, changed ones refused, one session at a time")
+
+
 def disturbers():
     """Other routers on the customer network, as ports/main.c reports them."""
     file, ticket = runtime / "ports.state", login()
@@ -1926,6 +1945,7 @@ try:
                   b"\x01\x2d" + bytes(64) + b"\x01", b"\x01\x2e" + bytes(64) + b"\x01"):
         assert ask(frame) == b"\x02", frame[1]
         assert ask(frame + b"\x01") == b"\x04", frame[1]
+    assert ask(b"\x01\x4a" + login() + b"\1") == b"\6" and ask(b"\x01\x4b" + bytes(56)) == b"\6"
     panel = listen("httpsd-billing")
     processes.append(panel)
     browse("clock")
@@ -1942,6 +1962,8 @@ try:
     browse("keep")
     browse("signed_out")
     browse("stay")
+    browse("trusted")
+    trusted()
     browse("typed")
     browse("menu")
     browse("overview")

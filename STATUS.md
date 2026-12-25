@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.53.0, quiet access points and signing in without the password
+Asked for by the owner on 2026-12-25: phones behind access points (a TP-Link Archer C64 in access point mode, its WAN socket on LAN 1) lose the internet, to be solved without touching the access points, and the panel asks for the password again and again. Measured with dnsmasq 2.93 of OpenWrt 25.12.6: a new device waits 3.0 seconds for its offer, an access point that asks meanwhile waits as long, or 6.0 seconds with eight new phones, and with `noping` at most 0.05 seconds. That an Archer C64 turns its server on because of this is likely by TP-Link's own description, but not proven. The stand-in for it assumes one second. The sign-in was tested with the real worker and listener in Chrome. No real access point or phone took part. Not on the router yet. See AP-SMART-DHCP and PASSWORD-AGAIN in BUGS.
+
 # Phase 12 · Package 0.52.0, new look of the customer pages
 Asked for by the owner on 2026-12-25: more professional, smaller text, better aligned, and a working devtanvirul.com link everywhere. Tested with the real portal and kernel neighbours, in Chrome at 393, 360 and 320 pixels, with long names and large amounts. No real phone took part. Not on the router yet.
 

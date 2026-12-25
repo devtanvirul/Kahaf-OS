@@ -1,3 +1,13 @@
+## Phase 12 · Access points stay quiet, and signing in without the password 0.53.0-r1
+- This router now offers an address at once. Before, it first looked for three seconds if a new address was free and answered nobody meanwhile, longer when several new phones came together. Some access points, for example of TP-Link, turn on an address server of their own when they hear no answer, and phones behind them then lose the internet. The setting is `noping` under DHCP. It is set only if this router gives out the addresses of the customer network and the owner has not set it either way.
+- Nothing has to be changed on the access points. A cable from LAN of this router to the WAN socket of an access point in access point mode is right, and so is LAN to LAN with its DHCP server off.
+- Not proven: how long a TP-Link Archer C64 waits before it turns its server on. The test uses a stand-in that waits one second. After a power cut an access point can still start before this router and give out wrong addresses until it hears the first answer.
+- Without the look, an address that somebody typed into a device by hand can be offered to another device. The other device notices that and asks again. Take 10.66.0.2 to 10.66.0.19 for addresses by hand, which this router never gives out.
+- "Stay signed in on this device" on the sign-in page of the panel, not ticked by default. The device then opens the panel without the password until 30 days after its last use, also after a restart of the browser, the phone or the router. "Sign out" ends it on that device. A new admin password ends it on every device.
+- The address at home and the ZeroTier address are two pages for the browser, so each needs the tick once. As before there is one session at a time.
+- Whoever holds the unlocked phone can open the panel. If it is lost, change the admin password.
+- Records do not change. Going back to 0.52.0 needs nothing, `noping` then stays and does no harm.
+
 ## Phase 12 · New look of the customer pages 0.52.0-r1
 - All pages that customers see have one new look with smaller text: a header with the network name, the bill as a table with names on the left and values on the right, buttons of one size, and one clear main button. The texts and what the pages do stay as they are, also the MAC address box and the countdown, which now runs along the line under the header.
 - "বুঝেছি" is now the last button, below the payment information and the phone number.
