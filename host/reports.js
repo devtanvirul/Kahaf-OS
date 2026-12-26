@@ -52,7 +52,7 @@ function trafficChart(rows, period, partial, dates) {
     svg("title", {}, g).textContent = (b.label || dates(b)) + " · " + value;
     if (b.recorded && b.total !== "0") {
       const width = Math.min(36, dx * .6);
-      for (const [n, fill] of [[b.total,"var(--upload)"],[b.down,"var(--red)"]]) {
+      for (const [n, fill] of [[b.total,"var(--upload)"],[b.down,"var(--accent)"]]) {
         const h = height(n);
         svg("rect", {x:x-width/2, width, y:85-h, height:h, rx:2, fill}, g);
       }

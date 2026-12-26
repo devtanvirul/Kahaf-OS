@@ -1,11 +1,40 @@
 // Packaged billing only. Shows what one customer sees on the portal today. The
 // router renders the page. Only known elements and text are copied from it.
-const previewKinds = ["No notice today. The portal tells this customer that the connection is active.", "",
+const previewKinds = ["Everything is in order. The portal opens only when this customer types its address.", "",
   "This customer has no registered device, so the portal does not recognize them.",
   "This customer is blocked. The portal shows no bill, only that access is not available.",
-  "The router clock is behind the saved records, so the portal shows no bill."];
-const previewTags = {HEADER:"p", H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary",
-  BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span", FOOTER:"p"};
+  "The router clock is behind the saved records, so the portal shows no page."];
+const previewTags = {H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary",
+  BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span"};
+const portalStates = {"অতিরিক্ত সময়":"warn", "মেয়াদ শেষ":"bad", "বন্ধ":"bad", "অনিবন্ধিত":"bad"};
+
+// The parts that every portal page has, drawn like policy/portal_page.c.
+function portalHead(brand, chipText, extra) {
+  const head = block("preview-head", landscape(), node("i", ""), node("b", brand));
+  head.children[1].className = "logo";
+  head.children[1].append(icon("logo"));
+  if (chipText) head.append(node("em", chipText));
+  if (extra) head.append(extra);
+  return head;
+}
+
+function portalSign(paths) {
+  return drawing("svg", {class:"preview-sign", viewBox:"0 0 24 24", "aria-hidden":"true"},
+    ...paths.map(d => drawing("path", {d})));
+}
+
+function portalAuthor() {
+  const author = node("p", "Developed by ");
+  author.className = "preview-author";
+  author.append(node("b", "Tanvirul Islam"), document.createElement("br"), node("strong", "devtanvirul.com"));
+  return author;
+}
+
+function portalPaper(look, ...parts) {
+  const page = block("portal-page " + look, ...parts, portalAuthor());
+  page.lang = "bn";
+  return page;
+}
 
 async function readPreview(customer) {
   const id = BigInt(customer).toString(16).padStart(16, "0");
@@ -18,7 +47,7 @@ async function readPreview(customer) {
       kind = parseInt(frame.slice(0, 2), 16);
       mark = frame.slice(6, 14);
       bytes = new Uint8Array(total);
-      if (kind >= previewKinds.length || (kind === 1) !== total > 0) throw new Error("Invalid preview");
+      if (kind >= previewKinds.length || (kind !== 2 && kind !== 4) !== total > 0) throw new Error("Invalid preview");
     } else if (total !== bytes.length || mark !== frame.slice(6, 14)) throw new Error("Page changed while reading");
     const part = frame.slice(14, 14 + 2 * Math.min(total - i, 1600));
     if (total) bytes.set(part.match(/../g).map(h => parseInt(h, 16)), i);
@@ -30,27 +59,31 @@ function previewCopy(from, to) {
   for (const child of from.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) to.append(child.data);
     else if (previewTags[child.nodeName]) {
-      const el = document.createElement(from.nodeName === "FOOTER" ? "b" : previewTags[child.nodeName]);
-      if (child.nodeName === "HEADER") el.className = "preview-brand";
-      if (child.nodeName === "A" && from.nodeName !== "FOOTER") el.className = "preview-link";
-      if (child.nodeName === "FOOTER") el.className = "preview-author";
+      const el = document.createElement(previewTags[child.nodeName]);
+      if (child.nodeName === "A") el.className = child.classList.contains("info") ? "preview-info" : "preview-link";
       previewCopy(child, el);
       to.append(el);
-    }
+    } else if (child.nodeName === "svg" && child.classList.contains("state"))
+      to.append(portalSign([...child.children].map(path => path.getAttribute("d") || "").filter(d => /^[\da-zA-Z .,-]+$/.test(d))));
   }
+}
+
+function portalCopy(html) {
+  const main = new DOMParser().parseFromString(html, "text/html").querySelector("main"), header = main.querySelector("header");
+  const state = header.querySelector("em")?.textContent || "", page = block("");
+  header.remove();
+  previewCopy(main, page);
+  return portalPaper(portalStates[state] || "good", portalHead(header.querySelector("span").textContent, state), ...page.childNodes);
 }
 
 async function openPreview(customer) {
   if (!csrf || document.querySelector("dialog")) return;
-  const session = generation, box = document.createElement("dialog"), page = document.createElement("div");
+  const session = generation, box = document.createElement("dialog"), page = block("portal-stage");
   const info = node("p", "Reading…");
   box.className = "customer-editor";
   box.id = "portalPreview";
   box.setAttribute("aria-label", "Portal preview");
   info.setAttribute("role", "status");
-  page.className = "portal-page";
-  page.lang = "bn";
-  page.hidden = true;
   box.append(node("h2", "Portal preview"), node("p", customer.name + " · today, with the saved portal text"), info, page,
     overviewButton("Close", () => box.close()));
   box.onclose = () => box.remove();
@@ -60,11 +93,7 @@ async function openPreview(customer) {
     const {kind, html} = await readPreview(customer.id);
     if (session !== generation || !box.isConnected) return;
     info.textContent = previewKinds[kind];
-    if (kind !== 1) return;
-    const shown = new DOMParser().parseFromString(html, "text/html");
-    previewCopy(shown.querySelector("main"), page);
-    previewCopy({childNodes:shown.querySelectorAll("footer")}, page);
-    page.hidden = false;
+    if (html) page.append(portalCopy(html));
   } catch {
     if (session === generation) info.textContent = "The preview could not be read. Close it and try again.";
   }

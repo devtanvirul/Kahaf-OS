@@ -1,5 +1,5 @@
 // Packaged panels only. Icons, side menu, bottom bar, page headings and the
-// sign-in page. The look follows the approved v7.3 reference. Nothing here
+// sign-in page. The look follows the approved Ridge design. Nothing here
 // shows a value: pages fill in what the router reported.
 const iconPaths = {
   logo:"M5 4v16M19 4 6 14m4-3 9 9",
@@ -16,6 +16,7 @@ const iconPaths = {
   exit:"M10 4H4v16h6M9 12h12m-4-4 4 4-4 4",
   refresh:"M21 10A9 9 0 0 0 5 6L3 9m0-6v6h6m-6 5a9 9 0 0 0 16 4l2-3m0 6v-6h-6",
   right:"M9 5l7 7-7 7",
+  left:"M15 5l-7 7 7 7",
   check:"M4 12l5 5L20 6",
   clock:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
   lock:"M4 11h16v10H4zM7 11V8a5 5 0 0 1 10 0v3",
@@ -26,6 +27,12 @@ const iconPaths = {
   port:"M3 4h18v13h-5v3H8v-3H3zM8 8v3m4-3v3m4-3v3",
   phone:"M6 2h12v20H6zM11 19h2",
   db:"M3 6a9 3.5 0 1 0 18 0a9 3.5 0 1 0-18 0M3 6v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+  search:"M18 11a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5",
+  down:"M12 4v15M6 13l6 6 6-6",
+  up:"M12 20V5M6 11l6-6 6 6",
+  update:"M12 3v12M7 10l5 5 5-5M4 16v5h16v-5",
+  pause:"M8 5v14M16 5v14",
+  play:"M7 4l12 8-12 8z",
   plus:"M12 4v16M4 12h16",
   edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",
   trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
@@ -36,13 +43,6 @@ const iconPaths = {
   system:"M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4M8 21h8"
 };
 
-// Every picture in the panel is decoration. Its text stands beside it.
-function drawing(tag, attributes, ...children) {
-  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
-  el.append(...children);
-  return el;
-}
 function icon(name) {
   return drawing("svg", {viewBox:"0 0 24 24", "aria-hidden":"true", class:"icon"}, drawing("path", {d:iconPaths[name]}));
 }
@@ -60,52 +60,17 @@ function iconButton(name, text, action) {
   return el;
 }
 
-// The router picture of the reference. It is a drawing, not a photo.
-let routerArts = 0;
-function routerArt() {
-  const id = "art" + ++routerArts, use = name => "url(#" + id + name + ")";
-  const g = (attributes, ...children) => drawing("g", attributes, ...children);
-  const p = (d, attributes) => drawing("path", {d, ...attributes});
-  const fade = (tag, name, stops, attributes) => drawing(tag, {id:id + name, ...attributes},
-    ...stops.map(([offset, color, opacity = 1]) => drawing("stop", {offset, "stop-color":color, "stop-opacity":opacity})));
-  const floor = [], rods = [], waves = [], slots = [];
-  for (let i = 0; i < 16; i++) floor.push(p("M" + (i * 44 - 80) + " 290l160-130M" + (i * 44 - 80) + " 140l160 130"));
-  for (let i = 0; i < 23; i++) slots.push(p("M" + i * 4 + " 0v19", {stroke:"#24272d", "stroke-width":2.4}));
-  for (let i = 0; i < 6; i++) waves.push(drawing("ellipse", {cx:252, cy:194, rx:159 + i * 34, ry:53 + i * 15,
-    stroke:"#ff6b37", opacity:.82 / (i + 1)}));
-  for (const [x, y, turn] of [[152,167,-16], [354,159,14], [219,130,-5], [295,129,6]])
-    rods.push(g({transform:"translate(" + x + " " + y + ") rotate(" + turn + ")"},
-      drawing("rect", {x:-8, y:-106, width:16, height:109, rx:5, fill:use("rod")}),
-      p("M-5 -101v75", {stroke:"#e8efff", opacity:.36}),
-      drawing("rect", {x:-9, y:-16, width:18, height:23, rx:5, fill:"#17191d"}),
-      p("M-8 -13H8", {stroke:"#ff6a37", "stroke-width":2})));
-  return drawing("svg", {class:"art", viewBox:"0 0 506 280", "aria-hidden":"true"},
-    drawing("defs", {},
-      fade("linearGradient", "shell", [[0,"#777c86"], [.18,"#424852"], [1,"#181b21"]], {x2:.25, y2:1}),
-      fade("linearGradient", "edge", [[0,"#35383e"], [.7,"#101116"], [.71,"#373a40"], [1,"#16171d"]]),
-      fade("linearGradient", "rod", [[0,"#545960"], [.45,"#292c33"], [1,"#090b0e"]]),
-      fade("radialGradient", "heat", [[0,"#ff4819",.85], [.55,"#ff5314",.36], [1,"#ff2900",0]]),
-      drawing("pattern", {id:id + "ribs", width:5, height:4, patternUnits:"userSpaceOnUse", patternTransform:"skewX(-58)"},
-        p("M1 0v4", {stroke:"#111318", "stroke-width":2}), p("M3 0v4", {stroke:"#cbd1de", "stroke-opacity":.23}))),
-    g({stroke:"#ff784d", "stroke-width":.5, opacity:.15}, ...floor),
-    drawing("ellipse", {fill:use("heat"), cx:252, cy:197, rx:251, ry:81}), ...waves,
-    drawing("ellipse", {cx:247, cy:194, rx:141, ry:34, fill:"#000", opacity:.65}), ...rods,
-    p("M103 155l205 20 95-31v30q0 7-10 11l-94 41q-9 4-22 2l-162-36q-12-3-12-11Z", {fill:use("edge")}),
-    p("M106 160l173 37q12 3 23-2l98-43", {stroke:"#ff5324", "stroke-width":2}),
-    p("M110 148l107-37q7-2 18-1l158 25q23 5 3 15l-94 42q-8 4-23 2l-166-35q-20-4-3-11Z", {fill:use("shell"), stroke:"#a6a9b3"}),
-    p("M117 151l108-37 163 26-96 45Z", {fill:use("ribs"), opacity:.78}),
-    g({transform:"matrix(1 .2 -1 .5 246 144)"}, drawing("rect", {x:-27, y:-17, rx:6, width:54, height:34, fill:"#272a32"}),
-      p("M-11 -10V10M10 -10L-10 1 11 10", {stroke:"#f7f7fa", "stroke-width":4})),
-    g({transform:"translate(128 177) skewY(12)", stroke:"#6effba", "stroke-width":3, "stroke-linecap":"round"},
-      p("M0 0h1m8 0h1m8 0h1m8 0h1"), p("M112 0h28", {stroke:"#ff6532"})),
-    g({transform:"translate(305 199) skewY(-24)"}, ...slots));
-}
-
 // Side menu on wide screens and behind "More" on phones. The bottom bar holds
 // the pages used every day.
 const viewNav = document.createElement("nav"), dock = document.createElement("nav"), shade = block("shade");
 const moreTab = iconButton("menu", "More", () => openMenu(true));
 const menuClose = iconButton("close", "Close menu", () => openMenu(false));
+const menuFoot = block("menu-foot", "Developed by ", node("b", "Tanvirul Islam"), document.createElement("br"));
+{
+  const site = node("a", "devtanvirul.com");
+  Object.assign(site, {href:"https://devtanvirul.com/", target:"_blank", rel:"noopener noreferrer"});
+  menuFoot.append(site);
+}
 const crumb = node("b", ""), views = [], navGroups = new Map();
 viewNav.id = "views";
 viewNav.setAttribute("aria-label", "Pages");
@@ -130,9 +95,10 @@ dock.append(moreTab);
   const header = document.querySelector("header"), title = header.querySelector("strong");
   title.querySelector(".logo").replaceWith(mark());
   title.after(path);
+  viewNav.append(menuFoot);
   exit.replaceChildren(icon("exit"), node("span", "Sign out"));
 
-  const studio = block("studio", node("span", "KAHAF OS / LOCAL ADMINISTRATION"), node("p", "Your network.\nOne console."),
+  const studio = block("studio", landscape(), node("span", "KAHAF OS / LOCAL ADMINISTRATION"), node("p", "Your network.\nOne console."),
     routerArt(), block("studio-line", node("b", location.hostname), node("span", "Private connection")));
   login.querySelector("small").textContent = "WELCOME BACK";
   const entry = block("entry", studio);

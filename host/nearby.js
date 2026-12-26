@@ -16,7 +16,7 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
   const label = node("label", "Show ");
   nearbyList.className = "nearby-list";
   nearbyStatus.setAttribute("role", "status");
-  for (const [value, text] of [["", "All devices"], ["here", "Online now"], ["new", "Not registered"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
+  for (const [value, text] of [["", "All devices"], ["here", "Online now"], ["new", "Unassigned"], ["known", "Registered"], ["wifi", "On Wi-Fi"], ["cable", "On cable"], ["away", "Registered, not here now"]])
     nearbyShow.append(new Option(text, value));
   nearbyMore.hidden = true;
   nearbyShow.onchange = nearbyFind.oninput = () => { nearbyMost = 60; renderNearby(); };
@@ -59,6 +59,18 @@ async function readNearby() {
     if (count < 24) break;
   }
   return rows.sort((a, b) => a.state - b.state || (a.mac < b.mac ? -1 : 1));
+}
+
+// Who is on the network, shared by the pages that only need a recent picture.
+let presence = null, presenceAt = 0;
+async function readPresence(now) {
+  if (!now && presence && performance.now() - presenceAt < 60000) return presence;
+  const session = generation, rows = await readNearby();
+  if (session === generation) {
+    presence = rows;
+    presenceAt = performance.now();
+  }
+  return rows;
 }
 
 // Registered devices in pages of 48, with the time since the router last
@@ -157,8 +169,9 @@ function renderNearby() {
     const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
         node("h2", title),
-        row.owner === "0" ? chip("Not registered", "warn") : null, node("code", row.mac)),
+        row.owner === "0" ? chip("Unassigned", "warn") : null, node("code", row.mac)),
       node("p", state[row.state] + (row.address ? " · " + row.address : "")));
+    if (row.owner !== "0") card.append(liveStrip("mac", row.mac, title));
     if (row.name && title !== row.name) card.append(node("p", "Device name · " + row.name));
     if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
     if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
@@ -203,7 +216,7 @@ async function loadNearby() {
   nearbyBusy = nearbyRefresh.ariaDisabled = true;
   nearbyStatus.textContent = "Checking…";
   try {
-    const rows = await readNearby(), known = await readSeen();
+    const rows = await readPresence(true), known = await readSeen();
     // Without the names the list still helps. It then shows the customer numbers.
     const names = known.size ? await readNames().catch(() => nearbyNames) : new Map();
     if (session !== generation) return;
@@ -231,6 +244,7 @@ async function loadNearby() {
 }
 
 function closeNearby() {
+  presence = null;
   nearbyRows = [];
   nearbyNames = new Map();
   nearbyMost = 60;

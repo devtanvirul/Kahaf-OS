@@ -1,0 +1,223 @@
+// Packaged billing only. Three pages of the Ridge design: the portal as
+// customers see it, a test of the router, and the way to a newer firmware.
+
+// ---- Portal preview ----
+
+const portalView = document.createElement("section"), portalStage = block("portal-stage"), portalFacts = document.createElement("dl"), portalStatus = node("p", "");
+const portalTabs = block("tabs"), portalKinds = ["Actual", "Grace", "Expired", "Active", "Blocked", "New device"], portalChoice = overviewButton("Choose customer", () => choosePortal());
+const portalPay = iconButton("wallet", "Record payment", () => withCustomer(portalRow.id, payCustomer));
+const portalEdit = iconButton("edit", "Edit customer", () => editCustomer(portalRow.id));
+let portalRow = null, portalKind = 0, portalSerial = 0;
+{
+  portalView.id = "portal";
+  portalView.hidden = true;
+  portalStatus.setAttribute("role", "status");
+  portalTabs.setAttribute("role", "group");
+  portalTabs.setAttribute("aria-label", "Page to show");
+  portalChoice.className = "chooser";
+  portalPay.classList.add("primary");
+  portalKinds.forEach((text, i) => portalTabs.append(overviewButton(text, () => { portalKind = i; showPortal(); })));
+  const full = iconButton("phone", "Full view", () => fullPortal()), text = iconButton("edit", "Edit text & phone", () => portalButton.click());
+  full.className = text.className = "link";
+  portalView.append(pageHead(portalView, "Portal preview", node("p", "What customers see on their phone. The page itself is in Bengali.")),
+    block("portal-columns", block("panel", node("h2", "Preview a customer"), portalChoice, portalTabs, block("panel-head", full, text), portalStatus, portalFacts,
+      block("actions", portalPay, portalEdit)), portalStage));
+  byId("directory").before(portalView);
+  addView("Portal preview", portalView, () => openPortal(), "phone", "Insights");
+}
+
+async function openPortal() {
+  if (!csrf) return;
+  if (portalRow) {
+    // The account can have changed since the page was open.
+    const id = portalRow.id, row = await post("customers", {after:(BigInt(id) - 1n).toString()}).catch(() => null);
+    if (row?.id === id) portalRow = row;
+  } else portalRow = await post("customers", {after:"0"}).catch(() => null);
+  showPortal();
+}
+
+function choosePortal() {
+  pickCustomer("Preview a customer", {chosen:row => { portalRow = row; portalKind = 0; showPortal(); }});
+}
+
+async function showPortal() {
+  const attempt = ++portalSerial, session = generation, live = () => attempt === portalSerial && session === generation;
+  [...portalTabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === portalKind)));
+  portalChoice.replaceChildren(node("span", portalRow ? (portalRow.name || "Unnamed customer") + " · " + portalRow.state : "Choose customer"), icon("right"));
+  portalPay.hidden = portalEdit.hidden = !portalRow;
+  portalPay.hidden ||= portalRow?.fee === "0";
+  const fact = (name, value) => { const line = document.createElement("div"); line.append(node("dt", name), node("dd", "")); line.lastChild.append(value); return line; };
+  portalFacts.replaceChildren(...(portalRow ? [fact("Account", chip(portalRow.state, stateColors[portalRow.state] || "plain")),
+    fact("Paid through", portalRow.fee === "0" ? "Free" : recordDate(portalRow.end)), fact("Devices", portalRow.devices)] : []));
+  portalStatus.textContent = "Reading…";
+  try {
+    let page, text;
+    if (portalKind) {
+      page = portalSamples((await readPortal(editing)).values)[portalKind - 1];
+      text = "A sample with invented details. Nothing is saved, and no access changes.";
+    } else if (portalRow) {
+      const {kind, html} = await readPreview(portalRow.id);
+      page = html ? portalCopy(html) : null;
+      text = previewKinds[kind] || "The page of today, with the saved portal text.";
+    } else text = "No customers yet. The samples show the pages.";
+    if (!live()) return;
+    portalStage.replaceChildren(...(page ? [page] : []));
+    portalStatus.textContent = text;
+  } catch {
+    if (!live()) return;
+    portalStage.replaceChildren();
+    portalStatus.textContent = "The portal page could not be read. Try again.";
+  }
+}
+
+function fullPortal() {
+  if (!portalStage.firstChild || document.querySelector("dialog")) return;
+  const box = document.createElement("dialog");
+  box.className = "portal-full";
+  box.id = "portalFull";
+  box.setAttribute("aria-label", "Portal, full view");
+  box.append(portalStage.firstChild.cloneNode(true), overviewButton("Close", () => box.close()));
+  box.onclose = () => box.remove();
+  document.body.append(box);
+  box.showModal();
+}
+
+// ---- Router test ----
+
+const testView = document.createElement("section"), testList = document.createElement("dl"), testStatus = node("p", "");
+const testRun = iconButton("pulse", "Run test", () => runTest()), testDevices = document.createElement("select");
+const testDevice = overviewButton("Check this device", () => { if (testDevices.value) openCheck(testDevices.value, testDevices.selectedOptions[0].text); });
+let testBusy = false;
+{
+  testView.id = "test";
+  testView.hidden = true;
+  testRun.classList.add("primary");
+  testStatus.setAttribute("role", "status");
+  testList.className = "check-steps";
+  testDevices.setAttribute("aria-label", "Device");
+  testView.append(pageHead(testView, "Router test", node("p", "Reads the present state. It changes nothing on the router."), testRun),
+    block("overview-columns", block("panel", node("h2", "Router and services"), testStatus, testList),
+      block("panel", node("h2", "One device"), node("p", "Follows a device from the internet to its account and names the first thing that stands in the way."),
+        block("test-device", testDevices, testDevice))));
+  byId("directory").before(testView);
+  addView("Router test", testView, () => runTest(), "pulse", "Insights");
+}
+
+async function runTest() {
+  if (testBusy || !csrf) return;
+  const session = generation, quiet = promise => promise.catch(error => { if (!csrf) throw error; return null; });
+  testBusy = testRun.disabled = true;
+  testStatus.textContent = "Checking…";
+  try {
+    const status = await quiet(post("status", {}));
+    const probe = await quiet(post("check", {frame:"01"}).then(({frame}) => ({route:frame[1] === "1", dns:Number(frame[3]), took:parseInt(frame.slice(4), 16)})));
+    const access = await quiet(post("access-status", {frame:"01"}).then(({frame}) => Number(frame[1])));
+    const usage = await quiet(post("usage-status", {frame:"01"}).then(({frame}) => parseInt(frame.slice(0, 2), 16)));
+    const foreign = await quiet(readForeign()), rows = await quiet(readPresence(true));
+    if (session !== generation) return;
+    const link = role => status?.links.find(one => one.role === role)?.state;
+    const step = (name, state, text) => ({name, state, text}), states = {up:"The link is up.", down:"The link is down.", missing:"Not found on this router.", unset:"Not configured."};
+    const wired = (name, role) => step(name, link(role) === "up" ? "good" : link(role) === "down" || link(role) === "missing" ? "bad" : "unsure", states[link(role)] || "Could not be read.");
+    const used = status?.router.storage && status.router.storageFree !== null ? 100 * (1 - Number(status.router.storageFree) / Number(status.router.storage)) : null;
+    const steps = [...checkSteps({probe, rows:[], row:null, account:null, access:null}).slice(0, 1), wired("Internet cable (WAN)", "wan"), wired("Customer network", "customer"),
+      step("Clock", status?.router.synced === "1" ? "good" : "unsure", status?.router.synced === "1" ? "Synchronized." : "Not confirmed. Check the date before billing."),
+      step("Access by plan", access === 1 ? "good" : access === 0 || access === null ? "unsure" : "bad", access === null ? "Could not be read." : describeAccess(access, 1, 0, 0, 0)[0]),
+      step("Data usage", usage === 1 || usage === 6 ? "good" : usage === 0 || usage === null ? "unsure" : "bad", usage === null ? "Could not be read." : describeTraffic(usage, true, rows?.length || 0, 0, 0, 0)[0]),
+      step("Other routers", foreign === null ? "unsure" : foreign.rows.length ? "bad" : "good", foreign === null ? "Could not be read." : foreign.rows.length ? "Another router disturbs the customer network. See the Overview." : "None gives out addresses on the customer network."),
+      step("Storage", used === null ? "unsure" : used >= 85 ? "bad" : "good", used === null ? "Could not be read." : Math.round(used) + "% used.")];
+    testList.replaceChildren(...steps.map(checkLine));
+    const bad = steps.filter(one => one.state === "bad").length;
+    testStatus.textContent = bad ? bad + (bad === 1 ? " point needs" : " points need") + " your attention." : steps.some(one => one.state === "unsure") ? "No clear fault. Some points are off or not certain." : "Everything checked is in order.";
+    testDevices.replaceChildren(...(rows || []).slice(0, 300).map(row => new Option((liveNames.get(row.owner) || row.name || "Unassigned device") + " · " + row.mac, row.mac)));
+    testDevice.disabled = !testDevices.options.length;
+  } catch { if (session === generation) testStatus.textContent = "The test could not be completed."; }
+  finally { if (session === generation) testBusy = testRun.disabled = false; }
+}
+
+// ---- Firmware update ----
+
+const updateView = document.createElement("section"), updateFacts = document.createElement("dl"), updateFile = document.createElement("input"), updateSum = document.createElement("input"), updateResult = document.createElement("dl"), updateStatus = node("p", "");
+{
+  updateView.id = "update";
+  updateView.hidden = true;
+  updateStatus.setAttribute("role", "status");
+  updateResult.className = "check-steps";
+  Object.assign(updateFile, {type:"file", accept:".bin"});
+  Object.assign(updateSum, {type:"text", autocomplete:"off", spellcheck:false, maxLength:200, placeholder:"64 characters from the download page"});
+  const fileLabel = node("label", "Firmware file"), sumLabel = node("label", "Published SHA-256"), steps = document.createElement("ol"), luci = document.createElement("a");
+  fileLabel.append(updateFile);
+  sumLabel.append(updateSum);
+  updateFile.onchange = updateSum.onchange = () => checkUpdate();
+  luci.href = "http://" + location.hostname + "/cgi-bin/luci/admin/system/flash";
+  luci.target = "_blank";
+  luci.rel = "noopener noreferrer";
+  luci.className = "button";
+  luci.textContent = "Open LuCI, Backup / Flash Firmware";
+  steps.append(...["Create a backup here and download it. Keep it off the router.", "In LuCI, download the archive of the router settings too.",
+    "Check the firmware file below. Go on only when every point is in order.", "In LuCI choose Flash image and the same file. \"Keep settings\" must stay ticked. Never use \"Force upgrade\".",
+    "Leave the power on. The router restarts by itself after a few minutes. Then sign in here and compare the number of customers."].map(text => node("li", text)));
+  const backup = iconButton("db", "Backup", () => backupButton.click());
+  backup.classList.add("primary");
+  updateView.append(pageHead(updateView, "Firmware update", node("p", "The router never updates by itself. LuCI writes the file, this page prepares it.")),
+    block("overview-columns", block("panel", node("h2", "Installed now"), updateFacts, node("h2", "Update in five steps"), steps, block("actions", backup, luci)),
+      block("panel", node("h2", "Check a firmware file"), node("p", "The file stays in this browser. Nothing is uploaded or installed here."), fileLabel, sumLabel, updateStatus, updateResult)));
+  byId("directory").before(updateView);
+  addView("Firmware update", updateView, () => loadUpdate(), "update", "Router");
+}
+
+async function loadUpdate() {
+  const session = generation, status = await post("status", {}).catch(() => null);
+  if (session !== generation) return;
+  updateFacts.replaceChildren(...[["Kahaf OS", kahafVersion], ["System", status?.router.release || "Unavailable"], ["Model", status?.router.model || "Unavailable"]].map(([name, value]) => {
+    const line = document.createElement("div");
+    line.append(node("dt", name), node("dd", value));
+    return line;
+  }));
+}
+
+// What the end of a sysupgrade file says about itself, and its checksum.
+async function checkUpdate() {
+  const file = updateFile.files[0], line = (name, state, text) => checkLine({name, state, text});
+  updateResult.replaceChildren();
+  updateStatus.textContent = "";
+  if (!file) return;
+  if (file.size > 64 * 1048576) { updateStatus.textContent = "This file is too large for a firmware file."; return; }
+  updateStatus.textContent = "Reading the file…";
+  try {
+    const bytes = await file.arrayBuffer(), end = new TextDecoder("latin1").decode(bytes.slice(-65536));
+    if (updateFile.files[0] !== file) return;
+    const sum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+    const typed = updateSum.value.toLowerCase().match(/[0-9a-f]{64}/)?.[0], fits = /"supported_devices"\s*:\s*\[[^\]]*"cudy,wr3000s-v1"/.test(end);
+    const other = /ubootmod/i.test(file.name) || /"supported_devices"\s*:\s*\[[^\]]*ubootmod/.test(end), ours = /kahaf/i.test(file.name);
+    updateResult.append(line("Router model", fits && !other ? "good" : "bad", other ? "This file is for a changed bootloader. Do not use it." : fits ? "Made for the Cudy WR3000S v1." : "This file does not say that it fits the Cudy WR3000S v1. Do not use it."),
+      line("Kahaf OS", ours ? "good" : "unsure", ours ? "The name says that Kahaf OS is inside." : "The name does not say Kahaf OS. The official file of OpenWrt removes it."),
+      line("Checksum", !typed ? "unsure" : typed === sum ? "good" : "bad", !typed ? "Paste the published SHA-256 above to compare." : typed === sum ? "The same as the published one." : "Different from the published one. Download the file again."),
+      line("SHA-256 of this file", "unsure", sum));
+    updateResult.lastChild.className = "plain-line";
+    updateResult.lastChild.firstChild.remove();
+    updateStatus.textContent = file.name + " · " + overviewSize(file.size);
+  } catch { updateStatus.textContent = "This file could not be read."; }
+}
+
+{
+  const close = closeLive;
+  closeLive = () => {
+    close();
+    portalSerial++;
+    portalRow = null;
+    portalKind = 0;
+    portalStage.replaceChildren();
+    portalFacts.replaceChildren();
+    byId("portalFull")?.close();
+    testBusy = testRun.disabled = false;
+    testList.replaceChildren();
+    testDevices.replaceChildren();
+    updateFile.value = updateSum.value = "";
+    updateResult.replaceChildren();
+    updateFacts.replaceChildren();
+    testStatus.textContent = updateStatus.textContent = portalStatus.textContent = "";
+  };
+  // The links of the landscape on the Overview.
+  heroLinks.append(iconButton("pulse", "Router test", () => views.find(view => view.section === testView).tabs[0].click()),
+    iconButton("phone", "Portal", () => views.find(view => view.section === portalView).tabs[0].click()));
+}

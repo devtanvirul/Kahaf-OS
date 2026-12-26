@@ -975,7 +975,7 @@ def overview(page, origin, password):
     totals = panel.locator("dl > div").filter(has_text="Received / sent").locator("dd")
     expect(totals.nth(0)).to_have_text(re.compile(r"^[\d.]+ [KM]?B / [\d.]+ [KM]?B$"))
     expect(totals.nth(2)).to_have_text("Unavailable")
-    expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
+    expect(panel.locator(".tile", has_text="Registered")).to_contain_text("1")
     expect(panel).to_contain_text("not customer usage")
     expect(row("Panel certificate")).to_have_text(re.compile(r"^Valid until \d+ \w+ \d{4}$"))
     warning = panel.locator(".overview-warning")

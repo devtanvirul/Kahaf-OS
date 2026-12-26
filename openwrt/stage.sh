@@ -13,7 +13,11 @@ mkdir -p "$target/src/panel"
 cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,stay.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
 sed 's|^<script src="/app.js" defer>|<script src="/theme.js"></script>\n&|' host/index.html > "$target/src/panel/index.html"
 grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
-cat native/panel/transport.js host/{app,shell,health,overview,arrange,stay}.js > "$target/src/panel/app.js"
+# The pages name the version of the package that they came with.
+version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/kahaf-admin/Makefile)-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/kahaf-admin/Makefile)
+[[ "$version" =~ ^[0-9.]+-r[0-9]+$ ]]
+known() { printf 'const kahafVersion = "%s";\n' "$version"; }
+{ cat native/panel/transport.js; known; cat host/{app,art,shell,health,overview,arrange,stay}.js; } > "$target/src/panel/app.js"
 # Packaged billing writer. Name each source so no lab driver can slip in.
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
@@ -41,7 +45,7 @@ cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-cat native/panel/{billing,transport,usage}.js host/{app,reports,payments,find,clock,backups,records,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,stay,device}.js > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,monitor,tools,quick,stay,device}.js; } > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # Packed copies for slow links. The listener sends them to browsers that take them.
