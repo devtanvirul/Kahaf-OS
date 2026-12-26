@@ -15,6 +15,7 @@
  * downloads dropped by a queue on the customer interface. Merged TCP segments
  * (GRO/GSO) carry one header, so their repeated headers are not counted. */
 #include "meter.h"
+#include "peek.h"
 #include <net/if.h>
 #include <string.h>
 
@@ -25,7 +26,7 @@ bool meter_valid(const MeterRequest *r,size_t bytes)
 {
     size_t head=offsetof(MeterRequest,rows);
     if (bytes<head || r->count>METER_MAX || bytes!=head+r->count*sizeof *r->rows ||
-        r->op<METER_RESET || r->op>METER_READ || (r->op==METER_READ && r->count)) return false;
+        r->op<METER_RESET || r->op>METER_PEEK || (r->op>=METER_READ && r->count)) return false;
     static const unsigned char none[6];
     for (size_t i=0;i<r->count;i++) {
         const Station *s=&r->rows[i];
@@ -206,6 +207,12 @@ static enum MeterResult install(MeterTable *t,const MeterRequest *r,Reading *row
 
 void meter_request(MeterTable *t,const MeterRequest *r,MeterReply *reply)
 {
+    if (r->op==METER_PEEK) {
+        /* Only for live speeds. It neither checks nor changes the table. */
+        reply->result=meter_peek(t,reply->rows) ? METER_OK : METER_FAILED;
+        reply->count=reply->result ? 0 : (uint32_t)t->count;
+        return;
+    }
     memset(reply,0,sizeof *reply);
     if (r->op==METER_RESET) t->valid=false;
     else if (r->op==METER_SET || t->count) {

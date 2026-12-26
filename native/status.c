@@ -222,6 +222,20 @@ static enum LinkState link_state(const char *name)
     return carrier==1 ? LINK_UP : carrier==0 ? LINK_DOWN : LINK_UNKNOWN;
 }
 
+bool status_counters(const char *name, uint64_t *rx, uint64_t *tx)
+{
+    int64_t bytes[2];
+    if (!usable(name)) return false;
+    for (int k=0;k<2;k++) {
+        char path[sizeof NET+STATUS_NAME+32];
+        snprintf(path,sizeof path,NET "%s/statistics/%s",name,k ? "tx_bytes" : "rx_bytes");
+        bytes[k]=counter(path);
+    }
+    *rx=(uint64_t)bytes[0];
+    *tx=(uint64_t)bytes[1];
+    return bytes[0]!=NONE && bytes[1]!=NONE;
+}
+
 static size_t read_links(const StatusLinks *links, unsigned char *out)
 {
     out[0]=0;

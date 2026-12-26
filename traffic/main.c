@@ -6,7 +6,7 @@
  *         and text it generates itself. Never opens a database.
  * child   the owner of the state directory with no capability. Reads
  *         billing.db, writes usage.db and sends keys and MAC bytes only. */
-#include "recorder.h"
+#include "live.h"
 #include "split.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -29,7 +29,7 @@
 #ifndef LOCK
 #define LOCK "/var/run/kahaf-traffic.lock"
 #endif
-enum { REPLY_MS=60000, IDLE_MS=2000, BEAT=30 };
+enum { REPLY_MS=60000, IDLE_MS=2000, BEAT=30, LIVE_QUIET=150 };
 static const char halt[4]="STOP";
 
 typedef struct { int fd; bool stop,failed; MeterRequest request; MeterReply reply; } Link;
@@ -78,14 +78,15 @@ static enum MeterResult set(void *context,bool reset,const Station *rows,size_t 
     return ask(context,reset ? METER_RESET : METER_SET,rows,count);
 }
 
-static enum MeterResult take(void *context,Reading *rows,size_t *count)
+static enum MeterResult fetch(Link *l,uint32_t op,Reading *rows,size_t *count)
 {
-    Link *l=context;
-    enum MeterResult rc=ask(l,METER_READ,NULL,0);
+    enum MeterResult rc=ask(l,op,NULL,0);
     *count=rc ? 0 : l->reply.count;
     memcpy(rows,l->reply.rows,*count*sizeof *rows);
     return rc;
 }
+static enum MeterResult take(void *context,Reading *rows,size_t *count) { return fetch(context,METER_READ,rows,count); }
+static enum MeterResult peek(void *context,Reading *rows,size_t *count) { return fetch(context,METER_PEEK,rows,count); }
 
 /* Wake at the start of the wanted second, or soon enough to notice changes. */
 static int pause_ms(int64_t due)
@@ -96,10 +97,31 @@ static int pause_ms(int64_t due)
     return left<0 ? 0 : left>IDLE_MS ? IDLE_MS : (int)left;
 }
 
+/* Waits for the next step of the recorder and takes live readings meanwhile.
+ * They never delay a stored reading: none starts shortly before one is due.
+ * True ends the service. */
+static bool rest(Link *l,Live *live,const Recorder *r,const char *runtime,int64_t due)
+{
+    int64_t until=live_now()+pause_ms(due);
+    for (;;) {
+        int64_t left=until-live_now();
+        if (left<=0) return receive(l,0)!=0;
+        int wait=(int)left;
+        if (left>LIVE_QUIET) {
+            int next=live_step(live,r,runtime,peek,l);
+            if (l->stop || l->failed) return true;
+            left=until-live_now();
+            wait=left<=0 ? 0 : next<left ? next : (int)left;
+        }
+        if (receive(l,wait) || l->stop) return true;
+    }
+}
+
 static int record(int fd,const char *state,const char *runtime,int months)
 {
     static Link link;
     static Recorder r;
+    static Live live;
     struct stat st;
     link.fd=fd;
     if (!split_private(".",geteuid(),&st) || !split_private(runtime,geteuid(),&st)) {
@@ -118,11 +140,12 @@ static int record(int fd,const char *state,const char *runtime,int months)
             traffic_state_write(runtime,&r.state);
             shown=r.state;
         }
-        if (!link.stop && !link.failed && receive(&link,pause_ms(due))) break;
+        if (!link.stop && !link.failed && rest(&link,&live,&r,runtime,due)) break;
     }
     /* One second can hold one reading. Wait for the next before the last. */
     if (r.counting && !link.failed) poll(NULL,0,pause_ms(r.last+1));
     recorder_stop(&r);
+    live_clear(runtime);
     traffic_state_clear(runtime);
     return link.stop && !link.failed ? 0 : 1;
 }

@@ -83,7 +83,7 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/traffic/*.c \
-		$(addprefix $(PKG_BUILD_DIR)/policy/,usage.c rollup.c collector.c scheduler.c usage_store.c traffic_state.c hours.c) \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,usage.c rollup.c collector.c scheduler.c usage_store.c traffic_state.c hours.c live_state.c) \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-traffic
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
