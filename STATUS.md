@@ -1,3 +1,6 @@
+# Project guide and a lasting release, no new package
+Asked for by the owner on 2026-12-26. [START-HERE.md](START-HERE.md) explains the whole project in one file. .github/workflows/release.yml keeps the image of a finished run as a release. Its script was tried here with a stand-in for GitHub: it publishes a matching file, and refuses a wrong checksum, a run of another branch, an extra file and a malformed number. The programs do not change, so 0.54.0 stays the newest package.
+
 # Phase 12 · Package 0.54.0, addresses survive a restart
 Asked for by the owner on 2026-12-26: phones behind one customer router, a TP-Link TL-MR3420 with a valid plan, get "no internet" again and again, while its WAN address 10.66.0.88 stays and other routers run well. The owner asked for a review of this code. Read: the rules for approved customers, speed limits, the customer page, DNS, addresses, rules at the ports and periodic work.
 

@@ -1,4 +1,5 @@
 # Roadmap and acceptance gates
+- [x] 12 One file that explains the project to another AI (START-HERE.md), and the image of 0.54.0 as a lasting release, asked for by the owner on 2026-12-26.
 - [ ] 12 Four features ordered by the owner on 2026-12-24, one pull request each.
   - [x] MAC address on the portal page of an unregistered or blocked device (0.42.0).
   - [x] LuCI through ZeroTier: own switch, off by default, HTTPS only, never on WAN or for customers (0.43.0).
