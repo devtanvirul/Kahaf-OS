@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: bash tests/check.sh
+      - name: One landscape for the panel and the customer portal
+        run: python3 tests/landscape.py
       - name: Browser regression checks
         run: bash tests/browser.sh
   https:
@@ -50,6 +52,35 @@ jobs:
       - run: python3 -m pip install playwright==1.56.0
       - name: Packaged billing writer on isolated management and customer links
         run: bash tests/billing_panel.sh
+  live-speeds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          python3 -m pip install playwright==1.56.0
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables iproute2 libsqlite3-dev
+      - name: Shown speeds against sent traffic, 62 made-up customers
+        run: bash tests/live_panel.sh
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iproute2 libsqlite3-dev
+      - name: Records from the released 0.54.0 to this version and back
+        run: bash tests/upgrade.sh
   customer-portal:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

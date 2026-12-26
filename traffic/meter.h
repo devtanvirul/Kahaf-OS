@@ -12,7 +12,7 @@ typedef struct { uint64_t key,up,down; } Reading; /* network-layer bytes */
 
 /* LOST: the table, a counter or the interface is not the one we created. */
 enum MeterResult { METER_OK, METER_LOST, METER_OFFLOAD, METER_FAILED };
-enum MeterOp { METER_RESET=1, METER_SET, METER_READ };
+enum MeterOp { METER_RESET=1, METER_SET, METER_READ, METER_PEEK };
 typedef struct { uint32_t op,count; Station rows[METER_MAX]; } MeterRequest;
 typedef struct { uint32_t result,count; Reading rows[METER_MAX]; } MeterReply;
 

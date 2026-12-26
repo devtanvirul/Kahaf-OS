@@ -18,7 +18,7 @@ for mode in release sanitized; do
     extra=(-O2)
     if [[ $mode == sanitized ]]; then extra=("${clean[@]}"); fi
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode-run"
-    "${CC:-cc}" "${flags[@]}" "${extra[@]}" traffic/{meter,nft}.c policy/traffic_state.c \
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" traffic/{meter,nft,peek}.c policy/traffic_state.c \
         tests/traffic/meter.c -o "$tmp/meter"
     "$tmp/meter" "$tmp/$mode-run"
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" traffic/{recorder,follow,hours}.c tests/traffic/recorder.c \
@@ -29,7 +29,7 @@ if [[ ${1:-} == unit ]]; then exit 0; fi
 
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
-collector=("$src"/traffic/*.c "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours}.c)
+collector=("$src"/traffic/*.c "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours,live_state}.c)
 lock=(-DLOCK="\"$tmp/lock\"")
 "${CC:-cc}" "${flags[@]}" -O2 "${lock[@]}" "${collector[@]}" "$sql" -o "$tmp/untouched"
 "${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -Wl,--wrap=adjtimex \

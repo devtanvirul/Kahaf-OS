@@ -1,0 +1,309 @@
+"""The checks of live_panel.sh: measured speeds against sent ones, the
+settings, many readers at once, and the panel in Chrome."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+import re
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+
+
+def number(b):
+    return int.from_bytes(b, "big")
+
+
+class Reader:
+    """What the HTTPS service sends for a page: one request, one connection."""
+    def __init__(self, g):
+        self.g, self.path = g, str(g["runtime"] / "control.sock")
+        self.ticket = b""
+
+    def ask(self, code, body=b""):
+        # The writer accepts only the account of the service.
+        script = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(10)\n"
+                  "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.argv[2]))\nprint(s.recv(9000).hex())")
+        r = subprocess.run([sys.executable, "-I", "-c", script, self.path, (bytes([1, code]) + self.ticket + body).hex()],
+                           check=True, capture_output=True, text=True, timeout=15, **self.g["user"])
+        return bytes.fromhex(r.stdout)
+
+    def login(self):
+        self.ticket = b""
+        reply = self.ask(1, self.g["password"].encode())
+        assert reply[0] == 0, reply
+        self.ticket = reply[1:]
+
+    def monitor(self, action, interval=0, history=0, flags=0):
+        return self.ask(77, bytes([action]) + interval.to_bytes(2, "big") + history.to_bytes(2, "big") + bytes([flags]))
+
+    def live(self):
+        """All rows of the newest reading."""
+        r = self.ask(76, bytes(6))
+        head = dict(flags=r[1], interval=number(r[2:4]), mode=r[6], settling=r[7], link=r[8], wan=number(r[9:13]),
+                    wan_span=number(r[17:21]), down=number(r[21:27]), up=number(r[27:33]), serial=number(r[33:37]),
+                    age=number(r[37:41]), span=number(r[41:45]), counted=number(r[45:47]), rows={})
+        while True:
+            assert len(r) == 1611, r[:8]
+            at = 52
+            while at < 1611 and r[at]:
+                kind, mac = r[at], r[at + 1:at + 7].hex(":")
+                assert mac not in head["rows"]
+                head["rows"][mac] = (kind, number(r[at + 7:at + 11]), *((number(r[at + 16:at + 21]), number(r[at + 11:at + 16])) if kind == 2 else (0, 0)))
+                at += 21 if kind == 2 else 11
+            position = r[47:49]
+            if position == b"\0\0":
+                return head
+            r = self.ask(76, r[33:37] + position)
+
+
+def measured(g, reader):
+    """Every customer's speed is the one that was sent to and from them."""
+    settle = time.monotonic() + 25
+    while True:
+        first = reader.live()
+        if first["mode"] == 1 and first["link"] == 2 and not first["settling"] and first["span"] and all(r[0] != 3 for r in first["rows"].values()):
+            break
+        assert time.monotonic() < settle, first
+        time.sleep(1)
+    sums, span, serials, wan = {}, 0, set(), [0, 0, 0, set()]
+    end = time.monotonic() + 24
+    while time.monotonic() < end:
+        now = reader.live()
+        if now["wan"] not in wan[3]:
+            wan[3].add(now["wan"])
+            wan[0] += now["down"]; wan[1] += now["up"]; wan[2] += now["wan_span"]
+        if now["serial"] not in serials:
+            serials.add(now["serial"])
+            span += now["span"]
+            for mac, (_, owner, down, up) in now["rows"].items():
+                one = sums.setdefault(mac, [owner, 0, 0])
+                one[1] += down; one[2] += up
+        time.sleep(1)
+    assert 6 <= len(serials) <= 10 and len(sums) == first["counted"], (len(serials), len(sums))
+    plan = {mac.lower(): (owner, down, up) for owner, (mac, down, up) in g["plan"].items()}
+    worst = 0
+    for mac, (owner, down, up) in sums.items():
+        want = plan.get(mac, (owner, 0, 0))
+        assert owner == want[0]
+        for bytes_, rate in ((down, want[1]), (up, want[2])):
+            got = bytes_ * 8 / span
+            # Packets leave in bursts, so a slow line may be one packet off.
+            assert abs(got - rate) <= max(rate * .05, 3), (mac, got, rate)
+            worst = max(worst, abs(got - rate) / rate if rate else 0)
+    total = [sum(v[i] for v in g["plan"].values()) for i in (1, 2)]
+    for i in (0, 1):
+        got = wan[i] * 8 / wan[2]
+        # The interface counts 14 bytes of Ethernet header more per packet.
+        assert total[i] * .97 < got < total[i] * 1.06, (got, total)
+    print(f"PASS {len(sums)} devices for {span / 1000:.0f} s: each speed is what was sent, at most {worst * 100:.1f}% off, and so is the internet line")
+
+
+def settings(g, reader):
+    r = reader.monitor(1)
+    assert r == bytes([0, 0, 3, 1, 44, 15, 1]), r
+    for interval, history, flags in ((0, 300, 15), (301, 3600, 15), (3, 29, 15), (3, 3601, 15), (60, 60, 15), (60, 299, 15), (1, 1201, 15), (3, 300, 16)):
+        assert reader.monitor(2, interval, history, flags) == b"\4", (interval, history)
+    for interval, history, flags in ((1, 1200, 15), (2, 30, 7), (5, 60, 3), (10, 300, 1), (15, 600, 0), (30, 900, 15), (60, 900, 15), (7, 120, 15), (300, 3600, 15)):
+        assert reader.monitor(2, interval, history, flags)[0] == 0
+        want = interval.to_bytes(2, "big") + history.to_bytes(2, "big") + bytes([flags, 0])
+        assert reader.monitor(1)[1:] == want
+        assert reader.live()["interval"] == interval
+    assert reader.monitor(3)[0] and reader.ask(77)[0] and reader.ask(76)[0]
+    saved = [p for p in g["state"].iterdir() if "monitor" in p.name]
+    assert len(saved) == 1 and saved[0].stat().st_mode & 0o777 == 0o600 and saved[0].stat().st_uid == g["uid"]
+    print("PASS monitoring settings: every offered interval, own ones, refused combinations, one private file")
+    return saved[0]
+
+
+def cadence(g, reader):
+    """More pages do not cause more readings, and nobody watching causes none."""
+    sample = g["runtime"]
+    for interval in (1, 5):
+        assert reader.monitor(2, interval, 60, 15)[0] == 0
+        reader.live()
+        time.sleep(interval + 2.5)
+        serials, wan, end = set(), set(), time.monotonic() + 10
+        with ThreadPoolExecutor(4) as pool:
+            while time.monotonic() < end:
+                for one in pool.map(lambda _: reader.live(), range(4)):
+                    serials.add(one["serial"]); wan.add(one["wan"])
+                time.sleep(.3)
+        most = 10 // interval + 2
+        assert most - 4 <= len(serials) <= most and len(wan) <= most, (interval, len(serials), len(wan))
+    files = lambda: {p.name: p.stat().st_mtime_ns for p in sample.iterdir() if p.name.startswith("live")}
+    time.sleep(22)
+    quiet = files()
+    time.sleep(6)
+    assert files() == quiet, "the collector still reads without a watcher"
+    before = accounted(g)
+    assert reader.monitor(2, 3, 300, 0)[0] == 0
+    off = reader.live()
+    assert not off["flags"] & 1 and not off["rows"] and not off["down"]
+    time.sleep(9)
+    assert accounted(g) > before
+    assert reader.monitor(2, 3, 300, 15)[1:] == bytes([0, 3, 1, 44, 15, 1])
+    print("PASS four pages at 1 and 5 seconds share one reading, no reading without a page, accounting goes on while speeds are off")
+
+
+def accounted(g):
+    with sqlite3.connect(f"file:{g['state'] / 'usage.db'}?mode=ro", uri=True, timeout=10) as conn:
+        return conn.execute("SELECT sum(up+down) FROM usage_daily WHERE day=?", (g["day"](0),)).fetchone()[0]
+
+
+def restarted(g, reader, saved):
+    """A new writer, as after a reboot or an upgrade, keeps the settings. A damaged file means the defaults."""
+    assert reader.monitor(2, 5, 600, 13)[0] == 0
+    writer = lambda: next(p for p in g["processes"] if p.poll() is None and str(p.args[0]).endswith("/billing"))
+    for damage, want in ((None, bytes([0, 5, 2, 88, 13, 0])), (b"\xff" * 40, bytes([0, 3, 1, 44, 15, 1]))):
+        old = writer()
+        old.send_signal(signal.SIGTERM)
+        old.wait(10)
+        if damage:
+            saved.write_bytes(damage)
+        g["background"](g["build"] / "billing", "service", g["state"], g["runtime"], "management", "customer", "wan", **g["user"])
+        g["until"](lambda: answers(reader), "the writer after a restart")
+        assert reader.monitor(1)[1:] == want
+    assert reader.monitor(2, 3, 300, 15)[0] == 0
+    print("PASS settings after a restart, defaults for a damaged file")
+
+
+def answers(reader):
+    try:
+        reader.login()
+        return True
+    except (subprocess.CalledProcessError, AssertionError):
+        return False
+
+
+BENGALI = re.compile("[\u0980-\u09f1\u09f4-\u09ff]")  # Without the sign of the taka.
+
+
+def browse(origin, secret):
+    from playwright.sync_api import sync_playwright, expect
+    from billing_flow import chrome
+    from pathlib import Path
+    build = Path(secret).parent.parent
+    with sync_playwright() as pw, chrome(pw, build / "lab/tls/server.crt", False) as browser:
+        page = browser.new_context(viewport={"width": 1440, "height": 1000}, timezone_id="Asia/Dhaka").new_page()
+        broken, asked = [], []
+        page.on("pageerror", lambda e: broken.append(str(e)))
+        page.on("request", lambda r: r.url.endswith("/api/live") and asked.append(time.monotonic()))
+        page.goto(origin)
+        page.locator("#password").fill(Path(secret).read_text())
+        page.get_by_role("button", name="Sign in").click()
+        overview = page.locator("#overview")
+        rows = overview.locator(".speed-list button")
+        expect(rows).to_have_count(5)
+        nav = lambda name: page.locator("#views .nav-group button").filter(has_text=re.compile(f"^{name}")).first.click()
+        speeds = lambda i: [float(v) for v in rows.locator("b").all_inner_texts()[i::2]]
+        expect(rows.locator("b")).to_have_text([re.compile("^[0-9.]+$")] * 10)
+        assert speeds(0) == sorted(speeds(0), reverse=True) and speeds(0)[0] > 1.5
+        shown = [float(v) for v in overview.locator(".live-duo strong").evaluate_all("e => e.map(e => parseFloat(e.textContent))")]
+        assert 25 < shown[0] < 32 and 2 < shown[1] < 5, shown
+        expect(overview.locator(".live-plot .area")).to_have_attribute("d", re.compile("^M.+L"))
+
+        overview.get_by_label("Sort customer speeds by").select_option("up")
+        assert speeds(1) == sorted(speeds(1), reverse=True)
+        # Under a pointer the rows stay where they are.
+        order = rows.locator("small").all_inner_texts()
+        rows.nth(2).hover()
+        page.wait_for_timeout(3500)
+        assert rows.locator("small").all_inner_texts() == order
+
+        rows.first.click()
+        dialog = page.locator("#liveDetails")
+        expect(dialog.locator(".speed-part").first).to_contain_text("↓")
+        expect(dialog.locator(".live-duo strong").first).to_contain_text(re.compile(r"\d"))
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+
+        # Paused or hidden, the page asks for nothing.
+        overview.get_by_role("button", name="Pause").click()
+        expect(rows.first).to_contain_text("—")
+        count = len(asked)
+        page.wait_for_timeout(4500)
+        assert len(asked) == count
+        overview.get_by_role("button", name=re.compile("Resume|Continue")).click()
+        expect(rows.locator("b")).to_have_text([re.compile("^[0-9.]+$")] * 10)
+        count = len(asked)
+        page.evaluate("Object.defineProperty(document, 'hidden', {value:true, configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(5000)
+        assert len(asked) <= count + 1
+        page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(1500)
+        assert len(asked) > count
+        print("PASS overview: measured speeds, order under a pointer, details, pause and a hidden page", flush=True)
+
+        nav("System")
+        monitor = page.locator("#monitor")
+        fields = monitor.locator("select")
+        fields.nth(0).select_option("1")
+        monitor.get_by_role("button", name="Save settings").click()
+        expect(monitor).to_contain_text("every 1 s")
+        nav("Overview")
+        expect(overview.locator(".live-state").first).to_contain_text("every 1 s")
+        del asked[:]
+        page.wait_for_timeout(5200)
+        gaps = [b - a for a, b in zip(asked, asked[1:])]
+        assert 4 <= len(asked) <= 7 and min(gaps) > .5, asked
+        nav("System")
+        monitor.get_by_role("button", name="Restore defaults").click()
+        expect(monitor).to_contain_text("every 3 s")
+        print("PASS a new interval works at once, without a restart, and one request waits for the other", flush=True)
+
+        # Quick find in 60 customers, with the keyboard only.
+        for text, want in (("KH-041", "KH-041"), ("01711001507", "KH-011"), ("02:ab:cd:00:0b:01", "KH-011")):
+            page.keyboard.press("Control+k")
+            finder = page.locator("#finder")
+            finder.locator("input").fill(text)
+            expect(finder.locator(".hit").first).to_contain_text(want)
+            page.keyboard.press("Escape")
+            expect(finder).to_have_count(0)
+        page.keyboard.press("Control+k")
+        page.locator("#finder input").fill("database")
+        expect(page.locator("#finder .hit").first).to_contain_text("Database")
+        page.keyboard.press("Enter")
+        expect(page.locator("#database")).to_be_visible()
+        print("PASS quick find by number, phone, MAC and page, keyboard only", flush=True)
+
+        # The panel is English. Only names of customers and the customer's own page are not.
+        names = set(page.evaluate("[...liveNames.values()]"))
+        pages = page.locator("#views .nav-group button").all_inner_texts()
+        for width in (1440, 1024, 768, 390, 320):
+            page.set_viewport_size({"width": width, "height": 900})
+            for name in pages:
+                if name == "Backups":
+                    continue
+                page.evaluate("n => [...document.querySelectorAll('#views .nav-group button')].find(b => b.textContent === n).click()", name)
+                page.wait_for_timeout(350)
+                wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+                assert wide <= 0, (width, name, wide)
+                if width == 1440:
+                    page.wait_for_timeout(700)
+                    text = page.evaluate("""() => { const copy = document.body.cloneNode(true);
+                        copy.querySelectorAll('.portal-page, script').forEach(e => e.remove()); return copy.textContent; }""")
+                    for one in names:
+                        text = text.replace(one, "")
+                    assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
+                    assert not page.evaluate("""[...document.querySelectorAll('*')].filter(e =>
+                        /gradient/.test(getComputedStyle(e).backgroundImage) || /Gradient$/.test(e.tagName)).length"""), name
+        print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, no gradient", flush=True)
+        assert not broken, broken
+
+
+def run(g):
+    reader = Reader(g)
+    reader.login()
+    measured(g, reader)
+    saved = settings(g, reader)
+    cadence(g, reader)
+    restarted(g, reader, saved)
+    subprocess.run(["nsenter", "-t", str(g["admin"].pid), "-n", "setpriv", f"--reuid={g['uid']}", f"--regid={g['gid']}", "--clear-groups",
+                    sys.executable, __file__, "https://192.168.1.1:8443", g["home"] / "password"], check=True, timeout=200, env=g["env"])
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    browse(sys.argv[1], sys.argv[2])

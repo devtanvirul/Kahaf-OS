@@ -21,7 +21,7 @@ ORIGIN = "http://" + HOST
 PROBE = b"GET /generate_204 HTTP/1.1\r\nHost: example.net\r\n\r\n"
 NAMES = {1: "গ্রাহক &lt;এক&gt;", 2: "গ্রাহক দুই", 3: "গ্রাহক তিন", 4: "গ্রাহক চার"}
 STRANGER, LATER, NONE, OLD = ("দেখানোর মতো তথ্য নেই", "একটু পরে আবার চেষ্টা করুন",
-                               "কোনো নোটিশ নেই", "পাতাটি পুরোনো হয়ে গেছে")
+                               "ইন্টারনেট চালু আছে", "পাতাটি পুরোনো হয়ে গেছে")
 DUE = "বিল পরিশোধের সময় হয়েছে"
 OVER = "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।"
 START, BLOCKED = "আপনার ইন্টারনেট এখনও সচল হয়নি", "সংযোগ বন্ধ আছে"
@@ -86,7 +86,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(box.locator("b")).to_have_text("Private MAC")
             # Order, one line and a narrow phone.
             assert page.evaluate("[...document.querySelector('main').children].map(e => e.tagName).join()") == \
-                "HEADER,svg,H1,P,DIV,SECTION,A,A"
+                "HEADER,svg,H1,P,DIV,SECTION,A,A,FOOTER"
             page.set_viewport_size({"width": 320, "height": 568})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert box.locator("code").evaluate("e => e.scrollWidth<=e.clientWidth && e.getClientRects()[0].height<32")
@@ -99,7 +99,9 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
             assert reply.status == status
             expect(heading).to_have_text(text)
-            page.get_by_role("link", name="আবার খুলুন").click()
+            # A working connection needs no way back to this page.
+            expect(page.get_by_role("link", name="আবার খুলুন")).to_have_count(0 if who == "free" else 1)
+            page.reload() if who == "free" else page.get_by_role("link", name="আবার খুলুন").click()
             expect(heading).to_have_text(text)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         expect(page.get_by_role("link", name="devtanvirul.com")).to_have_attribute("href", "https://devtanvirul.com/")
@@ -319,9 +321,11 @@ class Station:
         assert p.wait(timeout=60) == 0, who
 
 
-def neutral(reply, status, text):
+def neutral(reply, status, text, own=None):
     assert reply[0] == status and f"<h1>{text}</h1>" in reply[1], reply
-    assert not any(name in reply[1] for name in NAMES.values()) and "৳" not in reply[1] and "token" not in reply[1]
+    # Its own name at most, on the pages for a working and for a blocked connection.
+    assert own is None or NAMES[own] in reply[1]
+    assert not any(name in reply[1] for n, name in NAMES.items() if n != own) and "৳" not in reply[1] and "token" not in reply[1]
 
 
 def write_leases(rows):
@@ -490,7 +494,7 @@ try:
     assert token and two.notice() is None
     assert one.get()[1].count("<form") == 1 and "ইন্টারনেটের মেয়াদ শেষ" in two.get()[1]
     assert two.again == "4; url=/" and one.again == "10; url=/done"
-    neutral(free.get(), 200, NONE)
+    neutral(free.get(), 200, NONE, free.n)
     neutral(unknown.get(), 403, START)
     assert free.again is None and unknown.again == "4; url=/"
     assert "আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।" in unknown.get()[1] and "tel:" not in unknown.get()[1]
@@ -557,9 +561,9 @@ try:
     assert admin.texts(lambda s: s.replace("\x1f", "\x1f"+phone, 1) + "\x1fনতুন <b>\x1fএক\nদুই {name}") == 0
     neutral(unknown.get(), 403, "নতুন &lt;b&gt;")
     assert "<p>এক\nদুই {name}</p>" in unknown.get()[1] and "tel:+8801700000000" in unknown.get()[1]
-    neutral(free.get(), 200, NONE)
+    neutral(free.get(), 200, NONE, free.n)
     assert command(db, "block", "4", program="store") == 0
-    neutral(four.get(), 403, BLOCKED)
+    neutral(four.get(), 403, BLOCKED, four.n)
     assert f"<code>{four.mac.upper()}</code>" in four.get()[1]
     assert phone in four.get()[1] and "নতুন" not in four.get()[1] and four.again == "4; url=/"
     assert command(db, "open", "4", program="store") == 0 and four.notice()

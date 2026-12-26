@@ -259,12 +259,12 @@ static int show(Client *c,enum Route route)
     if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
     bool blocked=!rc && notice.access==DENY,off=blocked || rc==MISSING;
     bool ended=!rc && route==DONE && (notice.access==ALLOW || notice.access==ALLOW_GRACE);
-    if (off || (ended && notice.access==ALLOW)) rc=portal_settings_read(db,&settings);
+    bool fine=!rc && notice.access==ALLOW && !ended;
+    if (off || notice.access==ALLOW) rc=portal_settings_read(db,&settings);
     if (sqlite3_close(db) || !current(&id) || rc) return 503;
     /* The address must not have changed hands while the page was made. */
     seen=witness(c->peer,&again);
     if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
-    if (notice.access==ALLOW && !ended) return 200;
     if (route==DONE && !ended) {
         finish(c,303,"See Other","",0,0,"/");
         return 0;
@@ -276,7 +276,7 @@ static int show(Client *c,enum Route route)
     if (!portal_decode(settings.data,scratch,&prefs) || (!ended && notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=off ? portal_render_off(f,&prefs,blocked,w.mac) : ended ? portal_render_done(f,&prefs,grace) :
+    rc=off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac) : fine ? portal_render_on(f,&notice,&prefs) : ended ? portal_render_done(f,&prefs,grace) :
         portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : PAGE_OPEN,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
@@ -292,7 +292,7 @@ static int show(Client *c,enum Route route)
         memcpy(p->token,token,sizeof token);
     }
     if (ended && grace && c->behind) crowd_closed(c->peer,ticks());
-    if (ended) sign(c,SIGN_CLOSE);
+    if (ended || fine) sign(c,SIGN_CLOSE);
     else if (grace) sign(c,SIGN_HOLD);
     /* A payment or a registration then shows by itself. The reminder goes away. */
     finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,

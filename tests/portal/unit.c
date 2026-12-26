@@ -273,7 +273,7 @@ static void page(void)
         FILE *f=open_memstream(text+i,&size);
         assert(f && !portal_render_page(f,&n,&p,PAGE_TIMED,i ? token : NULL) && !fclose(f));
         assert(strstr(text[i],"<i>১২<br>১১<br>১০<br>") && strstr(text[i],"<br>২<br>১</i></u> সেকেন্ড পরে বন্ধ হবে") &&
-               strstr(text[i],"animation:n 11s steps(11) forwards") && strstr(text[i],"href=/bill>বিল পরিশোধের তথ্য</a>") &&
+               strstr(text[i],"animation:n 11s steps(11) forwards") && strstr(text[i],"<a class=info href=/bill><svg ") && strstr(text[i],"</svg>বিল পরিশোধের তথ্য</a>") &&
                strstr(text[i],"বুঝেছি") && strstr(text[i],AUTHOR) && !strstr(text[i],"<script") && !strstr(text[i],"<details"));
     }
     assert(strstr(text[0],"<a class=ok href=/done>") && !strstr(text[0],"<form") && strstr(text[1],"action=/ack"));
@@ -293,12 +293,29 @@ static void page(void)
     p.seconds=10;
     free(text[0]);
     free(text[1]);
+    /* Nothing is due: no bill and no number to pay to, whatever the account holds. */
+    n.access=ALLOW;
+    for (int i=0;i<2;i++) {
+        FILE *f=open_memstream(text+i,&size);
+        n.fee=i ? 0 : 500;
+        assert(f && !portal_render_on(f,&n,&p) && !fclose(f));
+        assert(strstr(text[i],"<h1>ইন্টারনেট চালু আছে</h1>") && strstr(text[i],"&lt;রিমা&gt;") && !strstr(text[i],"<রিমা>") &&
+               !strstr(text[i],"৳") && !strstr(text[i],"href=/bill") && !strstr(text[i],"<script") &&
+               !strcasestr(text[i],"refresh") && strstr(text[i],AUTHOR));
+    }
+    assert(strstr(text[0],"সক্রিয়") && strstr(text[1],"ফ্রি"));
+    n.access=ALLOW_GRACE;
+    assert(portal_render_on(stdout,&n,&p)==BAD_INPUT);
+    n.access=DENY;
+    n.fee=500;
+    free(text[0]);
+    free(text[1]);
     /* A device without internet: own words for a new one, fixed ones for a blocked one, never a bill. */
     for (int i=0;i<2;i++) {
         FILE *f=open_memstream(text+i,&size);
         p.support=i ? "+৮৮০ (১৭)-০১" : "";
         const uint8_t mac[2][6]={{0xa6,0x3f,0x12,0x9b,0x44,0xe0},{0x04,0x3f,0x12,0x9b,0x44,0xe0}};
-        assert(f && !portal_render_off(f,&p,i,mac[i]) && !fclose(f));
+        assert(f && !portal_render_off(f,&p,i ? &n : NULL,mac[i]) && !fclose(f));
         assert(strstr(text[i],"<svg class=state") && strstr(text[i],AUTHOR) && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>ন") &&
                !strstr(text[i],"৳") && !strstr(text[i],"<script"));
     }
@@ -310,13 +327,13 @@ static void page(void)
     free(text[0]);
     p.support="";
     FILE *f=open_memstream(text,&size);
-    assert(f && !portal_render_off(f,&p,false,NULL) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
+    assert(f && !portal_render_off(f,&p,NULL,NULL) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
     free(text[0]);
     f=open_memstream(text,&size);
     assert(f && !portal_render_note(f,"ক<","খ&") && !fclose(f) && strstr(text[0],"<title>ক&lt;</title>") &&
            strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
     p.support="javascript:1";
-    assert(portal_render_off(stdout,&p,false,NULL)==BAD_INPUT);
+    assert(portal_render_off(stdout,&p,NULL,NULL)==BAD_INPUT);
     free(text[0]);
     free(text[1]);
 }
