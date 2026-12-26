@@ -71,7 +71,7 @@
 .customer-editor label[hidden]{display:none}
 .customer-editor input{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px}
 .customer-editor button{min-height:44px;margin:4px 5px 0 0}
-.customer-editor button:first-of-type:where(:not(.picker-list *,.ledger-editor>div *)){background:var(--primary);color:#fff}
+.customer-editor button:first-of-type:where(:not(.picker-list *,.ledger-editor>div *,.live-dialog *)){background:var(--primary);color:#fff}
 .customer-editor label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}
 .customer-editor input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--strong)}
 .portal-editor textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;padding:10px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px}
@@ -225,7 +225,7 @@
 .speed-part{display:flex;flex-wrap:wrap;gap:4px 14px;padding:9px 0;border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
 .speed-part code{flex:1;font-size:13px;letter-spacing:0}
 .live-dialog .live-foot button{margin:0}
-.customer-editor .live-graph button:first-of-type:where(*){background:none}
+.live-dialog .tabs button{min-height:30px;margin:0}
 .attention{margin:18px 0}
 .due{display:grid;gap:10px}
 .due .card-top{margin:0}

@@ -79,6 +79,10 @@ function openFinder() {
     if (event.key === "Enter" && at < 0 && !event.isComposing) {
       event.preventDefault();
       hits[0]?.click();
+    } else if (event.key === "Escape") {
+      // A search field would first only empty itself.
+      event.preventDefault();
+      box.close();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       (hits[at + (event.key === "ArrowDown" ? 1 : -1)] || (event.key === "ArrowDown" ? hits[at] : input) || input).focus();
