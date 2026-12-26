@@ -7,6 +7,8 @@ State on 2026-12-25, 19:15 UTC. Check it against main, the open pull requests an
 
 | Part | State |
 | --- | --- |
+| Whole project in one file | [START-HERE.md](START-HERE.md), asked for by the owner on 2026-12-26 to hand the project to another AI. Keep its section 2 current. |
+| Release | The owner asked on 2026-12-26 to keep the .bin of 0.54.0 for good: [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0), made by .github/workflows/release.yml from the run below. This was a request for one release, not for automatic ones. The repository is public, so everybody can download it. |
 | main | 0.54.0 (#171, merged 2026-12-25). 0.53.0 came with #169. 0.51.0 and 0.52.0 came with #167 on the same day. |
 | 0.54.0 | The list of given addresses goes to flash and comes back before dnsmasq starts (ports/addresses.c, kahaf-addresses.init), see ADDRESS-TWICE in BUGS. Came out of a review for the TL-MR3420 of the owner, see OLD-ROUTER-STALLS. |
 | 0.53.0 | This router answers new devices at once (`noping`, kahaf-ports.init), so that access points do not turn on their own address server, see AP-SMART-DHCP in BUGS. "Stay signed in on this device" (operations 74 and 75, admin_stay and admin_resume in backend/admin.c, native/panel/stay.h, host/device.js), see openwrt/HTTPS.md. PR #169. |
