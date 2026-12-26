@@ -210,9 +210,8 @@ try:
     # A full disk: nothing new is saved, nothing old is lost.
     small = build / "small"
     small.mkdir()
-    subprocess.run(["mount", "-t", "tmpfs", "-o", "size=4m,mode=755", "tmpfs", small], check=True)
-    shutil.copytree(router, small / "router", symlinks=True)
-    subprocess.run(["cp", "-a", "--remove-destination", f"{router}/.", small / "router"], check=True)
+    subprocess.run(["mount", "-t", "tmpfs", "-o", "size=16m,mode=755", "tmpfs", small], check=True)
+    subprocess.run(["cp", "-a", router, small / "router"], check=True)
     kept, kahaf = kahaf, small / "router/etc/kahaf"
     with (small / "fill").open("wb") as fill:
         try:
@@ -234,3 +233,5 @@ finally:
             p.kill()
             p.wait(timeout=5)
     subprocess.run(["umount", build / "small"], check=False, stderr=subprocess.DEVNULL)
+    for name in ("router", "run"):  # They belong to root and to the panel, not to the caller.
+        shutil.rmtree(build / name, ignore_errors=True)
