@@ -1,5 +1,5 @@
 /* The approved Ridge look. Flat colours only: no gradient, no picture file. */
-:root{color-scheme:light dark;--lime:#d4f779;--deep:#12352a;--forest:#103e37;--menu:#0d2b27;--base:#f4f6f3;--surface:#fff;--inset:#eff4f1;--ink:#132d29;--label:#3d5552;--gray:#5a726f;--line:#dce6df;--edge:#cbd9d2;--accent:#008774;--strong:#006756;--soft:#def3eb;--softline:#9cd6c8;--primary:#096857;--green:#067658;--mint:#e0f7ee;--amber:#895400;--sand:#fff2d3;--blue:#305da8;--ice:#e8f1ff;--error:#b52942;--blush:#ffe9eb;--upload:#cd552b;--focus:#008473;--shade:#0c1f1b8c;--success:#0a986d;--caution:#c68009;--danger:#df3b25;--shadow:0 2px 3px #0d3a2904}
+:root{color-scheme:light dark;--lime:#d4f779;--deep:#12352a;--forest:#103e37;--menu:#0d2b27;--base:#f4f6f3;--surface:#fff;--inset:#eff4f1;--ink:#132d29;--label:#3d5552;--gray:#566d6a;--line:#dce6df;--edge:#cbd9d2;--accent:#007c6a;--strong:#006756;--soft:#def3eb;--softline:#9cd6c8;--primary:#096857;--green:#067658;--mint:#e0f7ee;--amber:#895400;--sand:#fff2d3;--blue:#305da8;--ice:#e8f1ff;--error:#b52942;--blush:#ffe9eb;--upload:#bd4a22;--focus:#008473;--shade:#0c1f1b8c;--success:#0a986d;--caution:#c68009;--danger:#df3b25;--shadow:0 2px 3px #0d3a2904}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--base:#0a1715;--surface:#122421;--inset:#1b332e;--ink:#eef6f1;--label:#d1dfd8;--gray:#a8bbb2;--line:#29413c;--edge:#38564e;--accent:#5ee4bf;--strong:#84ecd0;--soft:#19443a;--softline:#30695a;--primary:#0b7461;--green:#65dfb4;--mint:#143b32;--amber:#ffca6b;--sand:#43341b;--blue:#97bcff;--ice:#1b3457;--error:#ff9fae;--blush:#4a2029;--upload:#ff9b76;--focus:#71e7ca;--shade:#040b09c9;--success:#46d3a0;--caution:#f6b84b;--danger:#ff755d;--shadow:0 2px 8px #0002}}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark;--base:#0a1715;--surface:#122421;--inset:#1b332e;--ink:#eef6f1;--label:#d1dfd8;--gray:#a8bbb2;--line:#29413c;--edge:#38564e;--accent:#5ee4bf;--strong:#84ecd0;--soft:#19443a;--softline:#30695a;--primary:#0b7461;--green:#65dfb4;--mint:#143b32;--amber:#ffca6b;--sand:#43341b;--blue:#97bcff;--ice:#1b3457;--error:#ff9fae;--blush:#4a2029;--upload:#ff9b76;--focus:#71e7ca;--shade:#040b09c9;--success:#46d3a0;--caution:#f6b84b;--danger:#ff755d;--shadow:0 2px 8px #0002}
@@ -76,6 +76,7 @@ body:has(.entry #login:not([hidden]))>header{background:transparent;border-color
 .studio-line b{color:#fff}
 .art{display:block;height:auto;fill:none;overflow:visible}
 
+#views button{transition:none} /* A fading background would leave the label unreadable for a moment. */
 #views{position:fixed;inset:0 auto 0 0;z-index:5;display:flex;flex-direction:column;gap:3px;width:228px;padding:23px 14px 14px;overflow:auto;color:#d6e4de;background:var(--menu)}
 .brand{margin:0 8px 6px;color:#fff}
 .menu-close{display:none!important}
