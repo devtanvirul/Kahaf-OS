@@ -212,14 +212,16 @@ def signed_out(page, origin, password):
         first, second = context.new_page(), context.new_page()
         for tab in (first, second):
             sign_in(tab, origin, password, 1)
-        go(first, "Billing")
+        # Its live speeds ask every few seconds, so the older tab notices by itself.
         expect(first.locator("#login")).to_be_visible()
         expect(first.locator("#message")).to_have_text(ended)
         go(second, "Billing")
         expect(second.locator(".receipts")).to_contain_text("KH-001 · #")
         # Another browser. The form that cannot open does not replace the reason.
-        sign_in(page, origin, password, 1)
+        second.route("**/api/live", lambda route: route.abort())
         go(second, "Customers")
+        second.wait_for_load_state("networkidle")
+        sign_in(page, origin, password, 1)
         manage(second.locator("article"), "Edit profile")
         expect(second.locator("#login")).to_be_visible()
         expect(second.locator("#message")).to_have_text(ended)
@@ -1057,7 +1059,7 @@ def today(page, text, up, down):
     refresh.click()
     expect(panel).to_contain_text("Nothing counted yet")
     expect(panel).to_contain_text("No customer has used data today.")
-    expect(panel.locator(".hero-links")).to_be_hidden()
+    expect(panel.locator(".hero-links .first")).to_be_hidden()
 
     def yesterday(route):
         body = route.request.post_data
@@ -1069,7 +1071,7 @@ def today(page, text, up, down):
         route.continue_(post_data=body)
     page.route(kinds, yesterday)
     refresh.click()
-    expect(panel.locator(".hero-links button")).to_have_text(text(up + down) + " today")
+    expect(panel.locator(".hero-links .first")).to_have_text(text(up + down) + " today")
     expect(panel).to_contain_text(f"↓ Download {text(down)}↑ Upload {text(up)}")
     expect(panel.locator(".top-list button")).to_have_count(1)
     expect(panel.locator(".top-list button")).to_contain_text("KH-001")
@@ -1077,7 +1079,7 @@ def today(page, text, up, down):
     panel.locator(".top-list button").click()
     expect(page.locator("#find")).to_have_value("KH-001")
     go(page, "Overview")
-    panel.locator(".hero-links button").click()
+    panel.locator(".hero-links .first").click()
     expect(page.locator("#totals select")).to_have_value("Daily")
     # A Refresh during a reading queues one more, so the stand-in stays until the end.
     page.unroute(kinds)
@@ -1152,7 +1154,7 @@ CONTRAST = """() => {
 def theme(page, origin, password):
     """System, light and dark on every screen. The choice stays in the browser."""
     back = "getComputedStyle(document.body).backgroundColor"
-    light, dark = "rgb(245, 246, 248)", "rgb(16, 18, 22)"
+    light, dark = "rgb(244, 246, 243)", "rgb(10, 23, 21)"
     page.emulate_media(color_scheme="light")
     page.goto(origin)
     choice = lambda name: page.get_by_role("group", name="Theme").get_by_role("button", name=name + " theme")
@@ -1359,13 +1361,13 @@ def nearby(page, origin, password):
     sign_in(page, origin, password, 1)
     go(page, "Overview")
     tiles, section = page.locator("#overview .tile"), page.locator("#nearby")
-    expect(tiles.filter(has_text="Not registered").locator("b")).to_have_text("5")
-    tiles.filter(has_text="Online now").click()
+    expect(tiles.filter(has_text="Unassigned").locator("b")).to_have_text("5")
+    tiles.filter(has_text="Online devices").click()
     expect(section.get_by_role("status")).to_have_text("6 devices, 5 not registered.")
     expect(section.locator("article")).to_have_count(3)
     go(page, "Overview")
-    expect(tiles.filter(has_text="Online now").locator("b")).to_have_text("3")
-    tiles.filter(has_text="Not registered").click()
+    expect(tiles.filter(has_text="Online devices").locator("b")).to_have_text("3")
+    tiles.filter(has_text="Unassigned").click()
     expect(section.locator("article")).to_have_count(5)
     section.locator("select").select_option("")
     go(page, "Devices")
@@ -1377,7 +1379,7 @@ def nearby(page, origin, password):
     expect(phone).to_contain_text("00:11:22:33:44:52")
     expect(phone).to_contain_text("Online · 10.23.2.52")
     expect(phone).to_contain_text("Wi-Fi · phy0-ap0")
-    expect(phone.locator(".chip")).to_have_text("Not registered")
+    expect(phone.locator(".chip")).to_have_text("Unassigned")
     link = phone.get_by_role("link", name="Open router page of Rahim-Phone")
     assert [link.get_attribute(one) for one in ("href", "target", "rel")] == ["http://10.23.2.52/", "_blank", "noopener noreferrer"]
     expect(section.locator("article").filter(has_text="Address reserved").get_by_role("link")).to_have_count(0)
@@ -1961,7 +1963,9 @@ def preview(page, origin, password):
     expect(shown).to_contain_text(NAME)
     expect(shown.locator("strong")).to_contain_text("৳")
     expect(shown.locator("dd").first).to_have_text(NAME)
-    expect(shown.locator(".preview-author")).to_have_text("Developed by devtanvirul.com")
+    expect(shown.locator(".preview-author")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
+    # The approved picture, drawn and not loaded.
+    expect(shown.locator(".preview-head .ridge")).to_be_visible()
     shown.locator("summary").click()
     assert not shown.locator("a, form, button, input, script, style, img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

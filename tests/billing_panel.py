@@ -1644,10 +1644,10 @@ def previews():
     def plain(text):  # Bengali has two spellings of one letter in Unicode.
         return unicodedata.normalize("NFC", text)
 
-    def page():
+    def page(kind=1):
         first = call()
         size = int.from_bytes(first[2:4], "big")
-        assert len(first) == 1608 and first[:2] == b"\0\1" and size > 1500
+        assert len(first) == 1608 and first[:2] == bytes([0, kind]) and size > 1500
         text = first[8:]
         for at in range(1600, size, 1600):
             part = call(offset=at)
@@ -1661,9 +1661,11 @@ def previews():
     try:
         ledger(20991231, 5, 0)
         before = db.read_bytes()
-        assert call()[:4] == bytes(4) and db.read_bytes() == before
+        active, mark = page(0)
+        assert plain("ইন্টারনেট চালু আছে") in active and "৳" not in active and db.read_bytes() == before
         ledger(20991231, 5, 1)
-        assert call()[:4] == b"\0\3\0\0"
+        blocked, other = page(3)
+        assert plain("সংযোগ বন্ধ আছে") in blocked and "৳" not in blocked and "MAC" not in blocked and mark != other
         ledger(yesterday, 5, 0)
         grace, mark = page()
         assert plain("শেষ সময়") in grace and "<form" not in grace
