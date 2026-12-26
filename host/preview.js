@@ -8,34 +8,6 @@ const previewTags = {H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS
   BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span"};
 const portalStates = {"অতিরিক্ত সময়":"warn", "মেয়াদ শেষ":"bad", "বন্ধ":"bad", "অনিবন্ধিত":"bad"};
 
-// The parts that every portal page has, drawn like policy/portal_page.c.
-function portalHead(brand, chipText, extra) {
-  const head = block("preview-head", landscape(), node("i", ""), node("b", brand));
-  head.children[1].className = "logo";
-  head.children[1].append(icon("logo"));
-  if (chipText) head.append(node("em", chipText));
-  if (extra) head.append(extra);
-  return head;
-}
-
-function portalSign(paths) {
-  return drawing("svg", {class:"preview-sign", viewBox:"0 0 24 24", "aria-hidden":"true"},
-    ...paths.map(d => drawing("path", {d})));
-}
-
-function portalAuthor() {
-  const author = node("p", "Developed by ");
-  author.className = "preview-author";
-  author.append(node("b", "Tanvirul Islam"), document.createElement("br"), node("strong", "devtanvirul.com"));
-  return author;
-}
-
-function portalPaper(look, ...parts) {
-  const page = block("portal-page " + look, ...parts, portalAuthor());
-  page.lang = "bn";
-  return page;
-}
-
 async function readPreview(customer) {
   const id = BigInt(customer).toString(16).padStart(16, "0");
   let bytes, mark, kind;

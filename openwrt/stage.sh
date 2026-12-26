@@ -45,7 +45,7 @@ cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,monitor,tools,quick,stay,device}.js; } > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,monitor,tools,quick,stay,device}.js; } > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # Packed copies for slow links. The listener sends them to browsers that take them.

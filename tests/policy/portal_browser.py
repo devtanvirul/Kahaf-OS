@@ -29,7 +29,7 @@ with sync_playwright() as pw:
             expect(page.locator("main a")).to_have_count(0)
             expect(page.locator("main")).to_contain_text("01711112222")
             expect(page.locator("main")).to_contain_text("জমা আছে৳125")
-        expect(page.locator("footer")).to_have_text("Developed by devtanvirul.com")
+        expect(page.locator("footer")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
         # Names left and values right, each pair on one line.
         assert page.evaluate("""[...document.querySelectorAll('dt')].every(dt => {
             const a = dt.getBoundingClientRect(), b = dt.nextElementSibling.getBoundingClientRect();

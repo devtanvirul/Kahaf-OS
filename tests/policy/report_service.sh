@@ -35,7 +35,7 @@ for mode in release sanitized; do
             native/management.c -lssl -lcrypto -o "$root/report-https"
         mkdir "$root/payment-ui"
         cp "$root/"{index.html,style.css} "$root/payment-ui/"
-        cat "$root/app.js" host/payments.js > "$root/payment-ui/app.js"
+        cat "$root/app.js" host/{payments,art,phone}.js > "$root/payment-ui/app.js"
         cat host/paired.js >> "$root/app.js"
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Inative \
             -DPANEL_LIBRARY -DPANEL_REPORT_LAB -DPANEL_PAYMENT_LAB -DRUNTIME="\"$root/run\"" \

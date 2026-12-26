@@ -1,15 +1,16 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.54.0, addresses survive a restart
+## Current checkpoint · Package 0.55.0, the Ridge look and live speeds
 
-State on 2026-12-25, 19:15 UTC. Check it against main, the open pull requests and their checks first.
+State on 2026-12-26, 19:10 UTC. Check it against main, the open pull requests and their checks first.
 
 | Part | State |
 | --- | --- |
 | Whole project in one file | [START-HERE.md](START-HERE.md), asked for by the owner on 2026-12-26 to hand the project to another AI. Keep its section 2 current. |
 | Release | The owner asked on 2026-12-26 to keep the .bin of 0.54.0 for good: [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0), made by .github/workflows/release.yml from the run below. This was a request for one release, not for automatic ones. The repository is public, so everybody can download it. |
 | main | 0.54.0 (#171, merged 2026-12-25). 0.53.0 came with #169. 0.51.0 and 0.52.0 came with #167 on the same day. |
+| 0.55.0 | Not merged. Branch claude/project-thread-gclp3y. The owner wants to be asked before the merge and before a release of this one. Look: host/style.css, host/reports.css, host/art.js (landscape and router), host/shell.js. Speeds: traffic/peek.c and traffic/live.c read the counters while policy/live_state.c says that somebody watches, policy/live.c answers 76 (speeds) and 77 (settings), host/live.js and host/monitor.js show them. New pages in host/tools.js, search in host/quick.js, cards in host/cards.js. Customer pages: policy/portal_page.c, its picture policy/landscape.h comes from `python3 tests/landscape.py --write`. Tests: tests/live_panel.sh, tests/upgrade.sh. For screenshots `bash tests/live_panel.sh serve DIR` keeps a whole router with 62 made-up customers running. See docs/RIDGE.md. |
 | 0.54.0 | The list of given addresses goes to flash and comes back before dnsmasq starts (ports/addresses.c, kahaf-addresses.init), see ADDRESS-TWICE in BUGS. Came out of a review for the TL-MR3420 of the owner, see OLD-ROUTER-STALLS. |
 | 0.53.0 | This router answers new devices at once (`noping`, kahaf-ports.init), so that access points do not turn on their own address server, see AP-SMART-DHCP in BUGS. "Stay signed in on this device" (operations 74 and 75, admin_stay and admin_resume in backend/admin.c, native/panel/stay.h, host/device.js), see openwrt/HTTPS.md. PR #169. |
 | 0.52.0 | New look of all customer pages with smaller text (policy/portal_page.c, one shared style in open_page, portal_render_note for the pages without a customer), the same look in the previews of the panel (host/reports.css), link to devtanvirul.com on every page, in the panel and in LuCI. |

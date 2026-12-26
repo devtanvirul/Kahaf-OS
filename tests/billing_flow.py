@@ -1961,7 +1961,7 @@ def preview(page, origin, password):
     shown = box.locator(".portal-page")
     expect(shown).to_contain_text("মাসিক বিল")
     expect(shown).to_contain_text(NAME)
-    expect(shown.locator("strong")).to_contain_text("৳")
+    expect(shown.locator("section strong")).to_contain_text("৳")
     expect(shown.locator("dd").first).to_have_text(NAME)
     expect(shown.locator(".preview-author")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
     # The approved picture, drawn and not loaded.

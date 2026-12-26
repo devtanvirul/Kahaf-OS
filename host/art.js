@@ -72,3 +72,54 @@ function routerArt() {
       p("M0 0h1m8 0h1m8 0h1m8 0h1"), p("M112 0h28", {stroke:"#31e6c2"})),
     g({transform:"translate(305 199) skewY(-24)"}, ...slots));
 }
+
+const iconPaths = {
+  logo:"M5 4v16M19 4 6 14m4-3 9 9",
+  home:"M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z",
+  users:"M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4q6 3 0 7M17 14q5 1 5 7",
+  devices:"M10 17H3V4h17v3M6 21h4M14 10h8v12h-8zM17 19h2",
+  wallet:"M20 8V5H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h16V9H5M22 12h-7v5h7z",
+  chart:"M4 20V10m5 10V4m6 16v-6m5 6V7",
+  router:"M2 13h20v7H2zM6 16h1m3 0h1M5 13V6m14 7V6M9 6q3-3 6 0M11 9q1-1 2 0",
+  gear:"M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0" +
+    "M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  menu:"M3 5h18M3 12h18M3 19h18",
+  close:"M5 5l14 14M5 19L19 5",
+  exit:"M10 4H4v16h6M9 12h12m-4-4 4 4-4 4",
+  refresh:"M21 10A9 9 0 0 0 5 6L3 9m0-6v6h6m-6 5a9 9 0 0 0 16 4l2-3m0 6v-6h-6",
+  right:"M9 5l7 7-7 7",
+  left:"M15 5l-7 7 7 7",
+  check:"M4 12l5 5L20 6",
+  clock:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
+  lock:"M4 11h16v10H4zM7 11V8a5 5 0 0 1 10 0v3",
+  bell:"M6 17V10a6 6 0 0 1 12 0v7l2 1H4zM10 21h4",
+  ram:"M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
+  drive:"M3 14h18v6H3zM3 14l3-10h12l3 10M7 17h1m3 0h1",
+  globe:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
+  port:"M3 4h18v13h-5v3H8v-3H3zM8 8v3m4-3v3m4-3v3",
+  phone:"M6 2h12v20H6zM11 19h2",
+  db:"M3 6a9 3.5 0 1 0 18 0a9 3.5 0 1 0-18 0M3 6v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+  search:"M18 11a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5",
+  down:"M12 4v15M6 13l6 6 6-6",
+  up:"M12 20V5M6 11l6-6 6 6",
+  update:"M12 3v12M7 10l5 5 5-5M4 16v5h16v-5",
+  pause:"M8 5v14M16 5v14",
+  play:"M7 4l12 8-12 8z",
+  plus:"M12 4v16M4 12h16",
+  edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",
+  trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+  pulse:"M2 12h5l3-9 4 18 3-9h5",
+  wifi:"M2 8q10-10 20 0M5 12q7-7 14 0M8 16q4-4 8 0M12 20h.1",
+  sun:"M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
+  moon:"M20.8 13.2A9 9 0 1 1 10.8 3a7.3 7.3 0 0 0 10 10.2Z",
+  system:"M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 17v4M8 21h8"
+};
+function icon(name) {
+  return drawing("svg", {viewBox:"0 0 24 24", "aria-hidden":"true", class:"icon"}, drawing("path", {d:iconPaths[name]}));
+}
+function block(name, ...children) {
+  const el = document.createElement("div");
+  el.className = name;
+  el.append(...children);
+  return el;
+}
