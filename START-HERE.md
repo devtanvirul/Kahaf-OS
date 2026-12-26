@@ -34,9 +34,9 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 
 ## 2. State on 2026-12-26
 
-- main holds 0.54.0. Its checks passed. 0.55.0, the Ridge look with live speeds, is a pull request and waits for the owner, see the first part of [HANDOFF.md](HANDOFF.md) and [docs/RIDGE.md](docs/RIDGE.md).
+- main holds 0.55.0, the Ridge look with live speeds (#174). Its image has the SHA-256 `6cf56b094057508914d59f776dbfbb3d2820e955f024d0d8e3487cd8032770c4` and is not a release, see the first part of [HANDOFF.md](HANDOFF.md) and [docs/RIDGE.md](docs/RIDGE.md).
 - The image of 0.54.0 is kept as the release [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0). SHA-256 of the .bin: `92d4828323e2d2995e8947d18b5fc9e981dbc1d8dc902382ccf7391977b7261b`.
-- **0.54.0 is tested in emulators and simulated networks only.** Nobody has reported it on the real router.
+- **0.54.0 and 0.55.0 are tested in emulators and simulated networks only.** The owner calls 0.54.0 stable. Nobody has reported 0.55.0 on the real router.
 - On the real router, by the owner's reports: the image of 0.40.0 was written on 2026-12-24 and starts. Payments, blocking, unblocking, speed limits, counting, the notice page, and later the reminder on a real phone worked. On 2026-12-25 the panel's warning about other address servers was seen there, so it ran 0.50.0 or newer. The exact version was not read. Ask the owner to look at LuCI, System, Software.
 - There is one router. It is in daily use and has real customers.
 
