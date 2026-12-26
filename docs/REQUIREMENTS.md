@@ -30,4 +30,4 @@ Updated 2026-12-23 from the source tree and package recipe. "Packaged" means pre
 | 8 System | Password recovery, sessions, staying signed in on a trusted device (0.53.0), service control (0.10.0, default off), planned restart (0.11.0, default off), Kahaf and plain OpenWrt mode (0.15.0) | Mode switch with queues | ZeroTier for the panel (0.38.0, default off) and LuCI (0.43.0, default off), see [REMOTE-ACCESS](REMOTE-ACCESS.md) | Owner's decision |
 | 9 Database | Three rotating backups, encrypted download and import, impact review, restore with undo, receipt deletion (default off), kept by OpenWrt upgrades (0.28.0) | Paired traffic backup | | Decide if traffic needs a backup |
 | 10 Router tests | Connection check of one device with real evidence (0.25.0) | Namespace and guest tests | Physical tests | Task 04, then [the bench plan](BENCH.md) |
-| 11 Firmware | Stock image check script | | Kahaf image, reset retention | Phase 12 gate |
+| 11 Firmware | Stock image check script, image for the Cudy WR3000S V1 (0.39.0), see [IMAGE](IMAGE.md) | | Reset retention on the router | Physical test |

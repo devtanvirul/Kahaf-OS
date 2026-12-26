@@ -1,0 +1,65 @@
+# Keeps one finished image for good, as a GitHub Release. Only a person starts
+# this, or a session that the owner told to. It builds nothing: it takes the
+# download of a run of "Image for the Cudy WR3000S V1" before that expires, and
+# publishes it only if the .bin has the given SHA-256. The repository is public,
+# so everybody can see and download a release.
+name: Keep an image as a release
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the image run, the digits after /actions/runs/ in its address
+        type: string
+        required: true
+      sha256:
+        description: SHA-256 of the .bin, 64 characters
+        type: string
+        required: true
+      confirmed:
+        description: The owner asked for this release and knows that it is public
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && inputs.confirmed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check the image and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]{1,20}$ ]] || { echo "Not a run number"; exit 1; }
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "Not a SHA-256"; exit 1; }
+          # Only a complete build of main by the image workflow.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" >"$RUNNER_TEMP/run.json"
+          jq -e '.path == ".github/workflows/image.yml" and .event == "workflow_dispatch"
+            and .head_branch == "main" and .conclusion == "success"' "$RUNNER_TEMP/run.json"
+          commit=$(jq -r .head_sha "$RUNNER_TEMP/run.json")
+          files=$RUNNER_TEMP/image
+          mkdir "$files"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name kahaf-image-cudy-wr3000s-v1 --dir "$files"
+          cd "$files"
+          [[ $(ls | tr '\n' ' ') =~ ^README\.txt\ SHA256SUMS\ (kahaf-os-([0-9]+\.[0-9]+\.[0-9]+)-r[0-9]+-cudy_wr3000s-v1-sysupgrade\.bin)\ packages\.txt\ $ ]]
+          image=${BASH_REMATCH[1]} version=${BASH_REMATCH[2]}
+          sha256sum -c SHA256SUMS
+          echo "$SHA256  $image" | sha256sum -c -
+          sed -e "s/@VERSION@/$version/g" -e "s/@FILE@/$image/g" -e "s/@SHA256@/$SHA256/g" \
+            -e "s/@COMMIT@/$commit/g" -e "s/@RUN@/$RUN/g" \
+            "$GITHUB_WORKSPACE/docs/RELEASE-NOTES.md" >"$RUNNER_TEMP/notes.md"
+          # An existing release is never replaced: this fails then.
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$commit" \
+            --title "Kahaf OS $version · Cudy WR3000S V1 only" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$image" SHA256SUMS packages.txt README.txt
