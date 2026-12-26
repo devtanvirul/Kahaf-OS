@@ -1,16 +1,27 @@
 // Packaged billing only. What the router sees now, for the Overview: devices on
-// the customer network and today's data. Read when the page opens or on
+// the customer network and counted data. Read when the page opens or on
 // Refresh, never by the timer, so an open page still ends its session.
 const todayEvery = 60000;
-let todayBusy = false, todayAgain = false, todayAt = 0;
-const todayOnline = overviewTile("Online now", "wifi", "good", () => openDevices("here"));
-const todayNew = overviewTile("Not registered", "devices", "warn", () => openDevices("new"));
+let todayBusy = false, todayAgain = false, todayAt = 0, todayPeriod = 0, todayBack = 0;
+const todayOnline = overviewTile("Online devices", "wifi", "good", () => openDevices("here"));
+const todayNew = overviewTile("Unassigned", "devices", "warn", () => openDevices("new"), true);
 const todayUsed = iconButton("chart", "", () => openUsage()), todayUsedText = todayUsed.lastElementChild;
-const todayTotal = node("b", ""), todayChart = block("usage"), todayTop = block("top-list");
-const todayPanels = block("overview-columns",
-  block("panel", node("h2", "Today's data"), todayTotal, todayChart,
-    overviewButton("Open data usage", () => openUsage())),
-  block("panel", node("h2", "Top customers today"), todayTop));
+const todayTotal = node("b", ""), todayChart = block("usage"), todayTop = block("top-list"), todayDate = node("span", "");
+const todayTopNote = node("span", ""), todayTabs = block("tabs");
+const todayEarlier = iconButton("left", "Previous period", () => moveToday(-1));
+const todayLater = iconButton("right", "Next period", () => moveToday(1));
+const todayPanels = block("overview-columns wide",
+  block("panel", block("panel-head", node("h2", "Router traffic"), linkButton("Report", () => openUsage(todayPeriod, todayBack))),
+    block("panel-head", todayTotal, todayTabs), todayChart, block("panel-head steps", todayEarlier, todayDate, todayLater)),
+  block("panel", block("panel-head", node("h2", "Top customers"), todayTopNote), todayTop));
+
+// A small text link with an arrow, as in the headings of the cards.
+function linkButton(text, action) {
+  const button = overviewButton(text, action);
+  button.className = "link";
+  button.append(icon("right"));
+  return button;
+}
 
 function openDevices(which) {
   showView(nearby);
@@ -19,45 +30,87 @@ function openDevices(which) {
   loadNearby();
 }
 
-function openUsage() {
+function openUsage(period = 0, back = 0) {
   showView(totals);
-  totalsPeriod.selectedIndex = totalsBack = 0;
+  totalsPeriod.selectedIndex = period;
+  totalsBack = back;
   loadTotals();
 }
 
 {
-  const tiles = overview.querySelector(".tiles");
-  tiles.classList.add("more");
-  tiles.setAttribute("aria-label", "Customers and devices");
-  tiles.append(todayOnline.tile, todayNew.tile);
-  tiles.nextElementSibling.append(" Online now and Not registered are read when this page opens and on Refresh.");
+  overviewTilesBox.setAttribute("aria-label", "Customers and devices");
+  overviewTilesBox.firstElementChild.after(todayOnline.tile);
+  overviewTilesBox.lastElementChild.before(todayNew.tile);
+  overviewNote.append(" Online devices and Unassigned are read when this page opens and on Refresh.");
+  todayUsed.classList.add("first");
   heroLinks.append(todayUsed);
-  healthPanel.after(todayPanels);
+  heroLinks.hidden = false;
+  healthPanel.before(todayPanels);
+  todayTabs.setAttribute("role", "group");
+  todayTabs.setAttribute("aria-label", "Period of the traffic");
+  ["Day", "Week", "Month", "Year"].forEach((text, i) => todayTabs.append(overviewButton(text, () => {
+    todayPeriod = i;
+    todayBack = 0;
+    showPeriod();
+  })));
+  for (const button of [todayEarlier, todayLater]) {
+    button.setAttribute("aria-label", button.textContent);
+    button.lastChild.remove();
+  }
   const refresh = overviewRefresh.onclick;
   overviewRefresh.onclick = () => { refresh(); loadToday(true); };
 }
 
-function topRow({owner, up, down, name}, total) {
+function moveToday(step) {
+  if (todayBack + step > 0) return;
+  todayBack += step;
+  showPeriod();
+}
+
+// Another period reads only the usage, not the devices.
+async function showPeriod() {
+  markPeriod();
+  const session = generation, asked = todayPeriod + "," + todayBack;
+  try { await readToday(session); }
+  catch { if (session === generation && asked === todayPeriod + "," + todayBack) todayDate.textContent = "Could not read this period."; }
+}
+
+function markPeriod() {
+  [...todayTabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === todayPeriod)));
+  todayLater.disabled = !todayBack;
+}
+
+function topRow({owner, up, down, name}, most) {
   const row = overviewButton("", () => showCustomer(owner)), bar = document.createElement("meter"), used = up + down;
-  Object.assign(bar, {min:0, max:100, value:total ? Number(used * 1000n / total) / 10 : 0});
+  Object.assign(bar, {min:0, max:100, value:most ? Number(used * 1000n / most) / 10 : 0});
   bar.setAttribute("aria-hidden", "true");
-  row.append(node("strong", name === null ? "Deleted customer" : name), node("b", usageGB(used)), node("small", customerId(owner)), bar);
+  const badge = node("i", [...(name || "?")][0].toUpperCase());
+  badge.setAttribute("aria-hidden", "true");
+  row.append(badge, node("strong", name === null ? "Deleted customer" : name), node("b", usageGB(used)), node("small", customerId(owner)), bar);
   row.disabled = name === null;
   return row;
 }
 
 async function readToday(session) {
-  const {series, summary} = await readTotals(0, 0);
-  const hourly = await usageHours("0", 0, summary), shares = await readShares(0, 0, 0, 5);
-  if (session !== generation) return;
+  const period = todayPeriod, back = todayBack;
+  const {series, summary} = await readTotals(period, back);
+  const hourly = period ? null : await usageHours("0", -back, summary), shares = await readShares(period, back, 0, 5);
+  if (session !== generation || period !== todayPeriod || back !== todayBack) return;
   const total = BigInt(summary.total), legend = block("legend",
     node("small", "↓ Download " + usageGB(summary.down)), node("small", "↑ Upload " + usageGB(summary.up)));
-  todayUsedText.textContent = usageGB(total) + " today";
   todayTotal.textContent = summary.recorded ? usageGB(total) : "Nothing counted yet";
-  todayChart.replaceChildren(legend, hourly || trafficChart(series, 0, false, totalsDate));
-  todayTop.replaceChildren(...shares.rows.map(row => topRow(row, total)));
-  if (!shares.rows.length) todayTop.append(node("p", "No customer has used data today."));
-  todayUsed.hidden = heroLinks.hidden = !summary.recorded;
+  todayChart.replaceChildren(legend, hourly || trafficChart(series, period, false, totalsDate));
+  const rows = shares.rows, most = rows.length ? rows[0].up + rows[0].down : 0n;
+  todayTop.replaceChildren(...rows.map(row => topRow(row, most)));
+  if (!rows.length) todayTop.append(node("p", period || back ? "No customer has used data in this period." :
+    "No customer has used data today."));
+  todayDate.textContent = totalsDate(summary);
+  todayTopNote.textContent = back ? totalsDate(summary) : ["Today", "This week", "This month", "This year"][period];
+  todayEarlier.disabled = !summary.first || summary.first <= 20200101;
+  if (!period && !back) {
+    todayUsedText.textContent = usageGB(total) + " today";
+    todayUsed.hidden = !summary.recorded;
+  }
   todayPanels.hidden = false;
 }
 
@@ -70,8 +123,10 @@ async function loadToday(now) {
   const session = generation;
   todayBusy = true;
   todayAgain = false;
+  todayPeriod = todayBack = 0;
+  markPeriod();
   try {
-    const rows = await readNearby().catch(() => null);
+    const rows = await readPresence(true).catch(() => null);
     if (session !== generation) return;
     loadForeign();
     const put = ({count}, fits) => {
@@ -82,6 +137,7 @@ async function loadToday(now) {
     put(todayNew, row => row.owner === "0");
     // Without a usage store there is nothing to show, and nothing is invented.
     await readToday(session).catch(() => { if (session === generation) hideToday(); });
+    if (session === generation && typeof loadAttention === "function") await loadAttention(session);
   } finally {
     if (session === generation) {
       todayBusy = false;
@@ -92,16 +148,17 @@ async function loadToday(now) {
 }
 
 function hideToday() {
-  todayPanels.hidden = heroLinks.hidden = true;
+  todayPanels.hidden = todayUsed.hidden = true;
 }
 
 function closeToday() {
   todayBusy = todayAgain = false;
-  todayAt = 0;
+  todayAt = todayPeriod = todayBack = 0;
+  markPeriod();
   hideToday();
   todayTop.replaceChildren();
   todayChart.replaceChildren();
-  todayTotal.textContent = todayUsedText.textContent = "";
+  todayTotal.textContent = todayUsedText.textContent = todayDate.textContent = todayTopNote.textContent = "";
   for (const {count} of [todayOnline, todayNew]) {
     count.textContent = "Checking…";
     count.classList.remove("missing");

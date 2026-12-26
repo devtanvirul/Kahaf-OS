@@ -57,6 +57,16 @@ async function readCheck(mac) {
   return {probe, rows, row, account, access};
 }
 
+// One line of a check, also used by host/tools.js.
+function checkLine({name, text, state}) {
+  const line = document.createElement("div"), mark = node("b", {good:"✓", bad:"✕", unsure:"?"}[state]);
+  mark.setAttribute("aria-label", {good:"In order", bad:"Problem", unsure:"Not certain"}[state]);
+  mark.setAttribute("role", "img");
+  line.className = state;
+  line.append(mark, node("dt", name), node("dd", text));
+  return line;
+}
+
 function openCheck(mac, name) {
   if (!csrf || document.querySelector("dialog")) return;
   const session = generation, box = document.createElement("dialog"), list = document.createElement("dl");
@@ -72,14 +82,7 @@ function openCheck(mac, name) {
     try {
       const steps = checkSteps(await readCheck(mac));
       if (session !== generation || !box.isConnected) return;
-      list.replaceChildren(...steps.map(({name: title, text, state}) => {
-        const line = document.createElement("div"), mark = node("b", {good:"✓", bad:"✕", unsure:"?"}[state]);
-        mark.setAttribute("aria-label", {good:"In order", bad:"Problem", unsure:"Not certain"}[state]);
-        mark.setAttribute("role", "img");
-        line.className = state;
-        line.append(mark, node("dt", title), node("dd", text));
-        return line;
-      }));
+      list.replaceChildren(...steps.map(checkLine));
       result.textContent = checkResult(steps);
     } catch {
       if (session === generation && box.isConnected) {

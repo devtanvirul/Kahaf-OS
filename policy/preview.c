@@ -27,11 +27,12 @@ static int page(sqlite3 *db,sqlite3_int64 owner,int today,enum PreviewKind *kind
     *kind=rc==CLOCK_BACK ? PREVIEW_CLOCK : notice.access==ALLOW ? PREVIEW_OPEN :
         notice.access==DENY ? PREVIEW_BLOCKED : PREVIEW_PAGE;
     if (rc==CLOCK_BACK) return OK;
-    if (rc || *kind!=PREVIEW_PAGE) return rc;
+    if (rc || (*kind!=PREVIEW_PAGE && portal_settings_read(db,&settings))) return rc ? rc : DB_ERROR;
     if (!portal_decode(settings.data,scratch,&prefs)) return DB_ERROR;
     FILE *f=open_memstream(body,size);
     if (!f) return DB_ERROR;
-    rc=portal_render(f,&notice,&prefs);
+    rc=*kind==PREVIEW_OPEN ? portal_render_on(f,&notice,&prefs) :
+        *kind==PREVIEW_BLOCKED ? portal_render_off(f,&prefs,&notice,NULL) : portal_render(f,&notice,&prefs);
     if (fclose(f) || rc || !*size || *size>65535) return DB_ERROR;
     return OK;
 }
