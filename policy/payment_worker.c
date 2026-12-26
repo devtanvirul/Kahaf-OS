@@ -35,6 +35,7 @@
 #include "cleanup.h"
 #include "seen.h"
 #include "foreign.h"
+#include "live.h"
 #include "switches.h"
 #include "totals.h"
 #include "hours.h"
@@ -74,6 +75,7 @@ typedef struct {
     RecordReview records;
     CleanupReview cleanup;
     SeenList seen;
+    LiveView live;
     const char *runtime;
     struct stat usage;
 #endif
@@ -1018,6 +1020,10 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==LIVE)
+        return live_request(&w->live,w->links.role[2].name,w->runtime,&s->admin,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==MONITOR)
+        return monitor_request(&w->live,&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);

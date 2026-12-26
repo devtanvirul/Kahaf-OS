@@ -37,7 +37,7 @@ lock=(-DLOCK="\"$tmp/lock\"")
     -DGATE_VERIFY=2 -DGATE_SILENCE=3 -DGATE_ASKING=8 -DGATE_PATIENCE=2 -DGATE_RECOVER=8 "${units[@]}" tests/enforce/clock.c "$sql" -o "$tmp/policy"
 "${CC:-cc}" "${flags[@]}" -O2 -DLOCK="\"$tmp/traffic-lock\"" -Wl,--wrap=adjtimex \
     -DTRAFFIC_PERIOD=4 -DTRAFFIC_SETTLE=1 -DTRAFFIC_VERIFY=2 "$src"/traffic/*.c \
-    "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours}.c tests/traffic/clock.c "$sql" -o "$tmp/traffic"
+    "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours,live_state}.c tests/traffic/clock.c "$sql" -o "$tmp/traffic"
 "${CC:-cc}" "${flags[@]}" -O2 backend/{billing,storage,registry}.c policy/rates.c tests/enforce/edit.c "$sql" -o "$tmp/edit"
 # The guest makes /dev/null writable for root only, so do the same here.
 null='mkdir "$0/dev" && mount -t tmpfs none "$0/dev" && mknod -m 644 "$0/dev/null" c 1 3 &&

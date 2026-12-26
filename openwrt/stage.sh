@@ -18,7 +18,7 @@ cat native/panel/transport.js host/{app,shell,health,overview,arrange,stay}.js >
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -26,9 +26,9 @@ cp policy/*.h "$target/src/policy/"
 mkdir -p "$target/src/portal"
 cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
 # Traffic collector. A separate program, so it stays out of the billing build.
-cp policy/traffic_state.c "$target/src/policy/"
+cp policy/{traffic_state,live_state}.c "$target/src/policy/"
 mkdir "$target/src/traffic"
-cp traffic/{main,meter,recorder,nft,split,follow,hours}.c traffic/{meter,recorder,nft,split,follow,hours}.h "$target/src/traffic/"
+cp traffic/{main,meter,recorder,nft,split,follow,hours,live,peek}.c traffic/{meter,recorder,nft,split,follow,hours,live,peek}.h "$target/src/traffic/"
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
 cp control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.h "$target/src/control/"
