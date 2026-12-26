@@ -5,7 +5,8 @@
   - [x] Bengali customer pages like the approved picture, for every state.
   - [x] Quick find, Portal preview, Router test and Firmware update.
   - [x] Upgrade from 0.54.0 and back with 62 made-up customers, no changed record.
-  - [ ] The owner agrees to the merge, then the image of main, then a release if the owner asks for one.
+  - [x] The owner agreed to the merge, image of main built and handed over.
+  - [ ] A release, only if the owner asks for one.
   - [ ] On the owner's router: number of customers and one balance before and after, speed of one phone against a speed test, memory after a day with the Overview open.
 - [x] 12 One file that explains the project to another AI (START-HERE.md), and the image of 0.54.0 as a lasting release, asked for by the owner on 2026-12-26.
 - [ ] 12 Four features ordered by the owner on 2026-12-24, one pull request each.
