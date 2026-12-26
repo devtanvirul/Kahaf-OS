@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.55.0, the Ridge look and live speeds
+Ordered by the owner on 2026-12-26 with the file Kahaf-OS-Ridge.html and a picture of the customer page as references. The owner asked for no gradients, for no Bengali inside the panel, and for work without a stop until the image exists. [docs/RIDGE.md](docs/RIDGE.md) has every feature, what was measured and what was left out of the demo.
+
+- Tested here with 62 made-up customers, 72 devices and real forwarded packets in network namespaces (tests/live_panel.sh): every speed is what was sent, at most 0.4 percent off over 24 seconds.
+- Tested here from the released source of 0.54.0 to this version and back (tests/upgrade.sh): every row of both stores, the password, the certificate and all files are the same after the upgrade, a restart, a second upgrade, the restore of an old backup, the way back and a full disk.
+- Not tested: the real router, its flash, its radios and its processor under load, and real phones.
+
 # Project guide and a lasting release, no new package
 Asked for by the owner on 2026-12-26. [START-HERE.md](START-HERE.md) explains the whole project in one file. .github/workflows/release.yml keeps the image of a finished run as a release. Its script was tried here with a stand-in for GitHub: it publishes a matching file, and refuses a wrong checksum, a run of another branch, an extra file and a malformed number. The programs do not change, so 0.54.0 stays the newest package.
 

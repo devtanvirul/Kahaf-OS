@@ -15,7 +15,7 @@ import sys
 import time
 
 build = Path(sys.argv[1])
-COUNT = 62
+COUNT = int(os.environ.get("CUSTOMERS", "62"))  # Fewer only for measurements.
 SPEED = """
 import selectors, socket, sys, time
 # Sends to each target at its own rate: "address:kilobit per second[:interface]".

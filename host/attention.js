@@ -7,9 +7,9 @@ attention.append(block("panel-head", node("h2", "Needs attention"), attentionAll
 overview.querySelector(".overview-columns:last-child").before(attention);
 
 function dueCard(row) {
-  const el = document.createElement("article"), name = row.name || "Unnamed customer", date = recordDate(row.end);
+  const el = document.createElement("div"), name = row.name || "Unnamed customer", date = recordDate(row.end);
   const pay = iconButton("wallet", "Pay bill", () => withCustomer(row.id, payCustomer));
-  el.className = "due";
+  el.className = "panel due";
   pay.className = "pay-soft";
   for (const [button, text] of [[pay, "Pay bill of "]]) button.setAttribute("aria-label", text + name);
   const open = iconButton("users", "Open", () => showCustomer(row.id)), page = iconButton("phone", "Portal", () => openPreview(row));

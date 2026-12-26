@@ -28,13 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.54.0-r1, needs `libopenssl` and `libsqlite3` |
+| Package | `kahaf-admin` 0.55.0-r1, needs `libopenssl` and `libsqlite3` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2026-12-26
 
-- main holds 0.54.0. Its checks passed.
+- main holds 0.54.0. Its checks passed. 0.55.0, the Ridge look with live speeds, is a pull request and waits for the owner, see the first part of [HANDOFF.md](HANDOFF.md) and [docs/RIDGE.md](docs/RIDGE.md).
 - The image of 0.54.0 is kept as the release [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0). SHA-256 of the .bin: `92d4828323e2d2995e8947d18b5fc9e981dbc1d8dc902382ccf7391977b7261b`.
 - **0.54.0 is tested in emulators and simulated networks only.** Nobody has reported it on the real router.
 - On the real router, by the owner's reports: the image of 0.40.0 was written on 2026-12-24 and starts. Payments, blocking, unblocking, speed limits, counting, the notice page, and later the reminder on a real phone worked. On 2026-12-25 the panel's warning about other address servers was seen there, so it ran 0.50.0 or newer. The exact version was not read. Ask the owner to look at LuCI, System, Software.
@@ -53,7 +53,7 @@ Not finished:
 These come from the owner and hold until the owner changes them. [AGENTS.md](AGENTS.md) has the short form.
 
 - Write to the owner in Bengali, short, one step at a time with the exact names of the buttons. The owner uses a browser only: no terminal, no SSH.
-- The admin panel stays English, the customer pages stay Bengali. The design follows the approved emulator v7.3 in `emulator/`. Never change that folder.
+- The admin panel stays English, the customer pages stay Bengali. The design follows the Ridge file that the owner approved on 2026-12-26: flat colours, no gradients. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
 - **The router: ask before every single step** that touches it or its network: installing, flashing, restart, reset, bootloader, partitions, LAN4. A yes for one step is none for the next. Find and repair faults here first, no trial and error on the router. Never suggest deleting records.
 - Never use or build a file with `ubootmod` in its name, and never tick "Force upgrade". Cudy's recovery cannot bring back a changed bootloader.
 - Never ask for passwords, keys, tokens, serial numbers, raw backups or customer data, and never put them in this public repository.
@@ -68,14 +68,15 @@ Every feature is off after a fresh installation until the owner turns it on, exc
 
 | Part | What it does |
 | --- | --- |
-| Overview | State of the router and lines, counts of customers, devices online, usage of the day, warnings |
+| Overview | State of the router and lines, live speeds of the line and of customers, counts, devices online, usage by day to year, customers that need attention, warnings |
 | Customers | Name, phone, monthly fee, several devices each, plan dates, grace period, free plan, block, speed limits, priority, search in all accounts, portal preview |
 | Devices | Who is connected with which address, names of customers, "Approve" for a new device, "Check connection", link to the page of a customer's router |
 | Billing | Payments in taka or months, credit, correction, reversal, receipts, collections of a month, "Collect bill", texts of the customer pages |
 | Backups | Three rotating copies on the router, encrypted download, import, restore after a review of what changes |
 | Usage | Upload and download per device and customer by day, week, month and year, in two-hour parts for the last eight days |
 | Network | Customer, guest and personal Wi-Fi, channels, address range, connection to the provider (DHCP, PPPoE, fixed, VLAN), customer routers from outside. A change goes back by itself unless the owner confirms it within two minutes. |
-| System | Services on or off, planned restart, fair sharing of the line, plain OpenWrt mode |
+| System | Services on or off, monitoring settings, planned restart, fair sharing of the line, plain OpenWrt mode |
+| Quick find, Router test, Portal preview, Firmware update | Search with Ctrl+K, one check of all services and of one device, the Bengali page of any customer, the steps of an upgrade with a check of the file |
 | Database | Storage in use, clearing of backups, receipts, usage and customers |
 | Customer pages | Notice for an expired plan, reminder in the grace period, page for a device that is not registered with its MAC address |
 | LuCI, Services, Kahaf OS | First setup, customer network, certificate, owner password, panel and LuCI through ZeroTier, own certificate authority |

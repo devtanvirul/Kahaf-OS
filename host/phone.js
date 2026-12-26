@@ -1,0 +1,27 @@
+// Writable panels only. The parts that every portal page has, drawn like policy/portal_page.c.
+function portalHead(brand, chipText, extra) {
+  const head = block("preview-head", landscape(), node("i", ""), node("b", brand));
+  head.children[1].className = "logo";
+  head.children[1].append(icon("logo"));
+  if (chipText) head.append(node("em", chipText));
+  if (extra) head.append(extra);
+  return head;
+}
+
+function portalSign(paths) {
+  return drawing("svg", {class:"preview-sign", viewBox:"0 0 24 24", "aria-hidden":"true"},
+    ...paths.map(d => drawing("path", {d})));
+}
+
+function portalAuthor() {
+  const author = node("p", "Developed by ");
+  author.className = "preview-author";
+  author.append(node("b", "Tanvirul Islam"), document.createElement("br"), node("strong", "devtanvirul.com"));
+  return author;
+}
+
+function portalPaper(look, ...parts) {
+  const page = block("portal-page " + look, ...parts, portalAuthor());
+  page.lang = "bn";
+  return page;
+}

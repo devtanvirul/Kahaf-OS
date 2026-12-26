@@ -78,7 +78,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.server.reports and path == "app.js":
             data += b"\n" + (ROOT / "reports.js").read_bytes()
             if self.server.payments:
-                data += b"\n" + (ROOT / "payments.js").read_bytes()
+                data += b"\n" + b"\n".join((ROOT / f"{name}.js").read_bytes() for name in ("payments", "art", "phone"))
             else:
                 data += b"\n" + (ROOT / "paired.js").read_bytes()
         if self.server.reports and path == "style.css":

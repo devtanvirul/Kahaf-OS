@@ -1656,7 +1656,7 @@ def previews():
         assert not text[size:].strip(b"\0") and call(offset=size) == b"\4"
         return plain(text[:size].decode()), first[4:8]
     assert call(ticket=bytes(64)) == b"\2" and call(extra=b"0") == b"\4" and call(owner=0) == b"\4"
-    assert call(owner=2**63) == b"\4" and call(owner=77) == b"\4" and call(offset=1) == b"\4"
+    assert call(owner=2**63) == b"\4" and call(owner=77) == b"\4" and call(offset=65535) == b"\4"
     yesterday = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 6 * 3600 - 86400)))
     try:
         ledger(20991231, 5, 0)

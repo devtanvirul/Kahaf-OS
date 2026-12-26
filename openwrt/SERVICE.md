@@ -133,6 +133,9 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 
 Run `bash tests/traffic_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither test covers physical hardware, its offload engine or its real throughput.
 
+### Live speeds
+The panel shows the speed of the line, of customers and of devices from the same counters, see [RIDGE](../docs/RIDGE.md). The collector reads them only while the file `live.want` in the runtime directory is fresh, at the interval in it, and writes `live.bin` there, which is memory. Settings are in `/etc/kahaf/state/monitor.conf`: seconds between readings (1 to 300), seconds of graph (30 to 3600, at least 5 and at most 1200 readings) and switches. A missing or damaged file means 3 seconds, 5 minutes and everything on. Delete it to return to that. Accounting does not use any of this.
+
 ## Devices on the customer network
 
 The billing panel lists what the router sees on `main.customer`. The billing process reads the kernel neighbour table and `/tmp/dhcp.leases` when the page is opened. It sends nothing to the network and needs no extra privilege. Names come from the devices and prove nothing. Online means confirmed by the kernel within about the last minute. A phone with a private or random MAC address is marked, because the address may change after it is registered. At most 512 devices are listed.

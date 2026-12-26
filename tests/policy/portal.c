@@ -89,8 +89,8 @@ static void page(const Notice *n,const char *title,const char *message,const cha
     size_t size;
     FILE *f=open_memstream(&body,&size);
     assert(f && !portal_render(f,n,&p) && !fclose(f));
-    snprintf(all,sizeof all,"</header><h1>%s</p><section>",wanted);
-    if (!strstr(body,all)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
+    snprintf(all,sizeof all,"</svg><h1>%s</p><section>",wanted);
+    if (!strstr(body,all) || !strstr(body,"</header><svg class=state")) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
     free(body);
 }
 
