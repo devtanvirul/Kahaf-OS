@@ -213,7 +213,7 @@ try:
     subprocess.run(["mount", "-t", "tmpfs", "-o", "size=16m,mode=755", "tmpfs", small], check=True)
     subprocess.run(["cp", "-a", router, small / "router"], check=True)
     kept, kahaf = kahaf, small / "router/etc/kahaf"
-    with (small / "fill").open("wb") as fill:
+    with (small / "fill").open("wb", buffering=0) as fill:  # A buffer would fail once more when it closes.
         try:
             while True:
                 fill.write(bytes(4096))
