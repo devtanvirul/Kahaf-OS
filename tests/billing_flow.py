@@ -266,6 +266,7 @@ def stay(page, origin, password):
     assert page.evaluate("Object.keys(JSON.parse(sessionStorage['kahaf.session'])).join()") == "csrf,until"
     assert not page.evaluate("document.cookie") and password not in page.evaluate("sessionStorage['kahaf.session']")
     kept, cookies = page.evaluate("sessionStorage['kahaf.session']"), page.context.cookies()
+    go(page, "System")  # A page with speeds asks every few seconds and would notice before the reload.
     page.context.clear_cookies()
     page.reload()
     expect(page.locator("#message")).to_contain_text("You were signed out.")
