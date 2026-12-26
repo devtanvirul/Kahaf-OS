@@ -50,6 +50,7 @@ Only in the demo, left out on purpose: random speeds, six sample customers, the 
 | Gradients | None. tests/live_checks.py looks at every element of every page |
 | Phone: bottom bar, More, search button | As in the file |
 | Customer page | As in the picture, for active, free, grace, expired, blocked and a device that is not registered. The landscape is in the page itself, 6.2 KB, so it shows without internet |
+| Text colours in the light theme | Green, orange and grey are a shade darker than in the file. There, small text had 3.8 to 4.45 to 1 against its background; tests/billing_panel.sh asks for 4.5 |
 | Different from the file | The menu says "Usage" as before, has "Backups", and "System" comes before "Database". Six small counters instead of four. Data shown by the demo without a source is not there |
 
 ## Where speeds come from
@@ -73,6 +74,7 @@ On a virtual x86 machine with 62 customers and 72 devices, 28 Mbps down and 3 Mb
 | `billing`, stripped x86 | 182,488 bytes | 198,872 bytes |
 | `traffic`, stripped x86 | 63,760 bytes | 67,856 bytes |
 | `portal`, stripped x86 | 84,184 bytes | 92,376 bytes |
+| Image, sysupgrade .bin | 13,086,996 bytes | 13,148,436 bytes, checked build of 234cf83 |
 | Private memory: collector, billing, HTTPS | not measured | 0.9, 1.9 and 1.1 MB |
 
 | Interval | Collector | Billing | HTTPS |
