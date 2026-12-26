@@ -23,13 +23,13 @@ with sync_playwright() as pw:
                                                      ("04/03/2024" if grace else "28/02/2024"))
         if grace:
             assert page.locator("main > p").first.inner_text()=="প্রথম লাইন\nদ্বিতীয় লাইন ৳500"
-            expect(page.locator("main a")).to_have_attribute("href","tel:+8801700000000")
+            expect(page.locator("main > a")).to_have_attribute("href","tel:+8801700000000")
             assert "01711112222" not in page.content()
         else:
-            expect(page.locator("main a")).to_have_count(0)
+            expect(page.locator("main > a")).to_have_count(0)
             expect(page.locator("main")).to_contain_text("01711112222")
             expect(page.locator("main")).to_contain_text("জমা আছে৳125")
-        expect(page.locator("footer")).to_have_text("Developed by devtanvirul.com")
+        expect(page.locator("footer")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
         # Names left and values right, each pair on one line.
         assert page.evaluate("""[...document.querySelectorAll('dt')].every(dt => {
             const a = dt.getBoundingClientRect(), b = dt.nextElementSibling.getBoundingClientRect();

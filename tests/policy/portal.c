@@ -89,8 +89,8 @@ static void page(const Notice *n,const char *title,const char *message,const cha
     size_t size;
     FILE *f=open_memstream(&body,&size);
     assert(f && !portal_render(f,n,&p) && !fclose(f));
-    snprintf(all,sizeof all,"</header><h1>%s</p><section>",wanted);
-    if (!strstr(body,all)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
+    snprintf(all,sizeof all,"</svg><h1>%s</p><section>",wanted);
+    if (!strstr(body,all) || !strstr(body,"</header><svg class=state")) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
     free(body);
 }
 
@@ -154,7 +154,7 @@ int main(int argc,char **argv)
     assert(resolved.owner==1 && resolved.device==1 && !strcmp(resolved.mac,a.mac));
     assert(portal_resolve(db,&leases,200,0xc0000202u,mac,&resolved)==MISSING && !resolved.owner);
     Notice n;
-    assert(!portal_read(db,&a,20240228,&n) && n.access==ALLOW && !*n.name);
+    assert(!portal_read(db,&a,20240228,&n) && n.access==ALLOW && *n.name);
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
     assert(!portal_read(db,&a,20240229,&n) && n.access==ALLOW_GRACE && n.pending && n.due==20240304);
     assert(n.end==20240228 && n.days==1 && n.left==4);
@@ -189,7 +189,7 @@ int main(int argc,char **argv)
     assert(portal_ack(db,&a,20240329,&n)==STALE);
     assert(!portal_read(db,&a,20240330,&n) && n.access==NOTICE_ONLY && n.due==20240329 && n.days==1);
     assert(!store_policy(db,1,3,4,20240330,true,true));
-    assert(!portal_read(db,&a,20240330,&n) && n.access==DENY && !*n.name);
+    assert(!portal_read(db,&a,20240330,&n) && n.access==DENY && *n.name);
     assert(portal_read(db,&a,20240329,&n)==CLOCK_BACK);
     c.change=DETACH;
     c.request=4;

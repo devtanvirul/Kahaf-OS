@@ -1,9 +1,18 @@
 #include "portal_settings.h"
 #include "payment_note.h"
+#include "landscape.h"
 #include <inttypes.h>
 #include <string.h>
 
 #define WAVES "<path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/>"
+#define SIGN(shape) "<svg class=state viewBox='0 0 24 24' aria-hidden=true>" shape "</svg>"
+#define CLOCK "<path d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2'/>"
+#define LOCK "<path d='M4 11h16v10H4zM7 11V8a5 5 0 0 1 10 0v3'/>"
+#define WALLET "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M20 8V5H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h16V9H5M22 12h-7v5h7z'/></svg>"
+/* The colours of a state: the round sign, the word in the corner and the bill. */
+#define GOOD ".state,em{background:#def3eb;color:#006756}"
+#define WARN ".state,em{background:#fff2d3;color:#895400}"
+#define BAD ".state,em{background:#ffe9eb;color:#b52942}"
 #define PHONE "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2.5" \
     "A14 14 0 0 1 7.500 10L10 8z'/></svg>"
 
@@ -129,43 +138,60 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
     return portal_render_page(f,n,p,PAGE_PREVIEW,NULL);
 }
 
-/* One look for every page. Small, because phones show some of these pages in a
- * little window over the connection check. Nothing is loaded. */
-static void open_page(FILE *f,const char *title,const char *brand,const char *head,const char *style)
+/* One look for every page, the Ridge design in flat colours. Phones show some of
+ * these pages in a little window over the connection check, so nothing is loaded:
+ * the landscape is part of the page. chip is the word in the corner, or NULL. */
+static void open_page(FILE *f,const char *title,const char *brand,const char *head,const char *style,const char *chip)
 {
     fprintf(f,"<!doctype html><html lang=bn><meta charset=utf-8>"
           "<meta name=viewport content='width=device-width, initial-scale=1'>%s<title>",head);
     text(f,title);
     fputs("</title><style>*{box-sizing:border-box}"
-          "body{margin:0;padding:max(16px,5vh) 16px 20px;background:#f3f4f6;color:#1b2433;"
-          "font:14px/1.65 system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
-          "main{max-width:400px;margin:0 auto;padding:0 20px 20px;overflow:hidden;background:#fff;border:1px solid #e4e7ec;"
-          "border-radius:18px;box-shadow:0 1px 2px #1018280a,0 12px 32px -12px #1018281f;overflow-wrap:anywhere}"
-          "header{position:relative;display:flex;align-items:center;gap:10px;min-height:60px;margin:0 -20px 20px;padding:10px 20px;"
-          "border-bottom:1px solid #eceef2;font-size:15px;font-weight:650;line-height:1.35}"
-          "header>svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:#be3216;color:#fff}"
-          "header>span{flex:1;min-width:0}"
+          "body{margin:0;padding:max(12px,3vh) 12px 20px;background:#f4f6f3;color:#132d29;"
+          "font:14px/1.65 Inter,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
+          "main{max-width:362px;margin:0 auto;padding:0 15px 18px;overflow:hidden;background:#fff;border:1px solid #dce6df;"
+          "border-radius:30px;box-shadow:0 12px 34px #0b352914;overflow-wrap:anywhere;text-align:center}"
+          "header{position:relative;display:flex;align-items:flex-start;gap:9px;min-height:146px;margin:0 -15px;padding:19px 15px 40px;"
+          "background:#103e37;color:#fff;font-size:16px;font-weight:700;line-height:1.35;text-align:left}"
+          "header>*{position:relative}header>svg{flex:none;width:28px;height:28px;padding:5px;border-radius:10px;background:#d4f779;"
+          "color:#102f2b;stroke-width:2.4;transform:rotate(-5deg)}"
+          "header>.sky{position:absolute;left:0;bottom:0;width:100%;height:105px;padding:0;border-radius:0;background:none;"
+          "stroke:none;transform:none}header>span{flex:1;min-width:0;padding-top:3px}"
+          "em{flex:none;margin-top:2px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-style:normal;font-weight:600;line-height:1.6}"
+          "em:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;"
+          "vertical-align:middle}"
           "svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
-          "h1{margin:0 0 6px;font-size:18px;font-weight:700;line-height:1.45;text-wrap:balance}"
-          "main>p{margin:0;color:#566074;white-space:pre-wrap}"
-          "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;"
-          "margin-top:10px;padding:8px 14px;border:1px solid #d5dae2;border-radius:12px;background:#fff;color:#1b2433;font:inherit;"
+          ".state{position:relative;display:block;width:62px;height:62px;margin:-31px auto 14px;padding:14px;border:4px solid #fff;"
+          "border-radius:50%;box-shadow:0 5px 14px #0c324b18;stroke-width:1.65}"
+          "h1{margin:0 0 6px;font-size:21px;font-weight:700;line-height:1.45;text-wrap:balance}"
+          "main>p{margin:0;color:#3d5552;white-space:pre-wrap;text-wrap:pretty}"
+          "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:47px;"
+          "margin-top:10px;padding:8px 14px;border:1px solid #cbd9d2;border-radius:13px;background:#fff;color:#132d29;font:inherit;"
           "font-weight:600;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}"
           "main>a:active,button:active,summary:active{filter:brightness(.95)}"
-          ":focus-visible{outline:2px solid #be3216;outline-offset:2px}"
-          "main>a>svg{flex:none;width:17px;height:17px;color:#18794e}"
-          "footer{margin-top:16px;text-align:center;font-size:12px;color:#667085}footer a{color:inherit;font-weight:600}",f);
+          ":focus-visible{outline:2px solid #008473;outline-offset:2px}"
+          "main>a>svg,summary>svg{flex:none;width:17px;height:17px}"
+          "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:10px 0 0;padding:7px 15px;border-radius:13px;"
+          "background:#eff4f1;font-size:13px;text-align:left}dt,dd{margin:0;padding:6px 0;color:#3d5552}"
+          "dd{padding-left:12px;text-align:right;font-size:14px;font-weight:650}"
+          "dt:first-child,dt:first-child+dd{padding-bottom:10px;border-bottom:1px dashed #cbd9d2}"
+          "footer{max-width:330px;margin:0 auto;padding-top:14px;border-top:1px solid #dce6df;text-align:center;font-size:12px;"
+          "line-height:1.6;color:#5a726f}main footer{margin-top:16px}footer b{color:#3d5552}"
+          "footer a{color:#006756;font-weight:600;text-decoration:none}",f);
     fprintf(f,"%s</style><main>",style);
     if (!brand) return;
-    fputs("<header><svg viewBox='0 0 24 24' aria-hidden=true>" WAVES "</svg><span>",f);
+    fputs("<header>",f);
+    for (size_t i=0;i<sizeof landscape/sizeof *landscape;i++) fputs(landscape[i],f);
+    fputs("<svg viewBox='0 0 24 24' aria-hidden=true><path d='M5 4v16M19 4 6 14m4-3 9 9'/></svg><span>",f);
     text(f,brand);
     fputs("</span>",f);
+    if (chip) fprintf(f,"<em>%s</em>",chip);
 }
 
 static void close_page(FILE *f)
 {
-    fputs("</main><footer>Developed by <a href=\"https://devtanvirul.com/\" rel=\"noopener noreferrer\">devtanvirul.com</a>"
-          "</footer></html>",f);
+    fputs("<footer>Developed by <b>Tanvirul Islam</b><br><a href=\"https://devtanvirul.com/\" rel=\"noopener noreferrer\">devtanvirul.com</a>"
+          "</footer></main></html>",f);
 }
 
 /* No script: the numbers are one column that moves up by a line each second. */
@@ -207,30 +233,29 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
              token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     /* The line under the header runs out with the seconds. */
     if (view==PAGE_TIMED) snprintf(timer,sizeof timer,
-        "div{flex:none;font-size:12px;font-weight:400;color:#667085}u{display:inline-block;height:1.35em;overflow:hidden;"
-        "vertical-align:bottom;text-decoration:none;font-weight:700;color:#1b2433}"
+        "div{flex:none;margin-top:1px;padding:3px 9px;border-radius:20px;background:#fff2d3;font-size:11.5px;font-weight:500;color:#895400}"
+        "u{display:inline-block;height:1.35em;overflow:hidden;"
+        "vertical-align:bottom;text-decoration:none;font-weight:700}"
         "i{display:block;font-style:normal;text-align:right;animation:n %ds steps(%d) forwards}"
-        "s{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#be3216;transform-origin:left;"
+        "s{position:absolute;left:0;right:0;bottom:-3px;height:3px;background:#d4f779;transform-origin:left;"
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
     char style[2048];
-    snprintf(style,sizeof style,
-          "section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:11px 14px;"
-          "border:1px solid #f0dfd3;border-radius:12px 12px 0 0;background:#fdf6f1;font-weight:600}"
-          "strong{font-size:20px;line-height:1.4;color:#a92c13;font-variant-numeric:tabular-nums}"
-          "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0 0 16px;border:1px solid #e4e7ec;border-top:0;"
-          "border-radius:0 0 12px 12px;font-size:13px}dt,dd{margin:0;padding:8px 14px}dt{color:#667085}"
-          "dd{padding-left:0;text-align:right;font-weight:600}dd~dt,dd~dd{border-top:1px solid #eff1f4}"
-          "summary,.info{border-color:#be3216!important;background:#be3216!important;color:#fff!important}"
+    snprintf(style,sizeof style,"%s"
+          "section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 15px;"
+          "border-radius:13px;%s}"
+          "strong{font-size:24px;line-height:1.5;font-weight:700;font-variant-numeric:tabular-nums}"
+          "summary,.info{border-color:#075d4d!important;background:#096857!important;color:#fff!important}"
           "summary{list-style:none}summary::-webkit-details-marker{display:none}"
-          "details[open]{margin-top:10px;border:1px solid #e4e7ec;border-radius:12px}"
+          "details[open]{margin-top:10px;border:1px solid #dce6df;border-radius:13px;text-align:left}"
           "[open] summary{justify-content:flex-start;min-height:0;margin:0;padding:11px 14px 0;border:0;"
           "background:none!important;color:inherit!important}"
-          "details p{margin:0;padding:4px 14px 12px;color:#566074;white-space:pre-wrap}form{margin:0}%s",timer);
-    open_page(f,p->brand,p->brand,head,style);
+          "details p{margin:0;padding:4px 14px 12px;color:#3d5552;white-space:pre-wrap}form{margin:0}%s",
+          grace ? WARN : BAD,grace ? "background:#fff2d3;color:#895400" : "background:#def3eb;color:#006756",timer);
+    open_page(f,p->brand,p->brand,head,style,view==PAGE_TIMED ? NULL : grace ? "অতিরিক্ত সময়" : "মেয়াদ শেষ");
     if (view==PAGE_TIMED) countdown(f,p->seconds);
-    fputs("</header><h1>",f);
+    fprintf(f,"</header>%s<h1>",grace ? SIGN(CLOCK) : SIGN(LOCK));
     fill(f,title,n,date);
     fputs("</h1><p>",f);
     fill(f,message,n,date);
@@ -241,9 +266,9 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
             grace ? "শেষ সময়" : "মেয়াদ শেষ",date);
     if (view==PAGE_TIMED) {
         /* Reading takes longer than the countdown, so the details open on a page that stays. */
-        fputs("<a class=info href=/bill>বিল পরিশোধের তথ্য</a>",f);
+        fputs("<a class=info href=/bill>" WALLET "বিল পরিশোধের তথ্য</a>",f);
     } else {
-        fprintf(f,"<details%s><summary>বিল পরিশোধের তথ্য</summary><p>",button ? " open" : "");
+        fprintf(f,"<details%s><summary>" WALLET "বিল পরিশোধের তথ্য</summary><p>",button ? " open" : "");
         fill(f,*p->contact ? p->contact : "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",n,date);
         fputs("</p></details>",f);
     }
@@ -260,43 +285,60 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }
 
-/* The same place for the sign and the words on every page without a bill. */
-#define CENTERED "main{text-align:center}header{text-align:left}" \
-    ".state{display:block;width:64px;height:64px;margin:4px auto 14px;padding:17px;border-radius:50%%;" \
-    "background:%s;color:%s}"
+static void customer(FILE *f,const Notice *n,const PortalPrefs *p)
+{
+    if (!*n->name) return;
+    fputs("<dl><dt>গ্রাহক</dt><dd>",f);
+    text(f,n->name);
+    if (p->show_phone && *n->phone) { fputs("</dd><dt>মোবাইল</dt><dd>",f); text(f,n->phone); }
+    fputs("</dd></dl>",f);
+}
 
 int portal_render_done(FILE *f,const PortalPrefs *p,bool bill)
 {
     if (!f || !p || !portal_valid(p)) return BAD_INPUT;
-    char style[512];
-    snprintf(style,sizeof style,CENTERED "h1{margin:0 0 8px;font-size:17px}main>a{margin-top:14px}","#e7f5ed","#18794e");
-    open_page(f,p->brand,p->brand,"",style);
-    fprintf(f,"</header><svg class=state viewBox='0 0 24 24' aria-hidden=true>" WAVES "</svg>"
+    open_page(f,p->brand,p->brand,"",GOOD "h1{font-size:18px}main>a{margin-top:14px}","চালু");
+    fprintf(f,"</header>" SIGN(WAVES)
           "<h1>ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।</h1>%s",
           bill ? "<a href=/bill>বিলের তথ্য দেখুন</a>" : "");
     close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }
 
-int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked,const uint8_t mac[6])
+/* The internet works and nothing is due. */
+int portal_render_on(FILE *f,const Notice *n,const PortalPrefs *p)
 {
-    char phone[17]={0},style[1536];
+    if (!f || !n || !p || n->access!=ALLOW || !portal_valid(p) || !panel_text(n->name,sizeof n->name,128) ||
+        (p->show_phone && !panel_text(n->phone,sizeof n->phone,32))) return BAD_INPUT;
+    open_page(f,p->brand,p->brand,"",GOOD,n->fee ? "সক্রিয়" : "ফ্রি");
+    fputs("</header>" SIGN(WAVES) "<h1>ইন্টারনেট চালু আছে</h1><p>অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।</p>",f);
+    customer(f,n,p);
+    close_page(f);
+    return fflush(f) || ferror(f) ? DB_ERROR : OK;
+}
+
+int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const uint8_t mac[6])
+{
+    char phone[17]={0};
     if (!f || !p || !portal_valid(p) || (*p->support && !dial(p->support,phone))) return BAD_INPUT;
-    snprintf(style,sizeof style,CENTERED
-          "main>p{text-wrap:balance}div,section{margin-top:18px;padding:12px;border:1px solid #e4e7ec;border-radius:12px;"
-          "background:#f9fafb;font-size:12.5px;color:#667085}div+section{margin-top:10px}"
-          "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#1b2433;white-space:nowrap}"
+    if (blocked && (blocked->access!=DENY || !panel_text(blocked->name,sizeof blocked->name,128) ||
+        (p->show_phone && !panel_text(blocked->phone,sizeof blocked->phone,32)))) return BAD_INPUT;
+    open_page(f,p->brand,p->brand,"",
+          BAD "div,section{margin-top:10px;padding:11px 15px;border-radius:13px;"
+          "background:#eff4f1;font-size:12.5px;color:#3d5552}"
+          "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#132d29;white-space:nowrap}"
           "code{font-family:ui-monospace,Menlo,monospace;font-size:16px}"
-          "b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#e7f5ed;color:#146c43;"
-          "font-size:11.5px;font-weight:600}.private b{background:#fdf0dc;color:#8a4b00}"
-          "section+a{border-color:#18794e;background:#18794e;color:#fff}section+a>svg{color:#fff}","#fdecea","#d92d20");
-    open_page(f,p->brand,p->brand,"",style);
-    fputs("</header><svg class=state viewBox='0 0 24 24' aria-hidden=true>" WAVES
-          "<path stroke=#fdecea stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/></svg><h1>",f);
+          "div b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#def3eb;color:#006756;"
+          "font-size:11.5px;font-weight:600}.private b{background:#fff2d3;color:#895400}"
+          "section+a{border-color:#075d4d;background:#096857;color:#fff}",blocked ? "বন্ধ" : "অনিবন্ধিত");
+    fputs("</header>",f);
+    fputs(blocked ? SIGN(LOCK) : SIGN(WAVES "<path stroke=#ffe9eb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"),f);
+    fputs("<h1>",f);
     text(f,blocked ? "সংযোগ বন্ধ আছে" : p->start_title);
     fputs("</h1><p>",f);
     text(f,blocked ? "সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।" : p->start_message);
     fputs("</p>",f);
+    if (blocked) customer(f,blocked,p);
     if (mac) {
         /* The same bit as in policy/nearby.c: an address the phone made up for this network. */
         bool made=mac[0]&2;
@@ -317,7 +359,7 @@ int portal_render_off(FILE *f,const PortalPrefs *p,bool blocked,const uint8_t ma
 int portal_render_note(FILE *f,const char *title,const char *words)
 {
     if (!f || !title || !words) return BAD_INPUT;
-    open_page(f,title,NULL,"","main{padding-top:22px;text-align:center}h1{font-size:17px}main>a{margin-top:16px}");
+    open_page(f,title,NULL,"","main{padding-top:24px}h1{font-size:18px}main>a{margin-top:16px}",NULL);
     fputs("<h1>",f);
     text(f,title);
     fputs("</h1><p>",f);

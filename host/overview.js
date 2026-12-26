@@ -21,8 +21,10 @@ const overviewWarning = node("p", "");
 overviewWarning.className = "overview-warning";
 overviewWarning.hidden = true;
 const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(true));
-// The dark card at the top. host/today.js adds a link.
+// The landscape at the top. Other files add their links to it.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
+const overviewTilesBox = block("tiles"), overviewNote = node("p",
+  "Accounts are counted for today in Dhaka. Registered devices are saved MAC addresses, not devices online.");
 
 function overviewRow(list, key, label, metered) {
   const row = document.createElement("div"), value = document.createElement("dd");
@@ -41,10 +43,10 @@ function overviewRow(list, key, label, metered) {
   list.append(row);
 }
 
-function overviewTile(label, look, color, action) {
+function overviewTile(label, look, color, action, small) {
   const tile = action ? overviewButton("", action) : document.createElement("div");
   const count = node("b", ""), badge = node("i", ""), text = node("span", "");
-  tile.className = "tile";
+  tile.className = small ? "tile small" : "tile";
   badge.className = color;
   badge.append(icon(look));
   text.append(count, " ", node("span", label));
@@ -66,21 +68,15 @@ function overviewPanel(title, note, ...rows) {
 }
 
 {
-  const tiles = block("tiles");
+  const tiles = overviewTilesBox;
   tiles.setAttribute("role", "group");
   tiles.setAttribute("aria-label", "Customers");
-  for (const [key, label, look, color, state] of [["total","All customers","users","blue",""],
-      ["active","Active","check","good","Active"], ["grace","Grace","clock","warn","Grace"],
-      ["expired","Expired","wallet","bad","Expired"], ["devices","Registered devices","devices","plain"],
-      ["free","Free","users","blue","Free"], ["blocked","Blocked","lock","plain","Blocked"],
-      ["attention","Needs attention","bell","warn","Needs attention"]]) {
-    const {tile, count} = overviewTile(label, look, color, state === undefined ? null : () => {
-      showView(byId("directory"));
-      find.value = "";
-      accountState.value = state;
-      changeFilters();
-      accountState.focus();
-    });
+  for (const [key, label, look, color, state, small] of [["total","All customers","users","blue",""],
+      ["active","Active","check","good","Active"], ["expired","Expired","wallet","bad","Expired"],
+      ["grace","Grace","clock","warn","Grace",true], ["free","Free","users","blue","Free",true],
+      ["blocked","Blocked","lock","plain","Blocked",true], ["attention","Needs attention","bell","warn","Needs attention",true],
+      ["devices","Registered","devices","plain",undefined,true]]) {
+    const {tile, count} = overviewTile(label, look, color, state === undefined ? null : () => showState(state), small);
     overviewTiles.set(key, count);
     tiles.append(tile);
   }
@@ -89,7 +85,7 @@ function overviewPanel(title, note, ...rows) {
   const columns = document.createElement("div");
   columns.className = "overview-columns";
   columns.append(
-    overviewPanel("Router", "", ["model","Model"], ["release","System"], ["uptime","Uptime"],
+    overviewPanel("Router", "", ["model","Model"], ["release","System"], ["version","Kahaf OS"], ["uptime","Uptime"],
       ["load","Load (1, 5, 15 min)"], ["memory","Memory",true], ["storage","Storage for records",true],
       ["heat","Temperature"], ["clock","Router clock"], ["synced","Clock sync"],
       ["certificate","Panel certificate"]),
@@ -99,10 +95,17 @@ function overviewPanel(title, note, ...rows) {
       ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
   heroLinks.hidden = true;
   overview.append(pageHead(overview, "Overview", overviewUpdated, overviewRefresh), overviewStatus, overviewWarning,
-    block("hero", block("hero-text", heroState, heroName, heroNote, heroLinks), routerArt()), tiles,
-    node("p", "Accounts are counted for today in Dhaka. Registered devices are saved MAC addresses, not devices online."),
+    block("hero", landscape(), block("hero-text", block("hub-state", heroState, heroNote), heroName, heroLinks)), tiles, overviewNote,
     healthPanel, columns);
   byId("directory").before(overview);
+}
+// The customers in one state, as every number on the Overview opens them.
+function showState(state) {
+  showView(byId("directory"));
+  find.value = "";
+  accountState.value = state;
+  changeFilters();
+  accountState.focus();
 }
 addView("Overview", overview, () => { if (typeof loadToday === "function") loadToday(); }, "home", "Workspace", true);
 addView("Customers", byId("directory"), null, "users", "Workspace", true);
@@ -161,8 +164,8 @@ function renderCertificate({certificate, clock}) {
 function renderOverview({router, links, customers}) {
   renderHealth(router, links);
   const wan = links.find(link => link.role === "wan")?.state;
-  heroState.textContent = {up:"Internet link up", down:"Internet link down", missing:"Internet link not found",
-    unset:"Internet link not set"}[wan] || "Internet link unknown";
+  heroState.textContent = {up:"WAN link up", down:"WAN link down", missing:"WAN not found",
+    unset:"WAN not set"}[wan] || "WAN unknown";
   heroState.className = "chip " + ({up:"good", down:"bad", missing:"bad"}[wan] || "plain");
   heroName.textContent = router.model || "Router";
   heroNote.textContent = [router.release, location.hostname].filter(Boolean).join(" · ");
@@ -174,6 +177,7 @@ function renderOverview({router, links, customers}) {
   }
   overviewPut("model", router.model);
   overviewPut("release", router.release);
+  overviewPut("version", kahafVersion);
   overviewPut("uptime", router.uptime === null ? null : overviewUptime(router.uptime));
   const load = [router.load1, router.load5, router.load15];
   overviewPut("load", load.includes(null) ? null : load.map(v => (Number(v) / 100).toFixed(2)).join(" · "));
@@ -199,7 +203,7 @@ function renderOverview({router, links, customers}) {
 function blankOverview(text) {
   for (const el of [...overviewText.values(), ...overviewTiles.values()]) el.textContent = text;
   for (const bar of overviewMeters.values()) bar.hidden = true;
-  heroState.textContent = "Internet link unknown";
+  heroState.textContent = "WAN unknown";
   heroState.className = "chip plain";
   heroName.textContent = "Router";
   heroNote.textContent = location.hostname;
@@ -243,6 +247,7 @@ function closeOverview() {
   overviewAt = 0;
   showShell(false);
   for (const {section} of views) section.hidden = true;
+  if (typeof closeLive === "function") closeLive();
   if (typeof closeForeign === "function") closeForeign();
   if (typeof closeNearby === "function") closeNearby();
   if (typeof closeTotals === "function") closeTotals();

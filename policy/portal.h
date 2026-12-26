@@ -45,9 +45,12 @@ enum PortalView { PAGE_PREVIEW, PAGE_OPEN, PAGE_TIMED };
 int portal_render_page(FILE *out,const Notice *notice,const PortalPrefs *prefs,enum PortalView view,const char *token);
 /* The end of the reminder. bill offers the notice once more. */
 int portal_render_done(FILE *out,const PortalPrefs *prefs,bool bill);
-/* Without internet and without a bill: not registered yet, or blocked. The
- * address is the one the router sees for this very device, or NULL. */
-int portal_render_off(FILE *out,const PortalPrefs *prefs,bool blocked,const uint8_t mac[6]);
+/* The internet works and nothing is due: an active or a free customer. */
+int portal_render_on(FILE *out,const Notice *notice,const PortalPrefs *prefs);
+/* Without internet and without a bill: a blocked customer, or NULL for a device
+ * that is not registered yet. The address is the one the router sees for this
+ * very device, or NULL. */
+int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,const uint8_t mac[6]);
 /* A page without a customer: unknown, busy or nothing to show. */
 int portal_render_note(FILE *out,const char *title,const char *words);
 #endif

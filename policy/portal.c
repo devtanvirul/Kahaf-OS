@@ -47,7 +47,10 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     Plan plan=e.account.plan;
     enum State state=billing_state(&plan,today);
     if (state==INVALID) return BAD_INPUT;
+    memcpy(n->name,p.name,sizeof n->name);
+    memcpy(n->phone,p.phone,sizeof n->phone);
     if (state==BLOCKED) return OK;
+    n->fee=plan.fee;
     if (state==ACTIVE || state==FREE) {
         n->access=ALLOW;
         return OK;
@@ -59,10 +62,7 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     n->version=p.version;
     n->revision=e.account.revision;
     n->end=plan.end;
-    n->fee=plan.fee;
     n->credit=plan.credit;
-    memcpy(n->name,p.name,sizeof n->name);
-    memcpy(n->phone,p.phone,sizeof n->phone);
     n->due=plan.end;
     n->left=-1;
     if (state==GRACE) {

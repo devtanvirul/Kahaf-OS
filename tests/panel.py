@@ -187,7 +187,7 @@ def overview_values(page):
     for label, count in (("All customers", 11), ("Active", 0), ("Grace", 0), ("Expired", 10),
                          ("Free", 1), ("Blocked", 0)):
         expect(panel.get_by_role("button", name=f"{count} {label}", exact=True)).to_be_visible()
-    expect(panel.locator(".tile", has_text="Registered devices")).to_contain_text("1")
+    expect(panel.locator(".tile", has_text="Registered")).to_contain_text("1")
     rows = panel.locator("dl > div")
     # This process has no device names, board file or release file.
     for label in ("Management", "Customer network", "Internet (WAN)"):

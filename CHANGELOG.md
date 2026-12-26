@@ -1,3 +1,16 @@
+## Phase 12 · The Ridge look and live speeds 0.55.0-r1
+- The panel has the approved Ridge look: forest green with lime, the landscape with mountains, tower, river and sun, the router, flat colours without gradients, light and dark. Every page and function of 0.54.0 is still there, see [docs/RIDGE.md](docs/RIDGE.md) for the list. The panel stays entirely English.
+- Live speeds, measured by this router: the internet line, every customer and every registered device, with average, peak and a graph. Customer speeds can be sorted by download, upload, both, name and online. When there is no measurement the panel says why and shows no number.
+- System has "Monitoring settings": a reading every 1, 2, 3, 5, 10, 15, 30 or 60 seconds or an own number up to 300, 30 seconds to 60 minutes of graph, switches for live monitoring, customers, devices and small graphs, pause and defaults. The default is 3 seconds and 5 minutes. A change works at once. It is kept over restarts and upgrades. Data usage, bills, access and speed limits do not depend on it.
+- Nobody watching costs nothing: without an open page no live counter is read. Several open pages share one reading. Samples stay in memory, never on the flash.
+- Quick find with Ctrl+K or the search button: customers by name, number, phone and MAC address, devices and pages.
+- New pages Portal preview, Router test and Firmware update. The last one compares a file with its SHA-256 in the browser and lists the steps. It installs nothing: LuCI does that.
+- The Overview has the customers that need attention with their bill, router traffic by day, week, month and year, and clickable counters. Customer cards show the speed, today's data and how many devices are online.
+- The Bengali customer pages have the approved look with the landscape. A customer whose internet works sees "ইন্টারনেট চালু আছে" with the own name instead of "কোনো নোটিশ নেই", and a blocked customer sees the own name too. What the pages do has not changed.
+- An open Overview now notices by itself when another device signs in, because it asks for speeds.
+- Limits: this router sees a customer's own router as one device. Traffic that does not pass this router, for example between two phones on one access point, has no speed here. Speeds are the average since the reading before.
+- Records do not change. A new small file `monitor.conf` holds the settings. Going back to 0.54.0 needs nothing, that file then stays unused.
+
 ## Phase 12 · Addresses survive a restart of the router 0.54.0-r1
 - After a restart, a power cut or a new firmware this router remembers which device has which address. Before, the list was empty each time. Devices behind an access point or a switch do not notice the restart and use their address for hours without asking, so another device could get the same one. Both then lose the internet again and again, although each shows a correct address.
 - The list is saved within five minutes after a new device came, at a clean restart at once, and otherwise every three hours at most. After a power cut the devices of the last five minutes can be missing.

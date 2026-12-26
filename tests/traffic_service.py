@@ -153,6 +153,29 @@ def mode():
     return int.from_bytes(data[24:28], sys.byteorder), int.from_bytes(data[28:32], sys.byteorder)
 
 
+def watch(interval, age=0, owner=UID):
+    """What the panel writes while a page with speeds is open."""
+    file = runtime / "live.want"
+    file.unlink(missing_ok=True)
+    beat = time.clock_gettime_ns(time.CLOCK_BOOTTIME) // 1000000 - age
+    file.write_bytes(b"KWANT01\0" + beat.to_bytes(8, sys.byteorder, signed=True) + interval.to_bytes(8, sys.byteorder))
+    file.chmod(0o600)
+    os.chown(file, owner, owner)
+    return time.monotonic()
+
+
+def speeds():
+    try:
+        data = (runtime / "live.state").read_bytes()
+    except FileNotFoundError:
+        return None
+    n = lambda at, size: int.from_bytes(data[at:at + size], sys.byteorder)
+    assert data[:8] == b"KLIVE01\0" and len(data) == 32 + 32 * n(24, 4)
+    rows = {data[k:k + 6].hex(":"): [n(k + 8, 8), n(k + 16, 8), n(k + 24, 8)] for k in range(32, len(data), 32)}
+    return {"stamp": n(8, 8), "serial": n(16, 4), "elapsed": n(20, 4), "settling": n(28, 4),
+            "owners": {mac: row[0] for mac, row in rows.items()}, "rows": {mac: row[1:] for mac, row in rows.items()}}
+
+
 def start(program="traffic"):
     # A killed collector leaves its state until it expires. Wait for a new one.
     (runtime / "traffic.state").unlink(missing_ok=True)
@@ -276,6 +299,42 @@ try:
     time.sleep(9)
     assert totals() == {11: tuple(a), 21: tuple(b)}
     print("PASS exact bytes in both directions for two customers, router and local traffic excluded")
+
+    # Speeds are read only while somebody asks. They hold the same bytes.
+    assert not (runtime / "live.state").exists()
+    asked = watch(1)
+    until(lambda: speeds() and speeds()["elapsed"], "first speeds")
+    seen, sums, spans = {speeds()["serial"]}, {A: [0, 0], B: [0, 0]}, []
+    moment, sent = time.monotonic(), None
+    while time.monotonic() < moment + 7:
+        if sent is None and time.monotonic() > moment + 1.5:
+            sent = send(one, 60, 1000, 700), send(two, 9, 1200, 64)
+        now = speeds()
+        if now["serial"] not in seen:
+            seen.add(now["serial"])
+            spans.append(now["elapsed"])
+            assert now["owners"] == {A: 1, B: 2} and not now["settling"]
+            for mac in sums:
+                sums[mac] = [sums[mac][i] + now["rows"][mac][i] for i in range(2)]
+        asked = watch(1) if time.monotonic() > asked + 2 else asked
+        time.sleep(.05)
+    a, b = [a[i] + sent[0][i] for i in range(2)], [b[i] + sent[1][i] for i in range(2)]
+    assert sums == {A: list(sent[0]), B: list(sent[1])}, (sums, sent)
+    assert 6 <= len(spans) <= 8 and all(900 <= span <= 1300 for span in spans), spans
+    # Another interval counts from now on, and an old or foreign request does nothing.
+    watch(2)
+    until(lambda: 1900 <= speeds()["elapsed"] <= 2300, "two seconds")
+    watch(1, age=60000)
+    until(lambda: not (runtime / "live.state").exists(), "the end of the readings")
+    for bad in ({"interval": 0}, {"interval": 301}, {"age": -5000}, {"owner": 0}):
+        watch(**{"interval": 1, **bad})
+        time.sleep(1.3)
+        assert not (runtime / "live.state").exists(), bad
+    expect(11, *a)
+    expect(21, *b)
+    # A store that is being written has a journal for a moment. The parts of the day are saved later.
+    until(lambda: {p.name for p in state.iterdir()} <= {"billing.db", "hours.db", "usage.db"}, "nothing else saved")
+    print("PASS live speeds: exact bytes, chosen interval, only while asked for, totals unchanged")
 
     # The kernel routes a frame with VLAN ID 0 like one without a tag. Other tags belong to another interface.
     link = subprocess.check_output(["ip", "link", "show", "br-customer"]).decode()

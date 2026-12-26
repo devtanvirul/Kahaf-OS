@@ -44,7 +44,8 @@ async function readTotals(period, offset) {
   return {series, summary};
 }
 
-async function readShares(period, offset, skip, most = 8) {
+// Eight customers at most, those with the most data first.
+async function readShareRows(period, offset, skip) {
   const {frame} = await post("usage-totals", {frame:[[period, 1], [-offset, 2], [skip, 2]]
     .map(([n, size]) => n.toString(16).padStart(2 * size, "0")).join("")});
   if (typeof frame !== "string" || !/^[0-9a-f]{404}$/.test(frame)) throw new Error("Invalid totals");
@@ -52,13 +53,20 @@ async function readShares(period, offset, skip, most = 8) {
   const count = Number(at(0, 1));
   if (count > 8 || at(1, 1) > 1n) throw new Error("Invalid totals");
   const rows = [];
-  for (let i = 0; i < Math.min(count, most); i++) {
-    const owner = at(10 + 24 * i, 8).toString(), up = at(18 + 24 * i, 8), down = at(26 + 24 * i, 8);
-    // The directory answers with the next existing record, so compare the ID.
-    const known = await post("customers", {after:(BigInt(owner) - 1n).toString()});
-    rows.push({owner, up, down, name:known && known.id === owner ? known.name || "Unnamed customer" : null});
-  }
+  for (let i = 0; i < count; i++)
+    rows.push({owner:at(10 + 24 * i, 8).toString(), up:at(18 + 24 * i, 8), down:at(26 + 24 * i, 8)});
   return {rows, more:at(1, 1) === 1n};
+}
+
+async function readShares(period, offset, skip, most = 8) {
+  const {rows, more} = await readShareRows(period, offset, skip);
+  rows.splice(most);
+  for (const row of rows) {
+    // The directory answers with the next existing record, so compare the ID.
+    const known = await post("customers", {after:(BigInt(row.owner) - 1n).toString()});
+    row.name = known && known.id === row.owner ? known.name || "Unnamed customer" : null;
+  }
+  return {rows, more};
 }
 
 function shareRow({owner, up, down, name}, total) {
