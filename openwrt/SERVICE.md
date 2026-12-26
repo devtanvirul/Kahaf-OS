@@ -134,7 +134,7 @@ Set `main.traffic` to 1 to count each registered device's traffic. It also needs
 Run `bash tests/traffic_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither test covers physical hardware, its offload engine or its real throughput.
 
 ### Live speeds
-The panel shows the speed of the line, of customers and of devices from the same counters, see [RIDGE](../docs/RIDGE.md). The collector reads them only while the file `live.want` in the runtime directory is fresh, at the interval in it, and writes `live.bin` there, which is memory. Settings are in `/etc/kahaf/state/monitor.conf`: seconds between readings (1 to 300), seconds of graph (30 to 3600, at least 5 and at most 1200 readings) and switches. A missing or damaged file means 3 seconds, 5 minutes and everything on. Delete it to return to that. Accounting does not use any of this.
+The panel shows the speed of the line, of customers and of devices from the same counters, see [RIDGE](../docs/RIDGE.md). The collector reads them only while the file `live.want` in the runtime directory is fresh, at the interval in it, and writes `live.state` there, which is memory. Settings are in `/etc/kahaf/state/monitor.conf`: seconds between readings (1 to 300), seconds of graph (30 to 3600, at least 5 and at most 1200 readings) and switches. A missing or damaged file means 3 seconds, 5 minutes and everything on. Delete it to return to that. Accounting does not use any of this.
 
 ## Devices on the customer network
 
