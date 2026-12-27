@@ -89,7 +89,8 @@ try:
     links = exchange(b"\x01\x2b"+ticket)
     assert len(links) == 276 and links[1:67] == (bytes(17)+b"\xff"*16)*2  # no names supplied
     # The machine of the test may have a default route, and then its device is the WAN.
-    assert links[67:83].rstrip(b"\0").decode() == internet() and bool(links[83]) == bool(internet())
+    assert links[67:83].rstrip(b"\0").decode() == internet() and bool(links[83]) == bool(internet()), \
+        (links[67:100], internet(), Path("/proc/net/route").read_text())
     assert exchange(b"\x01\x2c"+ticket) == bytes(57)  # an empty store has true zeros
     assert exchange(b"\x01\x02"+ticket)==b"\x00"
     assert exchange(request)==exchange(b"\x01\x2a"+ticket)==b"\x02"
