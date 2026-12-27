@@ -1,4 +1,7 @@
 # Roadmap and acceptance gates
+- [ ] 12 The internet line by itself, PPPoE too, and the speed of each socket, asked for by the owner on 2026-12-27 (0.55.1).
+  - [x] Built and tested without a real switch chip.
+  - [ ] On the owner's router: "WAN link up · PPPoE", a moving graph, and four LAN sockets and WAN under "Network ports".
 - [ ] 12 The Ridge look and live speeds, ordered by the owner on 2026-12-26 (0.55.0).
   - [x] All pages of the panel in the approved look, in English, 320 to 1920 pixels, light and dark.
   - [x] Measured speeds of the line, the customers and the devices, with settings on the System page.

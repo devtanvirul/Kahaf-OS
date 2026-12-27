@@ -32,6 +32,28 @@ const healthPanel = document.createElement("section");
 
 const healthMbps = value => value.toFixed(value < 10 ? 2 : 1) + " Mbps";
 
+// The sockets of the router with the speed that both ends of the cable agreed on.
+const portPanel = document.createElement("section"), portList = block("ports");
+portPanel.id = "ports";
+portPanel.className = "panel";
+portPanel.hidden = true;
+portPanel.setAttribute("aria-label", "Network ports");
+portPanel.append(node("h2", "Network ports"), portList, node("p",
+  "The speed that this router and the device at the other end of the cable agreed on, not a speed test. " +
+  "100 Mbps comes from an older device or router, or from a damaged cable or one with only four wires."));
+
+function renderPorts(ports) {
+  portPanel.hidden = !ports.length;
+  portList.replaceChildren(...ports.map(({name, state, speed, half}) => {
+    const label = /^lan\d+$/.test(name) ? "LAN " + name.slice(3) : name === "wan" ? "WAN" : name;
+    const slow = state === "up" && speed && (half || speed < 1000);
+    const text = state === "empty" ? "No cable" : state !== "up" ? "Switched off" : speed ? speed + " Mbps" : "Connected";
+    const note = state !== "up" ? "" : !speed ? "Speed unknown" : half ? "Half duplex" : speed >= 1000 ? "Gigabit" : "Below gigabit";
+    const tile = block(state === "up" ? slow ? "slow" : "fast" : "", icon("port"), block("", node("h3", label), node("b", text), node("span", note)));
+    return tile;
+  }));
+}
+
 // A speed needs two close readings of the same interface, both rising.
 function healthSpeed(link, last, elapsed) {
   if (!last || elapsed > healthGap || link.name === null || link.name !== last.name) return null;
@@ -91,10 +113,11 @@ function renderHealth(router, links) {
   for (const link of links) {
     if (!healthTiles.has(link.role)) continue;
     const speeds = healthSpeed(link, last && last.links[link.role], last ? now - last.at : 0);
+    if (link.role === "wan" && link.name?.startsWith("pppoe-")) looks.wan = "PPPoE";
     point.links[link.role] = link;
     point[link.role] = speeds && speeds[0] + speeds[1];
     notes[link.role] = speeds ? "Received " + healthMbps(speeds[0]) + " · sent " + healthMbps(speeds[1]) :
-      link.state === "unset" ? "Not configured" : link.received === null || link.sent === null ? "" :
+      link.state === "unset" ? link.role === "wan" ? "No internet line found" : "Not configured" : link.received === null || link.sent === null ? "" :
       "Waiting for the next reading";
   }
   healthPoints = healthPoints.filter(old => now - old.at <= healthSpan);
@@ -117,6 +140,7 @@ function renderHealth(router, links) {
 }
 
 function clearHealth() {
+  renderPorts([]);
   healthPoints = [];
   for (const tile of healthTiles.values()) {
     tile.now.textContent = "—";

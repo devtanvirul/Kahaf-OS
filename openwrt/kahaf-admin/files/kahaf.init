@@ -24,7 +24,8 @@ start_service() {
 		chown kahaf:kahaf "$runtime" || return 1
 	fi
 	# Device names for the overview only. The worker reads their link state and
-	# byte counters. It never changes an interface. A dash means not configured.
+	# byte counters. It never changes an interface. A dash means not configured,
+	# and the worker then takes the device of the default route as the WAN.
 	config_get management main management
 	config_get customer main customer
 	config_get wan main wan
