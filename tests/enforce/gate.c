@@ -129,7 +129,9 @@ int main(void)
     assert(join && ask && join<ask && ask>strstr(text," ip daddr @self4 accept\n") && !strstr(text,"443"));
     /* Behind the router of a customer, without a request for an address. Given up when nobody answers. */
 #define FAR " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @grace ip ttl != { 64, 128, 255 } ip saddr . ip daddr != @beyond"
+    /* Every new connection first forgets the last use of its port. */
     const char *far=strstr(text," ip6 daddr fe80::/10 accept\n"
+        " tcp dport 80 tcp flags & (syn | ack) == syn delete @origin { ip saddr . tcp sport : ip daddr }\n"
         FAR " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
         FAR " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n");
     assert(far && far<ask);

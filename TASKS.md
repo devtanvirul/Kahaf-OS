@@ -1,7 +1,8 @@
 # Roadmap and acceptance gates
 - [ ] 12 The bill grows with the days of grace, asked for by the owner on 2026-12-27 (0.57.0).
   - [x] Customer page, payment, history and Overview, with the owner's example of 1,450 taka as a test.
-  - [ ] One image and one public release with 0.56.1, asked for by the owner on 2026-12-27.
+  - [x] PORTAL-FEED repaired before the release, as the owner asked (0.57.1).
+  - [ ] One image and one public release of 0.57.1 with 0.56.1 and 0.57.0 in it, asked for by the owner on 2026-12-27.
   - [ ] On the owner's router: a customer in grace shows the total, and paying it leaves no credit.
 - [ ] 12 Guest codes for free customers and the last day of grace as a date, asked for by the owner on 2026-12-27 (0.56.0).
   - [x] Built and tested with separate network devices, Chrome, and an upgrade from 0.54.0 and back.

@@ -1,3 +1,9 @@
+# Phase 12 · Package 0.57.1, a connection that waited for nothing
+Found on 2026-12-27 by the tests of 0.57.0 and older than it, see PORTAL-FEED in BUGS. The owner asked to repair it before the public release, which then holds 0.56.1, 0.57.0 and 0.57.1.
+
+- Tested here with real nftables rules in network namespaces: the new step in tests/portal/service.py hangs with the rules of 0.57.0 and passes with these.
+- Not tested: a real phone and the real router.
+
 # Phase 12 · Package 0.57.0, the bill grows with the days of grace
 Asked for by the owner on 2026-12-27 with a picture of the customer page: the bill of a customer in the grace period grows each day by a thirtieth of the monthly fee. The owner confirmed the example of 500 + 950 = 1,450 taka for 57 days, and chose that this amount pays those days and a new month from today. The owner wants it in one image and one public release with 0.56.1.
 
