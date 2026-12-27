@@ -1021,7 +1021,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==LIVE)
-        return live_request(&w->live,w->links.role[2].name,w->runtime,&s->admin,in,n,out,now.tv_sec);
+        return live_request(&w->live,status_wan(&w->links),w->runtime,&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==MONITOR)
         return monitor_request(&w->live,&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);

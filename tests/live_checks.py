@@ -162,7 +162,7 @@ def restarted(g, reader, saved):
         old.wait(10)
         if damage:
             saved.write_bytes(damage)
-        g["background"](g["build"] / "billing", "service", g["state"], g["runtime"], "management", "customer", "wan", **g["user"])
+        g["background"](g["build"] / "billing", "service", g["state"], g["runtime"], "management", "customer", "-", **g["user"])
         g["until"](lambda: answers(reader), "the writer after a restart")
         assert reader.monitor(1)[1:] == want
     assert reader.monitor(2, 3, 300, 15)[0] == 0
@@ -203,6 +203,23 @@ def browse(origin, secret):
         shown = [float(v) for v in overview.locator(".live-duo strong").evaluate_all("e => e.map(e => parseFloat(e.textContent))")]
         assert 25 < shown[0] < 32 and 2 < shown[1] < 5, shown
         expect(overview.locator(".live-plot .area")).to_have_attribute("d", re.compile("^M.+L"))
+
+        # The line is found by its route, the sockets with their speeds.
+        expect(overview.locator(".hero")).to_contain_text("WAN link up")
+        expect(overview.locator("#ports .ports > div")).to_have_text(
+            ["LAN 11000 MbpsGigabit", "LAN 2100 MbpsBelow gigabit", "LAN 3No cable", "LAN 41000 MbpsGigabit", "WAN1000 MbpsGigabit"])
+        shown = page.evaluate("""() => {
+            const link = {role:"wan", state:"up", name:"pppoe-wan", received:"1", sent:"1"}, router = new Proxy({}, {get:() => null});
+            const see = (...links) => {
+                renderOverview({router, links, customers:router, ports:[{name:"eth1", state:"off", speed:0}, {name:"lan1", state:"up", speed:100, half:true}, {name:"lan2", state:"up", speed:0}]});
+                return [document.querySelector(".hero .chip").textContent, portList.textContent];
+            };
+            return [see(link), see({...link, state:"unset", name:null})];
+        }""")
+        ports = "eth1Switched offLAN 1100 MbpsHalf duplexLAN 2ConnectedSpeed unknown"
+        assert shown == [["WAN link up · PPPoE", ports], ["No internet line found", ports]], shown
+        overview.get_by_role("button", name="Refresh").click()
+        expect(overview.locator(".hero")).to_contain_text("Cudy WR3000S v1")
 
         overview.get_by_label("Sort customer speeds by").select_option("up")
         assert speeds(1) == sorted(speeds(1), reverse=True)

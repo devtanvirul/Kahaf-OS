@@ -28,7 +28,7 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.55.0-r1, needs `libopenssl` and `libsqlite3` |
+| Package | `kahaf-admin` 0.55.1-r1, needs `libopenssl` and `libsqlite3` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 

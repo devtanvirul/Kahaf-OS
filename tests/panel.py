@@ -190,8 +190,9 @@ def overview_values(page):
     expect(panel.locator(".tile", has_text="Registered")).to_contain_text("1")
     rows = panel.locator("dl > div")
     # This process has no device names, board file or release file.
-    for label in ("Management", "Customer network", "Internet (WAN)"):
+    for label in ("Management", "Customer network"):
         expect(rows.filter(has_text=label).locator("dd")).to_have_text("Not configured")
+    expect(rows.filter(has_text="Internet (WAN)").locator("dd")).to_have_text("No internet line found")
     for label in ("Model", "System"):
         expect(rows.filter(has=page.get_by_text(label, exact=True)).locator("dd")).to_have_text("Unavailable")
     expect(rows.filter(has_text="Load (1, 5, 15 min)").locator("dd")).to_have_text(

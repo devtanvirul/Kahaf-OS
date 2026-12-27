@@ -16,7 +16,7 @@
 static Admin admin;
 static Ticket ticket;
 static StatusLinks links;
-static unsigned char out[211];
+static unsigned char out[277];
 
 static void save(const char *path,const char *data)
 {
@@ -53,7 +53,7 @@ static const char *release(void) { return (char *)out+153; }
 static void sys(void) { assert(ask(42,NULL,0)==201 && !out[0]); }
 static const unsigned char *row(int i)
 {
-    assert(ask(43,NULL,0)==100 && !out[0]);
+    assert(ask(43,NULL,0)==276 && !out[0]);
     return out+1+33*i;
 }
 
@@ -203,6 +203,84 @@ static void interfaces(void)
     }
 }
 
+/* Without a chosen device the default route tells which one it is. */
+static void found(void)
+{
+#define HEAD "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+#define ROUTE(name,to,flags,metric,mask) name "\t" to "\t010011AC\t" flags "\t0\t0\t" metric "\t" mask "\t0\t0\t0    \n"
+    char *names[]={"br-lan","client0","-"},*chosen[]={"br-lan","client0","eth9"};
+    status_links(&links,names);
+    assert(!*status_wan(&links) && row(2)[16]==LINK_UNSET);
+    const char *none[]={"",HEAD,"x",HEAD "wan\t0000",HEAD ROUTE("wan","000200C0","0001","0","00FFFFFF"),
+        HEAD ROUTE("wan","00000000","0002","0","00000000"),HEAD ROUTE("wan","00000000","0201","0","00000000"),
+        HEAD ROUTE("wan","00000000","0003","0","00000080"),HEAD ROUTE("br-lan","00000000","0003","0","00000000"),
+        HEAD ROUTE("client0","00000000","0003","0","00000000"),HEAD ROUTE("ztabcdefgh","00000000","0003","0","00000000"),
+        HEAD ROUTE("../wan","00000000","0003","0","00000000"),HEAD ROUTE("sixteen-letters0","00000000","0003","0","00000000")};
+    for (size_t i=0;i<sizeof none/sizeof *none;i++) {
+        save("proc/net/route",none[i]);
+        assert(!*status_wan(&links) && row(2)[16]==LINK_UNSET);
+    }
+    save("proc/net/route",HEAD ROUTE("br-lan","0001A8C0","0001","0","00FFFFFF") ROUTE("lte0","00000000","0003","20","00000000")
+         ROUTE("wan","00000000","0003","10","00000000") ROUTE("ztabcdefgh","00000000","0003","1","00000000"));
+    save(NET "wan/operstate","up\n");
+    save(NET "wan/statistics/rx_bytes","70\n");
+    save(NET "wan/statistics/tx_bytes","30\n");
+    const unsigned char *r=row(2);
+    assert(!strcmp(status_wan(&links),"wan") && !strcmp((const char *)r,"wan") && r[16]==LINK_UP && at(r+17)==70 && at(r+25)==30);
+    /* Another line takes over, and a pulled cable is down, not unknown. */
+    save("proc/net/route",HEAD ROUTE("pppoe-wan","00000000","0001","0","00000000"));
+    assert(!strcmp(status_wan(&links),"pppoe-wan"));
+    save("proc/net/route",HEAD ROUTE("wan","00000000","0003","0","00000000"));
+    assert(!strcmp(status_wan(&links),"wan"));
+    save("proc/net/route",HEAD);
+    save(NET "wan/operstate","down\n");
+    assert(row(2)[16]==LINK_DOWN);
+    assert(!unlink("proc/net/route") && !strcmp(status_wan(&links),"wan"));
+    /* The owner's choice always wins, also a wrong one. */
+    save("proc/net/route",HEAD ROUTE("wan","00000000","0003","0","00000000"));
+    status_links(&links,chosen);
+    assert(!strcmp(status_wan(&links),"eth9") && row(2)[16]==LINK_MISSING);
+    chosen[2]="../wan";
+    status_links(&links,chosen);
+    assert(!*status_wan(&links) && row(2)[16]==LINK_UNKNOWN);
+}
+
+/* Sockets with their speed, and nothing else that looks like a device. */
+static void sockets(void)
+{
+    const unsigned char *p=out+100;
+#define SET(name,file,data) save(NET name "/" file,data)
+#define SOCKET(name,carrier,speed,duplex) do { SET(name,"type","1\n"); SET(name,"uevent","DEVTYPE=dsa\nINTERFACE=" name "\n"); \
+        SET(name,"carrier",carrier); SET(name,"speed",speed); SET(name,"duplex",duplex); } while (0)
+    row(0);
+    assert(!*p);
+    SOCKET("wan","1\n","1000\n","full\n");
+    SOCKET("lan3","0\n","1000\n","full\n"); /* An old speed of a pulled cable does not count. */
+    SOCKET("lan1","1\n","100\n","half\n");
+    SOCKET("lan2","1\n","-1\n","unknown\n");
+    SOCKET("lan4","","1000\n","full\n");
+    /* The device that feeds the switch, Wi-Fi, a bridge, a VLAN, PPPoE and plain Ethernet. */
+    SOCKET("eth0","1\n","2500\n","full\n"); SET("eth0","uevent","INTERFACE=eth0\n"); SET("eth0","device/x","1"); SET("eth0","dsa/tagging","mtk\n");
+    SOCKET("phy0-ap0","1\n","1\n","full\n"); SET("phy0-ap0","uevent","DEVTYPE=wlan\n"); SET("phy0-ap0","device/x","1");
+    SOCKET("wl1","1\n","1\n","full\n"); SET("wl1","uevent","INTERFACE=wl1\n"); SET("wl1","device/x","1"); SET("wl1","phy80211/x","1");
+    SOCKET("br-lan","1\n","1000\n","full\n"); SET("br-lan","uevent","DEVTYPE=bridge\n");
+    SOCKET("veth0","1\n","10000\n","full\n"); SET("veth0","uevent","INTERFACE=veth0\n");
+    SOCKET("pppoe-wan","1\n","10\n","full\n"); SET("pppoe-wan","type","512\n");
+    SOCKET("eth1","1\n","2500\n","full\n"); SET("eth1","uevent","INTERFACE=eth1\n"); SET("eth1","device/x","1");
+    struct { const char *name; int state; unsigned speed; int duplex; } want[]={
+        {"eth1",PORT_UP,2500,1},{"lan1",PORT_UP,100,2},{"lan2",PORT_UP,0,0},{"lan3",PORT_EMPTY,0,0},{"lan4",PORT_OFF,0,0},{"wan",PORT_UP,1000,1},{"",0,0,0},{"",0,0,0}};
+    row(0);
+    for (int i=0;i<8;i++,p+=22) {
+        unsigned speed=(unsigned)p[17]<<24|(unsigned)p[18]<<16|(unsigned)p[19]<<8|p[20];
+        assert(!strcmp((const char *)p,want[i].name) && p[16]==want[i].state && speed==want[i].speed && p[21]==want[i].duplex);
+    }
+    /* More sockets than rows: the first eight by name. */
+    SOCKET("lan0","1\n","10\n","full\n"); SOCKET("lan5","1\n","10\n","full\n"); SOCKET("lan6","1\n","10\n","full\n"); SOCKET("eth9","1\n","10\n","full\n");
+    row(0);
+    const char *first[]={"eth1","eth9","lan0","lan1","lan2","lan3","lan4","lan5"};
+    for (int i=0;i<8;i++) assert(!strcmp((const char *)out+100+22*i,first[i]));
+}
+
 static void enroll(sqlite3 *db,sqlite3_int64 id,Plan plan)
 {
     ChangeSet c={ENROLL,id,0,1,0,20260101,"Synthetic","",NULL,2,plan};
@@ -284,7 +362,9 @@ int main(int argc,char **argv)
     admin.expires=100;
     system_fields();
     interfaces();
+    found();
+    sockets();
     customers();
     refused();
-    puts("PASS overview frames, missing and malformed sources, overflow, link names, account totals and session deadline");
+    puts("PASS overview frames, missing and malformed sources, overflow, link names, the default route, sockets, account totals and session deadline");
 }

@@ -117,7 +117,7 @@ async function runTest() {
     if (session !== generation) return;
     const link = role => status?.links.find(one => one.role === role)?.state;
     const step = (name, state, text) => ({name, state, text}), states = {up:"The link is up.", down:"The link is down.", missing:"Not found on this router.", unset:"Not configured."};
-    const wired = (name, role) => step(name, link(role) === "up" ? "good" : link(role) === "down" || link(role) === "missing" ? "bad" : "unsure", states[link(role)] || "Could not be read.");
+    const wired = (name, role) => step(name, link(role) === "up" ? "good" : link(role) === "down" || link(role) === "missing" ? "bad" : "unsure", link(role) === "unset" && role === "wan" ? "No internet line found." : states[link(role)] || "Could not be read.");
     const used = status?.router.storage && status.router.storageFree !== null ? 100 * (1 - Number(status.router.storageFree) / Number(status.router.storage)) : null;
     const steps = [...checkSteps({probe, rows:[], row:null, account:null, access:null}).slice(0, 1), wired("Internet cable (WAN)", "wan"), wired("Customer network", "customer"),
       step("Clock", status?.router.synced === "1" ? "good" : "unsure", status?.router.synced === "1" ? "Synchronized." : "Not confirmed. Check the date before billing."),

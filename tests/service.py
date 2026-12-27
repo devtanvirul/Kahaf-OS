@@ -86,7 +86,7 @@ try:
     assert exchange(request)==b"\x01"  # end of empty customer list
     assert exchange(b"\x01\x2a"+ticket)[0] == 0
     links = exchange(b"\x01\x2b"+ticket)
-    assert len(links) == 100 and links[1:] == (bytes(17)+b"\xff"*16)*3  # no names supplied
+    assert len(links) == 276 and links[1:100] == (bytes(17)+b"\xff"*16)*3  # no names supplied
     assert exchange(b"\x01\x2c"+ticket) == bytes(57)  # an empty store has true zeros
     assert exchange(b"\x01\x02"+ticket)==b"\x00"
     assert exchange(request)==exchange(b"\x01\x2a"+ticket)==b"\x02"
