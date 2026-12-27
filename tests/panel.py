@@ -12,6 +12,7 @@ import time
 
 from playwright.sync_api import sync_playwright, expect
 import worker
+from route import internet
 
 root = Path(sys.argv[1])
 runtime = root / "run"
@@ -192,7 +193,8 @@ def overview_values(page):
     # This process has no device names, board file or release file.
     for label in ("Management", "Customer network"):
         expect(rows.filter(has_text=label).locator("dd")).to_have_text("Not configured")
-    expect(rows.filter(has_text="Internet (WAN)").locator("dd")).to_have_text("No internet line found")
+    expect(rows.filter(has_text="Internet (WAN)").locator("dd")).to_have_text(
+        re.compile(" · " + re.escape(internet()) + "$") if internet() else "No internet line found")
     for label in ("Model", "System"):
         expect(rows.filter(has=page.get_by_text(label, exact=True)).locator("dd")).to_have_text("Unavailable")
     expect(rows.filter(has_text="Load (1, 5, 15 min)").locator("dd")).to_have_text(
