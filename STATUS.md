@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.55.1, the internet line and the sockets
+Asked for by the owner on 2026-12-27 with two pictures from the real router on 0.55.0: customer speeds show, but the graph of the line is empty and the internet line, which is PPPoE, is "Not configured". And a new wish: which socket runs at 100 and which at 1000 Mbps.
+
+- Cause: the device name of the line comes only from kahaf.main.wan, an optional choice in LuCI that nothing had needed much before 0.55.0. Now status_wan in native/status.c takes the default route when it is empty.
+- Tested here: made route tables and sockets (tests/status.c), and the whole panel without a chosen device, line found by its route (tests/live_panel.sh).
+- Not tested: a real PPPoE line, and the names and speeds of the real sockets. No emulator here has the switch chip.
+
 # Phase 12 · Package 0.55.0, the Ridge look and live speeds
 Ordered by the owner on 2026-12-26 with the file Kahaf-OS-Ridge.html and a picture of the customer page as references. The owner asked for no gradients, for no Bengali inside the panel, and for work without a stop until the image exists. [docs/RIDGE.md](docs/RIDGE.md) has every feature, what was measured and what was left out of the demo.
 

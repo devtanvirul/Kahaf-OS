@@ -1,8 +1,10 @@
 #define _GNU_SOURCE
 #include "status.h"
 #include "../policy/clock_rule.h"
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <net/route.h>
 #include <openssl/crypto.h>
 #include <stdio.h>
 #include <string.h>
@@ -236,8 +238,98 @@ bool status_counters(const char *name, uint64_t *rx, uint64_t *tx)
     return bytes[0]!=NONE && bytes[1]!=NONE;
 }
 
+const char *status_wan(const StatusLinks *links)
+{
+    static char last[STATUS_NAME];
+    char buf[8192],best[STATUS_NAME]="";
+    unsigned least=0;
+    if (links->role[2].set) return links->role[2].name;
+    if (!slurp(STATUS_ROOT "/proc/net/route",buf,sizeof buf)) return last;
+    for (const char *line=strchr(buf,'\n'); line; line=strchr(line+1,'\n')) {
+        char name[STATUS_NAME]="";  /* All its bytes are sent, so none may be left over. */
+        unsigned to,flags,metric,mask;
+        /* Device, destination, gateway, flags, two unused numbers, metric, mask. */
+        if (sscanf(line+1,"%15[^ \t\n] %8x %*8x %4x %*d %*d %9u %8x",name,&to,&flags,&metric,&mask)!=5 ||
+            to || mask || (flags&(RTF_UP|RTF_REJECT))!=RTF_UP || !usable(name) || !strncmp(name,"zt",2) ||
+            !strcmp(name,links->role[0].name) || !strcmp(name,links->role[1].name)) continue;
+        if (*best && metric>=least) continue;
+        memcpy(best,name,sizeof best);
+        least=metric;
+    }
+    if (*best) memcpy(last,best,sizeof last);
+    return last;
+}
+
+static bool present(const char *name,const char *what)
+{
+    char path[sizeof NET+STATUS_NAME+32];
+    struct stat st;
+    snprintf(path,sizeof path,NET "%.15s/%s",name,what);
+    return !stat(path,&st);
+}
+
+/* A socket is a port of the switch chip, or an Ethernet device with hardware
+ * of its own that does not feed that chip. Wi-Fi, bridges, VLANs, PPPoE and
+ * tunnels are none. */
+static bool is_port(const char *name)
+{
+    char path[sizeof NET+STATUS_NAME+32],buf[1024];
+    snprintf(path,sizeof path,NET "%.15s/type",name);
+    if (counter(path)!=1) return false;
+    snprintf(path,sizeof path,NET "%.15s/uevent",name);
+    if (!slurp(path,buf,sizeof buf)) return false;
+    const char *kind=strstr(buf,"DEVTYPE=");
+    if (kind) return !strncmp(kind,"DEVTYPE=dsa\n",12);
+    return present(name,"device") && !present(name,"dsa") && !present(name,"phy80211") && !present(name,"wireless");
+}
+
+static void read_ports(unsigned char *out)
+{
+    char names[STATUS_PORTS][STATUS_NAME]={{0}};
+    int count=0;
+    memset(out,0,STATUS_PORTS*STATUS_PORT);
+    DIR *dir=opendir(NET);
+    if (!dir) return;
+    for (struct dirent *e;(e=readdir(dir));) {
+        char name[STATUS_NAME]={0};
+        if (!usable(e->d_name)) continue;
+        memcpy(name,e->d_name,strlen(e->d_name));
+        if (!is_port(name)) continue;
+        int at=count;
+        while (at && strcmp(name,names[at-1])<0) at--;
+        if (at==STATUS_PORTS) continue;
+        if (count<STATUS_PORTS) count++;
+        memmove(names[at+1<STATUS_PORTS ? at+1 : at],names[at],(size_t)(count-1-at)*STATUS_NAME);
+        memcpy(names[at],name,STATUS_NAME);
+    }
+    closedir(dir);
+    for (int i=0;i<count;i++) {
+        unsigned char *row=out+i*STATUS_PORT;
+        char path[sizeof NET+STATUS_NAME+32],buf[32];
+        memcpy(row,names[i],STATUS_NAME);
+        /* The kernel refuses this for a device that is switched off. */
+        snprintf(path,sizeof path,NET "%.15s/carrier",names[i]);
+        int64_t carrier=counter(path);
+        row[STATUS_NAME]=carrier==1 ? PORT_UP : carrier==0 ? PORT_EMPTY : PORT_OFF;
+        if (carrier!=1) continue;
+        snprintf(path,sizeof path,NET "%.15s/speed",names[i]);
+        int64_t speed=counter(path);
+        if (speed>0 && speed<=1000000)
+            for (int k=0;k<4;k++) row[STATUS_NAME+1+k]=(unsigned char)(speed>>(24-8*k));
+        snprintf(path,sizeof path,NET "%.15s/duplex",names[i]);
+        if (slurp(path,buf,sizeof buf)) row[STATUS_NAME+5]=!strcmp(buf,"full\n") ? 1 : !strcmp(buf,"half\n") ? 2 : 0;
+    }
+}
+
 static size_t read_links(const StatusLinks *links, unsigned char *out)
 {
+    StatusLinks all=*links;
+    const char *wan=status_wan(links);
+    if (*wan) {
+        all.role[2].set=true;
+        memmove(all.role[2].name,wan,STATUS_NAME);
+    }
+    links=&all;
     out[0]=0;
     for (int i=0;i<STATUS_ROLES;i++) {
         const StatusLink *l=&links->role[i];
@@ -256,7 +348,8 @@ static size_t read_links(const StatusLinks *links, unsigned char *out)
         put(row+STATUS_NAME+1,bytes[0]);
         put(row+STATUS_NAME+9,bytes[1]);
     }
-    return 1+STATUS_ROLES*STATUS_ROW;
+    read_ports(out+1+STATUS_ROLES*STATUS_ROW);
+    return STATUS_LINKS_REPLY;
 }
 
 /* Same account rule as the directory and portal. One bad account makes every

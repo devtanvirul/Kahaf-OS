@@ -103,7 +103,7 @@ function liveReason(scope) {
   if (!live) return liveFailed ? "Unavailable" : "Waiting for data";
   if (!(live.flags & 1)) return "Live monitoring is off";
   if (liveFailed > 1 || performance.now() - live.at > 3000 * live.interval + 4000) return "Unavailable";
-  if (scope === "wan") return live.link === 2 ? "" : live.link === 1 ? "Waiting for data" : "Unavailable";
+  if (scope === "wan") return live.link === 2 ? "" : live.link === 1 ? "Waiting for data" : live.link === 0 ? "No internet line found" : "Unavailable";
   if (!(live.flags & (scope === "owner" ? 2 : 4))) return scope === "owner" ? "Customer speeds are off" : "Device speeds are off";
   if (live.mode !== 1) return live.mode === 6 ? "Not measured" : "Unavailable";
   return live.settling ? "Waiting for data" : "";

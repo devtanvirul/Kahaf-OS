@@ -1,3 +1,10 @@
+## Phase 12 · The internet line and the sockets 0.55.1-r1
+- The panel finds the internet line by itself: the device of the default route, PPPoE too. Before, "Internet device" on the LuCI page had to be chosen by hand. Without it the Overview said "WAN not set" and the graph of "Live bandwidth" stayed empty. A choice made there still wins. Automatic never takes the own network, the customer network or ZeroTier.
+- A PPPoE line is named as such on the Overview. When the connection is lost, the last line found is shown as down.
+- New on the Overview: "Network ports" with each LAN and WAN socket, 10 to 10000 Mbps, half duplex, "No cable" or "Switched off". It is the speed that both ends of the cable agreed on, not a speed test.
+- Limits: an internet line with IPv6 only is not found by itself. With two internet lines the one that OpenWrt prefers is shown.
+- Records do not change. Going back to 0.55.0 needs nothing.
+
 ## Phase 12 · The Ridge look and live speeds 0.55.0-r1
 - The panel has the approved Ridge look: forest green with lime, the landscape with mountains, tower, river and sun, the router, flat colours without gradients, light and dark. Every page and function of 0.54.0 is still there, see [docs/RIDGE.md](docs/RIDGE.md) for the list. The panel stays entirely English.
 - Live speeds, measured by this router: the internet line, every customer and every registered device, with average, peak and a graph. Customer speeds can be sorted by download, upload, both, name and online. When there is no measurement the panel says why and shows no number.

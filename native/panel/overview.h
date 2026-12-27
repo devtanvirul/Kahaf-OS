@@ -16,16 +16,16 @@ static void status_text(FILE *out,const char *key,const uint8_t *p,size_t size)
 
 static int status_reply(FILE *out,const char *cookie,const char *csrf,const char *body)
 {
-    enum { FIELDS=11, MODEL=64, RELEASE=48, ROLES=3, NAME=16, ROW=NAME+17, COUNTS=7 };
-    static const ssize_t sizes[]={1+8*FIELDS+MODEL+RELEASE,1+ROLES*ROW,1+8*COUNTS};
-    uint8_t packet[66]={1},reply[3][212];
+    enum { FIELDS=11, MODEL=64, RELEASE=48, ROLES=3, NAME=16, ROW=NAME+17, COUNTS=7, PORTS=8, PORT=NAME+6 };
+    static const ssize_t sizes[]={1+8*FIELDS+MODEL+RELEASE,1+ROLES*ROW+PORTS*PORT,1+8*COUNTS};
+    uint8_t packet[66]={1},reply[3][1+ROLES*ROW+PORTS*PORT+1];
     if (strcmp(body,"-")) return error_reply(out,400);
     if (strncmp(cookie,COOKIE,strlen(COOKIE)) ||
         !unhex(cookie+strlen(COOKIE),packet+2,32) ||
         !unhex(csrf,packet+34,32)) return error_reply(out,403);
     for (int i=0;i<3;i++) {
         packet[1]=(uint8_t)(42+i);
-        ssize_t n=exchange(packet,sizeof packet,reply[i]);
+        ssize_t n=exchange_size(packet,sizeof packet,reply[i],sizeof reply[i]);
         if (n==1 && reply[i][0]==2) {
             /* Polling is automatic. A tab with a replaced session must not
              * delete the cookie of the newer sign-in in the same browser. */
@@ -36,6 +36,7 @@ static int status_reply(FILE *out,const char *cookie,const char *csrf,const char
         if (n!=sizes[i] || reply[i][0]) return error_reply(out,503);
     }
     for (int i=0;i<ROLES;i++) if (reply[1][1+i*ROW+NAME]>4) return error_reply(out,503);
+    for (int i=0;i<PORTS;i++) if (reply[1][1+ROLES*ROW+i*PORT+NAME]>3) return error_reply(out,503);
     const char *system[]={"uptime","load1","load5","load15","memory","memoryFree","storage","storageFree",
                           "clock","synced","heat"};
     const char *counts[]={"total","active","grace","expired","free","blocked","devices"};
@@ -61,6 +62,15 @@ static int status_reply(FILE *out,const char *cookie,const char *csrf,const char
         status_number(out,"received",p+NAME+1);
         putc(',',out);
         status_number(out,"sent",p+NAME+9);
+        putc('}',out);
+    }
+    fputs("],\"ports\":[",out);
+    for (int i=0;i<PORTS && *p;i++,p+=PORT) {
+        static const char *socket_states[]={"off","off","empty","up"};
+        const uint8_t *s=p+NAME+1;
+        fprintf(out,"%s{\"state\":\"%s\",\"speed\":%u,\"half\":%s,",i?",":"",socket_states[p[NAME]],
+                (unsigned)s[0]<<24|(unsigned)s[1]<<16|(unsigned)s[2]<<8|s[3],s[4]==2?"true":"false");
+        status_text(out,"name",p,NAME);
         putc('}',out);
     }
     fputs("],\"customers\":{",out);

@@ -198,7 +198,16 @@ def start():
     (root / "tmp/sysinfo").mkdir(parents=True)
     (root / "etc").mkdir()
     (root / "proc").symlink_to("/proc")
-    (root / "sys").symlink_to("/sys")
+    # No machine for tests has sockets. These are files, but the bytes and links are real.
+    devices = root / "sys/class/net"
+    devices.mkdir(parents=True)
+    for name in ("management", "customer"):
+        (devices / name).symlink_to("/sys/class/net/" + name)
+    for name, carrier, speed in (("lan1", 1, 1000), ("lan2", 1, 100), ("lan3", 0, -1), ("lan4", 1, 1000), ("wan", 1, 1000)):
+        (devices / name).mkdir()
+        for file, text in (("type", 1), ("uevent", "DEVTYPE=dsa"), ("carrier", carrier), ("speed", speed), ("duplex", "full"), ("operstate", "up" if carrier else "down")):
+            (devices / name / file).write_text(f"{text}\n")
+    (devices / "wan/statistics").symlink_to("/sys/class/net/wan/statistics")
     (root / "tmp/sysinfo/model").write_text("Cudy WR3000S v1\n")
     (root / "etc/openwrt_release").write_text("DISTRIB_DESCRIPTION='OpenWrt 25.12.6 r33311'\n")
     ip("link", "set", "lo", "up")
@@ -217,6 +226,7 @@ def start():
         ip("link", "set", "eth0", "up", ns=ns)
     ip("link", "set", "eth0", "up", ns=clients)
     ip("route", "add", "default", "via", "192.0.2.1", ns=net)
+    ip("route", "add", "default", "via", "192.0.2.2", "dev", "wan")  # How the panel finds the internet line.
     Path("/proc/sys/net/ipv4/ip_forward").write_text("1")
     subprocess.run(["nsenter", "-t", str(clients.pid), "-n", "sh", "-c",
                     "cd /proc/sys/net/ipv4/conf/all; echo 1 >arp_ignore; echo 2 >arp_announce; echo 0 >rp_filter; echo 0 >../default/rp_filter"], check=True)
@@ -244,7 +254,7 @@ def device(ns, number, mac, name):
 
 
 def services():
-    background(build / "billing", "service", state, runtime, "management", "customer", "wan", **user)
+    background(build / "billing", "service", state, runtime, "management", "customer", "-", **user)
     until((runtime / "control.sock").exists, "the writer")
     background(build / "httpsd", "management", "customer", "192.168.1.1", **user)
     background(build / "traffic", "customer", state, runtime, env=env)

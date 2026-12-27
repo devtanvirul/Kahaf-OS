@@ -509,7 +509,7 @@ def link_totals():
     before = kernel()
     data = ask(b"\x01\x2b" + reply[1:])
     after = kernel()
-    assert len(data) == 100 and data[0] == 0
+    assert len(data) == 276 and data[0] == 0
     rows = [data[1+i*33:34+i*33] for i in range(3)]
     assert [(r[:16].rstrip(b"\0").decode(), r[16]) for r in rows] == list(zip(links, (2, 2, 4)))
     shown = [int.from_bytes(r[k:k+8], "big") for r in rows[:2] for k in (17, 25)]

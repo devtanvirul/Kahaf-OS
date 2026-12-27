@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import time
+from route import internet
 
 folder = Path(sys.argv[1]).resolve()
 command = sys.argv[2:]
@@ -86,7 +87,9 @@ try:
     assert exchange(request)==b"\x01"  # end of empty customer list
     assert exchange(b"\x01\x2a"+ticket)[0] == 0
     links = exchange(b"\x01\x2b"+ticket)
-    assert len(links) == 100 and links[1:] == (bytes(17)+b"\xff"*16)*3  # no names supplied
+    assert len(links) == 276 and links[1:67] == (bytes(17)+b"\xff"*16)*2  # no names supplied
+    # The machine of the test may have a default route, and then its device is the WAN.
+    assert links[67:83] == internet().encode().ljust(16, b"\0") and bool(links[83]) == bool(internet()), links[67:100]
     assert exchange(b"\x01\x2c"+ticket) == bytes(57)  # an empty store has true zeros
     assert exchange(b"\x01\x02"+ticket)==b"\x00"
     assert exchange(request)==exchange(b"\x01\x2a"+ticket)==b"\x02"
@@ -110,8 +113,9 @@ try:
     assert exchange(b"\x01\x03"+lost+bytes(8))==b"\x02"
     links = exchange(b"\x01\x2b"+login())
     rows = [links[1+i*33:34+i*33] for i in range(3)]
-    assert [(r[:16].rstrip(b"\0"), r[16]) for r in rows] == [(b"missing0", 4), (b"", 1), (b"", 0)]
-    assert all(r[17:] == b"\xff"*16 for r in rows)
+    assert [(r[:16].rstrip(b"\0"), r[16]) for r in rows[:2]] == [(b"missing0", 4), (b"", 1)]
+    assert rows[2][:16] == internet().encode().ljust(16, b"\0")
+    assert all(r[17:] == b"\xff"*16 for r in rows[:2])
 finally:
     p.terminate()
     assert p.wait(timeout=10)==0
