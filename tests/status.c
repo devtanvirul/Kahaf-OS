@@ -54,6 +54,11 @@ static void sys(void) { assert(ask(42,NULL,0)==201 && !out[0]); }
 static const unsigned char *row(int i)
 {
     assert(ask(43,NULL,0)==276 && !out[0]);
+    /* Nothing of the program's memory follows a name. */
+    for (int k=0;k<11;k++) {
+        const unsigned char *name=k<3 ? out+1+33*k : out+100+22*(k-3);
+        for (size_t n=strnlen((const char *)name,16);n<16;n++) assert(!name[n]);
+    }
     return out+1+33*i;
 }
 
