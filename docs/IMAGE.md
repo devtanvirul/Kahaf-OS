@@ -1,6 +1,6 @@
 # The image for the Cudy WR3000S V1
 
-One file with OpenWrt 25.12.6 and Kahaf OS together. The owner asked for it on 2026-12-23. It is built and checked by a machine. The owner wrote the one of 0.40.0 to the router on 2026-12-24 and it starts there. No later one was reported as written, so for those the emulator is the only evidence.
+One file with OpenWrt 25.12.6 and Kahaf OS together. The owner asked for it on 2026-12-23. It is built and checked by a machine. The owner wrote the one of 0.40.0 to the router on 2026-12-24 and it starts there. That of 0.55.0 followed on 2026-12-27, and the owner reported that everything is fine. For the others the emulator is the only evidence.
 
 ## What it changes, and what it does not
 
