@@ -1,3 +1,8 @@
+## Phase 12 · A guest code in the plan 0.56.1-r1
+- "Plan and access" of a customer that exists has the guest code too, as "Add customer" has it. It appears as soon as the monthly fee is 0, with a random code that can be typed over. In 0.56.0 it appeared only on the card, after the new fee was confirmed.
+- For a customer who is free already, the code alone can be set, changed or removed there, without a change of the plan.
+- Records do not change. Going back to 0.56.0 needs nothing.
+
 ## Phase 12 · Guest codes and a date for grace 0.56.0-r1
 - New: a free customer can have a guest code of 4 to 6 letters or numbers. A device that is not registered sees "আপনি কি গেস্ট?" at the bottom of the customer page, enters the code and is registered for that customer by itself, up to the device limit. The question shows only while some free customer has a code.
 - The owner types a code or takes a random one: with "Add customer" when the monthly fee is 0, and later on the card of the customer, with Copy, Change and Remove. Two customers never have the same code.
