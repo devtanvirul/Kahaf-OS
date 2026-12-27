@@ -77,6 +77,8 @@ A customer in the grace period can press বুঝেছি on each visit. The f
 
 The service does not block or allow internet access and adds no rule itself. A request for another site gets a short answer that points to the notice page and shows nothing else.
 
+**Guest codes.** While a customer with fee 0 has a code, the page for a device that is not registered links to `/guest`. The posted code registers the device for that customer, up to the device limit, and leads to `/welcome`. The device is the one that the kernel and the lease table know, never one named in the request. Five wrong codes in ten minutes for one device and 60 for all are the limit. The counters are in memory and start again with the service. The code travels over plain HTTP on the customer network, so somebody who watches that network can read it: it is a convenience up to the device limit, not a password.
+
 **Opening by itself.** With `main.policy` on as well, access enforcement leads plain web requests (IPv4, TCP port 80) of blocked devices to this page. Phones make such a request when they join a network, so most of them offer to open the page. Encrypted pages cannot be led anywhere and just fail to load. Customers in good standing are never led to the page, those in the grace period only for a moment after they join, see [REMINDER](../docs/REMINDER.md). Then `/` counts down and goes on to `/done`, `/bill` stays, and a request that is no connection check gets a 307 to its own address. An unregistered device sees that its internet is not active yet, with the support phone. The traffic is not encrypted. If the customer firewall zone rejects input, the owner has to allow the chosen port. To roll back, set `main.portal` to 0 and reload `kahaf-portal`.
 
 ## Other address servers

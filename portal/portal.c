@@ -6,6 +6,8 @@
 #include "identity.h"
 #include "guard.h"
 #include "crowd.h"
+#include "attempts.h"
+#include "guest_code.h"
 #include "../enforce/gate.h"
 #include "management.h"
 #include "portal_settings.h"
@@ -42,7 +44,7 @@ typedef struct {
     enum { READING, SENDING, CLOSING } state;
     size_t used,sent,size;
     char *out;
-    char in[HEAD_MAX+ACK_BYTES+1];
+    char in[HEAD_MAX+BODY_BYTES+1];
 } Client;
 
 /* What one displayed page showed, kept here and never sent. */
@@ -244,7 +246,8 @@ static bool claim(uint32_t peer,const char *body,int64_t now,Page *out)
     return found;
 }
 
-static int show(Client *c,enum Route route)
+/* guest is what the field for the code says, or GUEST_NONE for a plain visit. */
+static int show(Client *c,enum Route route,enum GuestView guest)
 {
     Witness w,again;
     struct stat id;
@@ -261,11 +264,14 @@ static int show(Client *c,enum Route route)
     bool ended=!rc && route==DONE && (notice.access==ALLOW || notice.access==ALLOW_GRACE);
     bool fine=!rc && notice.access==ALLOW && !ended;
     if (off || notice.access==ALLOW) rc=portal_settings_read(db,&settings);
+    bool stranger=off && !blocked;
+    if (!stranger || rc || !guest_offered(db,w.day)) guest=GUEST_NONE;
+    else if (!guest) guest=route==GUEST ? GUEST_FIELD : GUEST_LINK;
     if (sqlite3_close(db) || !current(&id) || rc) return 503;
     /* The address must not have changed hands while the page was made. */
     seen=witness(c->peer,&again);
     if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
-    if (route==DONE && !ended) {
+    if ((route==DONE && !ended) || (route==GUEST && guest<GUEST_FIELD) || (route==WELCOME && !fine)) {
         finish(c,303,"See Other","",0,0,"/");
         return 0;
     }
@@ -276,7 +282,7 @@ static int show(Client *c,enum Route route)
     if (!portal_decode(settings.data,scratch,&prefs) || (!ended && notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac) : fine ? portal_render_on(f,&notice,&prefs) : ended ? portal_render_done(f,&prefs,grace) :
+    rc=off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac,guest) : fine ? portal_render_on(f,&notice,&prefs,route==WELCOME) : ended ? portal_render_done(f,&prefs,grace) :
         portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : PAGE_OPEN,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
@@ -294,9 +300,10 @@ static int show(Client *c,enum Route route)
     if (ended && grace && c->behind) crowd_closed(c->peer,ticks());
     if (ended || fine) sign(c,SIGN_CLOSE);
     else if (grace) sign(c,SIGN_HOLD);
-    /* A payment or a registration then shows by itself. The reminder goes away. */
+    /* A payment or a registration then shows by itself. The reminder goes away.
+     * Nothing moves while somebody types a code. */
     finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,
-        timed ? prefs.seconds : off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0,timed ? "/done" : "/");
+        timed ? prefs.seconds : guest>=GUEST_FIELD ? 0 : off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0,timed ? "/done" : "/");
     free(body);
     return 0;
 }
@@ -394,10 +401,74 @@ static int acknowledge(Client *c,const char *body)
     return result;
 }
 
+/* The value of the only field of the form. Browsers write a space as + and
+ * other signs as % with two digits. */
+static sqlite3_int64 typed(const char *body,size_t size)
+{
+    char text[BODY_BYTES+1];
+    size_t n=0;
+    if (size<5 || memcmp(body,"code=",5)) return 0;
+    for (size_t i=5;i<size;i++) {
+        char ch=body[i]=='+' ? ' ' : body[i];
+        if (ch=='%') {
+            char hex[]={i+1<size ? body[i+1] : 0,i+2<size ? body[i+2] : 0,0},*end;
+            if (strspn(hex,"0123456789abcdefABCDEF")!=2) return 0;
+            ch=(char)strtol(hex,&end,16);
+            i+=2;
+        }
+        if (!ch) return 0;
+        text[n++]=ch;
+    }
+    text[n]=0;
+    return guest_number(text);
+}
+
+/* A device that is not registered yet, with the code of a free customer. Like
+ * everywhere here its identity comes from the kernel, never from the form. */
+static int join(Client *c,const char *body,size_t size)
+{
+    struct stat id;
+    int64_t now=ticks();
+    if (!private_store(&id)) return 503;
+    int guard=store_guard(300);
+    if (guard<0) return 503;
+    int result=503;
+    enum GuestView view=GUEST_NONE;
+    sqlite3 *db=store(true,&id);
+    if (db) {
+        Witness w;
+        Station station;
+        enum Seen seen=witness(c->peer,&w);
+        if (seen!=KNOWN) result=seen==STRANGER ? 403 : 503;
+        else {
+            int rc=portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station);
+            if (!rc) result=303; /* Registered meanwhile, or the form was sent twice. */
+            else if (rc==MISSING && attempts_spent(w.mac,now)) view=GUEST_WAIT;
+            else if (rc==MISSING) {
+                char mac[13];
+                for (int i=0;i<6;i++) snprintf(mac+2*i,3,"%02X",(unsigned)w.mac[i]);
+                sqlite3_int64 number=typed(body,size);
+                rc=number ? guest_join(db,number,mac,w.day) : MISSING;
+                if (rc==MISSING) attempts_wrong(w.mac,now);
+                if (rc==MISSING) view=GUEST_WRONG;
+                else if (rc==DEVICE_LIMIT) view=GUEST_FULL;
+                else if (!rc) result=303;
+            }
+        }
+        if (sqlite3_close(db)) abort();
+    }
+    close(guard);
+    return view ? show(c,GUEST,view) : result;
+}
+
 static void answer(Client *c,int status,const Ask *ask)
 {
-    if (status==200) status=ask->route==ACK ? acknowledge(c,c->in+c->used-ACK_BYTES) : show(c,ask->route);
-    if (status==303) finish(c,303,"See Other","",0,0,"/done");
+    if (status==200) {
+        const char *body=c->in+c->used-ask->body;
+        status=ask->route==ACK ? acknowledge(c,body) : ask->route==JOIN ? join(c,body,ask->body) :
+            show(c,ask->route,GUEST_NONE);
+    }
+    if (status==303) finish(c,303,"See Other","",0,0,ask->route==JOIN ? "/welcome" : "/done");
     else if (ask->check && settled(c,ask)) return;
     else if (ask->site && !ask->check && online(c->peer)) onward(c,ask);
     /* Some devices and routers check with HEAD or unusual headers. Without
@@ -426,7 +497,7 @@ static void receive(Client *c)
     memcpy(copy,c->in,c->used);
     Ask ask;
     int status=http_head(copy,c->used,portal.host,&ask);
-    if (!status || (status==200 && ask.route==ACK && c->used<ask.head+ACK_BYTES)) return;
+    if (!status || (status==200 && c->used<ask.head+ask.body)) return;
     answer(c,status,&ask);
 }
 

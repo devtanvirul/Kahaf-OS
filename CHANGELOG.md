@@ -1,3 +1,11 @@
+## Phase 12 · Guest codes and a date for grace 0.56.0-r1
+- New: a free customer can have a guest code of 4 to 6 letters or numbers. A device that is not registered sees "আপনি কি গেস্ট?" at the bottom of the customer page, enters the code and is registered for that customer by itself, up to the device limit. The question shows only while some free customer has a code.
+- The owner types a code or takes a random one: with "Add customer" when the monthly fee is 0, and later on the card of the customer, with Copy, Change and Remove. Two customers never have the same code.
+- After five wrong codes in ten minutes a device has to wait. All devices together have 60 wrong tries in ten minutes. A code does not work for a blocked customer or for one who pays now.
+- New: the last day of grace can be picked as a date, beside the number of days. Each one follows the other. Days are what is saved, so they hold for the next months too.
+- Whoever knows the code can use it until the device limit is reached. Removing or changing a code leaves the devices that joined.
+- No new table: backups of earlier versions restore as before, and 0.55.1 runs on these records and ignores the codes.
+
 ## Phase 12 · The internet line and the sockets 0.55.1-r1
 - The panel finds the internet line by itself: the device of the default route, PPPoE too. Before, "Internet device" on the LuCI page had to be chosen by hand. Without it the Overview said "WAN not set" and the graph of "Live bandwidth" stayed empty. A choice made there still wins. Automatic never takes the own network, the customer network or ZeroTier.
 - A PPPoE line is named as such on the Overview. When the connection is lost, the last line found is shown as down.

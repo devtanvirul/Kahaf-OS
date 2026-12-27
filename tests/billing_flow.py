@@ -411,8 +411,26 @@ def typed(page, origin, password):
         expect(confirmed).to_have_count(0)
     for name, value in good.items():
         box.get_by_label(name).fill(value)
+    # The last day of grace instead of the number. Each one follows the other, and the paid through date.
+    days, last = box.get_by_label("Grace days"), box.get_by_label("last day of grace")
+    expect(last).to_have_value("2030-02-07")
+    last.fill("2030-03-01")
+    expect(days).to_have_value("29")
+    box.get_by_label("Paid through").fill("2030-02-28")
+    expect(last).to_have_value("2030-03-29")
+    last.fill("2030-02-27")
     review.click()
-    expect(status).to_contain_text(NAME + " · 01711 123456 · Devices 2 · ৳1,000 · 2030-01-31 · Grace 7")
+    expect(status).to_have_text("Last day of grace: choose the paid through date or a later one.")
+    last.fill("2030-02-28")
+    expect(days).to_have_value("0")
+    days.fill("-1")
+    expect(last).to_have_value("")
+    box.get_by_label("Monthly fee").fill("0")
+    expect(last).to_be_disabled()
+    for name, value in good.items():
+        box.get_by_label(name).fill(value)
+    review.click()
+    expect(status).to_contain_text(NAME + " · 01711 123456 · Devices 2 · ৳1,000 · 2030-01-31 · Grace 7 days, until 2030-02-07")
     # An approval is good for a minute. The button is gone before that.
     page.clock.fast_forward(56000)
     expect(status).to_have_text("Review expired. Review again.")

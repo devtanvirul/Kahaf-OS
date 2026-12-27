@@ -207,6 +207,26 @@ try:
     same(before, records(), "forward again")
     print("PASS back to 0.54.0 and forward again: same records, the setting file is ignored")
 
+    # A guest code is one more row in a table that 0.54.0 has too.
+    panel = Panel("new")
+    owner = (7).to_bytes(8, "big")
+    assert panel.ask(79, owner + b"RAHIM\0") == b"\0\1" and panel.ask(78, bytes(8))[:17] == b"\0\1\0" + owner + b"RAHIM\0"
+    panel.backup()
+    panel.stop()
+    coded = records()
+    assert len(coded["billing.db", "portal_ack"]) == len(before["billing.db", "portal_ack"]) + 1
+    same({k: v for k, v in before.items() if k[1] != "portal_ack"}, coded, "guest code")
+    panel = Panel("old")
+    assert summary(panel) == shown
+    panel.restore(1)
+    panel.stop()
+    same(coded, records(), "guest code in 0.54.0")
+    panel = Panel("new")
+    assert panel.ask(78, bytes(8))[1] == 1 and panel.ask(79, owner + bytes(6)) == b"\0\1" and panel.ask(78, bytes(8)) == bytes(1403)
+    panel.stop()
+    same(before, records(), "guest code removed")
+    print("PASS a guest code survives 0.54.0 and its restore, changes no other record and leaves nothing behind")
+
     # A full disk: nothing new is saved, nothing old is lost.
     small = build / "small"
     small.mkdir()
@@ -222,6 +242,7 @@ try:
             pass
     panel = Panel("new")
     assert summary(panel) == shown
+    assert panel.ask(79, owner + b"RAHIM\0") == b"\7"
     assert panel.ask(77, bytes([2, 0, 9, 0, 120, 15])) != b"\0" and panel.ask(77, bytes([1, 0, 0, 0, 0, 0]))[0] == 0
     panel.stop()
     same(before, records(), "full disk")

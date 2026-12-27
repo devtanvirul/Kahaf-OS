@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "stay", "resume", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -437,6 +437,10 @@ function macField(input) {
   });
 }
 
+function shiftDate(date, days) {
+  return new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
+}
+
 // address fills in a new device. With owner 0 it is offered after the customer is saved.
 // faster opens the speed limits after the device is saved.
 async function editCustomer(owner, {device,detach,terms,speed,address:known = "",faster = false} = {}) {
@@ -474,7 +478,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     modal.append(wrapper);
     return input;
   }
-  let mac, first, name, phone, cap, blocked, forced, limits, readRates;
+  let mac, first, name, phone, cap, blocked, forced, limits, code, readRates;
   if (speed) {
     modal.append(node("p", profile.name),node("p",packaged ?
       "Shared by all devices of the customer. Limits take effect while access enforcement is on, as shown above the customer list. Priority counts while customers share the line speed, see the System page." :
@@ -508,7 +512,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     }
   }
   if (cap) cap.inputMode = "numeric";
-  let fee, end, grace;
+  let fee, end, grace, until;
+  const graceEnd = () => /^[0-9]{1,4}$/.test(whole(grace.value)) && end.value ? shiftDate(end.value, Number(whole(grace.value))) : "";
   if (creating || terms) {
     fee = field("Monthly fee · 0 for free", terms ? plan.fee : "500", "text", 12);
     fee.inputMode = "numeric";
@@ -521,6 +526,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     end.min = "2000-01-01";
     end.max = "2199-12-31";
     grace = field("Grace days · 5, 7 or custom, -1 for unlimited", "5", "text", 8);
+    // The router keeps days, so they also hold for the months after this one.
+    until = field("Or pick the last day of grace", "", "date");
     if (terms) {
       end.value = plan.end.replace(/(....)(..)(..)/, "$1-$2-$3");
       grace.value = String(Number(plan.graceCode)-1);
@@ -530,9 +537,22 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       forced.checked = plan.forced === "1";
       modal.append(node("p", "After this change you cannot directly correct or reverse the previous payment. Credit stays unchanged."));
     }
+    if (creating && packaged && typeof guestCodeFields === "function") code = guestCodeFields(modal, controls);
     if (creating && packaged) limits = field("Set speed limits and priority next", "", "checkbox");
-    fee.oninput = () => { grace.disabled = whole(fee.value) === "0"; };
+    fee.oninput = () => {
+      grace.disabled = until.disabled = whole(fee.value) === "0";
+      code?.show(whole(fee.value) === "0");
+    };
+    grace.oninput = end.oninput = () => {
+      until.value = graceEnd();
+      until.min = end.value;
+    };
+    until.oninput = () => {
+      const days = (Date.parse(until.value) - Date.parse(end.value)) / 86400000;
+      grace.value = days >= 0 && days <= 9999 ? String(days) : "";
+    };
     fee.oninput();
+    grace.oninput();
   } else if (!device && !speed) modal.append(node("p", "Fee, credit and expiry stay unchanged."));
   const info = node("p", "");
   info.setAttribute("role", "status");
@@ -554,6 +574,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
   cancel.onclick = closeEditor;
   modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
   back.onclick = () => { invalidate(); (controls[0] || save).focus(); };
+  const graceUntil = () => whole(fee.value) !== "0" && graceEnd() ? (Number(whole(grace.value)) === 1 ? " day" : " days") + ", until " + graceEnd() : "";
   // The first field that the router would refuse, by its name.
   function wrongField() {
     const number = (input, most) => /^(?:0|[1-9][0-9]{0,5})$/.test(whole(input.value)) && Number(whole(input.value)) <= most;
@@ -569,9 +590,10 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     if (!fee) return "";
     if (!number(fee, 999999)) return "Monthly fee: enter whole taka from 0 to 999999. 0 means free.";
     if (!end.value || end.value < end.min || end.value > end.max) return "Paid through: choose a date from 2000 to 2199.";
+    if (whole(fee.value) !== "0" && until.value && until.value < end.value) return "Last day of grace: choose the paid through date or a later one.";
     if (whole(fee.value) !== "0" && whole(grace.value) !== "-1" && !number(grace, 9999))
       return "Grace days: enter a whole number from 0 to 9999, or -1 for unlimited.";
-    return "";
+    return code?.problem() || "";
   }
   save.onclick = async () => {
     if (busy || current !== editing) return;
@@ -607,13 +629,13 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
         const rate = v => v==="0" ? "Unlimited" : v+" Mbps";
         info.textContent = speed ? "Download " + rate(data.down) + " · Upload " + rate(data.up) +
           " · " + ["Normal","High","Low"][data.priority] : terms ? "Fee " + taka(plan.fee) + " → " + taka(data.fee) +
-          " · Expiry " + end.value + " · Grace " + (Number(data.graceCode)-1) +
+          " · Expiry " + end.value + " · Grace " + (Number(data.graceCode)-1) + graceUntil() +
           (blocked.checked ? " · Blocked" : " · Unblocked") +
           (forced.checked ? " · Forced expiry" : " · Normal expiry") :
           device ? action + " · " + (device.mac || "New") + " → " +
           (data.next || "Detached") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "No phone") + " · Devices " + (data.cap==="0" ? "Unlimited" : data.cap) +
-          (creating ? " · " + taka(data.fee) + " · " + end.value + " · Grace " + data.grace + (first && address ? " · then device " + address : "") : "");
+          (creating ? " · " + taka(data.fee) + " · " + end.value + " · Grace " + data.grace + graceUntil() + (code?.value() ? " · Guest code " + code.value() : "") + (first && address ? " · then device " + address : "") : "");
         save.textContent = "Confirm";
         back.hidden = false;
         // The router forgets a review after a minute. Take the button away before that.
@@ -645,6 +667,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       closeCollection();
       const row = await post("customers", {after:String(BigInt(result.owner)-1n)});
       if (!row || row.id !== result.owner) throw new Error("Customer changed");
+      // The customer is saved. A code that is refused can be given again on the card.
+      const unsaved = code?.value() ? await saveGuestCode(row.id, code.value()) : "";
       closeEditor();
       // A filter could hide the new customer.
       if (creating && (find.value || accountState.value)) {
@@ -662,7 +686,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
         old.replaceWith(fresh);
       }
       filterCards();
-      message.textContent = customerId(row.id) + " · Saved";
+      message.textContent = customerId(row.id) + " · Saved" + (unsaved ? ". Guest code not saved: " + unsaved : "");
       if (creating) records.find(item => item.row.id === row.id).el.scrollIntoView({block:"center"});
       if (device && typeof nearby !== "undefined" && !nearby.hidden) loadNearby();
       const next = known || (first ? address : "");
@@ -960,7 +984,8 @@ function portalSamples(data) {
       node("p","অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।"),who()),
     portalPaper("bad",portalHead(data[0],"বন্ধ"),sign("lock"),node("h3","সংযোগ বন্ধ আছে"),
       node("p","সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),who(),...call()),
-    portalPaper("bad",portalHead(data[0],"অনিবন্ধিত"),sign("wifi","M3 3l18 18"),node("h3",data[8]),el("p","",data[9]),mac,...call())];
+    portalPaper("bad",portalHead(data[0],"অনিবন্ধিত"),sign("wifi","M3 3l18 18"),node("h3",data[8]),el("p","",data[9]),mac,...call(),
+      ...(typeof guestCodes !== "undefined" && guestCodes?.size ? [el("p","preview-link","আপনি কি গেস্ট?")] : []))];
 }
 
 // Beside the editor: the three pages whose words can be changed.

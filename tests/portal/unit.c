@@ -2,6 +2,8 @@
 #include "../../portal/http.h"
 #include "../../portal/identity.h"
 #include "../../portal/crowd.h"
+#include "../../portal/attempts.h"
+#include "../../policy/guest_code.h"
 #include "../../policy/guard.h"
 #include "../../policy/portal_settings.h"
 #include <assert.h>
@@ -16,6 +18,7 @@
 #define POST "POST /ack HTTP/1.1\r\nHost: " HOST "\r\n"
 #define SAME "Origin: http://" HOST "\r\n"
 #define FORM "Content-Type: application/x-www-form-urlencoded\r\n"
+#define CODE "POST /guest HTTP/1.1\r\nHost: " HOST "\r\n"
 #define SIZE "Content-Length: 38\r\n"
 
 static int parse(const char *text,size_t n,Ask *ask)
@@ -44,6 +47,17 @@ static void requests(void)
         {200,GET "\r\n"},{200,GET "User-Agent: x\r\nAccept: */*\r\n\r\n"},
         {200,POST SAME FORM SIZE "\r\n"},
         {200,POST SAME FORM SIZE "Sec-Fetch-Site: same-origin\r\n\r\n"},
+        {200,CODE SAME FORM "Content-Length: 11\r\n\r\n"},{200,CODE SAME FORM "Content-Length: 96\r\n\r\n"},
+        {400,CODE SAME FORM "Content-Length: 97\r\n\r\n"},{400,CODE SAME FORM "Content-Length: 0\r\n\r\n"},
+        {400,CODE SAME FORM "Content-Length: 011\r\n\r\n"},{400,CODE SAME FORM "Content-Length: 1a\r\n\r\n"},
+        {400,CODE SAME FORM "Content-Length: 100\r\n\r\n"},{400,CODE SAME FORM "Content-Length: -1\r\n\r\n"},
+        {400,CODE SAME FORM "Content-Length:\r\n\r\n"},{400,CODE SAME FORM "\r\n"},
+        {400,CODE SAME FORM "Content-Length: 3\r\n\r\nabcd"},{400,POST SAME FORM "Content-Length: 11\r\n\r\n"},
+        {403,CODE FORM "Content-Length: 11\r\n\r\n"},{403,CODE SAME "Content-Length: 11\r\n\r\n"},
+        {403,CODE SAME FORM "Content-Length: 11\r\nSec-Fetch-Site: cross-site\r\n\r\n"},
+        {200,"GET /guest HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /welcome HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {405,"POST /welcome HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"PUT /guest HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"GET /guest?code=K7M4 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"POST /guest/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {0,"GET / HTTP/1.1\r\nHos"},{0,""},
         {400,"GET / HTTP/1.1\r\n\r\n"},{302,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
         {302,"GET /generate_204?x=1 HTTP/1.1\r\nHost: example.net\r\n\r\n"},
@@ -93,7 +107,9 @@ static void requests(void)
         /* A cut request is incomplete or refused, never accepted. */
         for (size_t cut=0;rc==200 && cut<n;cut++) assert(!parse(cases[i].text,cut,&ask));
     }
-    assert(parse(POST SAME FORM SIZE "\r\ntoken=",strlen(POST SAME FORM SIZE "\r\ntoken="),&ask)==200 && ask.route==ACK);
+    assert(parse(POST SAME FORM SIZE "\r\ntoken=",strlen(POST SAME FORM SIZE "\r\ntoken="),&ask)==200 && ask.route==ACK && ask.body==ACK_BYTES);
+    const char *join=CODE SAME FORM "Content-Length: 11\r\n\r\ncode=";
+    assert(parse(join,strlen(join),&ask)==200 && ask.route==JOIN && ask.body==11 && ask.head==strlen(join)-5);
     /* Which requests of other sites ask only for the state of the connection. */
     static const struct { bool check; int status; const char *site,*path,*text; } others[]={
         {true,302,"connectivitycheck.gstatic.com","/generate_204","GET /generate_204 HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\n\r\n"},
@@ -166,6 +182,39 @@ static void crowd(void)
     for (int i=0;i<CROWD_CHECKS;i++) assert(crowd_passes(1,ANDROID,false,t+10*MINUTE));
     assert(!crowd_passes(1,ANDROID,false,t+10*MINUTE));
     crowd_forget();
+}
+
+static void codes(void)
+{
+    char text[GUEST_MOST+1];
+    static const struct { const char *typed,*code; } good[]={
+        {"K7M4PQ","K7M4PQ"},{"k7m4pq","K7M4PQ"},{" k7m-4pq ","K7M4PQ"},{"0000","0000"},{"00000","00000"},{"ZZZZZZ","ZZZZZZ"},
+        {"১২৩৪","1234"},{"৯a০Z","9A0Z"},{"RAHIM","RAHIM"}};
+    for (size_t i=0;i<sizeof good/sizeof *good;i++)
+        assert(guest_text(guest_number(good[i].typed),text) && !strcmp(text,good[i].code));
+    assert(guest_number("0000")!=guest_number("00000"));
+    const char *bad[]={"","ABC","ABCDEFG","AB_CD","ABC\n","কখগঘ","১২৩","১২৩\xe0","১২৩\xe0\xa7","     ","AB'--"};
+    for (size_t i=0;i<sizeof bad/sizeof *bad;i++) assert(!guest_number(bad[i]));
+    /* No other number is a code, so a damaged row is no code. */
+    for (sqlite3_int64 n=-3;n<=37*37*37;n+=7) assert(!guest_text(n,text));
+    assert(!guest_text(guest_number("ZZZZZZ")*37+1,text) && !guest_text(INT64_MAX,text) && !guest_text(37*37*37*37,text));
+    uint8_t mac[6]={2};
+    int64_t t=5000;
+    for (int i=0;i<ATTEMPTS_EACH;i++) {
+        assert(!attempts_spent(mac,t+i));
+        attempts_wrong(mac,t+i);
+    }
+    assert(attempts_spent(mac,t+ATTEMPTS_EACH) && attempts_spent(mac,t+ATTEMPTS_MS-1) && !attempts_spent(mac,t+ATTEMPTS_MS));
+    mac[5]=1;
+    assert(!attempts_spent(mac,t+9));
+    /* New addresses do not help for long. */
+    for (int i=ATTEMPTS_EACH;i<ATTEMPTS_ALL;i++) {
+        mac[5]=(uint8_t)i;
+        assert(!attempts_spent(mac,t+9));
+        attempts_wrong(mac,t+9);
+    }
+    mac[4]=9;
+    assert(attempts_spent(mac,t+9) && !attempts_spent(mac,t+9+ATTEMPTS_MS));
 }
 
 static void put(const char *text)
@@ -298,14 +347,14 @@ static void page(void)
     for (int i=0;i<2;i++) {
         FILE *f=open_memstream(text+i,&size);
         n.fee=i ? 0 : 500;
-        assert(f && !portal_render_on(f,&n,&p) && !fclose(f));
+        assert(f && !portal_render_on(f,&n,&p,false) && !fclose(f));
         assert(strstr(text[i],"<h1>ইন্টারনেট চালু আছে</h1>") && strstr(text[i],"&lt;রিমা&gt;") && !strstr(text[i],"<রিমা>") &&
                !strstr(text[i],"৳") && !strstr(text[i],"href=/bill") && !strstr(text[i],"<script") &&
                !strcasestr(text[i],"refresh") && strstr(text[i],AUTHOR));
     }
     assert(strstr(text[0],"সক্রিয়") && strstr(text[1],"ফ্রি"));
     n.access=ALLOW_GRACE;
-    assert(portal_render_on(stdout,&n,&p)==BAD_INPUT);
+    assert(portal_render_on(stdout,&n,&p,false)==BAD_INPUT);
     n.access=DENY;
     n.fee=500;
     free(text[0]);
@@ -315,7 +364,7 @@ static void page(void)
         FILE *f=open_memstream(text+i,&size);
         p.support=i ? "+৮৮০ (১৭)-০১" : "";
         const uint8_t mac[2][6]={{0xa6,0x3f,0x12,0x9b,0x44,0xe0},{0x04,0x3f,0x12,0x9b,0x44,0xe0}};
-        assert(f && !portal_render_off(f,&p,i ? &n : NULL,mac[i]) && !fclose(f));
+        assert(f && !portal_render_off(f,&p,i ? &n : NULL,mac[i],GUEST_NONE) && !fclose(f));
         assert(strstr(text[i],"<svg class=state") && strstr(text[i],AUTHOR) && !strcasestr(text[i],"refresh") && !strstr(text[i],"<b>ন") &&
                !strstr(text[i],"৳") && !strstr(text[i],"<script"));
     }
@@ -327,13 +376,30 @@ static void page(void)
     free(text[0]);
     p.support="";
     FILE *f=open_memstream(text,&size);
-    assert(f && !portal_render_off(f,&p,NULL,NULL) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
+    assert(f && !portal_render_off(f,&p,NULL,NULL,GUEST_NONE) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
     free(text[0]);
     f=open_memstream(text,&size);
     assert(f && !portal_render_note(f,"ক<","খ&") && !fclose(f) && strstr(text[0],"<title>ক&lt;</title>") &&
            strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
+    free(text[0]);
+    /* The way for guests, only on the page of a new device. */
+    n.access=DENY;
+    assert(portal_render_off(stdout,&p,&n,NULL,GUEST_LINK)==BAD_INPUT);
+    static const char *const why[]={[GUEST_LINK]="",[GUEST_FIELD]="",[GUEST_WRONG]="মেলেনি",[GUEST_FULL]="যোগ করা যাবে না",[GUEST_WAIT]="১০ মিনিট"};
+    for (enum GuestView v=GUEST_LINK;v<=GUEST_WAIT;v++) {
+        f=open_memstream(text,&size);
+        assert(f && !portal_render_off(f,&p,NULL,NULL,v) && !fclose(f));
+        assert(strstr(text[0],"href=/guest#guest>") && strstr(text[0],"আপনি কি গেস্ট?") && !strstr(text[0],"<script"));
+        assert(!strstr(text[0],"action=/guest")==(v==GUEST_LINK) && !strstr(text[0],"role=alert")==(v<=GUEST_FIELD) &&
+               strstr(text[0],why[v]) && !strcasestr(text[0],"refresh"));
+        assert(v==GUEST_LINK || strstr(text[0],"line-height:1.5}button{border-color:#075d4d;background:#096857;color:#fff}</style>"));
+        free(text[0]);
+    }
+    n.access=ALLOW;
+    f=open_memstream(text,&size);
+    assert(f && !portal_render_on(f,&n,&p,true) && !fclose(f) && strstr(text[0],"<h1>স্বাগতম! ইন্টারনেট চালু হয়েছে</h1>"));
     p.support="javascript:1";
-    assert(portal_render_off(stdout,&p,NULL,NULL)==BAD_INPUT);
+    assert(portal_render_off(stdout,&p,NULL,NULL,GUEST_NONE)==BAD_INPUT);
     free(text[0]);
     free(text[1]);
 }
@@ -345,6 +411,7 @@ int main(int argc,char **argv)
     requests();
     leases();
     crowd();
+    codes();
     guards();
     page();
     assert(!clock_trusted());
