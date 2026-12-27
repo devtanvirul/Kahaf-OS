@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "http.h"
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -77,25 +78,29 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
         return get ? 302 : 400;
     }
     if (odd) return 400;
-    static const char *const pages[]={"/","/bill","/done"};
+    static const char *const pages[]={"/","/bill","/done","/guest","/welcome"};
     size_t get=strncmp(data,"GET ",4) ? 0 : 4+strcspn(data+4," ");
-    for (int i=0;get && i<3;i++) {
+    for (int i=0;get && i<5;i++) {
         if (strlen(pages[i])!=get-4 || strncmp(pages[i],data+4,get-4) ||
             (strcmp(data+get," HTTP/1.1") && strcmp(data+get," HTTP/1.0"))) continue;
         out->route=(enum Route)i;
         return length || head!=used ? 400 : 200;
     }
-    if (!strcmp(data,"POST /ack HTTP/1.1")) {
-        if (!length || strcmp(length,"38") || used>head+ACK_BYTES) return 400;
+    bool ack=!strcmp(data,"POST /ack HTTP/1.1");
+    if (ack || !strcmp(data,"POST /guest HTTP/1.1")) {
+        if (!length || !*length || strlen(length)>2 || *length=='0' || strspn(length,"0123456789")!=strlen(length)) return 400;
+        size_t body=(size_t)atoi(length);
+        if ((ack ? body!=ACK_BYTES : body>BODY_BYTES) || used>head+body) return 400;
         /* The browser must state that our own page sent the form. */
         if (!origin || strncmp(origin,"http://",7) || strcmp(origin+7,host) ||
             (site && strcmp(site,"same-origin")) ||
             !type || strcmp(type,"application/x-www-form-urlencoded")) return 403;
-        out->route=ACK;
+        out->route=ack ? ACK : JOIN;
+        out->body=body;
         return 200;
     }
     size_t n=strcspn(data," ");
     bool known=!strncmp(data+n," / ",3) || !strncmp(data+n," /ack ",6) || !strncmp(data+n," /bill ",7) ||
-        !strncmp(data+n," /done ",7);
+        !strncmp(data+n," /done ",7) || !strncmp(data+n," /guest ",8) || !strncmp(data+n," /welcome ",10);
     return known ? 405 : 404;
 }

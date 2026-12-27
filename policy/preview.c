@@ -31,8 +31,8 @@ static int page(sqlite3 *db,sqlite3_int64 owner,int today,enum PreviewKind *kind
     if (!portal_decode(settings.data,scratch,&prefs)) return DB_ERROR;
     FILE *f=open_memstream(body,size);
     if (!f) return DB_ERROR;
-    rc=*kind==PREVIEW_OPEN ? portal_render_on(f,&notice,&prefs) :
-        *kind==PREVIEW_BLOCKED ? portal_render_off(f,&prefs,&notice,NULL) : portal_render(f,&notice,&prefs);
+    rc=*kind==PREVIEW_OPEN ? portal_render_on(f,&notice,&prefs,false) :
+        *kind==PREVIEW_BLOCKED ? portal_render_off(f,&prefs,&notice,NULL,GUEST_NONE) : portal_render(f,&notice,&prefs);
     if (fclose(f) || rc || !*size || *size>65535) return DB_ERROR;
     return OK;
 }
