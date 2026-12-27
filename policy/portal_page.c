@@ -16,6 +16,9 @@
 #define PHONE "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2.5" \
     "A14 14 0 0 1 7.500 10L10 8z'/></svg>"
 
+#define GIFT "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 6.500 7.500 7 5.500S11 4 12 9" \
+    "c1-5 4.500-5.500 5-3.500S16 9 12 9'/></svg>"
+
 static bool valid(const char *s,int limit)
 {
     return s && *s && panel_text(s,strlen(s)+1,limit);
@@ -306,31 +309,62 @@ int portal_render_done(FILE *f,const PortalPrefs *p,bool bill)
 }
 
 /* The internet works and nothing is due. */
-int portal_render_on(FILE *f,const Notice *n,const PortalPrefs *p)
+int portal_render_on(FILE *f,const Notice *n,const PortalPrefs *p,bool welcome)
 {
     if (!f || !n || !p || n->access!=ALLOW || !portal_valid(p) || !panel_text(n->name,sizeof n->name,128) ||
         (p->show_phone && !panel_text(n->phone,sizeof n->phone,32))) return BAD_INPUT;
     open_page(f,p->brand,p->brand,"",GOOD,n->fee ? "সক্রিয়" : "ফ্রি");
-    fputs("</header>" SIGN(WAVES) "<h1>ইন্টারনেট চালু আছে</h1><p>অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।</p>",f);
+    fputs("</header>" SIGN(WAVES),f);
+    fputs(welcome ? "<h1>স্বাগতম! ইন্টারনেট চালু হয়েছে</h1><p>আপনার ডিভাইসটি যুক্ত হয়েছে। এই পাতাটি বন্ধ করতে পারেন।</p>" :
+          "<h1>ইন্টারনেট চালু আছে</h1><p>অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।</p>",f);
     customer(f,n,p);
     close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }
 
-int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const uint8_t mac[6])
+/* A link to a page of its own, because this one opens itself again after a
+ * while and would lose what somebody types. No script, so the router checks. */
+static void guest_code(FILE *f,enum GuestView view)
+{
+    static const char *const wrong[]={
+        [GUEST_WRONG]="কোডটি মেলেনি। আবার দেখে লিখুন।",
+        [GUEST_FULL]="এই কোডে আর ডিভাইস যোগ করা যাবে না। অ্যাডমিনকে জানান।",
+        [GUEST_WAIT]="অনেকবার ভুল কোড দেওয়া হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।"};
+    if (view==GUEST_NONE) return;
+    fputs("<hr><a class=guest id=guest href=/guest#guest>" GIFT "আপনি কি গেস্ট?</a>",f);
+    if (view==GUEST_LINK) return;
+    fprintf(f,"<form method=post action=/guest#guest><label for=code>আপনার গেস্ট কোডটি লিখুন</label>"
+        "<input id=code name=code placeholder=•••••• required maxlength=8 autocomplete=off autocapitalize=characters spellcheck=false%s>",
+        view==GUEST_FIELD ? "" : " aria-invalid=true aria-describedby=why");
+    if (view!=GUEST_FIELD) fprintf(f,"<b id=why role=alert>%s</b>",wrong[view]);
+    fputs("<button type=submit>কোড দিয়ে চালু করুন</button></form>",f);
+}
+
+int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const uint8_t mac[6],enum GuestView guest)
 {
     char phone[17]={0};
     if (!f || !p || !portal_valid(p) || (*p->support && !dial(p->support,phone))) return BAD_INPUT;
     if (blocked && (blocked->access!=DENY || !panel_text(blocked->name,sizeof blocked->name,128) ||
         (p->show_phone && !panel_text(blocked->phone,sizeof blocked->phone,32)))) return BAD_INPUT;
-    open_page(f,p->brand,p->brand,"",
+    if (blocked && guest) return BAD_INPUT;
+    char style[2560];
+    snprintf(style,sizeof style,"%s%s",
           BAD "div,section{margin-top:10px;padding:11px 15px;border-radius:13px;"
           "background:#eff4f1;font-size:12.5px;color:#3d5552}"
           "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#132d29;white-space:nowrap}"
           "code{font-family:ui-monospace,Menlo,monospace;font-size:16px}"
           "div b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#def3eb;color:#006756;"
           "font-size:11.5px;font-weight:600}.private b{background:#fff2d3;color:#895400}"
-          "section+a{border-color:#075d4d;background:#096857;color:#fff}",blocked ? "বন্ধ" : "অনিবন্ধিত");
+          "section+a{border-color:#075d4d;background:#096857;color:#fff}",guest==GUEST_NONE ? "" :
+          "hr{margin:16px 0 0;border:0;border-top:1px dashed #cbd9d2}main>.guest{margin-top:14px;border-color:#9cd6c8;background:#def3eb;color:#006756}"
+          "form{margin-top:10px;padding:14px 15px 15px;border-radius:13px;background:#eff4f1}"
+          "label{display:block;font-size:13px;color:#3d5552}"
+          "input{display:block;width:100%;height:54px;margin-top:8px;padding:0 10px;border:1.5px solid #7d968d;border-radius:13px;"
+          "background:#fff;color:#132d29;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
+          "text-transform:uppercase}[aria-invalid]{border-color:#b52942}"
+          "form b{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#ffe9eb;color:#b52942;font-size:13px;"
+          "line-height:1.5}button{border-color:#075d4d;background:#096857;color:#fff}");
+    open_page(f,p->brand,p->brand,"",style,blocked ? "বন্ধ" : "অনিবন্ধিত");
     fputs("</header>",f);
     fputs(blocked ? SIGN(LOCK) : SIGN(WAVES "<path stroke=#ffe9eb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"),f);
     fputs("<h1>",f);
@@ -351,6 +385,7 @@ int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const u
         fprintf(f,"</strong></section><a href=\"tel:%s\">" PHONE "কল করুন</a>",phone);
     }
     fputs("<a href=/>আবার দেখুন</a>",f);
+    guest_code(f,guest);
     close_page(f);
     return fflush(f) || ferror(f) ? DB_ERROR : OK;
 }

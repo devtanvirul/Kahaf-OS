@@ -1,6 +1,10 @@
 # Roadmap and acceptance gates
+- [ ] 12 Guest codes for free customers and the last day of grace as a date, asked for by the owner on 2026-12-27 (0.56.0).
+  - [x] Built and tested with separate network devices, Chrome, and an upgrade from 0.54.0 and back.
+  - [ ] Image of main with 0.55.1 and 0.56.0 together, handed to the owner.
+  - [ ] On the owner's router: a real phone joins with a code.
 - [ ] 12 The internet line by itself, PPPoE too, and the speed of each socket, asked for by the owner on 2026-12-27 (0.55.1).
-  - [x] Built and tested without a real switch chip.
+  - [x] Built and tested without a real switch chip. Merged with #176.
   - [ ] On the owner's router: "WAN link up · PPPoE", a moving graph, and four LAN sockets and WAN under "Network ports".
 - [ ] 12 The Ridge look and live speeds, ordered by the owner on 2026-12-26 (0.55.0).
   - [x] All pages of the panel in the approved look, in English, 320 to 1920 pixels, light and dark.

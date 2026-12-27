@@ -46,11 +46,14 @@ int portal_render_page(FILE *out,const Notice *notice,const PortalPrefs *prefs,e
 /* The end of the reminder. bill offers the notice once more. */
 int portal_render_done(FILE *out,const PortalPrefs *prefs,bool bill);
 /* The internet works and nothing is due: an active or a free customer. */
-int portal_render_on(FILE *out,const Notice *notice,const PortalPrefs *prefs);
+/* welcome: the device has just joined with a guest code. */
+int portal_render_on(FILE *out,const Notice *notice,const PortalPrefs *prefs,bool welcome);
 /* Without internet and without a bill: a blocked customer, or NULL for a device
  * that is not registered yet. The address is the one the router sees for this
- * very device, or NULL. */
-int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,const uint8_t mac[6]);
+ * very device, or NULL. guest is for a new device only: a link to the field for
+ * a guest code, the field itself, or the field with the reason why not. */
+enum GuestView { GUEST_NONE, GUEST_LINK, GUEST_FIELD, GUEST_WRONG, GUEST_FULL, GUEST_WAIT };
+int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,const uint8_t mac[6],enum GuestView guest);
 /* A page without a customer: unknown, busy or nothing to show. */
 int portal_render_note(FILE *out,const char *title,const char *words);
 #endif

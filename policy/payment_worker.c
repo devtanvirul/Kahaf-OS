@@ -35,6 +35,7 @@
 #include "cleanup.h"
 #include "seen.h"
 #include "foreign.h"
+#include "guest_code.h"
 #include "live.h"
 #include "switches.h"
 #include "totals.h"
@@ -462,12 +463,13 @@ static bool dated(unsigned char op)
 /* The records need room for their journal. A transaction that runs out of it
  * ends this process, so say so before it starts. Deletions check for
  * themselves: they are the way out. */
-static bool crowded(unsigned char op)
+static bool narrow(void)
 {
     struct statvfs fs;
-    return dated(op) && op!=8 && op<49 && !statvfs(".",&fs) &&
-        (uint64_t)fs.f_bavail*fs.f_frsize<ROOM;
+    return !statvfs(".",&fs) && (uint64_t)fs.f_bavail*fs.f_frsize<ROOM;
 }
+
+static bool crowded(unsigned char op) { return dated(op) && op!=8 && op<49 && narrow(); }
 
 /* 36 export one slot, 37 read a sealed part, 38 start an import, 39 write a
  * sealed part, 40 cancel, 41 clock. An import can only fill its own slot. It
@@ -633,6 +635,49 @@ static size_t foreign(Writer *w,const unsigned char *in,size_t n,unsigned char *
         memcpy(p+16,r->port,FOREIGN_PORT);
     }
     return REPLY;
+}
+
+/* 78 reads the guest codes after a customer id: status, number of rows, 1 if
+ * there are more, then CODE_ROWS rows of id and code. 79 saves one code for a
+ * customer, empty to remove it: status, then 1 saved, 2 another customer has
+ * it, 3 this customer is not free or gone. Unused bytes are zero. */
+enum { CODE_READ=78, CODE_SAVE=79, CODE_ROWS=100, CODE_REPLY=3+CODE_ROWS*(8+GUEST_MOST) };
+_Static_assert((int)CODE_REPLY<=(int)OUTPUT,"a page of guest codes fits");
+static size_t guest_codes(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    sqlite3 *db=w->service.billing;
+    out[0]=4;
+    if (n!=(in[1]==CODE_SAVE ? 74u+GUEST_MOST : 74u) || number(in+66)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    if (in[1]==CODE_READ) {
+        GuestCode rows[CODE_ROWS+1];
+        int count=guest_list(db,number(in+66),rows,CODE_ROWS+1);
+        if (count<0) { out[0]=5; return 1; }
+        memset(out,0,CODE_REPLY);
+        out[2]=count>CODE_ROWS;
+        if (count>CODE_ROWS) count=CODE_ROWS;
+        out[1]=(unsigned char)count;
+        for (int i=0;i<count;i++) {
+            unsigned char *p=out+3+i*(8+GUEST_MOST);
+            encode(p,8,(uint64_t)rows[i].owner);
+            memcpy(p+8,rows[i].code,strlen(rows[i].code));
+        }
+        return CODE_REPLY;
+    }
+    char text[GUEST_MOST+1]={0};
+    memcpy(text,in+74,GUEST_MOST);
+    sqlite3_int64 code=guest_number(text);
+    if (*text && !code) return 1;
+    if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+    int rc=guest_save(db,number(in+66),code);
+    if (rc==DB_ERROR) { out[0]=STATUS_STORAGE; return 1; }
+    out[0]=0;
+    out[1]=!rc ? 1 : rc==EXISTS ? 2 : 3;
+    return 2;
 }
 
 /* 74 lets the device of this session stay signed in. 75 opens a new session
@@ -1026,6 +1071,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return monitor_request(&w->live,&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);

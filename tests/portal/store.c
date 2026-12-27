@@ -1,6 +1,6 @@
 /* Synthetic customers in an existing private store. The last paid day is
  * yesterday, so a grace period or an expiry applies on every test day.
- * store DB [pay|expire|block|open|register|late OWNER] */
+ * store DB [pay|expire|block|open|register|late|share OWNER] */
 #define _POSIX_C_SOURCE 200809L
 #include "../../backend/registry.h"
 #include <assert.h>
@@ -32,6 +32,12 @@ int main(int argc,char **argv)
     int day=(t.tm_year+1900)*10000+100*(t.tm_mon+1)+t.tm_mday;
     if (argc==4 && !strcmp(argv[2],"register")) {
         enroll(db,atoi(argv[3]),"নতুন গ্রাহক",(Plan){.end=day,.anchor=day%100});
+        return sqlite3_close(db)!=SQLITE_OK;
+    }
+    if (argc==4 && !strcmp(argv[2],"share")) { /* Free, with room for two devices and none yet. */
+        ChangeSet c={.change=ENROLL,.customer=atoi(argv[3]),.day=day,.request=1,.cap=2,.name="মেহমান ঘর",.phone="",
+            .plan={.end=day,.anchor=day%100}};
+        assert(!registry_change(db,&c));
         return sqlite3_close(db)!=SQLITE_OK;
     }
     if (argc==4 && !strcmp(argv[2],"late")) { /* The first day of the grace period. */
