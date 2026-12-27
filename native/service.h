@@ -7,9 +7,9 @@
 /* Room for one sealed backup part with its ticket, handle and number. */
 enum { INPUT=4198, OUTPUT=4113 };
 #elif defined(PAYMENT_WRITER_LAB)
-enum { INPUT=285, OUTPUT=211 };
+enum { INPUT=285, OUTPUT=276 };
 #else
-enum { INPUT=258, OUTPUT=211 };
+enum { INPUT=258, OUTPUT=276 };
 #endif
 typedef size_t (*Request)(void *, unsigned char *, size_t, unsigned char *);
 bool service_loop(const char *runtime, Request handle, void *context);

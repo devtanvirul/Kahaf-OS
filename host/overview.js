@@ -96,7 +96,7 @@ function overviewPanel(title, note, ...rows) {
   heroLinks.hidden = true;
   overview.append(pageHead(overview, "Overview", overviewUpdated, overviewRefresh), overviewStatus, overviewWarning,
     block("hero", landscape(), block("hero-text", block("hub-state", heroState, heroNote), heroName, heroLinks)), tiles, overviewNote,
-    healthPanel, columns);
+    healthPanel, portPanel, columns);
   byId("directory").before(overview);
 }
 // The customers in one state, as every number on the Overview opens them.
@@ -161,11 +161,13 @@ function renderCertificate({certificate, clock}) {
     ", and the automatic renewal has not worked. Renew it in LuCI under Services, Kahaf OS. Your browser asks about the panel once more after that.";
 }
 
-function renderOverview({router, links, customers}) {
+function renderOverview({router, links, ports = [], customers}) {
   renderHealth(router, links);
-  const wan = links.find(link => link.role === "wan")?.state;
+  renderPorts(ports);
+  const {state:wan, name:line} = links.find(link => link.role === "wan") || {};
   heroState.textContent = {up:"WAN link up", down:"WAN link down", missing:"WAN not found",
-    unset:"WAN not set"}[wan] || "WAN unknown";
+    unset:"No internet line found"}[wan] || "WAN unknown";
+  if (line?.startsWith("pppoe-")) heroState.textContent += " · PPPoE";
   heroState.className = "chip " + ({up:"good", down:"bad", missing:"bad"}[wan] || "plain");
   heroName.textContent = router.model || "Router";
   heroNote.textContent = [router.release, location.hostname].filter(Boolean).join(" · ");
@@ -193,7 +195,7 @@ function renderOverview({router, links, customers}) {
   renderCertificate(router);
   const states = {up:"Link up", down:"Link down", missing:"Not found on this router", unset:"Not configured", unknown:null};
   for (const {role, state, name, received, sent} of links) {
-    overviewPut(role, states[state] && name ? states[state] + " · " + name : states[state]);
+    overviewPut(role, state === "unset" && role === "wan" ? "No internet line found" : states[state] && name ? states[state] + " · " + name : states[state]);
     const size = value => value === null ? "Unavailable" : overviewSize(value);
     overviewPut(role + "Bytes", state === "unset" ? "Not configured" :
       received === null && sent === null ? null : size(received) + " / " + size(sent));

@@ -343,8 +343,8 @@ return view.extend({
 			const own = this.section.formvalue(id, 'address');
 			return !value || !own || device(value) !== device(own) || _('Choose two different networks.');
 		};
-		let o = s.option(form.ListValue, 'wan', _('Internet device'), _('Shown on the overview. Optional.'));
-		o.value('', _('-- none --'));
+		let o = s.option(form.ListValue, 'wan', _('Internet device'), _('For the speed and the state of the internet line in the panel. Automatic is right for one internet line.'));
+		o.value('', _('Automatic'));
 		(state.devices || []).forEach(one => o.value(one));
 		o.optional = true;
 
