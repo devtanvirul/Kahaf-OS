@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.57.0, the bill grows with the days of grace
+Asked for by the owner on 2026-12-27 with a picture of the customer page: the bill of a customer in the grace period grows each day by a thirtieth of the monthly fee. The owner confirmed the example of 500 + 950 = 1,450 taka for 57 days, and chose that this amount pays those days and a new month from today. The owner wants it in one image and one public release with 0.56.1.
+
+- The rules are in backend/billing.c (billing_overdue, billing_charge, billing_total, billing_daily), see backend/README.md. The records keep their form, see backend/STORAGE.md.
+- Tested here: the sums for many fees and days, corrections, reversals and customers switched off by hand (tests/billing.sh, tests/admin.sh), the customer page (tests/portal_service.sh), and the Overview, the page, the payment and the history in Chrome (tests/live_panel.sh).
+- Not tested: a real phone and the real router.
+
 # Phase 12 · Package 0.56.1, a guest code in the plan
 The owner reported on 2026-12-27 that the guest code does not appear for a customer that exists when the fee is set to 0. Seen here with 0.56.0: "Plan and access" shows nothing about a code while 0 is typed. After "Confirm" the card has "Create". Now the field is in that dialog. The owner asked for the image and for a public release of it.
 

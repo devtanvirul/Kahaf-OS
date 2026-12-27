@@ -1,9 +1,13 @@
 # Roadmap and acceptance gates
+- [ ] 12 The bill grows with the days of grace, asked for by the owner on 2026-12-27 (0.57.0).
+  - [x] Customer page, payment, history and Overview, with the owner's example of 1,450 taka as a test.
+  - [ ] One image and one public release with 0.56.1, asked for by the owner on 2026-12-27.
+  - [ ] On the owner's router: a customer in grace shows the total, and paying it leaves no credit.
 - [ ] 12 Guest codes for free customers and the last day of grace as a date, asked for by the owner on 2026-12-27 (0.56.0).
   - [x] Built and tested with separate network devices, Chrome, and an upgrade from 0.54.0 and back.
   - [x] Image of main with 0.55.1 and 0.56.0 together: run 52086283246.
   - [x] The code field in "Plan and access" of a customer that exists (0.56.1, GUEST-PLAN).
-  - [ ] Image of 0.56.1 and its public release, asked for by the owner on 2026-12-27.
+  - [ ] Image of 0.56.1 and its public release, asked for by the owner on 2026-12-27, then together with 0.57.0.
   - [ ] On the owner's router: a real phone joins with a code.
 - [ ] 12 The internet line by itself, PPPoE too, and the speed of each socket, asked for by the owner on 2026-12-27 (0.55.1).
   - [x] Built and tested without a real switch chip. Merged with #176.

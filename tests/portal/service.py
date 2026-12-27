@@ -48,9 +48,9 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             assert reply.status == 200
             expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
             expect(page.locator("main")).to_contain_text("গ্রাহক চার")
-            expect(page.locator("strong")).to_have_text("৳504")
+            expect(page.locator("strong")).to_have_text("৳521")
             expect(page.locator("main > p").first).to_contain_text("প্রিয় গ্রাহক চার, আপনার বিল পরিশোধের তারিখ ছিল ")
-            expect(page.locator("main > p").first).to_contain_text("। ১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ৪ দিনের মধ্যে ৳504 পরিশোধ করুন।")
+            expect(page.locator("main > p").first).to_contain_text("। ১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ৪ দিনের মধ্যে ৳521 পরিশোধ করুন।")
             assert page.locator("i").evaluate("e => e.getAnimations()[0].effect.getTiming().duration") == 9000
             assert page.locator("u").evaluate("e => e.getBoundingClientRect().height") < 30  # One number at a time.
             page.set_viewport_size({"width": 320, "height": 568})

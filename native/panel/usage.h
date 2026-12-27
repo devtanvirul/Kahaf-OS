@@ -114,6 +114,7 @@ static size_t quote_request(char *body,uint8_t *packet)
     if (!strcmp(unit,"months")) packet[82]=1;
     else if (strcmp(unit,"amount")) return 0;
     if (!strcmp(basis,"paid")) packet[83]=1;
+    else if (!strcmp(basis,"daily")) packet[83]=2;
     else if (strcmp(basis,"auto")) return 0;
     return 84;
 }
@@ -127,7 +128,7 @@ static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
         if (v[i]>INT64_MAX) return error_reply(out,503);
     }
     if (v[0]!=value(packet+66) || v[2]<10000101 || v[2]>99991231 ||
-        v[4]>120 || v[5]<=v[6] || v[7]<10000101 || v[7]>99991231 ||
+        v[4]>120 || (v[4] && v[5]<=v[6]) || v[7]<10000101 || v[7]>99991231 ||
         v[packet[82]?4:3]!=value(packet+74)) return error_reply(out,503);
     headers(out,200,NULL,0);
     for (int i=0;i<8;i++)
@@ -151,6 +152,7 @@ static size_t payment_request(char *body,uint8_t *packet)
     else if (!strcmp(op,"undo")) packet[90]=3;
     else return 0;
     if (!strcmp(basis,"paid")) packet[91]=1;
+    else if (!strcmp(basis,"daily")) packet[91]=2;
     else if (!strcmp(basis,"auto")) packet[91]=0;
     else return 0;
     if (!body) return 92;

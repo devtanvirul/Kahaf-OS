@@ -1,6 +1,7 @@
 """The checks of live_panel.sh: measured speeds against sent ones, the
 settings, many readers at once, and the panel in Chrome."""
 from concurrent.futures import ThreadPoolExecutor
+import datetime
 import os
 import re
 import signal
@@ -408,6 +409,48 @@ def browse(origin, secret):
         expect(customer("Guest room").locator(".guest-code code")).to_have_text("K7M4PQ")
         page.locator("#find").fill("")
         print("PASS guest codes: typed and random ones, copied, refused twice, removed, and with a new free customer", flush=True)
+
+        # The bill of the grace period: KH-011 pays 700 a month and is 1 to 4 days late, by the length of the last months.
+        nav("Overview")
+        due = overview.locator(".due").filter(has_text="KH-011")
+        ended = [int(n) for n in re.search(r"(\d\d)/(\d\d)/(\d{4})", due.locator(".due-line").inner_text()).groups()]
+        today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=6))).date()
+        days = (today - datetime.date(*ended[::-1])).days
+        extra = (700 * days + 15) // 30
+        assert 1 <= days <= 4, days
+        expect(due.locator(".due-line")).to_contain_text(f"৳{700 + extra} due")
+        due.get_by_role("button", name="Portal of").click()
+        paper = page.locator("#portalPreview .portal-page")
+        expect(paper.locator("section strong")).to_have_text(f"৳{700 + extra}")
+        expect(paper).to_contain_text("মোট বিল")
+        expect(paper).to_contain_text(f"বাড়তি {'০১২৩৪'[days]} দিনের বিল৳{extra}")
+        page.locator("#portalPreview").get_by_role("button", name="Close").click()
+        due.get_by_role("button", name="Pay bill of").click()
+        quote = page.locator(".quote").filter(has_text="Due today")
+        expect(quote).to_contain_text(f"Due today ৳{700 + extra} · Monthly fee ৳700 + overdue days ৳{extra}")
+        note, amount = quote.get_by_role("status"), quote.get_by_label("Amount", exact=True)
+        look = lambda: quote.get_by_role("button", name="Review payment").click()
+        amount.fill("700")
+        look()
+        expect(note).to_contain_text("Not enough for a month")
+        expect(note).to_contain_text(f"৳{extra} more is needed today.")
+        quote.get_by_label("Calculate expiry").select_option("Without overdue days")
+        look()
+        expect(note).to_contain_text("Credit ৳0")
+        expect(note).not_to_contain_text("verdue days")
+        quote.get_by_label("Calculate expiry").select_option("Automatic")
+        quote.get_by_role("button", name="1 month", exact=True).click()
+        expect(amount).to_have_value(str(700 + extra))
+        look()
+        expect(note).to_contain_text(f"Overdue days ৳{extra} · Months added 1")
+        expect(note).to_contain_text("Credit ৳0")
+        quote.get_by_role("button", name="Confirm").click()
+        card = page.locator("article").filter(has_text="KH-011")
+        expect(card.locator(".billing")).to_contain_text(f"৳{700 + extra} · Months added 1")
+        expect(card.locator(".billing")).to_contain_text(f"Overdue days ৳{extra}")
+        expect(card.locator(".billing")).not_to_contain_text("Due today")
+        expect(card).to_contain_text("Active")
+        print("PASS overdue days: on the Overview, the customer page, in the payment and its history", flush=True)
 
         # The panel is English. Only names of customers and the customer's own page are not.
         names = set(page.evaluate("[...liveNames.values()]"))

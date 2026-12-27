@@ -196,7 +196,7 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
                     len=211;
                 }
             }
-        } else if (in[1]==QUOTE && n==84 && in[82]<=1 && in[83]<=1 && id(in+74)>0) {
+        } else if (in[1]==QUOTE && n==84 && in[82]<=1 && in[83]<=DAILY && id(in+74)>0) {
             Entry e;
             rc=admin_billing_entry(&s->admin,&ticket,monotonic,s->billing,id(in+66),0,&e);
             if (!rc) {
@@ -204,10 +204,11 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
                 Plan next;
                 int64_t amount=id(in+74);
                 if (!day || day<e.account.last_day) rc=DB_ERROR;
-                else if (in[82]) rc=amount>120 ? BAD_INPUT :
+                else if (in[82]) rc=amount>120 ? BAD_INPUT : in[83]==DAILY ?
+                    (int)billing_total(&e.account,day,(int)amount,&amount) :
                     (int)billing_amount(&e.account.plan,(int)amount,&amount);
-                if (!rc) rc=billing_quote(&e.account.plan,day,amount,
-                                           in[83] ? PAID_END : AUTO,&next,&months);
+                if (!rc) rc=in[83]==DAILY ? billing_daily(&e.account,day,amount,&next,&months) :
+                    billing_quote(&e.account.plan,day,amount,(enum Basis)in[83],&next,&months);
                 if (rc==RANGE_ERROR) rc=BAD_INPUT;
                 if (!rc) {
                     uint64_t fields[]={e.account.id,e.account.revision,day,amount,months,
