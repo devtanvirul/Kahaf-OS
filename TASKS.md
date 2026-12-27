@@ -1,7 +1,7 @@
 # Roadmap and acceptance gates
 - [ ] 12 Guest codes for free customers and the last day of grace as a date, asked for by the owner on 2026-12-27 (0.56.0).
   - [x] Built and tested with separate network devices, Chrome, and an upgrade from 0.54.0 and back.
-  - [ ] Image of main with 0.55.1 and 0.56.0 together, handed to the owner.
+  - [x] Image of main with 0.55.1 and 0.56.0 together: run 52086283246.
   - [ ] On the owner's router: a real phone joins with a code.
 - [ ] 12 The internet line by itself, PPPoE too, and the speed of each socket, asked for by the owner on 2026-12-27 (0.55.1).
   - [x] Built and tested without a real switch chip. Merged with #176.
