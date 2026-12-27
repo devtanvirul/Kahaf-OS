@@ -126,19 +126,23 @@ function guestInput(code) {
   return {input, random, line:block("guest-line", label, random)};
 }
 
-// For a new customer. Shown while the monthly fee is 0.
-function guestCodeFields(modal, controls) {
-  const {input, random, line} = guestInput(newGuestCode()), check = document.createElement("input"), label = node("label", "");
+// For a new customer, and in the plan of one that exists. Shown while the
+// monthly fee is 0. had is the present code. Without one,
+// suggested says if a random one is offered at once.
+function guestCodeFields(modal, controls, had = "", suggested = true) {
+  const {input, random, line} = guestInput(had || newGuestCode()), check = document.createElement("input"), label = node("label", "");
   const box = block("guest-box", label, line, node("p", guestRule));
   check.type = "checkbox";
-  check.checked = true;
+  check.checked = Boolean(had) || suggested;
+  line.hidden = !check.checked;
   label.append(check, "Give this customer a guest code");
   check.onchange = () => { line.hidden = !check.checked; };
   box.hidden = true;
   controls.push(check, input, random);
   modal.append(box);
   const wanted = () => !box.hidden && check.checked;
-  return {show:free => { box.hidden = !free; }, value:() => wanted() ? readGuestCode(input.value) : "",
+  const value = () => wanted() ? readGuestCode(input.value) : "";
+  return {show:free => { box.hidden = !free; }, value, changed:() => !box.hidden && value() !== had,
     problem:() => wanted() && !readGuestCode(input.value) ? "Guest code: enter 4 to 6 letters or numbers." : ""};
 }
 

@@ -447,13 +447,15 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
   if (confirming) return;
   discardPayment();
   const current = editing, creating = owner === "0";
-  let profile, plan;
+  let profile, plan, codes;
   try {
     profile = await post("profile", {owner});
     if (terms || speed) {
       plan = await post(speed ? "rates" : "plan", {owner});
       if (plan.version !== profile.version) throw new Error("The details changed just now. Try again.");
     }
+    // Without the present codes the plan can be changed all the same.
+    if (terms && packaged && typeof readGuestCodes === "function") codes = await readGuestCodes().catch(() => null);
   } catch (error) {
     if (csrf && current === editing) message.textContent = !error.status ? error.message : error.status === 404 ?
       "This customer no longer exists. Sign in again to see the present list." : "Could not open these details. Try again.";
@@ -538,6 +540,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       modal.append(node("p", "After this change you cannot directly correct or reverse the previous payment. Credit stays unchanged."));
     }
     if (creating && packaged && typeof guestCodeFields === "function") code = guestCodeFields(modal, controls);
+    if (codes) code = guestCodeFields(modal, controls, codes.get(owner), plan.fee !== "0");
+    else if (codes === null) modal.append(node("p", "The guest codes could not be read. Close and open this again to set one."));
     if (creating && packaged) limits = field("Set speed limits and priority next", "", "checkbox");
     fee.oninput = () => {
       grace.disabled = until.disabled = whole(fee.value) === "0";
@@ -621,6 +625,19 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
     }
     save.disabled = true;
     const attempt = serial;
+    // Only the code is new. The router refuses a plan without a change.
+    if (terms && code?.changed() && data.fee === plan.fee && data.end === plan.end && data.graceCode === plan.graceCode &&
+        data.blocked === plan.blocked && data.forced === plan.forced) {
+      const problem = await saveGuestCode(owner, code.value());
+      if (attempt !== serial || current !== editing) return;
+      save.disabled = false;
+      if (problem) info.textContent = problem;
+      else {
+        closeEditor();
+        message.textContent = customerId(owner) + " · Guest code " + (code.value() ? code.value() + " saved" : "removed");
+      }
+      return;
+    }
     if (!review) {
       try {
         const result = await post(speed ? "rates-review" : terms ? "plan-review" : device ? "device-review" : "customer-review", data);
@@ -631,7 +648,8 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
           " · " + ["Normal","High","Low"][data.priority] : terms ? "Fee " + taka(plan.fee) + " → " + taka(data.fee) +
           " · Expiry " + end.value + " · Grace " + (Number(data.graceCode)-1) + graceUntil() +
           (blocked.checked ? " · Blocked" : " · Unblocked") +
-          (forced.checked ? " · Forced expiry" : " · Normal expiry") :
+          (forced.checked ? " · Forced expiry" : " · Normal expiry") +
+          (!code?.changed() ? "" : code.value() ? " · Guest code " + code.value() : " · Guest code removed") :
           device ? action + " · " + (device.mac || "New") + " → " +
           (data.next || "Detached") : customerId(result.owner) + " · " + data.name + " · " +
           (data.phone || "No phone") + " · Devices " + (data.cap==="0" ? "Unlimited" : data.cap) +
@@ -668,7 +686,7 @@ async function editCustomer(owner, {device,detach,terms,speed,address:known = ""
       const row = await post("customers", {after:String(BigInt(result.owner)-1n)});
       if (!row || row.id !== result.owner) throw new Error("Customer changed");
       // The customer is saved. A code that is refused can be given again on the card.
-      const unsaved = code?.value() ? await saveGuestCode(row.id, code.value()) : "";
+      const unsaved = code?.changed() ? await saveGuestCode(row.id, code.value()) : "";
       closeEditor();
       // A filter could hide the new customer.
       if (creating && (find.value || accountState.value)) {
