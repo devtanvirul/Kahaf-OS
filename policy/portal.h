@@ -28,6 +28,8 @@ typedef struct {
     sqlite3_int64 version,settings_revision;
     uint64_t revision;
     int64_t fee,credit;
+    int extra_days;     /* Days with internet since the bill was due, and their price. */
+    int64_t extra,bill; /* bill is what buys the next month today: fee and extra without the credit. */
     char name[129],phone[33];
 } Notice;
 

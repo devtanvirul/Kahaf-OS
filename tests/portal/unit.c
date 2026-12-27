@@ -297,7 +297,7 @@ static void guards(void)
 
 static void page(void)
 {
-    Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.name="<রিমা>"};
+    Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.bill=500,.name="<রিমা>"};
     PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10};
     char *text[2]={0};
     size_t size;

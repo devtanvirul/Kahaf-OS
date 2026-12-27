@@ -97,9 +97,20 @@ static void page(const Notice *n,const char *title,const char *message,const cha
 /* Days, with proper words for the first, the last and no last one. */
 static void words(void)
 {
-    Notice n={.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.end=20240228,.due=20240311,.days=1,.left=11};
+    Notice n={.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.bill=500,.end=20240228,.due=20240311,.days=1,.left=11};
     page(&n,"{name} {left}",standard,"&lt;রিমা&gt; ১১</h1><p>প্রিয় &lt;রিমা&gt;, আপনার বিল পরিশোধের তারিখ ছিল 28/02/2024। "
         "১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ১১ দিনের মধ্যে ৳500 পরিশোধ করুন।");
+    n=(Notice){.access=ALLOW_GRACE,.name="রিমা",.fee=500,.bill=1250,.extra=950,.extra_days=57,.credit=200,.end=20261031,.due=20270105,
+        .days=57,.left=9};
+    char *body=NULL;
+    size_t size;
+    FILE *f=open_memstream(&body,&size);
+    assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
+    assert(strstr(body,"রিমা · ৳1250 · 05/01/2027") &&
+        strstr(body,"<section>মোট বিল<strong>৳1250</strong></section><dl><dt>গ্রাহক</dt><dd>রিমা</dd><dt>মাসিক বিল</dt><dd>৳500</dd>"
+        "<dt>বাড়তি ৫৭ দিনের বিল</dt><dd>৳950</dd><dt>জমা আছে</dt><dd>৳200</dd>"));
+    free(body);
+    n=(Notice){.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.bill=500,.end=20240228,.due=20240311,.days=1,.left=11};
     n.days=12; n.left=0;
     page(&n,"{days} {left}",standard,"১২ ০</h1><p>প্রিয় &lt;রিমা&gt;, আপনার বিল পরিশোধের তারিখ ছিল 28/02/2024। "
         "১২ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আজকের মধ্যে ৳500 পরিশোধ করুন।");
@@ -158,6 +169,7 @@ int main(int argc,char **argv)
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
     assert(!portal_read(db,&a,20240229,&n) && n.access==ALLOW_GRACE && n.pending && n.due==20240304);
     assert(n.end==20240228 && n.days==1 && n.left==4);
+    assert(n.extra_days==1 && n.extra==17 && n.bill==517);
     settings_checks(db);
     assert(portal_ack(db,&a,20240229,&n)==STALE);
     assert(!portal_read(db,&a,20240229,&n) && n.settings_revision==2);
@@ -168,14 +180,14 @@ int main(int argc,char **argv)
     Entry e;
     assert(!store_apply(db,1,0,1,20240229,PAY,125,AUTO,&e));
     assert(portal_ack(db,&a,20240229,&n)==STALE);
-    assert(!portal_read(db,&a,20240229,&n) && n.pending && n.credit==125);
+    assert(!portal_read(db,&a,20240229,&n) && n.pending && n.credit==125 && n.bill==392);
     assert(!portal_ack(db,&a,20240229,&n));
     assert(portal_ack(db,&a,20240229,&n)==STALE);
     assert(!sqlite3_close(db) && !store_open(argv[1],false,&db) && !portal_init(db));
     PortalSettings reloaded;
     assert(!portal_settings_read(db,&reloaded) && reloaded.revision==2);
-    assert(!portal_read(db,&b,20240304,&n) && !n.pending && n.access==ALLOW_GRACE && n.days==5 && !n.left);
-    assert(!portal_read(db,&a,20240305,&n) && n.access==NOTICE_ONLY && !n.pending && n.days==6 && !n.left);
+    assert(!portal_read(db,&b,20240304,&n) && !n.pending && n.access==ALLOW_GRACE && n.days==5 && !n.left && n.extra==83);
+    assert(!portal_read(db,&a,20240305,&n) && n.access==NOTICE_ONLY && !n.pending && n.days==6 && !n.left && n.extra_days==5 && n.bill==458);
     prefs.show_phone=true;
     prefs.support="javascript:alert(1)";
     assert(portal_render(stdout,&n,&prefs)==BAD_INPUT);
@@ -188,6 +200,9 @@ int main(int argc,char **argv)
     assert(!store_policy(db,1,2,3,20240329,false,true));
     assert(portal_ack(db,&a,20240329,&n)==STALE);
     assert(!portal_read(db,&a,20240330,&n) && n.access==NOTICE_ONLY && n.due==20240329 && n.days==1);
+    assert(n.extra_days==1 && n.extra==17 && n.bill==517);
+    /* Switched off by hand, so the days without internet cost nothing. */
+    assert(!portal_read(db,&a,20240402,&n) && n.extra_days==1 && n.bill==517);
     assert(!store_policy(db,1,3,4,20240330,true,true));
     assert(!portal_read(db,&a,20240330,&n) && n.access==DENY && *n.name);
     assert(portal_read(db,&a,20240329,&n)==CLOCK_BACK);

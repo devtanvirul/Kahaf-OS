@@ -19,6 +19,9 @@ All in Bangladesh time. The due date is the last paid day. {days} are full days 
 
 "{days} দিন পার হয়ে গেছে" becomes "আজই শেষ তারিখ" on day 0, which only happens when the owner expires a customer by hand. {due} is the due date. {date} stays what it was before 0.45.0: in the grace period the last day with internet, afterwards the day it ended.
 
+## The amount
+Since 0.57.0 {bill} is what buys the next month today: the monthly fee, plus a thirtieth of it for each day with internet since the plan ended, less the credit. The page lists these parts. After the grace period the amount stays as it is. If the owner blocks or expires a customer by hand, the days end there. Days without internet that lie before a longer grace period or before unblocking are counted once the customer is in grace again: the owner can give them away with "Without overdue days" when recording the payment.
+
 ## A new connection
 **A phone on this network**, over the router's own Wi-Fi or an access point (LAN to LAN, also several in a row). It asks for an address by broadcast (DHCP). If the router heard nothing from it for 5 seconds before, that is a new connection. A shorter loss of signal, or a walk from one access point to the next, is not. So Wi-Fi switched off and on faster than that may show nothing.
 

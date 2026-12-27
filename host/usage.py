@@ -79,7 +79,7 @@ def read_quote(sock, body, ticket):
         raise ValueError
     owner, value = cursor(body["owner"]), cursor(body["value"])
     unit = ("amount", "months").index(body["unit"])
-    basis = ("auto", "paid").index(body["basis"])
+    basis = ("auto", "paid", "daily").index(body["basis"])
     if not owner or not value:
         raise ValueError
     packet = b"\x01\x08" + ticket + struct.pack(">QQBB", owner, value, unit, basis)
@@ -89,7 +89,7 @@ def read_quote(sock, body, ticket):
     fields = struct.unpack(">8Q", payload)
     ident, rev, day, amount, months, fee, credit, end = fields
     if (max(fields) >= 2**63 or ident != owner or not 10000101 <= day <= 99991231
-            or months > 120 or credit >= fee or not 10000101 <= end <= 99991231
+            or months > 120 or (months and credit >= fee) or not 10000101 <= end <= 99991231
             or (months if unit else amount) != value):
         return 503, {}
     return 200, dict(zip(("owner", "revision", "day", "amount", "months",
@@ -126,7 +126,7 @@ def payment(sock, body, ticket, review):
             raise ValueError
         rev, amount = cursor(body["revision"]), cursor(body["amount"])
         op = ("pay", "correct", "undo").index(body["op"]) + 1
-        basis = ("auto", "paid").index(body["basis"])
+        basis = ("auto", "paid", "daily").index(body["basis"])
         packet = b"\x01\x09" + ticket + struct.pack(">QQQBB", owner, rev, amount, op, basis)
         if "method" in body:
             method = METHODS.index(body["method"])

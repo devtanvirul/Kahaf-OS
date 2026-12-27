@@ -90,6 +90,23 @@ fail:
 
 static bool valid_id(uint64_t id) { return id && id<=INT64_MAX; }
 
+/* The day the internet was switched off by hand, the first of the current run. */
+static int read_cut(sqlite3 *db, Account *a)
+{
+    const char *sql="SELECT day FROM ledger WHERE id=?1 AND rev<=?2 AND blocked+forced>0 AND rev>"
+        "coalesce((SELECT max(rev) FROM ledger WHERE id=?1 AND rev<=?2 AND blocked+forced=0),-1) "
+        "ORDER BY rev LIMIT 1";
+    sqlite3_stmt *s=NULL;
+    if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)!=SQLITE_OK) return DB_ERROR;
+    int rc=DB_ERROR;
+    if (!sqlite3_bind_int64(s,1,(sqlite3_int64)a->id) &&
+        !sqlite3_bind_int64(s,2,(sqlite3_int64)a->revision) && sqlite3_step(s)==SQLITE_ROW) {
+        a->cut=sqlite3_column_int(s,0);
+        rc=OK;
+    }
+    return sqlite3_finalize(s)==SQLITE_OK ? rc : DB_ERROR;
+}
+
 static int read_entry(sqlite3 *db, uint64_t id, int64_t ceiling, Entry *out)
 {
     const char *sql="SELECT rev,request,day,op,basis,base,amount,months,"
@@ -105,14 +122,16 @@ static int read_entry(sqlite3 *db, uint64_t id, int64_t ceiling, Entry *out)
             int64_t v[15];
             for (int i=0;i<15;i++) v[i]=sqlite3_column_int64(s,i);
             Plan p={v[8],v[9],v[10],v[11],v[12],v[13],v[14]};
-            Account a={p,id,v[0],v[1],v[2]};
+            Account a={.plan=p,.id=id,.revision=v[0],.last_request=v[1],.last_day=v[2]};
             if (billing_state(&p,a.revision ? a.last_day : p.end)!=INVALID) {
                 *out=(Entry){a,v[3],v[4],v[5],v[6],v[7]};
                 rc=OK;
             }
         }
     }
-    return sqlite3_finalize(s)==SQLITE_OK ? rc : DB_ERROR;
+    if (sqlite3_finalize(s)!=SQLITE_OK) return DB_ERROR;
+    if (!rc && (out->account.plan.blocked || out->account.plan.forced)) rc=read_cut(db,&out->account);
+    return rc;
 }
 
 int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out)
@@ -138,7 +157,7 @@ static int append(sqlite3 *db, Entry e)
 {
     Account a=e.account;
     Plan p=a.plan;
-    int64_t v[]={a.id,a.revision,a.last_request,a.last_day,e.op,e.basis,
+    int64_t v[]={a.id,a.revision,a.last_request,a.last_day,e.op,e.basis==PAID_END,
         e.base_revision,e.amount,e.months,p.end,p.anchor,p.grace,p.fee,
         p.credit,p.blocked,p.forced};
     sqlite3_stmt *s=NULL;
@@ -240,7 +259,7 @@ static bool same_entry(const Entry *x,const Entry *y)
     const Account *a=&x->account,*b=&y->account;
     const Plan *p=&a->plan,*q=&b->plan;
     return a->id==b->id && a->revision==b->revision && a->last_request==b->last_request &&
-        a->last_day==b->last_day && x->op==y->op && x->basis==y->basis &&
+        a->last_day==b->last_day && x->op==y->op && (x->basis==PAID_END)==(y->basis==PAID_END) &&
         x->base_revision==y->base_revision && x->amount==y->amount && x->months==y->months &&
         p->fee==q->fee && p->credit==q->credit && p->end==q->end && p->anchor==q->anchor &&
         p->grace==q->grace && p->forced==q->forced && p->blocked==q->blocked;

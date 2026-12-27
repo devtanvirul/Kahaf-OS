@@ -28,6 +28,17 @@ if (typeof panelBody === "function") {
   };
 }
 
+// What the customer page asks for today: a month from today, the days used since
+// the plan ended, less the credit.
+const billToday = owner => post("quote", {owner, value:"1", unit:"months", basis:"daily"});
+// What a payment took for overdue days: all money that became neither months nor credit.
+const overduePart = (credit, paid) => BigInt(credit) + BigInt(paid.amount) - BigInt(paid.months) * BigInt(paid.fee) - BigInt(paid.credit);
+// The same for a saved or reviewed entry. Its base is the balance before it.
+async function overdueOf(owner, entry) {
+  const base = await post("billing", {owner, before:String(BigInt(entry.base) + 1n)});
+  if (base.revision !== entry.base) throw new Error("Changed ledger");
+  return overduePart(base.credit, entry);
+}
 const packaged = typeof packagedBilling !== "undefined";
 if (packaged) {
   login.querySelector("p").textContent = "Manage customers, payments, plans and registered devices.";
@@ -92,8 +103,20 @@ function paymentActions(owner, entry) {
   money.maxLength = 27;
   const basis = document.createElement("select");
   basis.setAttribute("aria-label", "Calculate expiry");
-  basis.add(new Option("Automatic", "auto"));
+  basis.add(new Option("Automatic", "daily"));
   basis.add(new Option("From previous expiry", "paid"));
+  basis.add(new Option("Without overdue days", "auto"));
+  const due = node("p", "");
+  let overdue = 0n;
+  due.hidden = true;
+  billToday(owner).then(bill => {
+    if (bill.revision !== entry.revision) return;
+    overdue = overduePart(entry.credit, bill);
+    if (!overdue) return;
+    due.append("Due today ", node("strong", taka(bill.amount)), " · Monthly fee " + taka(bill.fee) + " + overdue days " + taka(overdue) +
+      (entry.credit === "0" ? "" : " − credit " + taka(entry.credit)));
+    due.hidden = false;
+  }, () => {});
   const presets = document.createElement("div");
   presets.className = "month-options";
   for (const months of [1, 3, 6, 12]) {
@@ -155,7 +178,7 @@ function paymentActions(owner, entry) {
       return;
     }
     // The router adds at most 120 months at once. The credit counts too.
-    const fee = BigInt(entry.fee), credit = op.value === "pay" ? BigInt(entry.credit) : 0n;
+    const fee = BigInt(entry.fee), credit = op.value === "pay" ? BigInt(entry.credit) - (basis.value === "daily" ? overdue : 0n) : 0n;
     if (!money.hidden && (BigInt(amount) + credit) / fee > 120n) {
       details.textContent = "Amount: this is more than 120 months, the most for one payment" +
         (credit < fee ? ". 120 months are " + taka(120n * fee - credit) + "." : ".");
@@ -176,11 +199,20 @@ function paymentActions(owner, entry) {
       const date = result.end.replace(/(....)(..)(..)/, "$3/$2/$1");
       const action = op.selectedOptions[0].textContent;
       const value = op.value === "undo" ? entry.amount : result.amount;
+      const extra = op.value === "undo" ? 0n : await overdueOf(owner, result);
+      if (current !== serial || !box.isConnected) return;
       const customer = box.closest("article").querySelector("h2").textContent;
       details.append(node("strong", customer + " · #" + owner),
           node("p", action + " · " + taka(value) + " · " + (op.value === "pay" ? "New entry" :
               "Previous entry #" + entry.revision + " · " + taka(entry.amount))),
           node("p", "New expiry " + date + " · Credit " + taka(result.credit)));
+      if (extra) details.append(node("p", "Overdue days " + taka(extra) + " · Months added " + result.months));
+      if (op.value !== "undo" && result.months === "0") {
+        const short = op.value === "pay" ? BigInt(entry.fee) - credit - BigInt(amount) : 0n;
+        details.append(node("p", "Not enough for a month, so the expiry stays and the money waits as credit." +
+          (short > 0n ? " " + taka(short) + " more is needed today." : "") +
+          (overdue ? " To renew without charging the overdue days, choose Without overdue days under Calculate expiry." : "")));
+      }
       if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
       const confirm = node("button", "Confirm");
       confirm.className = "primary";
@@ -257,7 +289,7 @@ function paymentActions(owner, entry) {
   }
   const kind = named(op);
   kind.hidden = op.options.length < 2;
-  box.append(node("h3", "New entry"), kind, presets, named(money), named(basis), named(method), named(reference), review, details);
+  box.append(node("h3", "New entry"), due, kind, presets, named(money), named(basis), named(method), named(reference), review, details);
   return box;
 }
 
@@ -968,8 +1000,8 @@ function portalSamples(data) {
     if (name) item.className = name;
     return item;
   };
-  const sample = {name:"রহিম উদ্দিন",bill:500,due:day(-4),date:day(3),days:4,left:3};
-  const over = {...sample,due:day(-8),date:day(-8),days:8,left:0};
+  const sample = {name:"রহিম উদ্দিন",bill:567,extra:67,used:4,due:day(-4),date:day(3),days:4,left:3};
+  const over = {...sample,bill:617,extra:117,used:7,due:day(-8),date:day(-8),days:8,left:0};
   const who = (...rows) => {
     const list = document.createElement("dl");
     for (const [name,value] of [["গ্রাহক",sample.name],...(data[7]==="1" ? [["মোবাইল","01700000000"]] : []),...rows])
@@ -977,11 +1009,11 @@ function portalSamples(data) {
     return list;
   };
   const bill = (title,text,one,end) => {
-    const fee = node("section","মাসিক বিল"), info = document.createElement("details"), open = node("summary","বিল পরিশোধের তথ্য");
+    const fee = node("section","মোট বিল"), info = document.createElement("details"), open = node("summary","বিল পরিশোধের তথ্য");
     open.prepend(icon("wallet"));
     info.append(open,node("p",portalFill(data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",one)));
     fee.append(node("strong","৳" + one.bill));
-    return [node("h3",portalFill(title,one)),el("p","",portalFill(text,one)),fee,who(["জমা আছে","৳0"],[end,one.date]),info,
+    return [node("h3",portalFill(title,one)),el("p","",portalFill(text,one)),fee,who(["মাসিক বিল","৳500"],["বাড়তি " + bengaliDigits(one.used) + " দিনের বিল","৳" + one.extra],["জমা আছে","৳0"],[end,one.date]),info,
       ...(data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [])];
   };
   const call = () => {

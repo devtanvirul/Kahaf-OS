@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 static const int day=20260228;
+static void overdue(sqlite3 *db,Admin *a,const Ticket *t);
 static sqlite3 *open_existing(const char *path)
 {
     sqlite3 *db=NULL;
@@ -17,6 +18,29 @@ static int reject(void *unused)
 {
     (void)unused;
     return 1;
+}
+
+/* A payment with overdue days: reviewed, saved, repeated and corrected. The ledger keeps its form. */
+static void overdue(sqlite3 *db,Admin *a,const Ticket *t)
+{
+    ChangeSet c={ENROLL,3,0,1,0,20260101,"Late","",NULL,2,{20260131,31,40,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    PaymentReview r={0};
+    Entry out,saved;
+    bool duplicate=true;
+    assert(payment_prepare(&r,a,t,db,80,day,3,0,PAY,967,(enum Basis)3)==BAD_INPUT);
+    assert(!payment_prepare(&r,a,t,db,80,day,3,0,PAY,967,DAILY));
+    saved=r.entry;
+    assert(saved.months==1 && !saved.account.plan.credit && saved.account.plan.end==20260327);
+    assert(!payment_confirm(&r,a,t,db,80,day,3,r.token,&out,&duplicate) && !duplicate);
+    assert(!store_confirm(db,&saved,1,20260301,&out,&duplicate) && duplicate && out.basis==AUTO && out.amount==967);
+    assert(!store_apply(db,3,1,2,20260302,CORRECT,1467,DAILY,&out) && out.months==2 && !out.account.plan.credit);
+    assert(!store_apply(db,3,2,3,20260302,UNDO,0,AUTO,&out) && out.account.plan.end==20260131);
+    /* Blocked by hand from 3 March: 31 days count, in memory as in the store. */
+    assert(!store_policy(db,3,3,4,20260303,true,false) && !store_policy(db,3,4,5,20260305,true,true));
+    assert(!store_latest(db,3,&out) && out.account.cut==20260303 && billing_overdue(&out.account,20260310)==31);
+    assert(!store_before(db,3,4,&out) && !out.account.cut && billing_overdue(&out.account,20260310)==38);
+    assert(!store_apply(db,3,5,6,20260310,PAY,1017,DAILY,&out) && out.months==1 && !out.account.plan.credit);
 }
 
 static void race(const char *path,const Entry *pending)
@@ -120,6 +144,7 @@ int main(int argc,char **argv)
     assert(!registry_change(db,&c));
     assert(payment_confirm(&r,&a,&t,db,80,day,2,r.token,&out,&duplicate)==MISSING);
     payment_clear(&r);
+    overdue(db,&a,&t);
     assert(!note_init(db) && !note_init(db));
     PaymentNote note={2,"বাংলা, #1"},loaded;
     assert(note_valid(&note));
