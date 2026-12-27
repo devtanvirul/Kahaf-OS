@@ -3,11 +3,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-enum { HEAD_MAX=8192, TOKEN=32, ACK_BYTES=TOKEN+6 };
-/* The notice, the notice without a countdown, the end of the reminder, and its button. */
-enum Route { HOME, BILL, DONE, ACK };
+enum { HEAD_MAX=8192, TOKEN=32, ACK_BYTES=TOKEN+6,
+       BODY_BYTES=96 }; /* A guest code in Bengali digits takes 77. */
+/* The notice, the notice without a countdown, the end of the reminder, the field for a
+ * guest code, the page after it, and two forms: the button and the code. */
+enum Route { HOME, BILL, DONE, GUEST, WELCOME, ACK, JOIN };
 typedef struct {
-    size_t head;
+    size_t head,body;   /* Bytes of the body, for ACK and JOIN only. */
     enum Route route;
     /* A request for another site: its address, and if a phone or computer
      * asks there whether it has internet. */

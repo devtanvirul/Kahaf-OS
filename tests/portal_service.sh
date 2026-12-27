@@ -18,8 +18,8 @@ units=()
 for unit in $(sed -n '/^PORTAL_UNITS:=/,/[^\\]$/p' openwrt/kahaf-admin/Makefile | tr -d '\\' | sed 's/^PORTAL_UNITS:=//'); do
     units+=("$src/$unit.c")
 done
-[[ ${#units[@]} == 9 ]]
-"${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -I"$src/policy" "$src"/portal/{http,identity,crowd}.c "${units[@]}" \
+[[ ${#units[@]} == 10 ]]
+"${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -I"$src/policy" "$src"/portal/{http,identity,crowd,attempts}.c "${units[@]}" \
     tests/portal/{unit,clock}.c -DCLOCK_MARK='"/nonexistent/clock"' -Wl,--wrap=adjtimex "$sqlite" -o "$tmp/unit-test"
 ASAN_OPTIONS=detect_leaks=1 "$tmp/unit-test" "$tmp/unit"
 portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c

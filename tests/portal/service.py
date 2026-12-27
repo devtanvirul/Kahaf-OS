@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+from urllib.parse import quote
 
 ADDRESS, PORT = "10.23.2.1", 8080
 HOST = f"{ADDRESS}:{PORT}"
@@ -95,6 +96,32 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(heading).to_have_text(START)
             print("shown", flush=True)
             expect(heading).to_have_text(NONE)  # The admin registers the device, nobody touches the page.
+        elif who == "guest":
+            assert reply.status == 403
+            expect(heading).to_have_text(START)
+            expect(page.locator("form")).to_have_count(0)
+            page.get_by_role("link", name="আপনি কি গেস্ট?").click()
+            field = page.get_by_label("আপনার গেস্ট কোডটি লিখুন")
+            expect(field).to_be_in_viewport()
+            page.screenshot(path=f"{shots}/guest-form.png", full_page=True)
+            page.set_viewport_size({"width": 320, "height": 568})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.set_viewport_size({"width": 360, "height": 740})
+            # The page of a new device opens itself again. This one must leave what is typed.
+            field.press_sequentially("zz")
+            page.wait_for_timeout(5000)
+            expect(field).to_have_value("zz")
+            field.fill("ZZZZ")
+            page.get_by_role("button", name="কোড দিয়ে চালু করুন").click()
+            expect(page.get_by_role("alert")).to_have_text("কোডটি মেলেনি। আবার দেখে লিখুন।")
+            page.screenshot(path=f"{shots}/guest-wrong.png", full_page=True)
+            field.fill("k7m-4pq")
+            field.press("Enter")
+            expect(heading).to_have_text("স্বাগতম! ইন্টারনেট চালু হয়েছে")
+            assert page.url.split("#")[0] == ORIGIN + "/welcome"
+            expect(page.locator("main")).to_contain_text("মেহমান ঘর")
+            page.goto(ORIGIN + "/")
+            expect(heading).to_have_text(NONE)
         else:
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
             assert reply.status == status
@@ -106,7 +133,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         expect(page.get_by_role("link", name="devtanvirul.com")).to_have_attribute("href", "https://devtanvirul.com/")
         assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
-        assert {u for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/favicon.ico")}, asked
+        assert {u.split("#")[0] for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/guest", "/welcome", "/favicon.ico")}, asked
         assert not broken, broken
         chrome.close()
     sys.exit()
@@ -304,6 +331,14 @@ class Station:
                          f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 38\r\n{extra}\r\n"
                          f"token={token}").encode())
 
+    def join(self, code, origin=ORIGIN):
+        body = "code=" + quote(code)
+        return self.raw((f"POST /guest HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
+                         f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {len(body)}\r\n\r\n{body}").encode())
+
+    def went(self, reply, path):
+        return reply == (303, "") and f"\r\nLocation: {path}\r\n" in self.head + "\r\n"
+
     def notice(self):
         """Own notice only. Returns the page token, if one is offered."""
         status, body = self.get()
@@ -414,6 +449,17 @@ class Admin:
         assert not rc
         return data[:16]
 
+    def code(self, owner, text):
+        """1 saved, 2 another customer has it, 3 not free or gone. A refused request gives its status, negative."""
+        rc, data = self.op(79, owner.to_bytes(8, "big") + text.encode().ljust(6, b"\0"), 1)
+        return -rc if rc else data[0]
+
+    def codes(self, after=0):
+        rc, data = self.op(78, after.to_bytes(8, "big"), 100)
+        assert not rc and not data[1]
+        rows = [data[2+14*i:16+14*i] for i in range(data[0])]
+        return {int.from_bytes(row[:8], "big"): row[8:].rstrip(b"\0").decode() for row in rows}
+
     def restore(self):
         handle = self.review()
         rc = self.op(27, handle)[0]
@@ -424,7 +470,7 @@ class Admin:
 
 def rows(path=db):
     assert sql(path, "PRAGMA integrity_check") == [["ok"]]
-    return sql(path, "SELECT owner FROM portal_ack ORDER BY owner")
+    return sql(path, "SELECT owner FROM portal_ack WHERE paid_through>0 ORDER BY owner")
 
 
 def sql(path, text):
@@ -723,6 +769,58 @@ try:
     assert changed == [0, 0]
     print("PASS Bengali pages, acknowledgment, a payment and a registration that show by themselves in Chrome at 360px, "
           "one origin, no script or cookie")
+
+    # A guest code. New devices of a free customer register themselves with it.
+    five, six, seven = [Station(20+n, f"02:ab:00:00:02:0{n}") for n in (5, 6, 7)]
+    ask_guest, wrong, full, wait = "আপনি কি গেস্ট?", "কোডটি মেলেনি", "আর ডিভাইস যোগ করা যাবে না", "১০ মিনিট পরে"
+    owners = lambda: dict(sql(db, "SELECT mac,owner FROM device WHERE id>9 AND mac IS NOT NULL"))
+    label = lambda station: station.mac.upper().replace(":", "")
+    assert command(db, "share", "20", program="store") == 0
+    # Nothing is offered while no customer has a code.
+    neutral(five.get(), 403, START)
+    assert ask_guest not in five.get()[1] and five.went(five.get(path="/guest"), "/") and five.went(five.join("K7M4PQ"), "/")
+    assert admin.codes() == {} and admin.code(20, "K7M4PQ") == 1 and admin.code(20, "K7M4PQ") == 1
+    assert admin.code(3, "k7m4pq") == 2 and admin.code(1, "1234") == 3 and admin.code(99, "1234") == 3
+    for bad in ("ABC", "AB_CD", "AB\0CD"):
+        assert admin.code(20, bad) == -4, bad
+    assert admin.code(3, "0000") == 1 and admin.codes() == {3: "0000", 20: "K7M4PQ"} and admin.codes(3) == {20: "K7M4PQ"}
+    assert admin.code(3, "") == 1 and admin.codes() == {20: "K7M4PQ"}
+    assert sql(db, "SELECT seen_day FROM portal_ack WHERE owner=20 AND paid_through=-1") != []
+    # For new devices only. Everybody else is told about the own connection.
+    assert ask_guest in five.get()[1] and "<form" not in five.get()[1] and five.again == "4; url=/"
+    assert "<form" in five.get(path="/guest")[1] and five.again is None and five.went(five.get(path="/welcome"), "/")
+    assert command(db, "block", "3", program="store") == 0
+    neutral(free.get(), 403, BLOCKED, free.n)
+    for station in (one, free):
+        assert ask_guest not in station.get()[1] and station.went(station.get(path="/guest"), "/")
+    assert free.went(free.join("K7M4PQ"), "/welcome") and free.went(free.get(path="/welcome"), "/")
+    assert command(db, "open", "3", program="store") == 0
+    for origin in (None, "null", "http://evil.example"):
+        assert five.join("K7M4PQ", origin)[0] == 403
+    neutral(five.join("K7M4P"), 403, START)
+    assert wrong in five.join("K7M4P")[1] and owners() == {}
+    five.browse("guest")
+    assert owners() == {label(five): 20} and five.went(five.join("K7M4PQ"), "/welcome")
+    # An address that is leased to another device cannot join. The own one can, with Bengali digits too.
+    write_leases([(int(time.time())+3600, one.mac, six.address)])
+    neutral(six.join("K7M4PQ"), 403, STRANGER)
+    usual()
+    assert six.went(six.join("K\u09edm\u09ea pq"), "/welcome") and owners() == {label(five): 20, label(six): 20}
+    assert full in seven.join("K7M4PQ")[1]  # Two devices are the limit of this customer.
+    # The code of a blocked customer does not work, and nobody can go on guessing.
+    assert command(db, "block", "20", program="store") == 0
+    neutral(five.get(), 403, BLOCKED)
+    assert ask_guest not in seven.get()[1] and seven.went(seven.join("K7M4PQ"), "/")
+    assert command(db, "open", "20", program="store") == 0
+    for guess in ("AAAA", "AAAB", "%%%", "\u0995" * 9):
+        assert wrong in seven.join(guess)[1], guess
+    assert wait in seven.join("K7M4PQ")[1] and wait in seven.join("AAAA")[1]
+    assert len(owners()) == 2 and full not in seven.get(path="/guest")[1]
+    # A backup carries the code. A changed code comes back with a restore, and the devices stay.
+    assert admin.op(25, b"\x01")[0] == 0 and admin.code(20, "RAHIM") == 1 and admin.codes() == {20: "RAHIM"}
+    assert admin.restore() == 0 and admin.codes() == {20: "K7M4PQ"} and len(owners()) == 2
+    assert sql(db, "SELECT count(*) FROM audit WHERE owner=20") == [[3]]
+    print("PASS guest code: unique, for free customers, five guesses, device limit, blocked customer, backup, joined in Chrome")
 
     # A network reload recreates the bridge under the running service.
     ip("link", "del", "customer")

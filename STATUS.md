@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.56.0, guest codes and a date for grace
+Asked for by the owner on 2026-12-27: a code for free customers with which a new device joins by itself, seen first as a picture and then approved, with codes typed by hand too. And the grace period as a date beside the days. The owner wants it in one image with 0.55.1.
+
+- The code is one row in portal_ack, see backend/STORAGE.md. policy/guest_code.c saves and joins, portal/attempts.c limits guessing, host/voucher.js is the part in the panel.
+- Tested here: joining from separate network devices and in Chrome, limits, blocked and paying customers, spoofed origins and addresses, backup and restore (tests/portal_service.sh), the panel (tests/live_panel.sh, tests/billing_panel.sh), and from 0.54.0 to this version and back (tests/upgrade.sh).
+- Not tested: a real phone and the real router.
+
 # Phase 12 · Package 0.55.1, the internet line and the sockets
 Asked for by the owner on 2026-12-27 with two pictures from the real router on 0.55.0: customer speeds show, but the graph of the line is empty and the internet line, which is PPPoE, is "Not configured". And a new wish: which socket runs at 100 and which at 1000 Mbps.
 
