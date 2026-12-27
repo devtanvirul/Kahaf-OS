@@ -210,8 +210,9 @@ def browse(origin, secret):
             ["LAN 11000 MbpsGigabit", "LAN 2100 MbpsBelow gigabit", "LAN 3No cable", "LAN 41000 MbpsGigabit", "WAN1000 MbpsGigabit"])
         shown = page.evaluate("""() => {
             const link = {role:"wan", state:"up", name:"pppoe-wan", received:"1", sent:"1"}, router = new Proxy({}, {get:() => null});
-            const see = (...links) => {
-                renderOverview({router, links, customers:router, ports:[{name:"eth1", state:"off", speed:0}, {name:"lan1", state:"up", speed:100, half:true}, {name:"lan2", state:"up", speed:0}]});
+            const others = ["management", "customer"].map(role => ({...link, role, name:role}));
+            const see = line => {
+                renderOverview({router, links:[...others, line], customers:router, ports:[{name:"eth1", state:"off", speed:0}, {name:"lan1", state:"up", speed:100, half:true}, {name:"lan2", state:"up", speed:0}]});
                 return [document.querySelector(".hero .chip").textContent, portList.textContent];
             };
             return [see(link), see({...link, state:"unset", name:null})];
