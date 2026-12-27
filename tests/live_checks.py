@@ -198,7 +198,9 @@ def browse(origin, secret):
         expect(rows).to_have_count(5)
         nav = lambda name: page.locator("#views .nav-group button").filter(has_text=re.compile(f"^{name}")).first.click()
         speeds = lambda i: [float(v) for v in rows.locator("b").all_inner_texts()[i::2]]
-        expect(rows.locator("b")).to_have_text([re.compile("^[0-9.]+$")] * 10)
+        # Nobody watched before: up to 1 s until the collector notices the page, two readings
+        # 3 s apart, and the question of the page 3 s later at most. 5 s were too few at times.
+        expect(rows.locator("b")).to_have_text([re.compile("^[0-9.]+$")] * 10, timeout=12000)
         assert speeds(0) == sorted(speeds(0), reverse=True) and speeds(0)[0] > 1.5
         shown = [float(v) for v in overview.locator(".live-duo strong").evaluate_all("e => e.map(e => parseFloat(e.textContent))")]
         assert 25 < shown[0] < 32 and 2 < shown[1] < 5, shown
