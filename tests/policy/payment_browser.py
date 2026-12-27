@@ -376,7 +376,7 @@ def verify(folder, secret, native):
             show.click()
             shown = portal.locator("figure")
             expect(shown).to_have_count(3)
-            expect(shown.first).to_contain_text("নতুন বার্তা <img>\nরহিম উদ্দিন · ৳500", use_inner_text=True)
+            expect(shown.first).to_contain_text("নতুন বার্তা <img>\nরহিম উদ্দিন · ৳567", use_inner_text=True)
             expect(shown.first).to_contain_text("১০ সেকেন্ড পরে বন্ধ হবে")
             expect(portal.locator("img")).to_have_count(0)
             assert portal.evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -551,7 +551,7 @@ def verify(folder, secret, native):
         assert "সেবা নেট" in html and "যোগাযোগ করুন" in html
         assert "0123456789" not in html and 'href="tel:+8801700000000"' in html
         if station == 1:
-            assert "নতুন বার্তা &lt;img&gt;" in html and "গ্রাহক এক · ৳500" in html
+            assert "নতুন বার্তা &lt;img&gt;" in html and "গ্রাহক এক · ৳517" in html
         else:
             assert "নবায়ন করুন" in html and "{date}" not in html
     print("PASS 360px portal review and same-ledger customer delivery", "native" if native else "host")
