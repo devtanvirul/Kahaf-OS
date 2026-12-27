@@ -3,7 +3,8 @@ Ordered by the owner on 2026-12-26 with the file Kahaf-OS-Ridge.html and a pictu
 
 - Tested here with 62 made-up customers, 72 devices and real forwarded packets in network namespaces (tests/live_panel.sh): every speed is what was sent, at most 0.4 percent off over 24 seconds.
 - Tested here from the released source of 0.54.0 to this version and back (tests/upgrade.sh): every row of both stores, the password, the certificate and all files are the same after the upgrade, a restart, a second upgrade, the restore of an old backup, the way back and a full disk.
-- Not tested: the real router, its flash, its radios and its processor under load, and real phones.
+- On 2026-12-27 the owner wrote the image of 0.55.0 to the router and reported that everything is fine, without details.
+- Not tested by machine: the real router, its flash, its radios and its processor under load, and real phones.
 
 # Project guide and a lasting release, no new package
 Asked for by the owner on 2026-12-26. [START-HERE.md](START-HERE.md) explains the whole project in one file. .github/workflows/release.yml keeps the image of a finished run as a release. Its script was tried here with a stand-in for GitHub: it publishes a matching file, and refuses a wrong checksum, a run of another branch, an extra file and a malformed number. The programs do not change, so 0.54.0 stays the newest package.
