@@ -1,3 +1,8 @@
+# Phase 12 · Package 0.56.1, a guest code in the plan
+The owner reported on 2026-12-27 that the guest code does not appear for a customer that exists when the fee is set to 0. Seen here with 0.56.0: "Plan and access" shows nothing about a code while 0 is typed. After "Confirm" the card has "Create". Now the field is in that dialog. The owner asked for the image and for a public release of it.
+
+- Tested here: tests/live_panel.sh, from 1,000 taka to free with a typed code, only the code, a used code, and removal.
+
 # Phase 12 · Package 0.56.0, guest codes and a date for grace
 Asked for by the owner on 2026-12-27: a code for free customers with which a new device joins by itself, seen first as a picture and then approved, with codes typed by hand too. And the grace period as a date beside the days. The owner wants it in one image with 0.55.1.
 
