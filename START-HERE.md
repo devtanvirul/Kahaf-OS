@@ -28,13 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.56.1-r1, needs `libopenssl` and `libsqlite3` |
+| Package | `kahaf-admin` 0.57.0-r1, needs `libopenssl` and `libsqlite3` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2026-12-27
 
-- 0.56.0 brings guest codes for free customers and the last day of grace as a date. main also holds 0.55.1 (#176), which finds the internet line by itself and shows the sockets. The image of run 52086283246 holds both, and by the owner's word 0.56.0 runs on the router. 0.56.1 puts the guest code into "Plan and access".
+- 0.56.0 brings guest codes for free customers and the last day of grace as a date. main also holds 0.55.1 (#176), which finds the internet line by itself and shows the sockets. The image of run 52086283246 holds both, and by the owner's word 0.56.0 runs on the router. 0.56.1 puts the guest code into "Plan and access". 0.57.0 adds the days of grace to the bill.
 - 0.55.0 is the Ridge look with live speeds (#174). Its image has the SHA-256 `6cf56b094057508914d59f776dbfbb3d2820e955f024d0d8e3487cd8032770c4` and is kept as the release [v0.55.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.55.0), see the first part of [HANDOFF.md](HANDOFF.md) and [docs/RIDGE.md](docs/RIDGE.md).
 - The image of 0.54.0 is kept as the release [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0). SHA-256 of the .bin: `92d4828323e2d2995e8947d18b5fc9e981dbc1d8dc902382ccf7391977b7261b`.
 - **By machine, 0.54.0 and 0.55.0 are tested in emulators and simulated networks only.** The owner calls 0.54.0 stable. On 2026-12-27 the owner wrote the image of 0.55.0 to the router and reported that everything is fine, without details.
@@ -82,7 +82,7 @@ Every feature is off after a fresh installation until the owner turns it on, exc
 | Customer pages | Notice for an expired plan, reminder in the grace period, page for a device that is not registered with its MAC address |
 | LuCI, Services, Kahaf OS | First setup, customer network, certificate, owner password, panel and LuCI through ZeroTier, own certificate authority |
 
-How access is decided: active, free and grace pass. Blocked, expired and unregistered do not. A date changes at midnight in Dhaka. The grace period is 5 days unless set otherwise.
+How access is decided: active, free and grace pass. Blocked, expired and unregistered do not. A date changes at midnight in Dhaka. The grace period is 5 days unless set otherwise. Since 0.57.0 each day of it costs a thirtieth of the monthly fee.
 
 ## 5. How it works
 

@@ -63,6 +63,9 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     n->revision=e.account.revision;
     n->end=plan.end;
     n->credit=plan.credit;
+    n->extra_days=billing_overdue(&e.account,today);
+    if ((rc=billing_charge(&e.account,today,&n->extra)) ||
+        (rc=billing_total(&e.account,today,1,&n->bill))) return rc;
     n->due=plan.end;
     n->left=-1;
     if (state==GRACE) {

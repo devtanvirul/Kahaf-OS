@@ -130,7 +130,7 @@ static void fill(FILE *f,const char *s,const Notice *n,const char *date)
         else if (!strncmp(s,"{due}",5)) { text(f,due); s+=5; }
         else if (!strncmp(s,"{days}",6)) { bengali(f,n->days); s+=6; }
         else if (!strncmp(s,"{left}",6)) { bengali(f,n->left); s+=6; }
-        else if (!strncmp(s,"{bill}",6)) { fprintf(f,"৳%" PRId64,n->fee); s+=6; }
+        else if (!strncmp(s,"{bill}",6)) { fprintf(f,"৳%" PRId64,n->bill); s+=6; }
         else if (!strncmp(s,"{date}",6)) { text(f,date); s+=6; }
         else escape(f,*s++);
     }
@@ -262,9 +262,16 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     fill(f,title,n,date);
     fputs("</h1><p>",f);
     fill(f,message,n,date);
-    fprintf(f,"</p><section>মাসিক বিল<strong>৳%" PRId64 "</strong></section><dl><dt>গ্রাহক</dt><dd>",n->fee);
+    fprintf(f,"</p><section>%s<strong>৳%" PRId64 "</strong></section><dl><dt>গ্রাহক</dt><dd>",
+            n->bill==n->fee ? "মাসিক বিল" : "মোট বিল",n->bill);
     text(f,n->name);
     if (p->show_phone && *n->phone) { fputs("</dd><dt>মোবাইল</dt><dd>",f); text(f,n->phone); }
+    if (n->bill!=n->fee) fprintf(f,"</dd><dt>মাসিক বিল</dt><dd>৳%" PRId64,n->fee);
+    if (n->extra) {
+        fputs("</dd><dt>বাড়তি ",f);
+        bengali(f,n->extra_days);
+        fprintf(f," দিনের বিল</dt><dd>৳%" PRId64,n->extra);
+    }
     fprintf(f,"</dd><dt>জমা আছে</dt><dd>৳%" PRId64 "</dd><dt>%s</dt><dd>%s</dd></dl>",n->credit,
             grace ? "শেষ সময়" : "মেয়াদ শেষ",date);
     if (view==PAGE_TIMED) {

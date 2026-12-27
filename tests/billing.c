@@ -4,6 +4,73 @@
 #include <inttypes.h>
 #include <string.h>
 
+/* The bill of the grace period: a thirtieth of the fee for each day since the end. */
+static void daily(void)
+{
+    Account a={.plan={20261031,31,66,500,0,false,false},.id=1},b;
+    Receipt r,t;
+    Plan q;
+    int n;
+    int64_t v;
+    assert(!billing_overdue(&a,20261031) && billing_overdue(&a,20261101)==1);
+    assert(billing_overdue(&a,20261227)==57);
+    assert(!billing_charge(&a,20261227,&v) && v==950);
+    assert(!billing_total(&a,20261227,1,&v) && v==1450);
+    assert(!billing_total(&a,20261227,3,&v) && v==2450);
+    /* What the customer page asks for buys one month from today and leaves nothing. */
+    b=a;
+    assert(!billing_pay(&b,1,20261227,1450,DAILY,&r) && r.months==1 && !b.plan.credit && b.plan.end==20270126);
+    assert(!billing_undo(&b,2,20261227,&r) && b.plan.end==20261031 && !b.plan.credit);
+    /* Without the days, as before 0.57.0, and from the old end. */
+    assert(!billing_quote(&a.plan,20261227,1450,AUTO,&q,&n) && n==2 && q.credit==450);
+    assert(!billing_quote(&a.plan,20261227,1450,PAID_END,&q,&n) && n==2 && q.end==20261231);
+    assert(billing_quote(&a.plan,20261227,1450,DAILY,&q,&n)==BAD_INPUT);
+    /* Too little: the money waits and is taken off the next bill. */
+    b=a;
+    assert(!billing_pay(&b,1,20261227,1449,DAILY,&r) && !r.months && b.plan.credit==1449 && b.plan.end==20261031);
+    assert(!billing_total(&b,20261227,1,&v) && v==1);
+    assert(!billing_total(&b,20261228,1,&v) && v==18);
+    assert(!billing_pay(&b,2,20261228,18,DAILY,&r) && r.months==1 && !b.plan.credit && b.plan.end==20270127);
+    /* A correction on a later day charges the days of the payment, not more. */
+    b=a;
+    assert(!billing_pay(&b,1,20261227,1540,DAILY,&r) && r.months==1 && b.plan.credit==90);
+    assert(!billing_correct(&b,2,20261229,&r,1450,DAILY,&t) && t.months==1 && !b.plan.credit && b.plan.end==20270128);
+    /* Without internet no day is added: after the grace period, or switched off by hand. */
+    assert(billing_overdue(&a,20270105)==66 && billing_overdue(&a,20270401)==66);
+    a.cut=20261110;
+    assert(billing_overdue(&a,20261227)==10 && billing_overdue(&a,20261105)==5);
+    a.cut=20261020;
+    assert(!billing_overdue(&a,20261227));
+    a.cut=0;
+    a.plan.grace=-1;
+    assert(billing_overdue(&a,20271031)==365);
+    a.plan.grace=0;
+    assert(!billing_overdue(&a,20261227) && !billing_total(&a,20261227,1,&v) && v==500);
+    /* Whole taka, half and more upwards: 3.33, 6.67, 10 and 0.5. */
+    a.plan.grace=5;
+    a.plan.fee=100;
+    const int64_t taka[]={0,3,7,10,13,17};
+    for (int i=1;i<6;i++) assert(!billing_charge(&a,20261100+i,&v) && v==taka[i]);
+    a.plan.fee=15;
+    assert(!billing_charge(&a,20261101,&v) && v==1);
+    /* Within the paid time nothing differs from AUTO. */
+    a.plan.fee=500;
+    assert(!billing_daily(&a,20261020,500,&q,&n) && n==1 && q.end==20261130);
+    a.plan.fee=0;
+    assert(!billing_overdue(&a,20261105) && billing_total(&a,20261105,1,&v)==BAD_INPUT);
+    a.plan.fee=INT64_MAX;
+    assert(billing_charge(&a,20261105,&v)==RANGE_ERROR && billing_daily(&a,20261105,1,&q,&n)==RANGE_ERROR);
+    a.plan.fee=1;
+    assert(billing_daily(&a,20261101,121,&q,&n)==RANGE_ERROR && billing_daily(&a,20261101,120,&q,&n)==OK && n==120);
+    a.plan.fee=500;
+    /* Each day costs as much or more than the day before, and paying it is always exactly enough. */
+    for (int64_t fee=1;fee<2000;fee+=37) for (int day=20261101;day<=20261130;day++) {
+        a=(Account){.plan={20261031,31,20,fee,0,false,false},.id=1};
+        assert(!billing_total(&a,day,2,&v) && !billing_daily(&a,day,v,&q,&n) && n==2 && !q.credit);
+        assert(!billing_daily(&a,day,v-1,&q,&n) && n==(v-1-(v-2*fee)>=fee));
+    }
+}
+
 int main(int argc, char **argv)
 {
     Plan p = {20261218,18,5,700,0,false,false}, q;
@@ -75,6 +142,7 @@ int main(int argc, char **argv)
     assert(billing_amount(&p,2,&cost)==RANGE_ERROR);
     a.revision=UINT64_MAX;
     assert(billing_pay(&a,9,today,100,AUTO,&r)==RANGE_ERROR);
+    daily();
     puts("C billing boundary and mutation checks passed");
     return 0;
 }

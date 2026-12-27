@@ -9,7 +9,7 @@ int main(void)
 {
     int access;
     char hex[2*PORTAL_MAX+2],raw[PORTAL_MAX+1],scratch[PORTAL_MAX+1];
-    Notice n={.name="রহিম <উদ্দিন>",.fee=500};
+    Notice n={.name="রহিম <উদ্দিন>",.fee=500,.bill=500};
     while (scanf("%d %d %d %d %d %10301s",&access,&n.end,&n.due,&n.days,&n.left,hex)==6) {
         size_t size=strlen(hex)/2;
         assert(size<=PORTAL_MAX);

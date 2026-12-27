@@ -1131,7 +1131,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     size_t size=1;
     if (in[1]==PREPARE) {
         int64_t revision=number(in+74),amount=number(in+82);
-        if (revision>=0 && amount>=0 && in[90]>=PAY && in[90]<=UNDO && in[91]<=PAID_END)
+        if (revision>=0 && amount>=0 && in[90]>=PAY && in[90]<=UNDO && in[91]<=DAILY)
             rc=payment_prepare(&w->review,&s->admin,&ticket,s->billing,now.tv_sec,day,
                                owner,revision,(enum Operation)in[90],amount,(enum Basis)in[91]);
         if (!rc) {

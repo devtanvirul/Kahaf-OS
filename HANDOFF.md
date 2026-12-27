@@ -1,7 +1,7 @@
 # Resume prompt for Codex or Claude Code
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
-## Current checkpoint · Package 0.56.1, a guest code in the plan
+## Current checkpoint · Package 0.57.0, the bill grows with the days of grace
 
 State on 2026-12-27, 10:30 UTC. Check it against main, the open pull requests and their checks first.
 
@@ -10,6 +10,7 @@ State on 2026-12-27, 10:30 UTC. Check it against main, the open pull requests an
 | Whole project in one file | [START-HERE.md](START-HERE.md), asked for by the owner on 2026-12-26 to hand the project to another AI. Keep its section 2 current. |
 | Release | The owner asked on 2026-12-26 to keep the .bin of 0.54.0 for good: [v0.54.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.54.0), made by .github/workflows/release.yml from the run below. This was a request for one release, not for automatic ones. The repository is public, so everybody can download it. |
 | main | 0.56.0 (#177, merged 2026-12-27), 0.55.1 with #176 on the same day. 0.55.0 came with #174 on 2026-12-26. 0.54.0 came with #171 on 2026-12-25. 0.53.0 came with #169. 0.51.0 and 0.52.0 came with #167 on the same day. |
+| 0.57.0 | The bill of the grace period: basis DAILY in backend/billing.c, stored as AUTO, the day of a cut in read_entry (backend/storage.c), "daily" in the requests 8 and 9, extra and bill in the Notice of policy/portal.c, billToday and overdueOf in host/payments.js. The owner chose that the shown amount buys a month from today, and asked for one image and one release together with 0.56.1. |
 | 0.56.1 | The guest code in "Plan and access" (host/payments.js, host/voucher.js), see GUEST-PLAN in BUGS. The owner asked on 2026-12-27 for its image and for a public release of it. |
 | 0.56.0 | On the router by the owner's word of 2026-12-27. Guest codes (policy/guest_code.c, portal/attempts.c, /guest and /welcome in portal/portal.c, requests 78 and 79, host/voucher.js) and the last day of grace as a date (host/payments.js). Merged on 2026-12-27 with #177 (1c6e848). Image run 52086283246 of that commit, SHA-256 `1c6abbb7676a132bc02cd9282956664b2a25ddb5f07f196ff79188dc8dabc064`, holds 0.55.1 too. No GitHub release: the owner has not asked for one. |
 | 0.55.1 | Merged on 2026-12-27 with #176 (73b0ee5). The line from the default route (status_wan) and the sockets (read_ports) in native/status.c, both part of the answer to request 43, shown by host/health.js. See WAN-UNSET in BUGS. |

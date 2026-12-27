@@ -1,3 +1,11 @@
+## Phase 12 · The bill grows with the days of grace 0.57.0-r1
+- The customer page asks for the monthly fee and for each day of internet since the plan ended. A day costs a thirtieth of the fee, the sum is rounded to whole taka. Example: 500 taka a month and 57 days are 500 + 950 = 1,450. It counts from the day after the paid through date.
+- The page shows the total, the monthly fee, the days with their price and the credit, which is taken off. {bill} in the texts is the total.
+- Paying that total pays those days and one month from today. The Pay form shows "Due today", the month buttons include the days, and the review and the history name their price. The Overview shows the amount due.
+- With less than the total nothing is renewed: the money waits as credit and is taken off the next bill. The review says how much is missing. Under "Calculate expiry", "Without overdue days" gives the days away, which is what "Automatic" did until 0.56.1, and "From previous expiry" goes on from the old date as before.
+- Days without internet cost nothing: the count stops at the last day of grace, and on the day the owner blocks or expires a customer by hand.
+- Payments, credits and dates that are saved already do not change, and neither does the form of the records. 0.56.1 runs on them and counts new payments in the old way.
+
 ## Phase 12 · A guest code in the plan 0.56.1-r1
 - "Plan and access" of a customer that exists has the guest code too, as "Add customer" has it. It appears as soon as the monthly fee is 0, with a random code that can be typed over. In 0.56.0 it appeared only on the card, after the new fee was confirmed.
 - For a customer who is free already, the code alone can be set, changed or removed there, without a change of the plan.
