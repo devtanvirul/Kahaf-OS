@@ -275,6 +275,14 @@ function billingHistory(owner) {
       }
       if (entry.op === "1" || entry.op === "2")
         output.append(node("div", taka(entry.amount) + " · Months added " + entry.months));
+      const extra = node("div", "");
+      extra.hidden = true;
+      output.append(extra);
+      if ((entry.op === "1" || entry.op === "2") && typeof overdueOf === "function") overdueOf(owner, entry).then(part => {
+        if (!part) return;
+        extra.textContent = "Overdue days " + taka(part);
+        extra.hidden = false;
+      }, () => {});
       if (entry.op === "5") output.append(node("div", "The payment details were deleted. The balance and dates did not change."));
       output.append(node("div", "Credit " + taka(entry.credit) + " · Monthly fee " + taka(entry.fee)),
                     node("div", "Paid through " + date(entry.end)));

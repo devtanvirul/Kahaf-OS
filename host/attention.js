@@ -18,7 +18,9 @@ function dueCard(row) {
   el.append(cardTop([...name][0].toUpperCase(), stateColors[row.state] || "plain", node("h3", name), chip(row.state, stateColors[row.state] || "plain"),
     node("small", [customerId(row.id), row.phone].filter(Boolean).join(" · "))));
   if (Number(row.devices)) el.append(liveStrip("owner", row.id, name));
-  el.append(block("due-line", node("b", taka(row.fee) + " / month"), node("span", (row.state === "Grace" ? "Bill was due " : "Ended ") + date)), block("due-actions", open, page, pay));
+  const amount = node("b", taka(row.fee) + " / month");
+  billToday(row.id).then(bill => { amount.textContent = taka(bill.amount) + " due"; }, () => {});
+  el.append(block("due-line", amount, node("span", (row.state === "Grace" ? "Bill was due " : "Ended ") + date)), block("due-actions", open, page, pay));
   return el;
 }
 

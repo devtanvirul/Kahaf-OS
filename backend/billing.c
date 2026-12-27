@@ -89,6 +89,56 @@ enum Result billing_quote(const Plan *p, int today, int64_t amount,
     return OK;
 }
 
+int billing_overdue(const Account *a, int today)
+{
+    if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee) return 0;
+    if (a->cut && a->cut < today) today = a->cut;
+    int n = billing_days(a->plan.end,today);
+    if (a->plan.grace >= 0 && n > a->plan.grace) n = a->plan.grace;
+    return n > 0 ? n : 0;
+}
+
+enum Result billing_charge(const Account *a, int today, int64_t *charge)
+{
+    if (!a || !valid(&a->plan) || !date_ok(today) || !charge) return BAD_INPUT;
+    int n = billing_overdue(a,today);
+    if (n && a->plan.fee > (INT64_MAX-15)/n) return RANGE_ERROR;
+    *charge = (n*a->plan.fee+15)/30;
+    return OK;
+}
+
+enum Result billing_total(const Account *a, int today, int months, int64_t *amount)
+{
+    int64_t charge;
+    enum Result rc = billing_charge(a,today,&charge);
+    if (rc != OK) return rc;
+    if (!a->plan.fee || !amount || months<1 || months>120) return BAD_INPUT;
+    if (a->plan.fee > (INT64_MAX-charge)/months) return RANGE_ERROR;
+    int64_t total = months*a->plan.fee + charge;
+    *amount = total > a->plan.credit ? total-a->plan.credit : 0;
+    return OK;
+}
+
+enum Result billing_daily(const Account *a, int today, int64_t amount, Plan *next, int *months)
+{
+    int64_t charge;
+    enum Result rc = billing_charge(a,today,&charge);
+    if (rc != OK) return rc;
+    if (!a->plan.fee || amount < 0 || !next || !months) return BAD_INPUT;
+    if (amount > INT64_MAX-a->plan.credit) return RANGE_ERROR;
+    int64_t total = a->plan.credit + amount;
+    if (total < charge || total-charge < a->plan.fee) {
+        /* Too little for a month. All of it waits as credit, and the days stay due. */
+        *next = a->plan;
+        next->credit = total;
+        *months = 0;
+        return OK;
+    }
+    Plan p = a->plan;
+    p.credit = total-charge;
+    return billing_quote(&p,today,0,AUTO,next,months);
+}
+
 static enum Result guard(const Account *a, uint64_t req, int today)
 {
     if (!a || !a->id || !valid(&a->plan) || !req || !date_ok(today) ||
@@ -104,6 +154,7 @@ static Account advance(Account a, uint64_t req, int today, Plan p)
     a.last_request = req;
     a.last_day = today;
     ++a.revision;
+    if (!p.blocked && !p.forced) a.cut = 0;
     return a;
 }
 
@@ -121,17 +172,23 @@ static bool matches(const Account *a, const Receipt *r)
 
 /* Stage the replacement before writing anything. Only trusted ledger
    snapshots may be used as the source for undo or correction. */
-static enum Result post(Account *a, uint64_t req, int today, Plan base,
-                        int64_t amount, enum Basis basis, Receipt *out)
+static enum Result post(Account *a, uint64_t req, int today, Account base,
+                        int used_until, int64_t amount, enum Basis basis, Receipt *out)
 {
     if (!out) return BAD_INPUT;
     Plan next;
     int months;
-    enum Result rc = billing_quote(&base,today,amount,basis,&next,&months);
+    enum Result rc;
+    if (basis == DAILY) {
+        /* The new month starts today, also when a payment is corrected later.
+           The days are charged as of the payment that is replaced. */
+        if (!base.cut || base.cut > used_until) base.cut = used_until;
+        rc = billing_daily(&base,today,amount,&next,&months);
+    } else rc = billing_quote(&base.plan,today,amount,basis,&next,&months);
     if (rc != OK) return rc;
     if (!months && !amount) return BAD_INPUT;
     Account before = *a;
-    before.plan = base;
+    before.plan = base.plan;
     Account after = advance(*a,req,today,next);
     *out = (Receipt){before,after,amount,months};
     *a = after;
@@ -142,7 +199,7 @@ enum Result billing_pay(Account *a, uint64_t req, int today, int64_t amount,
                         enum Basis basis, Receipt *out)
 {
     enum Result rc = guard(a,req,today);
-    return rc == OK ? post(a,req,today,a->plan,amount,basis,out) : rc;
+    return rc == OK ? post(a,req,today,*a,today,amount,basis,out) : rc;
 }
 
 enum Result billing_undo(Account *a, uint64_t req, int today, const Receipt *old)
@@ -151,6 +208,7 @@ enum Result billing_undo(Account *a, uint64_t req, int today, const Receipt *old
     if (rc != OK) return rc;
     if (!matches(a,old)) return STALE;
     *a = advance(*a,req,today,old->before.plan);
+    a->cut = old->before.cut;
     return OK;
 }
 
@@ -161,7 +219,7 @@ enum Result billing_correct(Account *a, uint64_t req, int today,
     enum Result rc = guard(a,req,today);
     if (rc != OK) return rc;
     if (!matches(a,old)) return STALE;
-    return post(a,req,today,old->before.plan,amount,basis,out);
+    return post(a,req,today,old->before,old->after.last_day,amount,basis,out);
 }
 
 int billing_days(int from,int to) { return ordinal(to)-ordinal(from); }

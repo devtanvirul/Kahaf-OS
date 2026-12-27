@@ -16,19 +16,20 @@ with sync_playwright() as pw:
         expect(page.get_by_role("heading")).to_have_text(
             "বিল পরিশোধের সময় হয়েছে" if grace else "ইন্টারনেটের মেয়াদ শেষ")
         expect(page.locator("img,script,form,iframe")).to_have_count(0)
-        expect(page.locator("strong")).to_have_text("৳500")
+        expect(page.locator("strong")).to_have_text("৳517" if grace else "৳458")
         expect(page.locator("details p")).to_be_hidden()
         page.locator("summary").click()
-        expect(page.locator("details p")).to_have_text("রিমা <img> {bill} · ৳500 · " +
+        expect(page.locator("details p")).to_have_text("রিমা <img> {bill} · " + ("৳517" if grace else "৳458") + " · " +
                                                      ("04/03/2024" if grace else "28/02/2024"))
         if grace:
-            assert page.locator("main > p").first.inner_text()=="প্রথম লাইন\nদ্বিতীয় লাইন ৳500"
+            assert page.locator("main > p").first.inner_text()=="প্রথম লাইন\nদ্বিতীয় লাইন ৳517"
             expect(page.locator("main > a")).to_have_attribute("href","tel:+8801700000000")
             assert "01711112222" not in page.content()
         else:
             expect(page.locator("main > a")).to_have_count(0)
             expect(page.locator("main")).to_contain_text("01711112222")
-            expect(page.locator("main")).to_contain_text("জমা আছে৳125")
+            # 500 taka, 5 days of grace and the credit.
+            expect(page.locator("main")).to_contain_text("মাসিক বিল৳500বাড়তি ৫ দিনের বিল৳83জমা আছে৳125")
         expect(page.locator("footer")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
         # Names left and values right, each pair on one line.
         assert page.evaluate("""[...document.querySelectorAll('dt')].every(dt => {
