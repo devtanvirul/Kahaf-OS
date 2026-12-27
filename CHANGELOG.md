@@ -1,3 +1,7 @@
+## Phase 12 · A connection that waited for nothing 0.57.1-r1
+- While the customer page can appear, a phone that used a source port again within a minute for another address got its answer in the name of the earlier address. That one connection hung until the app gave up. Now each new connection to port 80 forgets the last use of its port. HTTPS was never concerned.
+- Records and settings do not change. Going back to 0.57.0 needs nothing.
+
 ## Phase 12 · The bill grows with the days of grace 0.57.0-r1
 - The customer page asks for the monthly fee and for each day of internet since the plan ended. A day costs a thirtieth of the fee, the sum is rounded to whole taka. Example: 500 taka a month and 57 days are 500 + 950 = 1,450. It counts from the day after the paid through date.
 - The page shows the total, the monthly fee, the days with their price and the credit, which is taken off. {bill} in the texts is the total.

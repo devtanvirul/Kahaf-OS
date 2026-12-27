@@ -161,6 +161,17 @@ if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of
     assert ask(sites[1], "/feed?a=1", "POST") == (307, f"http://{sites[1]}/feed?a=1", b"")
     assert ask(sites[1], "/feed?a=1", "POST") == (200, None, b"POST /feed?a=1")
     assert ask(sites[0], check)[0] == 302
+    # Phones soon use a source port again. The answer still comes from the address of the new connection.
+    port = 0
+    for site, path in ((sites[0], check), (sites[2], "/again"), (sites[0], check)):
+        with socket.socket() as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("0.0.0.0", port))
+            port = s.getsockname()[1]
+            s.settimeout(8)
+            s.connect((site, 80))
+            s.sendall(f"GET {path} HTTP/1.1\r\nHost: {site}\r\n\r\n".encode())
+            assert s.recv(64).startswith(b"HTTP/1." if path == "/again" else b"HTTP/1.1 302"), site
     with sync_playwright() as pw:
         chrome = pw.chromium.launch(executable_path=shutil.which("google-chrome"), chromium_sandbox=False,
                                     args=["--no-proxy-server"])
@@ -849,7 +860,7 @@ try:
     ip("addr", "add", "192.0.2.1/24", "dev", "wan")
     ip("link", "set", "wan", "up")
     ip("link", "set", "uplink", "up", ns=world)
-    for address in ("192.0.2.2", "192.0.2.3", "192.0.2.4", "192.0.2.5"):
+    for address in ("192.0.2.2", "192.0.2.3", "192.0.2.4", "192.0.2.5", "192.0.2.6"):
         ip("addr", "add", address + "/24", "dev", "uplink", ns=world)
     ip("route", "add", "10.23.2.0/24", "via", "192.0.2.1", ns=world)
     for station in (four, free):
@@ -895,7 +906,7 @@ s.serve_forever()
         quiet()
         ip("neigh", "flush", "dev", "customer")
         phone = spawn("nsenter", "-t", str(four.ns.pid), "-n", sys.executable, __file__, "phone", check, how,
-                      "192.0.2.2", app, env=env)
+                      "192.0.2.2", app, "192.0.2.6", env=env)
         assert phone.wait(timeout=60) == 0, table()
     print("PASS a phone in the grace period: check, page, countdown or button, check succeeds. Its apps go on")
 
@@ -972,7 +983,7 @@ while True:
     # The same with the browser of a phone, twice.
     for how, app in (("press", "192.0.2.4"), ("wait", "192.0.2.5")):
         phone = spawn("nsenter", "-t", str(inner.pid), "-n", sys.executable, __file__, "phone", "/generate_204", how,
-                      "192.0.2.2", app, env=env)
+                      "192.0.2.2", app, "192.0.2.6", env=env)
         assert phone.wait(timeout=60) == 0, table()
         time.sleep(4)
     print("PASS grace period behind an old router: page for every phone that joins, internet for the others")
@@ -1013,7 +1024,7 @@ while True:
                 break
             time.sleep(.1)
         p = spawn("nsenter", "-t", str(phone.ns.pid), "-n", sys.executable, __file__, "phone", "/generate_204", "press",
-                  "192.0.2.2", app, env=env)
+                  "192.0.2.2", app, "192.0.2.6", env=env)
         assert p.wait(timeout=60) == 0, table()
     print("PASS grace period behind two access points in a row: page for each phone, each time it joins")
     rules.terminate()

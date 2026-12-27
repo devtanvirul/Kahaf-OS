@@ -195,6 +195,10 @@ size_t gate_create(const Gate *next,char *out,size_t size)
     nft_text(&t," meta pkttype != host accept\n vlan id != 0 accept\n ether type 8021ad vlan id != 0 accept\n"
         " ether type { 8021q, 8021ad } meta protocol { 8021q, 8021ad } drop\n"
         " ip daddr @self4 accept\n ip6 daddr @self6 accept\n ip6 daddr fe80::/10 accept\n");
+    /* A device may use a source port again for another address while its last use
+     * is still in the maps, and an update keeps the old address. So every new
+     * connection forgets the last one of its port. */
+    if (notice) nft_text(&t," tcp dport 80 tcp flags & (syn | ack) == syn delete @origin { ip saddr . tcp sport : ip daddr }\n");
     if (remind) nft_text(&t,BEHIND " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
         BEHIND " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n"
         " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip ttl " GATE_DIRECT " "
