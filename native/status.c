@@ -246,7 +246,7 @@ const char *status_wan(const StatusLinks *links)
     if (links->role[2].set) return links->role[2].name;
     if (!slurp(STATUS_ROOT "/proc/net/route",buf,sizeof buf)) return last;
     for (const char *line=strchr(buf,'\n'); line; line=strchr(line+1,'\n')) {
-        char name[STATUS_NAME];
+        char name[STATUS_NAME]="";  /* All its bytes are sent, so none may be left over. */
         unsigned to,flags,metric,mask;
         /* Device, destination, gateway, flags, two unused numbers, metric, mask. */
         if (sscanf(line+1,"%15[^ \t\n] %8x %*8x %4x %*d %*d %9u %8x",name,&to,&flags,&metric,&mask)!=5 ||
