@@ -276,3 +276,6 @@ This does not reset or replace any OpenWrt setting. Wi-Fi, DHCP and internet set
 The collector itself deletes, because it owns `usage.db`. It removes one whole month per transaction, never in the last minute before midnight, and logs each removal. Totals of a month disappear together with its device rows, so reports stay consistent and show those days as unrecorded. The file does not shrink, but its pages are used again. Billing backups never contain usage, so deleted usage cannot be restored.
 
 "Delete by date" on the same page removes daily usage up to a date, for one customer or all, after a review that shows the days, customers and totals. The billing process does this in one transaction with a busy limit of three seconds. The collector goes on, and its counters are not touched. The last two days cannot be chosen, because a late reading can still add to them. One step takes at most 50,000 rows. A gap mark stays while another customer had the same device on that day.
+
+## The Telegram bot
+Since 0.61.0. `kahaf-bot.init` starts `/usr/libexec/kahaf/bot` as the user kahaf when the switches for the panel and billing are on. Without a token it waits and sends nothing. It has no listener and asks `api.telegram.org`, TCP 443, for messages. See [TELEGRAM.md](../docs/TELEGRAM.md).
