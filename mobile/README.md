@@ -13,7 +13,7 @@ The panel has one session at a time. Signing in with the app signs a computer ou
 
 ## First use
 
-1. Install the APK, open the app at home on the own Wi-Fi.
+1. Install the APK from [Releases](https://github.com/devtanvirul/kahaf-os/releases), open the app at home on the own Wi-Fi.
 2. Enter the address of the panel at home, and the ZeroTier address if there is one. The app comes with no address.
 3. Compare the code on the screen with the "SHA-256 fingerprint" in LuCI, Services, Kahaf OS. The app names the line. This step decides whether the phone talks to the right router, so it cannot be skipped.
 4. Sign in as usual, allow notifications.
