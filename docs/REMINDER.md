@@ -22,6 +22,8 @@ All in Bangladesh time. The due date is the last paid day. {days} are full days 
 ## The amount
 Since 0.57.0 {bill} is what buys the next month today: the monthly fee, plus a thirtieth of it for each day with internet since the plan ended, less the credit. The page lists these parts. After the grace period the amount stays as it is. If the owner blocks or expires a customer by hand, the days end there. Days without internet that lie before a longer grace period or before unblocking are counted once the customer is in grace again: the owner can give them away with "Without overdue days" when recording the payment.
 
+Since 0.60.0 a customer with whom the owner agreed to pay next month sees whole unpaid months instead of days, see [PAY-NEXT-MONTH.md](PAY-NEXT-MONTH.md).
+
 ## A new connection
 **A phone on this network**, over the router's own Wi-Fi or an access point (LAN to LAN, also several in a row). It asks for an address by broadcast (DHCP). If the router heard nothing from it for 5 seconds before, that is a new connection. A shorter loss of signal, or a walk from one access point to the next, is not. So Wi-Fi switched off and on faster than that may show nothing.
 

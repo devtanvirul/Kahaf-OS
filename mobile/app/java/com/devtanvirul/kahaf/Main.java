@@ -54,6 +54,11 @@ public final class Main extends Screen {
     private static final String BACK = "(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();" +
             "if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return 1}" +
             "const m=document.querySelector('.menu-close');if(m&&m.offsetParent){m.click();return 1}return 0})()";
+    /** The panel has a choice of its own. After one in the app it follows the app. */
+    private static final String FOLLOW = "(()=>{const k='kahaf.theme';try{localStorage.setItem(k,'system')}catch{return}" +
+            "dispatchEvent(new StorageEvent('storage',{key:k,newValue:'system'}))})()";
+    /** The window is made again for another theme, without asking for the fingerprint. */
+    private static boolean restyled, follow;
     private static final int PART = 256 * 1024;
 
     private final ExecutorService slow = Executors.newSingleThreadExecutor();
@@ -61,7 +66,7 @@ public final class Main extends Screen {
     private WebView panel, pages;
     private Button unlock;
     private ImageButton gear;
-    private boolean locked = true, asking, shown, back;
+    private boolean locked = true, asking, shown, back, set; // set: App settings are on the screen.
     /** The address that the panel was loaded from, or empty. */
     private String at = "";
     private String[] compare;
@@ -81,6 +86,7 @@ public final class Main extends Screen {
         unlock.setBackgroundColor(getColor(R.color.menu));
         unlock.setOnClickListener(view -> ask());
         content.addView(unlock);
+        if (restyled) locked = false;
         guard();
         cover();
         getSystemService(ConnectivityManager.class).registerNetworkCallback(
@@ -127,7 +133,9 @@ public final class Main extends Screen {
         if (!lockable()) locked = false;
         cover();
         if (locked) ask();
+        else if (restyled) settings();
         else enter();
+        restyled = false;
     }
 
     @SuppressWarnings("deprecation") // Android 10 has only the older way.
@@ -195,7 +203,7 @@ public final class Main extends Screen {
 
     /** One of the app's own pages instead of the panel. */
     private void page(String html, String name) {
-        shown = false;
+        shown = set = false;
         title.setText(name);
         show(pages, html);
         cover();
@@ -231,8 +239,10 @@ public final class Main extends Screen {
     // The app's own pages
 
     private void settings() {
+        round++; // A search that still runs must not take this page away.
         String secure = getSystemService(KeyguardManager.class).isDeviceSecure() ? "yes" : "no";
         page(Core.text("page-settings", read(), version(), secure, allowed() ? "yes" : "no", Store.read(this, Store.MEMORY)), "App settings");
+        set = true;
     }
 
     private String version() {
@@ -282,6 +292,12 @@ public final class Main extends Screen {
                     }
                     scroll = view.getScrollY();
                     settings();
+                }
+                case "/theme" -> {
+                    String before = Core.text("theme", read()), now = String.valueOf(to.getQuery());
+                    if (now.equals(before) || !keep(Core.text("theme", read(), now))) return true;
+                    restyled = follow = true;
+                    recreate();
                 }
                 case "/allow" -> allow();
                 case "/zerotier" -> {
@@ -439,6 +455,8 @@ public final class Main extends Screen {
         @Override
         public void onPageFinished(WebView view, String url) {
             view.evaluateJavascript(FILES, null);
+            if (follow) view.evaluateJavascript(FOLLOW, null);
+            follow = false;
             CookieManager.getInstance().flush();
         }
 
@@ -529,6 +547,7 @@ public final class Main extends Screen {
         } else if (shown) panel.evaluateJavascript(BACK, value -> {
             if (!"1".equals(value)) moveTaskToBack(true);
         });
+        else if (set) enter(); // Without a panel behind, as after another theme.
         else moveTaskToBack(true);
     }
 

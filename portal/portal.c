@@ -329,7 +329,7 @@ static int show(Client *c,enum Route route,enum GuestView guest,const Typed *typ
     if (!f) return 503;
     rc=about==PAID ? portal_render_tell(f,&notice,&prefs,typed,why) : about==SENT ? portal_render_claim(f,&notice,&prefs,&claim,view) :
         off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac,guest) : fine ? portal_render_on(f,&notice,&prefs,route==WELCOME) : ended ? portal_render_done(f,&prefs,grace) :
-        portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : PAGE_OPEN,notice.pending ? token : NULL);
+        portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : route==HOME && !grace && notice.months ? PAGE_BRIEF : PAGE_OPEN,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
         return 503;

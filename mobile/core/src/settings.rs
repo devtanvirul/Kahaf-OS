@@ -6,6 +6,27 @@ use std::net::Ipv4Addr;
 
 pub const PORT: u16 = 8443;
 
+/// The colours of the app and, through it, of the panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Theme {
+    pub const ALL: [(Theme, &str, &str); 3] = [(Theme::System, "system", "System"), (Theme::Light, "light", "Light"), (Theme::Dark, "dark", "Dark")];
+
+    pub fn read(name: &str) -> Option<Theme> {
+        Theme::ALL.iter().find(|one| one.1 == name).map(|one| one.0)
+    }
+
+    pub fn name(self) -> &'static str {
+        Theme::ALL.iter().find(|one| one.0 == self).map_or("system", |one| one.1)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub home: Option<Ipv4Addr>,
@@ -20,6 +41,7 @@ pub struct Settings {
     pub customers: bool,
     pub devices: bool,
     pub router: bool,
+    pub theme: Theme,
 }
 
 impl Default for Settings {
@@ -34,6 +56,7 @@ impl Default for Settings {
             customers: true,
             devices: true,
             router: true,
+            theme: Theme::System,
         }
     }
 }
@@ -59,6 +82,7 @@ impl Settings {
                 "customers" => s.customers = value != "0",
                 "devices" => s.devices = value != "0",
                 "router" => s.router = value != "0",
+                "theme" => s.theme = Theme::read(value).unwrap_or_default(),
                 _ => {}
             }
         }
@@ -84,6 +108,7 @@ impl Settings {
         for (name, on) in [("lock", self.lock), ("customers", self.customers), ("devices", self.devices), ("router", self.router)] {
             let _ = writeln!(out, "{name}={}", u8::from(on));
         }
+        let _ = writeln!(out, "theme={}", self.theme.name());
         out
     }
 
@@ -155,6 +180,14 @@ mod tests {
         s.devices = false;
         assert_eq!(Settings::read(&s.write()), s);
         assert_eq!(Settings::read(&Settings::default().write()), Settings::default());
+        for (theme, name, _) in Theme::ALL {
+            s.theme = theme;
+            assert_eq!(Settings::read(&s.write()), s);
+            assert_eq!((Theme::read(name), theme.name()), (Some(theme), name));
+        }
+        // Settings of 1.1.0 and a name that nobody knows.
+        assert_eq!(Settings::read("lock=1\n").theme, Theme::System);
+        assert_eq!(Settings::read("theme=pink\n").theme, Theme::System);
     }
 
     #[test]

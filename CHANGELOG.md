@@ -1,3 +1,12 @@
+## Phase 12 · Pay next month 0.60.0-r1
+- New: "Pay next month" for a customer in the grace period or after expiry, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). After a call the owner chooses the last day with internet. Until then the payment page comes as in the grace period, after it the line is off.
+- The customer page shows how many months are unpaid, each with its dates and price, the total and "বিল দেওয়ার শেষ তারিখ". Every month that has begun is due in full, without extra days.
+- A part of the bill clears the oldest months and keeps the chosen day. When everything is paid, the days that the line was off are added.
+- New list "Paying next month" on Billing: change the day, turn off now, or back to the usual grace days.
+- After a payment the customer page says "বিল পরিশোধ হয়েছে".
+- App 1.2.0: light, dark or like the phone, under App settings, Appearance. It holds for the app and for the panel in it. App 1.1.0 keeps working.
+- Records keep their form. **Before going back to 0.59.0, end these agreements**, see Rollback in the same document.
+
 ## Phase 12 · Pay by Bangla QR 0.59.0-r1
 - New: the owner's Bangla QR on the customer page, in the grace period and after expiry, with the bill, the payee and three steps, see [docs/PAYMENT-QR.md](docs/PAYMENT-QR.md). Any app that reads Bangla QR can pay. Off until a QR is saved on the new page "Bangla QR" of the panel.
 - New: "টাকা পাঠিয়েছি". The customer writes the name, the amount and the last four digits of the sending number. The owner compares them with the SMS under "Payments to check" on the Overview and presses "Received, turn on" or "Not found". A request alone never turns the internet on.

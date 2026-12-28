@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.60.0, pay next month
+Asked for by the owner on 2026-12-28 and approved on 2026-12-29 after three layouts: customers who pay two months together, with a last day of internet that the owner sets after a call, the unpaid months and the total on the customer page, two better texts there, and a light mode in the app.
+
+- Rules, limits and rollback: docs/PAY-NEXT-MONTH.md. App: mobile/README.md.
+- Tested here: tests/billing.sh, tests/admin.sh, tests/portal_service.sh, tests/live_panel.sh, tests/mobile.sh, with made-up customers.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.59.0, pay by Bangla QR
 Asked for by the owner on 2026-12-28 and approved after six layouts: the owner's Bangla QR on the customer page, a request with name, amount and last four digits that only the owner can confirm, and bKash, Nagad and WhatsApp text after expiry. The owner asked for the .bin, the app if it needs a change, and a public release with notes.
 
