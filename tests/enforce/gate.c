@@ -34,6 +34,64 @@ static void harmless(const char *input)
         " ether type { 8021q, 8021ad } meta protocol { 8021q, 8021ad } drop\n ip daddr @self4 accept\n"));
 }
 
+/* After a plan has ended: what stays open, for whom and how fast. */
+static void open_addresses(void)
+{
+    static GateRequest r;
+    static Gate g;
+    r=(GateRequest){GATE_SET,2,{{1,1,20,0,{2,0,0,0,0,1},{0},0,0,0},{2,2,0,0,{2,0,0,0,0,2},{0},0,0,1}}};
+    size_t size=offsetof(GateRequest,rows)+2*sizeof(Pass);
+    assert(gate_valid(&r,size));
+    r.rows[1].late=2; assert(!gate_valid(&r,size)); r.rows[1].late=1;
+    r.rows[1].down=1; assert(!gate_valid(&r,size)); r.rows[1].down=0;
+    r.rows[1].grace=1; assert(!gate_valid(&r,size)); r.rows[1].grace=0;
+    r.rows[0].down=0; r.rows[1].group=1; assert(!gate_valid(&r,size)); r.rows[1].group=2;
+    r.rows[0].late=1; r.rows[1].late=0; assert(!gate_valid(&r,size)); /* the others come first */
+    OpenRequest o={GATE_ENDED,2,128,{{104,18,13,30},{157,240,254,61}}};
+    size=offsetof(OpenRequest,to)+8;
+    assert(gate_open_valid(&o,size) && !gate_open_valid(&o,size-1) && !gate_open_valid(&o,size+4) && !gate_open_valid(&o,4));
+    o.pace=1025; assert(!gate_open_valid(&o,size)); o.pace=128;
+    o.op=GATE_SET; assert(!gate_open_valid(&o,size)); o.op=GATE_ENDED;
+    static const unsigned char no[][4]={{0,1,1,1},{10,66,0,1},{127,0,0,1},{192,168,1,1},{172,16,0,1},{172,31,9,9},{100,64,0,1},
+        {169,254,1,1},{224,0,0,1},{255,255,255,255},{157,240,254,61}},yes[][4]={{172,32,0,1},{172,67,213,218},{100,128,0,1},{192,169,0,1},{11,0,0,1}};
+    for (size_t i=0;i<sizeof no/4;i++) { memcpy(o.to[0],no[i],4); assert(!gate_open_valid(&o,size)); }
+    for (size_t i=0;i<sizeof yes/4;i++) { memcpy(o.to[0],yes[i],4); assert(gate_open_valid(&o,size)); }
+    strcpy(g.device,"br-customer");
+    g.port=8080;
+    memcpy(g.portal,(unsigned char[]){10,66,0,1},4);
+    memcpy(g.self.a4[0],g.portal,4);
+    g.self.v4=1;
+    g.count=2;
+    g.rows[0]=(Pass){1,1,20,0,{2,0,0,0,0,1},{0},0,0,0};
+    g.rows[1]=(Pass){2,2,0,0,{2,0,0,0,0,2},{0},0,0,1};
+    assert(gate_passing(&g)==1 && gate_create(&g,text,sizeof text)<sizeof text);
+    /* Nothing is open without a speed, and the device never counts as allowed. */
+    assert(!strstr(text,"open4") && strstr(text,"allowed { 02:00:00:00:00:01 }\n") && !strstr(text,"02:00:00:00:00:02"));
+    harmless(text);
+    g.pace=128;
+    g.opens=2;
+    memcpy(g.open,(unsigned char[2][4]){{104,18,13,30},{157,240,254,61}},8);
+    assert(gate_create(&g,text,sizeof text)<sizeof text);
+    const char *up=strstr(text," ether saddr @allowed accept\n ether saddr @late ip daddr @open4 tcp dport != 80 update @slow_up "
+        "{ ether saddr limit rate over 16000 bytes/second burst 131072 bytes } drop\n ether saddr @late ip daddr @open4 tcp dport != 80 accept\n"
+        " ip protocol tcp tcp dport 80 update @origin");
+    const char *down=strstr(text," ether daddr @allowed accept\n ether daddr @late ip saddr @open4 tcp sport != 80 update @slow_down "
+        "{ ether daddr limit rate over 16000 bytes/second burst 131072 bytes } drop\n ether daddr @late ip saddr @open4 tcp sport != 80 accept\n"
+        " meta protocol { ip, ip6 } drop\n}\n");
+    assert(up && down && up<down && strstr(text,"late { 02:00:00:00:00:02 }\n") && strstr(text,"open4 { 104.18.13.30,157.240.254.61 }\n") &&
+        strstr(text,"allowed { 02:00:00:00:00:01 }\n"));
+    g.rows[1].late=0;
+    assert(gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"open4")); /* nobody needs it */
+    /* The largest table of this kind. */
+    g.count=GATE_MAX;
+    g.opens=OPEN_MAX;
+    memset(g.open,200,sizeof g.open);
+    for (int i=0;i<GATE_MAX;i++)
+        g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,0,0,{2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0,0,1};
+    assert(!gate_passing(&g) && gate_create(&g,text,sizeof text)<sizeof text && !strstr(text,"element netdev kahaf_policy allowed"));
+    puts("PASS after a plan has ended: only public addresses, TCP without port 80, one slow bucket for each device");
+}
+
 static const char head[]="table netdev kahaf_policy { # handle 5\n\tset self4 { # handle 1\n\t\ttype ipv4_addr\n"
     "\t\telements = { 10.66.0.1 }\n\t}\n\tset allowed { # handle 3\n\t\ttype ether_addr\n";
 static const char tail[]="\t}\n\tmap down { # handle 7\n\t\ttype ether_addr : limit\n"
@@ -51,7 +109,7 @@ static const char tail[]="\t}\n\tmap down { # handle 7\n\t\ttype ether_addr : li
 int main(void)
 {
     static GateRequest r;
-    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0},0,0},{2,2,0,0,{2,0xab,0,0,0,2},{0},0,0}}};
+    r=(GateRequest){GATE_SET,2,{{1,1,0,0,{2,0xab,0,0,0,1},{0},0,0,0},{2,2,0,0,{2,0xab,0,0,0,2},{0},0,0,0}}};
     size_t size=offsetof(GateRequest,rows)+2*sizeof(Pass);
     assert(gate_valid(&r,size) && !gate_valid(&r,size-1) && !gate_valid(&r,size+1) && !gate_valid(&r,3));
     r.op=0; assert(!gate_valid(&r,size)); r.op=3; assert(!gate_valid(&r,size));
@@ -81,7 +139,7 @@ int main(void)
     memset(g.self.a6,255,sizeof g.self.a6);
     for (int i=0;i<GATE_MAX;i++)
         g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,GATE_RATE,GATE_RATE,
-            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0,0};
+            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},0,0,0};
     size_t n=gate_create(&g,text,sizeof text);
     assert(n<sizeof text && strlen(text)==n);
     harmless(text);
@@ -91,9 +149,9 @@ int main(void)
     assert(!strstr(text,"element netdev kahaf_policy allowed"));
     harmless(text);
     g.count=3;
-    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0},0,0};
-    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0},0,0};
-    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0},0,0};
+    g.rows[0]=(Pass){1,7,20,0,{2,0,0,0,0,1},{0},0,0,0};
+    g.rows[1]=(Pass){2,7,20,0,{2,0,0,0,0,2},{0},0,0,0};
+    g.rows[2]=(Pass){3,8,0,3,{2,0,0,0,0,3},{0},0,0,0};
     assert(gate_create(&g,text,sizeof text)<sizeof text);
     harmless(text);
     assert(strstr(text,"limit d7 { rate over 2500000 bytes/second burst 131072 bytes; }\nlimit u8 { rate over 375000 "
@@ -146,7 +204,7 @@ int main(void)
     g.count=GATE_MAX;
     for (int i=0;i<GATE_MAX;i++)
         g.rows[i]=(Pass){INT64_MAX-(uint64_t)i,INT64_MAX-(uint64_t)i,GATE_RATE,GATE_RATE,
-            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},1,0};
+            {2,0,0,(unsigned char)(i>>8),(unsigned char)i,1},{0},1,0,0};
     assert(gate_create(&g,text,sizeof text)<sizeof text && strstr(text,"dscp"));
     harmless(text);
     g.count=0;
@@ -184,7 +242,7 @@ int main(void)
     snprintf(list,sizeof list,"%s\t}\n\tmap asked { # handle 9\n\t\telements = { 10.66.0.12 . 4000 . 0x1234 expires 7s : 8.8.8.8,\n"
         "\t\t\t     10.66.0.12 . 4000 . 0x1235 expires 7s : 1.1.1.1 }\n\t}\n%s",head,tail+3);
     assert(parse(list,&g,&again) && again==sum); /* neither are their questions */
-    static const char *const sets[]={"seen","fresh","remind","led","beyond","waiting","patient","grace"};
+    static const char *const sets[]={"seen","fresh","remind","led","beyond","waiting","patient","slow_up","slow_down","grace","late","open4"};
     for (size_t i=0;i<sizeof sets/sizeof *sets;i++) {
         uint64_t before;
         snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t}\n",head,sets[i]);
@@ -192,7 +250,7 @@ int main(void)
         assert(parse(list,&g,&before));
         snprintf(list,sizeof list,"%s\t}\n\tset %s { # handle 9\n\t\telements = { 02:ab:00:00:00:01 expires 9s,\n\t\t\t 02:ab:00:00:00:02 expires 9s }\n\t}\n",head,sets[i]);
         strcat(list,tail+3);
-        assert(parse(list,&g,&again) && (again==before)==(i<7)); /* only the list of devices is ours */
+        assert(parse(list,&g,&again) && (again==before)==(i<9)); /* the lists of devices and addresses are ours */
     }
     snprintf(list,sizeof list,"%s%s%s",head,"\t}\n",visited);
     strcat(list,tail+3);
@@ -214,6 +272,7 @@ int main(void)
     assert(!parse(tail,&g,&again)); /* another interface */
     assert(!gate_foreign(tail,"br-customer") && gate_foreign(tail,"br-cust") && gate_foreign(tail,"eth9"));
     assert(!gate_foreign("table netdev x {\n}\n","eth9"));
+    open_addresses();
     puts("PASS listing: order, foreign edits, missing passes, verdicts and other interfaces");
     return 0;
 }

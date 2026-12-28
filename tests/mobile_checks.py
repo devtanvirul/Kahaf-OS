@@ -185,7 +185,7 @@ def run(g):
     assert app("key", known, key[:-1]) == app("key", known, key.upper()) == []
     status, head, text = panel("/api/alerts", key.encode())
     counts = json.loads(text)
-    assert status == 200 and "set-cookie" not in head and set(counts) == {"day", "expired", "grace", "expiredNew", "graceNew", "line", "marks"}, (status, head, text)
+    assert status == 200 and "set-cookie" not in head and set(counts) == {"day", "expired", "grace", "expiredNew", "graceNew", "line", "told", "toldAt", "marks"}, (status, head, text)
     # Counted here a second time from the records.
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=6))).date()
     date = lambda v: datetime.date(v // 10000, v // 100 % 100, v % 100)
@@ -246,7 +246,7 @@ def run(g):
         assert {r[0] for r in pool.map(lambda _: panel("/api/alerts", key.encode()), range(24))} == {200}
     ticket, reader.ticket = reader.ticket, b""
     raw = bytes.fromhex(key)
-    assert reader.ask(81, raw)[0] == 0 and len(reader.ask(81, raw)) == 144
+    assert reader.ask(81, raw)[0] == 0 and len(reader.ask(81, raw)) == 150
     assert reader.ask(81, raw[:-1]) == reader.ask(81, raw + b"\0") == reader.ask(80, ticket) == reader.ask(80, ticket + b"\2") == b"\4"
     assert reader.ask(80, bytes(64) + b"\1") == b"\2" and reader.ask(81, bytes(56)) == b"\2"
 

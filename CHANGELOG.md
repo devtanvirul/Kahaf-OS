@@ -1,3 +1,12 @@
+## Phase 12 · Pay by Bangla QR 0.59.0-r1
+- New: the owner's Bangla QR on the customer page, in the grace period and after expiry, with the bill, the payee and three steps, see [docs/PAYMENT-QR.md](docs/PAYMENT-QR.md). Any app that reads Bangla QR can pay. Off until a QR is saved on the new page "Bangla QR" of the panel.
+- New: "টাকা পাঠিয়েছি". The customer writes the name, the amount and the last four digits of the sending number. The owner compares them with the SMS under "Payments to check" on the Overview and presses "Received, turn on" or "Not found". A request alone never turns the internet on.
+- Less than the bill waits as credit. The whole bill of the evening before still pays when the owner confirms it the next day.
+- New: "Open after expiry". bKash, Nagad and WhatsApp text for registered customers whose plan has ended, at 64 to 512 kbps for each device, and further website names. Off until switched on. Everything else stays closed.
+- The customer page no longer says "Kahaf OS", only a network name that the owner chose. The picture at the top fills the whole head.
+- App 1.1.0 notifies when a customer says that the bill is paid. App 1.0.0 keeps working without this.
+- Records do not change. Going back to 0.58.0 needs nothing, it ignores the QR and the open requests. The backups of the panel do not hold these two.
+
 ## Phase 12 · An app for the owner's phone 0.58.0-r1
 - New: Kahaf OS for Android 10 and later, see [mobile/README.md](mobile/README.md). The whole panel, at home or through ZeroTier, with the fingerprint of the phone as a lock. "Open router page" opens access points and the routers of customers in a second window of the app.
 - New: notifications in that app. Customers whose plan ended or who came into grace, a new unregistered device, a router that does not answer and a lost internet line. The phone looks about every 15 minutes, at home or with ZeroTier on.

@@ -40,7 +40,7 @@ bool portal_decode(const char *data,char scratch[PORTAL_MAX+1],PortalPrefs *view
         parts[4]="প্রিয় {name}, আপনার বিল পরিশোধের তারিখ ছিল {due}। {days} দিন পার হয়ে গেছে। "
             "সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।";
     }
-    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1',title,message,seconds};
+    *view=(PortalPrefs){parts[0],parts[1],parts[2],parts[3],parts[4],parts[5],parts[6],*s=='1',title,message,seconds,NULL};
     return portal_valid(view);
 }
 

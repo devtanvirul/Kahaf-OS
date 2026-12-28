@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.59.0, pay by Bangla QR
+Asked for by the owner on 2026-12-28 and approved after six layouts: the owner's Bangla QR on the customer page, a request with name, amount and last four digits that only the owner can confirm, and bKash, Nagad and WhatsApp text after expiry. The owner asked for the .bin, the app if it needs a change, and a public release with notes.
+
+- How it works, its rules, limits and rollback: docs/PAYMENT-QR.md.
+- Tested here: tests/scan.cjs, tests/portal_service.sh, tests/policy_service.sh, tests/live_panel.sh, tests/mobile.sh, with made-up customers and a made-up QR.
+- Not tested: the real router, a real phone, the real QR of the owner, and whether the bKash, Nagad and WhatsApp apps load with the listed names.
+
 # Phase 12 · Package 0.58.0, an app for the owner's phone
 Asked for by the owner on 2026-12-28: an Android app that controls everything, opens customer routers and access points as the browser does, made in Rust, small, checked for security, with notifications from the start.
 

@@ -17,13 +17,13 @@ for mode in release sanitized; do
     "${CC:-cc}" "${common[@]}" tests/policy/report_service.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/check"
     "${CC:-cc}" "${common[@]}" -DPAIR_OFFLINE_LAB tests/policy/paired_fixture.c policy/{pair,history}.c backend/{snapshot,impact}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/paired-fixture"
     "${CC:-cc}" "${common[@]}" -DPAIR_REVIEW_LAB native/service.c policy/{report_worker,pair,history}.c backend/{snapshot,impact}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/worker"
-    "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c policy/{payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/writer"
+    "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c policy/{payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings,payqr,claims}.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/writer"
     mkdir -m 700 "$tmp/$mode" "$tmp/$mode/state" "$tmp/$mode/run"
     if [[ ${1:-} == --browser ]]; then
         root="$tmp/$mode"
         for source in policy/portal_worker.c tests/policy/portal_fixture.c; do
             "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -DPORTAL_DELIVERY_TEST \
-                backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note}.c \
+                backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims}.c \
                 "$source" "${SQLITE_LIB:--lsqlite3}" -o "$root/$(basename "$source" .c)"
         done
         cp host/index.html "$root/"

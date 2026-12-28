@@ -22,7 +22,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -41,11 +41,11 @@ mkdir "$target/src/setup"
 cp setup/main.c "$target/src/setup/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
-cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src/enforce/"
+cp enforce/{main,gate,share,decide,open}.c enforce/{gate,share,decide,open}.h "$target/src/enforce/"
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,voucher,monitor,tools,quick,stay,device,pocket}.js; } > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,voucher,monitor,tools,scan,payqr,quick,stay,device,pocket}.js; } > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # Packed copies for slow links. The listener sends them to browsers that take them.

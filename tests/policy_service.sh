@@ -13,7 +13,7 @@ chmod 755 "$tmp"
 sql=${SQLITE_LIB:--lsqlite3}
 flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 clean=(-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie)
-store=(backend/{billing,storage,registry}.c policy/{clock,rates,traffic_state}.c traffic/follow.c)
+store=(backend/{billing,storage,registry}.c policy/{clock,rates,traffic_state,payqr,payment_note}.c traffic/follow.c)
 for mode in release sanitized; do
     extra=(-O2)
     if [[ $mode == sanitized ]]; then extra=("${clean[@]}"); fi
@@ -22,6 +22,9 @@ for mode in release sanitized; do
     "$tmp/gate"
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" enforce/share.c traffic/nft.c tests/enforce/share.c -o "$tmp/share"
     "$tmp/share"
+    "${CC:-cc}" "${flags[@]}" "${extra[@]}" -DOPEN_PORT=5399 enforce/{open,gate}.c traffic/nft.c policy/{payqr,payment_note}.c tests/enforce/open.c "$sql" -o "$tmp/open"
+    mkdir -m 700 "$tmp/$mode-open"
+    "$tmp/open" "$tmp/$mode-open"
     "${CC:-cc}" "${flags[@]}" "${extra[@]}" "${store[@]}" enforce/decide.c tests/enforce/decide.c "$sql" -o "$tmp/decide"
     TZ=UTC "$tmp/decide" "$tmp/$mode" 2>"$tmp/log" || { cat "$tmp/log"; exit 1; }
 done
@@ -30,7 +33,7 @@ if [[ ${1:-} == unit ]]; then exit 0; fi
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
 units=("$src"/enforce/*.c "$src"/traffic/{nft,split,follow}.c "$src"/backend/{billing,storage,registry}.c
-       "$src"/policy/{clock,rates,traffic_state}.c)
+       "$src"/policy/{clock,rates,traffic_state,payqr,payment_note}.c)
 lock=(-DLOCK="\"$tmp/lock\"")
 "${CC:-cc}" "${flags[@]}" -O2 "${lock[@]}" "${units[@]}" "$sql" -o "$tmp/untouched"
 "${CC:-cc}" "${flags[@]}" "${clean[@]}" "${lock[@]}" -Wl,--wrap=split_clock -DCLOCK_FILE="\"$tmp/clock\"" \

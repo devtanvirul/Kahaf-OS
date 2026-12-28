@@ -1,4 +1,8 @@
 # Roadmap and acceptance gates
+- [ ] 12 Bangla QR on the customer page, asked for and approved by the owner on 2026-12-28 (0.59.0).
+  - [x] Customer pages, panel, open names after expiry and app 1.1.0, tested with made-up data.
+  - [ ] One image and one public release of 0.59.0 with the app.
+  - [ ] On the owner's router: the real QR, one small real payment, and the bKash, Nagad and WhatsApp apps on an expired customer. Add missing names under "Extra addresses", then to enforce/open.c.
 - [ ] 12 An Android app for the owner, asked for on 2026-12-28 (0.58.0).
   - [x] The panel, routers behind this one, the lock with a PIN, backup files and notifications, tried by hand on an emulated Android 14.
   - [x] On the owner's phone, as the owner reported on 2026-12-28: installed, works, also with ZeroTier on mobile data, opens a customer router.
