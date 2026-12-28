@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Kahaf OS</string>
     <color name="menu">#0d2b27</color>
+    <color name="base">#f4f6f3</color>
     <color name="lime">#d4f779</color>
     <style name="Kahaf" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>

@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceResponse;
@@ -95,6 +96,9 @@ abstract class Screen extends Activity {
         set.setGeolocationEnabled(false);
         set.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         set.setSupportMultipleWindows(false);
+        // Such workers of a page would load behind the checks of the windows. The panel has none.
+        ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);
+        view.setBackgroundColor(getColor(R.color.base));
         // An invisible window of another app cannot steal a tap.
         view.setFilterTouchesWhenObscured(true);
         content.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
