@@ -26,6 +26,11 @@ int device_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqli
 int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                  int64_t now,int today,sqlite3_int64 owner,sqlite3_int64 version,
                  uint64_t revision,Plan plan);
+/* "Pay next month", see backend/billing.h. until is the last day with internet,
+ * yesterday to end it now, or 0 for the usual grace days. */
+enum { POSTPONE_MOST=366 };
+int postpone_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until);
 int rates_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                   int64_t now,sqlite3_int64 owner,sqlite3_int64 version,Rates rates);
 int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,

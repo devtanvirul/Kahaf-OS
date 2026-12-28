@@ -6,7 +6,7 @@ claims.className = "panel claims";
 claims.hidden = true;
 claims.setAttribute("aria-label", "Payments to check");
 {
-  const hint = node("p", "A request never turns the internet on. Only your confirmation does. A short payment is kept as credit and the internet stays off. " +
+  const hint = node("p", "A request never turns the internet on. Only your confirmation does. A short payment is kept as credit and the internet stays off. Of a customer who pays next month it clears the oldest months. " +
     "If another amount arrived, use Pay of the customer instead.");
   hint.className = "hint";
   claims.append(block("panel-head", node("h2", "Payments to check"), claimCount), node("p", "Compare the amount, time and last 4 digits with the message on your phone."),
@@ -29,11 +29,23 @@ async function readClaims() {
       if (owner <= after) throw new Error("Invalid claims");
       after = owner;
       rows.push({owner:String(owner), revision:String(n(at + 8, 8)), at:Number(n(at + 16, 8)), today:Number(n(at + 24, 4)) === today, amount:n(at + 28, 4), due:n(at + 32, 8),
-        grace:n(at + 40, 1) === 1n, refusals:Number(n(at + 41, 1)), customer:words(at + 42, 128), name:words(at + 170, 120), last:words(at + 290, 4)});
+        grace:(n(at + 40, 1) & 1n) === 1n, later:(n(at + 40, 1) & 2n) === 2n, refusals:Number(n(at + 41, 1)), customer:words(at + 42, 128), name:words(at + 170, 120), last:words(at + 290, 4)});
     }
     rows.more = more === 1;
   }
   return rows;
+}
+
+// The card of one customer again, if the list has it.
+async function renewCard(owner, session) {
+  const fresh = await post("customers", {after:String(BigInt(owner) - 1n)}).catch(() => null);
+  if (session !== generation || fresh?.id !== owner) return;
+  const index = records.findIndex(item => item.row.id === owner);
+  if (index < 0) return;
+  const old = records[index].el, made = card(fresh);
+  records[index] = records.pop();
+  old.replaceWith(made);
+  filterCards();
 }
 
 function claimTime(row) {
@@ -71,13 +83,14 @@ function claimCard(row) {
     try {
       if (received) {
         const review = await post("review", {owner:row.owner, revision:row.revision, amount:String(row.amount), op:"pay", basis:"daily", method:"Other", reference:"Bangla QR " + row.last});
-        // Exactly what the card says: enough for a month, or credit only.
-        if (review.owner !== row.owner || review.amount !== String(row.amount) || review.op !== "1" || (review.months === "0") !== short) throw Object.assign(new Error("Changed"), {status:409, changed:true});
+        // Exactly what the card says: enough for all that is due, or credit only.
+        // Of several unpaid months a short payment can clear some.
+        if (review.owner !== row.owner || review.amount !== String(row.amount) || review.op !== "1" || (short ? review.months !== "0" && !row.later : review.months === "0")) throw Object.assign(new Error("Changed"), {status:409, changed:true});
         asked = true;
         const receipt = await post("confirm", {owner:row.owner, approval:review.approval});
         saved = true;
         if (["owner", "revision", "day", "op", "amount", "months", "credit", "fee", "end", "base"].some(key => receipt[key] !== review[key])) throw new Error("Receipt mismatch");
-        result = "Payment saved · " + name + " · " + taka(row.amount) + " · " + (short ? "Credit " + taka(receipt.credit) : "Paid through " + recordDate(receipt.end)) + " · Receipt #" + receipt.revision;
+        result = "Payment saved · " + name + " · " + taka(row.amount) + " · " + (short ? (receipt.months === "0" ? "" : receipt.months + (receipt.months === "1" ? " month" : " months") + " cleared · ") + "Credit " + taka(receipt.credit) : "Paid through " + recordDate(receipt.end)) + " · Receipt #" + receipt.revision;
       } else {
         const {frame} = await post("claim-refuse", {frame:[row.owner, row.revision, row.at].map(value => BigInt(value).toString(16).padStart(16, "0")).join("")});
         if (frame !== "01" && frame !== "02") throw new Error("Invalid reply");
@@ -96,16 +109,8 @@ function claimCard(row) {
     staleOverview();
     if (saved) {
       // Pages that are open behind this one show the new date.
-      const index = records.findIndex(item => item.row.id === row.owner);
-      const fresh = await post("customers", {after:String(BigInt(row.owner) - 1n)}).catch(() => null);
+      await renewCard(row.owner, session);
       if (session !== generation) return;
-      const now = records[index];
-      if (now?.row.id === row.owner && fresh?.id === row.owner) {
-        const old = now.el, made = card(fresh);
-        records[index] = records.pop();
-        old.replaceWith(made);
-        filterCards();
-      }
     }
     await loadClaims(session);
     if (session !== generation) return;

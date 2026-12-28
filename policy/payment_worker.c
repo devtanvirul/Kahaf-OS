@@ -296,7 +296,7 @@ static size_t customer(Writer *w,const unsigned char *in,size_t n,unsigned char 
         if (!rc) {
             Plan plan=e.account.plan;
             uint64_t fields[]={owner,p.version,e.account.revision,plan.fee,plan.credit,
-                (uint64_t)plan.end,(uint64_t)plan.grace+1,plan.blocked,plan.forced};
+                (uint64_t)plan.end,(uint64_t)billing_usual(&plan)+1,plan.blocked,plan.forced};
             for (size_t i=0;i<9;i++) encode(out+1+i*8,8,fields[i]);
             size=73;
         }
@@ -434,6 +434,16 @@ static bool open_ledger(Writer *w)
 #ifndef TRANSFER_IDLE
 #define TRANSFER_IDLE 60
 #endif
+/* 86 reviews "Pay next month": customer, revision (8 each), last day with
+ * internet (4), 0 for the usual grace days. Reply: status, approval (16) for 15,
+ * then as it would be: end, last day (4 each), unpaid months (1), due (8), and
+ * once the next month begins its day (4) and the amount then (8), both 0 if the
+ * internet ends before.
+ * 87 lists the customers who pay next month, after a customer (8): status, rows,
+ * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
+ * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
+ * internet is on, length of the name (1 each), name. The rest is zero. */
+enum { POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -476,7 +486,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==TOLD_REFUSE
+        || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -700,6 +710,81 @@ static size_t guest_codes(Writer *w,const unsigned char *in,size_t n,unsigned ch
     out[0]=0;
     out[1]=!rc ? 1 : rc==EXISTS ? 2 : 3;
     return 2;
+}
+
+static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    sqlite3 *db=w->service.billing;
+    out[0]=4;
+    if (n!=(in[1]==POSTPONE ? 86u : 74u) || number(in+66)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    int rc=admin_authorized(&w->service.admin,&t,now) ? OK : FORBIDDEN;
+    if (!rc && in[1]==POSTPONE) {
+        int until=(int)decode32(in+82);
+        rc=until<0 || number(in+74)<0 ? (int)BAD_INPUT :
+            postpone_prepare(&w->customer,&w->service.admin,&t,db,now,today,number(in+66),(uint64_t)number(in+74),until);
+        Account a={.plan=w->customer.plan};
+        int64_t due=0,later=0;
+        int months=0,from=0,to;
+        if (!rc) {
+            months=billing_months(&a,today);
+            rc=billing_total(&a,today,1,&due);
+            if (!rc && months) {
+                billing_month(&a.plan,months+1,&from,&to);
+                if (from>until || billing_total(&a,from,1,&later)) from=0,later=0;
+            }
+        }
+        if (!rc) {
+            memset(out,0,POSTPONE_REPLY);
+            memcpy(out+1,w->customer.token,16);
+            encode(out+17,4,(uint64_t)a.plan.end);
+            encode(out+21,4,(uint64_t)billing_grace_end(&a.plan));
+            out[25]=(unsigned char)months;
+            encode(out+26,8,(uint64_t)due);
+            encode(out+34,4,(uint64_t)from);
+            encode(out+38,8,(uint64_t)later);
+        }
+    } else if (!rc) {
+        sqlite3_stmt *q=NULL;
+        int step=sqlite3_prepare_v2(db,"SELECT c.id,c.name FROM customer c JOIN ledger l ON l.id=c.id AND "
+            "l.rev=(SELECT max(last.rev) FROM ledger last WHERE last.id=c.id) WHERE c.id>?1 AND c.retired=0 AND l.grace>=?2 "
+            "ORDER BY c.id",-1,&q,NULL) || sqlite3_bind_int64(q,1,number(in+66)) || sqlite3_bind_int(q,2,PROMISE) ? SQLITE_ERROR : SQLITE_ROW;
+        size_t at=7;
+        memset(out,0,POSTPONED_REPLY);
+        encode(out+3,4,(uint64_t)today);
+        while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+            Entry e;
+            int64_t due;
+            const char *name=(const char *)sqlite3_column_text(q,1);
+            size_t size=name ? strlen(name) : 0;
+            if (size>128 || store_latest(db,(uint64_t)sqlite3_column_int64(q,0),&e)) { step=SQLITE_ERROR; break; }
+            const Account *a=&e.account;
+            enum State is=billing_state(&a->plan,today);
+            if (!billing_promised(&a->plan) || (is!=GRACE && is!=EXPIRED) || billing_total(a,today,1,&due)) continue;
+            if (at+POSTPONED_ROW+size>POSTPONED_REPLY) { out[2]=1; step=SQLITE_DONE; break; }
+            unsigned char *p=out+at;
+            int months=billing_months(a,today);
+            encode(p,8,a->id);
+            encode(p+8,8,a->revision);
+            encode(p+16,8,(uint64_t)a->plan.fee);
+            encode(p+24,8,(uint64_t)due);
+            encode(p+32,4,(uint64_t)a->plan.end);
+            encode(p+36,4,(uint64_t)billing_grace_end(&a->plan));
+            p[40]=(unsigned char)(months>255 ? 255 : months);
+            p[41]=(unsigned char)a->plan.anchor;
+            p[42]=is==GRACE;
+            p[43]=(unsigned char)size;
+            if (size) memcpy(p+POSTPONED_ROW,name,size);
+            at+=POSTPONED_ROW+size;
+            out[1]++;
+        }
+        if (sqlite3_finalize(q) || step!=SQLITE_DONE) rc=DB_ERROR;
+    }
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!rc) { out[0]=0; return in[1]==POSTPONE ? POSTPONE_REPLY : POSTPONED_REPLY; }
+    out[0]=rc==MISSING ? 1 : rc==FORBIDDEN ? 2 : rc==DB_ERROR || rc==AUTH_ERROR ? 5 : 4;
+    return 1;
 }
 
 /* 74 lets the device of this session stay signed in. 75 opens a new session
@@ -1133,6 +1218,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==POSTPONE || in[1]==POSTPONED))
+        return postponing(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)
         return told_request(&w->qr,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
     if (n>=2 && in[0]==1 && in[1]>=BOT_READ && in[1]<=BOT_TAKE)

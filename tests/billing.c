@@ -71,6 +71,93 @@ static void daily(void)
     }
 }
 
+/* "Pay next month": whole months, and the day the owner chose. */
+static void later(void)
+{
+    Account a={.plan={20261225,25,5,500,0,false,false},.id=1},b,c;
+    Receipt r,t;
+    Plan q;
+    int from,to;
+    int64_t v;
+    assert(billing_postpone(&a,20261225,20270205,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,0,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,20261224,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,20270231,&q)==BAD_INPUT);
+    assert(!billing_months(&a,20261228) && !billing_promised(&a.plan) && billing_usual(&a.plan)==5);
+    b=a;
+    b.plan.blocked=true;
+    assert(billing_postpone(&b,20261228,20270205,&q)==BAD_INPUT);
+    b=a;
+    b.plan.fee=0;
+    assert(billing_postpone(&b,20261228,20270205,&q)==BAD_INPUT);
+    assert(!billing_postpone(&a,20261228,20270205,&q));
+    assert(billing_promised(&q) && billing_usual(&q)==5 && q.end==20261225 && billing_grace_end(&q)==20270205);
+    a.plan=q;
+    /* Each month begun is due as a whole. No day is charged. */
+    assert(billing_state(&a.plan,20270205)==GRACE && billing_state(&a.plan,20270206)==EXPIRED);
+    assert(billing_months(&a,20270125)==1 && billing_months(&a,20270126)==2 && billing_months(&a,20270401)==2);
+    assert(!billing_overdue(&a,20270201) && !billing_charge(&a,20270201,&v) && !v);
+    assert(!billing_total(&a,20270125,1,&v) && v==500 && !billing_total(&a,20270126,1,&v) && v==1000);
+    assert(!billing_total(&a,20270126,3,&v) && v==2000);
+    billing_month(&a.plan,1,&from,&to);
+    assert(from==20261226 && to==20270125);
+    billing_month(&a.plan,2,&from,&to);
+    assert(from==20270126 && to==20270225);
+    /* Both months together: from the old end, and the usual grace days again. */
+    b=a;
+    assert(!billing_pay(&b,1,20270201,1000,DAILY,&r) && r.months==2 && b.plan.end==20270225 && b.plan.grace==5 && !b.plan.credit);
+    /* One month: the oldest. The chosen day stays. */
+    b=a;
+    assert(!billing_pay(&b,1,20270201,700,DAILY,&r) && r.months==1 && b.plan.end==20270125 && b.plan.credit==200);
+    assert(billing_promised(&b.plan) && billing_grace_end(&b.plan)==20270205 && billing_months(&b,20270201)==1);
+    assert(!billing_total(&b,20270201,1,&v) && v==300);
+    /* Undone, and corrected on a later day, nothing of it is lost. */
+    c=b;
+    assert(!billing_undo(&c,2,20270202,&r) && c.plan.grace==a.plan.grace && c.plan.end==20261225 && !c.plan.credit);
+    c=b;
+    assert(!billing_correct(&c,2,20270202,&r,1000,DAILY,&t) && t.months==2 && c.plan.end==20270225 && c.plan.grace==5);
+    /* Less than a month waits. */
+    b=a;
+    assert(!billing_pay(&b,1,20270101,499,DAILY,&r) && !r.months && b.plan.credit==499 && b.plan.grace==a.plan.grace);
+    /* Ten days without internet come on top when all is paid, and are nobody's debt. */
+    b=a;
+    assert(!billing_pay(&b,1,20270216,1000,DAILY,&r) && r.months==2 && b.plan.end==20270307 && b.plan.anchor==7 && b.plan.grace==5);
+    b=a;
+    assert(!billing_pay(&b,1,20270216,500,DAILY,&r) && r.months==1 && b.plan.end==20270125);
+    assert(billing_state(&b.plan,20270216)==EXPIRED && billing_months(&b,20270216)==1);
+    /* On again after that: the days off move the end. */
+    assert(!billing_postpone(&a,20270216,20270228,&q) && q.end==20270104 && q.anchor==4 && billing_grace_end(&q)==20270228);
+    b=a;
+    b.plan=q;
+    assert(billing_months(&b,20270216)==2);
+    /* Off now, another day, and back to the usual days. */
+    assert(!billing_postpone(&a,20270115,20270114,&q) && billing_state(&q,20270115)==EXPIRED && q.end==a.plan.end);
+    assert(!billing_postpone(&a,20270115,20270301,&q) && billing_grace_end(&q)==20270301 && q.end==a.plan.end);
+    assert(!billing_postpone(&a,20270115,0,&q) && q.grace==5);
+    /* An unlimited grace period comes back as such. */
+    a.plan.grace=-1;
+    assert(!billing_postpone(&a,20270115,20270201,&q) && billing_promised(&q) && billing_usual(&q)==-1);
+    a.plan=q;
+    assert(billing_state(&a.plan,20270202)==EXPIRED);
+    assert(!billing_pay(&a,1,20270120,500,DAILY,&r) && a.plan.grace==-1);
+    /* The last day of each month stays the last. */
+    a=(Account){.plan={20270131,31,3,300,0,false,false},.id=1};
+    assert(!billing_postpone(&a,20270201,20270410,&q));
+    a.plan=q;
+    billing_month(&a.plan,2,&from,&to);
+    assert(from==20270301 && to==20270331);
+    assert(billing_months(&a,20270401)==3 && !billing_pay(&a,1,20270401,900,DAILY,&r) && a.plan.end==20270430);
+    /* From every day, what is asked for is exactly enough, and one taka less is not. */
+    for (int day=1;day<=58;day++) {
+        a=(Account){.plan={20270131,31,3,300,0,false,false},.id=1};
+        int today=day<=28 ? 20270200+day : 20270300+day-28;
+        assert(!billing_postpone(&a,20270201,20270320,&a.plan));
+        assert(!billing_total(&a,today,1,&v) && !billing_daily(&a,today,v,&q,&to));
+        assert(billing_state(&q,today)==ACTIVE && !q.credit && !billing_promised(&q));
+        assert(!billing_daily(&a,today,v-1,&q,&to) && billing_state(&q,today)!=ACTIVE);
+    }
+}
+
 int main(int argc, char **argv)
 {
     Plan p = {20261218,18,5,700,0,false,false}, q;
@@ -143,6 +230,7 @@ int main(int argc, char **argv)
     a.revision=UINT64_MAX;
     assert(billing_pay(&a,9,today,100,AUTO,&r)==RANGE_ERROR);
     daily();
+    later();
     puts("C billing boundary and mutation checks passed");
     return 0;
 }

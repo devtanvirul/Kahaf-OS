@@ -54,6 +54,11 @@ public final class Main extends Screen {
     private static final String BACK = "(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();" +
             "if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return 1}" +
             "const m=document.querySelector('.menu-close');if(m&&m.offsetParent){m.click();return 1}return 0})()";
+    /** The panel has a choice of its own. After one in the app it follows the app. */
+    private static final String FOLLOW = "(()=>{const k='kahaf.theme';try{localStorage.setItem(k,'system')}catch{return}" +
+            "dispatchEvent(new StorageEvent('storage',{key:k,newValue:'system'}))})()";
+    /** The window is made again for another theme, without asking for the fingerprint. */
+    private static boolean restyled, follow;
     private static final int PART = 256 * 1024;
 
     private final ExecutorService slow = Executors.newSingleThreadExecutor();
@@ -81,6 +86,7 @@ public final class Main extends Screen {
         unlock.setBackgroundColor(getColor(R.color.menu));
         unlock.setOnClickListener(view -> ask());
         content.addView(unlock);
+        if (restyled) locked = false;
         guard();
         cover();
         getSystemService(ConnectivityManager.class).registerNetworkCallback(
@@ -127,7 +133,9 @@ public final class Main extends Screen {
         if (!lockable()) locked = false;
         cover();
         if (locked) ask();
+        else if (restyled) settings();
         else enter();
+        restyled = false;
     }
 
     @SuppressWarnings("deprecation") // Android 10 has only the older way.
@@ -282,6 +290,12 @@ public final class Main extends Screen {
                     }
                     scroll = view.getScrollY();
                     settings();
+                }
+                case "/theme" -> {
+                    String before = Core.text("theme", read()), now = String.valueOf(to.getQuery());
+                    if (now.equals(before) || !keep(Core.text("theme", read(), now))) return true;
+                    restyled = follow = true;
+                    recreate();
                 }
                 case "/allow" -> allow();
                 case "/zerotier" -> {
@@ -439,6 +453,8 @@ public final class Main extends Screen {
         @Override
         public void onPageFinished(WebView view, String url) {
             view.evaluateJavascript(FILES, null);
+            if (follow) view.evaluateJavascript(FOLLOW, null);
+            follow = false;
             CookieManager.getInstance().flush();
         }
 
