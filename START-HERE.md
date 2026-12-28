@@ -28,12 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.60.0-r1, needs `libopenssl` and `libsqlite3` |
+| Package | `kahaf-admin` 0.61.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2026-12-29
 
+- 0.61.0 adds a Telegram bot for the owner, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Tested against an imitated Telegram only.
 - 0.60.0 lets the owner agree with a customer to pay next month, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). App 1.2.0 has a light mode. Tested with made-up data only.
 - 0.59.0 lets customers pay by the owner's Bangla QR on the customer page, see [docs/PAYMENT-QR.md](docs/PAYMENT-QR.md). Tested with made-up data only.
 - 0.58.0 adds an Android app for the owner, see [mobile/README.md](mobile/README.md), and the counts that its notifications need. Tested on an emulated phone only.

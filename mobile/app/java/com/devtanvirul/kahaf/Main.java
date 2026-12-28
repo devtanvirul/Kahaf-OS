@@ -239,6 +239,7 @@ public final class Main extends Screen {
     // The app's own pages
 
     private void settings() {
+        round++; // A search that still runs must not take this page away.
         String secure = getSystemService(KeyguardManager.class).isDeviceSecure() ? "yes" : "no";
         page(Core.text("page-settings", read(), version(), secure, allowed() ? "yes" : "no", Store.read(this, Store.MEMORY)), "App settings");
     }
