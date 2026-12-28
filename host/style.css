@@ -47,7 +47,7 @@ footer a{color:inherit;font-weight:600}
 .signed-in #message{position:sticky;bottom:18px;z-index:3;width:fit-content;max-width:100%;margin:18px auto 0;padding:11px 18px;font-size:13px;color:var(--base);background:var(--ink);border-radius:12px;box-shadow:0 6px 20px #05081233;cursor:pointer}
 .signed-in #message:empty{display:none}
 
-form,article,.panel,.wifi-pending,#restart,#keep,#console,#line{padding:20px;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+form,article,.panel,.wifi-pending,#restart,#keep,#console,#telegram,#line{padding:20px;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
 form{max-width:440px;margin:6vh auto 0;padding:clamp(20px,5vw,36px)}
 form h1{margin:8px 0}
 form>input,form section>input{display:block;width:100%;margin:8px 0 16px}
@@ -227,12 +227,17 @@ article code{display:block;padding:8px 0}
 .check-steps dd{margin:2px 0 0;font-weight:400;color:var(--gray)}
 #check [role=status]{color:var(--ink);font-weight:650}
 #wifi>h2,#wifi>div:not([class])>h2{margin-top:26px}
-#restart,#keep,#console,#line{margin:16px 0}
-:is(#restart,#keep,#console,#line)>h2{margin-bottom:10px}
+#restart,#keep,#console,#telegram,#line{margin:16px 0}
+:is(#restart,#keep,#console,#telegram,#line)>h2{margin-bottom:10px}
 #keep button{margin:10px 4px 0 0}
 #restart form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;max-width:none;margin:0;padding:0;border:0;box-shadow:none}
 #restart select,#restart input,#keep select,#line input{display:block;margin-top:6px}
-#line{max-width:none}
+#line,#telegram form{max-width:none}
+#telegram form{margin:0;padding:0;border:0;box-shadow:none}
+#telegram form button{width:auto}
+#telegram .actions{margin-top:12px}
+#telegram input{display:block;width:min(100%,460px);margin:6px 0 12px}
+#telegram output{display:block;margin:12px 0;font-size:30px;font-weight:700;letter-spacing:4px}
 #line label{display:inline-block;margin:0 12px 12px 0}
 #line input{width:150px}
 .wifi-pending{margin:14px 0;border:2px solid var(--strong)}

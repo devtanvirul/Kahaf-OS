@@ -49,6 +49,8 @@ on:
       - 'host/keep.js'
       - 'host/database.js'
       - 'host/console.js'
+      - 'host/telegram.js'
+      - 'bot/**'
       - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:

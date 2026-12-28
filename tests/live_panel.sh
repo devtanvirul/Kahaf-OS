@@ -42,7 +42,7 @@ fi
 "${cc[@]}" tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases,payqr,claims}.c "$sql" -o "$tmp/customers" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
-cp "$src/panel/index.html" "$src/panel/index.html.gz" "$src"/billing/* "$tmp/assets/"
+cp "$src/panel/index.html.gz" "$src"/billing/*.gz "$tmp/assets/"
 echo 65 >"$tmp/clock-test"
 run=(unshare --net --mount -- env PYTHONDONTWRITEBYTECODE=1 "$(command -v python3)" tests/live_panel.py "$tmp" "$(id -u)" "$(id -g)"
      "$(readlink /proc/self/ns/net)" "$mode")

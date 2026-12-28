@@ -1,11 +1,13 @@
 ## নতুন কী (@VERSION@)
 
+- **Telegram বট।** গ্রাহকের সব কাজ Telegram থেকেই: খোঁজা, পেমেন্ট নেওয়া, ঠিক করা বা বাতিল, Pay next month, প্ল্যান, স্পিড, ডিভাইস, গেস্ট কোড, নতুন গ্রাহক যোগ, মুছে ফেলা। প্রতিটা বদলের আগে একবার **Confirm**।
+- **বট চালু করা:** Telegram-এ **@BotFather**-কে `/newbot` লিখে টোকেন নিন। প্যানেলের **System > Telegram bot**-এ টোকেনটা বসিয়ে **Connect** চাপুন, তারপর যে কোড দেখাবে সেটা বটকে পাঠান। এরপর বট শুধু আপনাকেই উত্তর দেবে। টোকেন কাউকে দেবেন না।
 - **পরের মাসে বিল।** গ্রাহকের সাথে কথা বলে কার্ডের **Pay next month** চাপুন, আর কত তারিখ পর্যন্ত ইন্টারনেট থাকবে বেছে দিন। সেই তারিখ পর্যন্ত বিলের পাতা গ্রেসের মতোই আসবে, তারপর লাইন নিজে বন্ধ হবে।
 - **গ্রাহকের পাতায় বাকি মাস।** কয় মাসের বিল বাকি, প্রতি মাসের তারিখ আর দাম, মোট টাকা আর বিল দেওয়ার শেষ তারিখ দেখায়। শুরু হওয়া প্রতিটা মাস পুরো ধরা হয়, দিনের বাড়তি হিসাব নেই।
 - **কিছু টাকা দিলে** সবচেয়ে পুরোনো মাস আগে শোধ হয়। সব শোধ হলে লাইন বন্ধ থাকা দিনগুলো মেয়াদে যোগ হয়।
 - Billing-এ নতুন তালিকা **Paying next month**: তারিখ বদলানো, এখনই বন্ধ করা, বা আগের গ্রেসে ফেরা।
 - **অ্যাপ @APPVERSION@**: App settings-এর **Appearance**-এ Light, Dark বা ফোনের মতো।
-- **0.59.0-তে ফেরার আগে** ওই তালিকার সবাইকে **Back to the usual grace days** দিন। না দিলে পুরোনো ভার্সনে তাদের লাইন বন্ধ হবে না।
+- **0.59.0-তে ফেরার আগে** ওই তালিকার সবাইকে **Back to the usual grace days** দিন। না দিলে পুরোনো ভার্সনে তাদের লাইন বন্ধ হবে না। বট ব্যবহার করলে আগে **Disconnect bot** চাপুন।
 
 ## ডাউনলোড
 
@@ -28,7 +30,7 @@
 
 ## In English
 
-**New in @VERSION@.** "Pay next month": after a call the owner chooses the last day with internet for a customer who will pay later. The payment page keeps coming until then, and the line goes off after it. The customer page lists the unpaid months and the total. The app has light, dark and system colours. Before going back to 0.59.0, end these agreements, or the older version leaves those customers online. Details: [PAY-NEXT-MONTH.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAY-NEXT-MONTH.md).
+**New in @VERSION@.** A Telegram bot for the owner: every control over a customer that the panel has, and adding customers. It answers one linked account, needs no open port and is off until a token is entered on the System page. Details: [TELEGRAM.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/TELEGRAM.md). "Pay next month": after a call the owner chooses the last day with internet for a customer who will pay later. The payment page keeps coming until then, and the line goes off after it. The customer page lists the unpaid months and the total. The app has light, dark and system colours. Before going back to 0.59.0, end these agreements, or the older version leaves those customers online. Details: [PAY-NEXT-MONTH.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAY-NEXT-MONTH.md).
 
 Kahaf OS @VERSION@ with OpenWrt 25.12.6 in one sysupgrade file. **Only for a Cudy WR3000S V1 that already runs OpenWrt 25.12 with the stock flash layout.** For no other model, not for the "OpenWrt U-Boot layout" (ubootmod), and not for a router with Cudy's own software.
 

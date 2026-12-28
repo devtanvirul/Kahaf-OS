@@ -55,8 +55,9 @@ static void reject(SSL *tls)
     SSL_write(tls,msg,sizeof msg-1);
 }
 
-/* A file of the package, the same for everybody. It goes out compressed where a
- * packed copy lies beside it. A slow link may take its time as long as it moves:
+/* A file of the package, the same for everybody. The package only holds packed
+ * copies, which every browser takes over HTTPS. A plain file beside one goes to
+ * those who do not ask for gzip. A slow link may take its time as long as it moves:
  * half a script leaves a page that does nothing. The length lets the browser
  * notice a file that was cut off all the same. */
 static void asset(SSL *tls,const char *path,const char *type,int packed)
@@ -64,12 +65,15 @@ static void asset(SSL *tls,const char *path,const char *type,int packed)
     char buf[4096];
     FILE *file=NULL;
     struct stat st;
+    if (!packed && !(file=fopen(path,"rb"))) packed=1;
     if (packed) {
         int n=snprintf(buf,sizeof buf,"%s.gz",path);
         if (n>0 && (size_t)n<sizeof buf) file=fopen(buf,"rb");
-        if (!file) packed=0;
+        if (!file) {
+            packed=0;
+            file=fopen(path,"rb");
+        }
     }
-    if (!file) file=fopen(path,"rb");
     if (!file) { reject(tls); return; }
     if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
     int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
@@ -283,6 +287,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/claim-refuse HTTP/1.1")) route="/api/claim-refuse";
     if (!strcmp(r.line,"POST /api/postpone HTTP/1.1")) route="/api/postpone";
     if (!strcmp(r.line,"POST /api/postponed HTTP/1.1")) route="/api/postponed";
+    if (!strcmp(r.line,"POST /api/bot HTTP/1.1")) route="/api/bot";
+    if (!strcmp(r.line,"POST /api/bot-save HTTP/1.1")) route="/api/bot-save";
+    if (!strcmp(r.line,"POST /api/bot-code HTTP/1.1")) route="/api/bot-code";
+    if (!strcmp(r.line,"POST /api/bot-drop HTTP/1.1")) route="/api/bot-drop";
     if (!strcmp(r.line,"POST /api/stay HTTP/1.1")) route="/api/stay";
     if (!strcmp(r.line,"POST /api/resume HTTP/1.1")) route="/api/resume";
     if (!strcmp(r.line,"POST /api/watch HTTP/1.1")) route="/api/watch";

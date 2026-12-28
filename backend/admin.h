@@ -29,6 +29,12 @@ int admin_resume(Admin *admin, const Verifier *verifier, const Stay *stay,
  * only ask policy/watch.c for a few numbers, so an app can notify the owner. */
 int admin_watch(const Verifier *verifier, int64_t wall, Stay *out);
 int admin_watching(const Verifier *verifier, const Stay *key, int64_t wall);
+/* The key of the owner's Telegram bot, a third seal. It opens the session of the
+ * bot and no other, and like the others it ends with a new password. */
+int admin_bot(const Verifier *verifier, int64_t wall, Stay *out);
+int admin_bot_check(const Verifier *verifier, const Stay *key, int64_t wall);
+int admin_bot_open(Admin *bot, const Verifier *verifier, const Stay *key,
+                   int64_t now, int64_t wall, Ticket *out);
 /* For what the page asks by itself: it does not postpone the end. */
 bool admin_valid(Admin *a, const Ticket *t, int64_t now);
 bool admin_authorized(Admin *a, const Ticket *t, int64_t now);
