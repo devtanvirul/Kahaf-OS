@@ -29,6 +29,23 @@ enum Basis { AUTO, PAID_END, DAILY };
 enum State { INVALID, BLOCKED, EXPIRED, FREE, ACTIVE, GRACE };
 enum Result { OK, BAD_INPUT, RANGE_ERROR, REPLAY, STALE, CLOCK_BACK };
 
+/* "Pay next month": the owner lets a customer go on until a day of the owner's
+ * choice. It lies in the number of grace days, so that every receipt, reversal
+ * and backup carries it without a new column: PROMISE * (usual days + 2) + days
+ * from the end to the last day with internet. In that time each month that has
+ * begun is due as a whole, and no single days are charged. */
+enum { PROMISE=10000 };
+bool billing_promised(const Plan *plan);
+/* The grace days of the customer without the promise, -1 for unlimited. */
+int billing_usual(const Plan *plan);
+/* The unpaid months of a promise: the ones that began by today. After the last
+ * day with internet the month counts that turns it on again. 0 without a promise. */
+int billing_months(const Account *a, int today);
+/* First and last day of the nth unpaid month, from 1. */
+void billing_month(const Plan *plan, int n, int *from, int *to);
+/* Internet until this day, or back to the usual grace days with 0. Days that
+ * the customer spent without internet so far move the end, so nobody pays them. */
+enum Result billing_postpone(const Account *a, int today, int until, Plan *next);
 /* 0 unlimited, -1 invalid or beyond year 9999. */
 int billing_grace_end(const Plan *plan);
 /* Full days from one valid date to another. */

@@ -28,12 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.59.0-r1, needs `libopenssl` and `libsqlite3` |
+| Package | `kahaf-admin` 0.60.0-r1, needs `libopenssl` and `libsqlite3` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
-## 2. State on 2026-12-28
+## 2. State on 2026-12-29
 
+- 0.60.0 lets the owner agree with a customer to pay next month, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). App 1.2.0 has a light mode. Tested with made-up data only.
 - 0.59.0 lets customers pay by the owner's Bangla QR on the customer page, see [docs/PAYMENT-QR.md](docs/PAYMENT-QR.md). Tested with made-up data only.
 - 0.58.0 adds an Android app for the owner, see [mobile/README.md](mobile/README.md), and the counts that its notifications need. Tested on an emulated phone only.
 - 0.56.0 brings guest codes for free customers and the last day of grace as a date. main also holds 0.55.1 (#176), which finds the internet line by itself and shows the sockets. The image of run 52086283246 holds both, and by the owner's word 0.56.0 runs on the router. 0.56.1 puts the guest code into "Plan and access". 0.57.0 adds the days of grace to the bill. 0.57.1 repairs a connection that could hang while the customer page is shown. The owner asked for one image and one public release with all of it: look at the [releases](https://github.com/devtanvirul/kahaf-os/releases).

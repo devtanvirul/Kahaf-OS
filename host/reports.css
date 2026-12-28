@@ -342,3 +342,28 @@ input.toggle:disabled{opacity:.45;cursor:default}
 .claim>p{margin:10px 0 0;font-size:13px}
 .claim .actions{margin-top:12px}
 .claim .actions button{flex:1;padding:9px 8px;font-size:13.5px}
+.sums{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:12px 0 0;padding:5px 13px;font-size:13.5px;background:var(--inset);border-radius:10px}
+.sums:empty{display:none}
+.sums :is(dt,dd){margin:0;padding:6px 0}
+.sums dt{color:var(--label)}
+.sums dd{padding-left:12px;font-weight:650;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.sums .sum{border-top:1px solid var(--edge);font-weight:650;color:var(--ink)}
+.due .sums{margin:0}
+.due .due-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.due-actions .wide{grid-column:1/-1}
+.customer-editor .day-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.customer-editor .day-options button{margin:0;color:var(--ink);background:var(--surface)}
+.customer-editor .day-options button[aria-pressed=true]{color:var(--strong);background:var(--soft);border-color:var(--softline)}
+.customer-editor .later-note{padding:10px 13px;font-size:13px;color:var(--strong);background:var(--soft);border-radius:10px}
+.customer-editor.later p:empty{display:none}
+.customer-editor.later .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.customer-editor.later .actions button{margin:0}
+.customer-editor.later>.link{display:block;width:100%;color:var(--strong);background:none}
+.later-panel{margin:0 0 18px}
+.later-panel>p{margin:2px 0 6px;font-size:13px}
+.later-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;margin:0;padding:11px 2px;text-align:left;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+.later-list b{font-variant-numeric:tabular-nums}
+.later-list small{font-size:12.5px;font-weight:400;letter-spacing:0;color:var(--gray)}
+.later-list small:last-child{text-align:right}
+.customer .later-strip{grid-template-columns:minmax(0,1fr) auto}
+.later-strip strong{font-size:14px}

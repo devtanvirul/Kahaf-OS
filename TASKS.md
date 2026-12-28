@@ -1,7 +1,11 @@
 # Roadmap and acceptance gates
+- [ ] 12 Pay next month and a light mode in the app, asked for and approved by the owner on 2026-12-29 (0.60.0, app 1.2.0).
+  - [x] Billing rules, panel, customer pages and app, tested with made-up data.
+  - [ ] One image of 0.60.0. A public release only if the owner says so.
+  - [ ] On the owner's router: one agreement with a made-up customer, the page on a phone, then a payment.
 - [ ] 12 Bangla QR on the customer page, asked for and approved by the owner on 2026-12-28 (0.59.0).
   - [x] Customer pages, panel, open names after expiry and app 1.1.0, tested with made-up data.
-  - [ ] One image and one public release of 0.59.0 with the app.
+  - [x] One image and one public release of 0.59.0 with the app.
   - [ ] On the owner's router: the real QR, one small real payment, and the bKash, Nagad and WhatsApp apps on an expired customer. Add missing names under "Extra addresses", then to enforce/open.c.
 - [ ] 12 An Android app for the owner, asked for on 2026-12-28 (0.58.0).
   - [x] The panel, routers behind this one, the lock with a PIN, backup files and notifications, tried by hand on an emulated Android 14.

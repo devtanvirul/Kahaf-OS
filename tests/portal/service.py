@@ -146,7 +146,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(page.locator("main")).to_contain_text("4821")
             page.screenshot(path=f"{shots}/sent.png", full_page=True)
             print("shown", flush=True)
-            expect(heading).to_have_text("বিল পেয়েছি, ইন্টারনেট চালু")  # The owner confirms, nobody touches the page.
+            expect(heading).to_have_text("বিল পরিশোধ হয়েছে")  # The owner confirms, nobody touches the page.
             page.screenshot(path=f"{shots}/found.png", full_page=True)
         else:
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
@@ -528,6 +528,15 @@ class Admin:
                             due=number(32, 40), grace=r[40], refusals=r[41], customer=r[42:170].rstrip(b"\0").decode(),
                             name=r[170:290].rstrip(b"\0").decode(), last=r[290:294].decode()))
         return out
+
+    def later(self, owner, revision, days):
+        """Pay next month: the last day with internet, as days from today, or None for the usual grace days."""
+        until = 0 if days is None else int(time.strftime("%Y%m%d", time.gmtime(time.time() + 21600 + 86400 * days)))
+        rc, data = self.op(86, owner.to_bytes(8, "big") + revision.to_bytes(8, "big") + until.to_bytes(4, "big"), 45)
+        if rc:
+            return -rc
+        assert not self.op(15, owner.to_bytes(8, "big") + data[:16], 8)[0]
+        return data[24], int.from_bytes(data[25:33], "big")  # Unpaid months and their price.
 
     def refuse(self, claim):
         rc, data = self.op(85, b"".join(claim[k].to_bytes(8, "big") for k in ("owner", "revision", "at")), 1)
@@ -912,8 +921,29 @@ try:
     assert paid(1)[1:] == [0, 1, 501] and paid(1)[0] > end and admin.claims() == []
     assert admin.restore() == 0 and one.notice() and rows() == [[4]]
     (state / "payclaims").unlink()
-    (state / "payqr").unlink()
     print("PASS payment QR: only with a bill, checked fields, one question, three refusals, the owner opens, the price of the day")
+
+    # Pay next month. The page comes as in the grace period, with the months instead of single days.
+    rev = lambda owner: sql(db, f"SELECT max(rev) FROM ledger WHERE id={owner}")[0][0]
+    assert admin.later(1, rev(1) + 1, 9) < 0 and admin.later(1, rev(1), 400) < 0 and admin.later(1, rev(1), -2) < 0
+    got = admin.later(1, rev(1), 9)
+    assert got == (1, 500), (got, sql(db, "SELECT * FROM ledger WHERE id=1 ORDER BY rev DESC LIMIT 2"))
+    status, body = one.get()
+    assert status == 200 and "আপনার ১ মাসের বিল বাকি" in body and "বিল দেওয়ার শেষ তারিখ" in body and "বাড়তি" not in body, body[-3000:]
+    assert "class=qr" not in body and "class=qr" in one.get(path="/bill")[1]
+    assert one.went(one.tell("করিম", "500", "0007"), "/sent")
+    claim, = admin.claims()
+    assert claim["grace"] == 3 and claim["due"] == 500, claim
+    (state / "payclaims").unlink()
+    assert admin.later(1, rev(1), -1) == (1, 500)  # Off now: the months first, the code behind a button.
+    status, body = one.get()
+    assert status == 200 and "১ মাসের বিল দিলে সংযোগ আবার চালু হবে" in body and "class=qr" not in body and "href=/bill" in body
+    status, body = one.get(path="/bill")
+    assert status == 200 and "class=qr" in body and "href=/paid" in body
+    assert admin.later(1, rev(1), None) == (0, 517) and "মাসের বিল বাকি" not in one.get()[1]
+    assert admin.restore() == 0 and one.notice() and rows() == [[4]]
+    (state / "payqr").unlink()
+    print("PASS pay next month: months on the page, the code behind a button after the last day, and the usual days again")
 
     # A guest code. New devices of a free customer register themselves with it.
     five, six, seven = [Station(20+n, f"02:ab:00:00:02:0{n}") for n in (5, 6, 7)]

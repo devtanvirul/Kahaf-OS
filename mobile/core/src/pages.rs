@@ -2,7 +2,7 @@
 //! script and load nothing. Links and the form lead to https://app.invalid,
 //! which does not exist: the app reads the address and stops there.
 
-use crate::settings::Settings;
+use crate::settings::{Settings, Theme};
 use crate::trust;
 use std::net::Ipv4Addr;
 
@@ -126,12 +126,17 @@ pub fn settings(s: &Settings, phone: &Phone) -> String {
     } else {
         "<p class=\"note\">Android looks about every 15 minutes, less often while the phone sleeps, and only at home or with ZeroTier on. No names of customers are shown.</p>"
     };
+    let themes: String = Theme::ALL
+        .iter()
+        .map(|(theme, name, title)| format!("<a href=\"theme?{name}\" role=\"radio\" aria-checked=\"{}\">{title}</a>", *theme == s.theme))
+        .collect();
     let outside = if s.remote.is_some_and(|ip| !s.confirmed(ip)) { ". Not confirmed: open the app once at home with ZeroTier on" } else { "" };
     page(&format!(
         "<h1>App settings</h1><h2>Router</h2><section>\
          <a class=\"row\" href=\"connect\"><div><b>At home</b><small>{}</small></div><i>Change</i></a>\
          <a class=\"row\" href=\"connect\"><div><b>From outside</b><small>{}{outside}</small></div><i>Change</i></a>\
          <div class=\"row\"><div><b>Router certificate</b><small>{proof}. Checked at every connection</small></div></div></section>\
+         <h2>Appearance</h2><section><div class=\"theme\" role=\"radiogroup\" aria-label=\"Theme\">{themes}</div></section>\
          <h2>Security</h2><section>{lock}<a class=\"row\" href=\"forget\"><div><b>Sign out and forget</b><small>Deletes the sign-in, addresses and keys from this phone</small></div></a></section>\
          <h2>Notifications</h2><section>{}{}{}</section>{state}\
          <h2>App</h2><section><a class=\"row\" href=\"update\"><div><b>Version {}</b><small>See new versions on GitHub</small></div></a></section>\
