@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.58.0, an app for the owner's phone
+Asked for by the owner on 2026-12-28: an Android app that controls everything, opens customer routers and access points as the browser does, made in Rust, small, checked for security, with notifications from the start.
+
+- The app is in mobile/, its decisions in mobile/core (Rust), see mobile/README.md. The router part is policy/watch.c, native/panel/watch.h and host/pocket.js, see openwrt/HTTPS.md.
+- Tested here: the Rust half against the packaged panel, against imitations with other certificates and against forged certificates of the owner's authority (tests/live_panel.sh app), sources and APK (tests/mobile.sh), and the app by hand on an emulated Android 14 with made-up customers, see docs/TESTING.md.
+- Not tested: a router page over HTTPS in the app, a real phone, a real fingerprint, ZeroTier on a phone, a real customer router, and the real router.
+
 # Phase 12 · Package 0.57.1, a connection that waited for nothing
 Found on 2026-12-27 by the tests of 0.57.0 and older than it, see PORTAL-FEED in BUGS. The owner asked to repair it before the public release, which then holds 0.56.1, 0.57.0 and 0.57.1.
 

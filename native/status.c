@@ -260,6 +260,12 @@ const char *status_wan(const StatusLinks *links)
     return last;
 }
 
+enum LinkState status_line(const StatusLinks *links)
+{
+    const char *name=status_wan(links);
+    return !*name ? LINK_UNSET : usable(name) ? link_state(name) : LINK_UNKNOWN;
+}
+
 static bool present(const char *name,const char *what)
 {
     char path[sizeof NET+STATUS_NAME+32];

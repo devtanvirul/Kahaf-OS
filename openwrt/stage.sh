@@ -10,7 +10,7 @@ cp backend/*.{c,h} "$target/src/backend/"
 cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,refuse.h,service.c,service.h,status.c,status.h,worker.c} "$target/src/native/"
 cp -R openwrt/kahaf-admin/files "$target/"
 mkdir -p "$target/src/panel"
-cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,stay.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
+cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,stay.h,watch.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
 sed 's|^<script src="/app.js" defer>|<script src="/theme.js"></script>\n&|' host/index.html > "$target/src/panel/index.html"
 grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
 # The pages name the version of the package that they came with.
@@ -22,7 +22,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -45,7 +45,7 @@ cp enforce/{main,gate,share,decide}.c enforce/{gate,share,decide}.h "$target/src
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,voucher,monitor,tools,quick,stay,device}.js; } > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,voucher,monitor,tools,quick,stay,device,pocket}.js; } > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # Packed copies for slow links. The listener sends them to browsers that take them.

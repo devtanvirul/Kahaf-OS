@@ -1,3 +1,9 @@
+## Phase 12 · An app for the owner's phone 0.58.0-r1
+- New: Kahaf OS for Android 10 and later, see [mobile/README.md](mobile/README.md). The whole panel, at home or through ZeroTier, with the fingerprint of the phone as a lock. "Open router page" opens access points and the routers of customers in a second window of the app.
+- New: notifications in that app. Customers whose plan ended or who came into grace, a new unregistered device, a router that does not answer and a lost internet line. The phone looks about every 15 minutes, at home or with ZeroTier on.
+- For the notifications the router gives the app a key after a sign-in. It reads counts and nothing else, for 180 days or until a new admin password. Without the app nothing changes: no browser asks for it.
+- Records and settings do not change. Going back to 0.57.1 needs nothing, the app then shows the panel without notifications.
+
 ## Phase 12 · A connection that waited for nothing 0.57.1-r1
 - While the customer page can appear, a phone that used a source port again within a minute for another address got its answer in the name of the earlier address. That one connection hung until the app gave up. Now each new connection to port 80 forgets the last use of its port. HTTPS was never concerned.
 - Records and settings do not change. Going back to 0.57.0 needs nothing.
