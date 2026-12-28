@@ -246,7 +246,7 @@ def run(g):
         assert {r[0] for r in pool.map(lambda _: panel("/api/alerts", key.encode()), range(24))} == {200}
     ticket, reader.ticket = reader.ticket, b""
     raw = bytes.fromhex(key)
-    assert reader.ask(81, raw)[0] == 0 and len(reader.ask(81, raw)) == 144
+    assert reader.ask(81, raw)[0] == 0 and len(reader.ask(81, raw)) == 150
     assert reader.ask(81, raw[:-1]) == reader.ask(81, raw + b"\0") == reader.ask(80, ticket) == reader.ask(80, ticket + b"\2") == b"\4"
     assert reader.ask(80, bytes(64) + b"\1") == b"\2" and reader.ask(81, bytes(56)) == b"\2"
 
