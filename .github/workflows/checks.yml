@@ -89,6 +89,8 @@ jobs:
         run: bash mobile/build.sh --test "$RUNNER_TEMP/kahaf-test.apk"
       - name: Rust tests, secrets and the finished APK
         run: bash tests/mobile.sh "$RUNNER_TEMP/kahaf-test.apk"
+      - name: The finished APK of the next release, its signature and its insides
+        run: bash tests/mobile.sh "$(bash release/check.sh)"
       - name: The app against the packaged panel and against imitations
         run: bash tests/live_panel.sh app
   upgrade:
