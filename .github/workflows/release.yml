@@ -58,13 +58,10 @@ jobs:
           sha256sum -c SHA256SUMS
           echo "$SHA256  $image" | sha256sum -c -
           # The app, signed elsewhere: its key is not in GitHub.
-          apks=("$GITHUB_WORKSPACE"/release/*.apk)
-          app=$(basename "${apks[0]}")
-          [[ ${#apks[@]} == 1 && $app =~ ^kahaf-app-([0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]
-          app_version=${BASH_REMATCH[1]}
-          signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --min-sdk-version 29 --print-certs "${apks[0]}")
-          [[ $(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$signer") == "$(<"$GITHUB_WORKSPACE/release/signer.txt")" ]]
-          cp "${apks[0]}" .
+          apk=$(bash "$GITHUB_WORKSPACE/release/check.sh")
+          app=$(basename "$apk")
+          app_version=${app#kahaf-app-} app_version=${app_version%.apk}
+          cp "$apk" .
           sha256sum "$app" >>SHA256SUMS
           app_sha=$(sha256sum "$app" | cut -d' ' -f1)
           sed -e "s/@APP@/$app/g" -e "s/@APPVERSION@/$app_version/g" -e "s/@APPSHA@/$app_sha/g" \
