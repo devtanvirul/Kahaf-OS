@@ -46,4 +46,9 @@ extern int64_t panel_certificate;
  * writable and has one extra byte for termination. One request per child. */
 int panel_request(FILE *out, const char *route, const char *cookie,
                   const char *csrf, char *body, size_t len);
+#ifdef PANEL_BOT
+#include <sys/types.h>
+/* One packet to the worker, as the Telegram bot opens its session with it. */
+ssize_t panel_exchange(const uint8_t *packet, size_t len, uint8_t *reply, size_t most);
+#endif
 #endif

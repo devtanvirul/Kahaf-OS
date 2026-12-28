@@ -27,6 +27,7 @@
 #include <signal.h>
 #include "archive.h"
 #include "backups.h"
+#include "bot_link.h"
 #include "clock.h"
 #include "nearby.h"
 #include "find.h"
@@ -63,6 +64,18 @@ typedef struct {
     unsigned char token[16];
     bool ready;
 } PortalDraft;
+#ifdef BILLING_WRITER
+/* A session and what it has under review. The bot of the owner has one of its
+ * own, so neither the bot nor the panel ends or disturbs the other. */
+typedef struct {
+    Admin admin;
+    PaymentReview review;
+    CustomerReview customer;
+    RecordReview records;
+    CollectionWalk walk;
+    ReportWalk report;
+} Desk;
+#endif
 typedef struct {
     ReportService service;
     ImpactRows extra[2];
@@ -82,6 +95,7 @@ typedef struct {
     QrDraft qr;
     const char *runtime;
     struct stat usage;
+    Desk bot;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -566,6 +580,7 @@ static bool open_usage(Writer *w)
     ReportService *s=&w->service;
     if (s->ledger && same_file(USAGE_NAME,&w->usage)) return true;
     OPENSSL_cleanse(&s->walk,sizeof s->walk);
+    OPENSSL_cleanse(&w->bot.report,sizeof w->bot.report);
     if (s->ledger) sqlite3_close(s->ledger);
     s->ledger=NULL;
     if (lstat(USAGE_NAME,&w->usage) || !same_file(USAGE_NAME,&w->usage)) return false;
@@ -902,6 +917,7 @@ static size_t cleanup(Writer *w,const unsigned char *in,size_t n,unsigned char *
         sqlite3_close(db);
         /* A report that is being read has lost rows. */
         OPENSSL_cleanse(&s->walk,sizeof s->walk);
+        OPENSSL_cleanse(&w->bot.report,sizeof w->bot.report);
         if (!rc) {
             out[1]=3;
             encode(out+2,4,(uint64_t)days);
@@ -984,6 +1000,7 @@ static size_t recovery(Writer *w,const unsigned char *in,size_t n,unsigned char 
         OPENSSL_cleanse(&w->portal,sizeof w->portal);
         OPENSSL_cleanse(&w->walk,sizeof w->walk);
         OPENSSL_cleanse(&w->service.admin,sizeof w->service.admin);
+        OPENSSL_cleanse(&w->bot,sizeof w->bot);
     }
     out[0]=0;
     out[1]=1;
@@ -1118,6 +1135,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)
         return told_request(&w->qr,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
+    if (n>=2 && in[0]==1 && in[1]>=BOT_READ && in[1]<=BOT_TAKE)
+        return bot_request(&s->admin,&w->bot.admin,&s->verifier,w->runtime,in,n,out,now.tv_sec,wall.tv_sec,!narrow());
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
@@ -1210,10 +1229,43 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     return size;
 }
 
+#ifdef BILLING_WRITER
+/* Puts the desk of the bot in the place of the panel's, and back. */
+static void change_desks(Writer *w)
+{
+    Desk now={.admin=w->service.admin,.review=w->review,.customer=w->customer,.records=w->records,.walk=w->walk,.report=w->service.walk};
+    w->service.admin=w->bot.admin;
+    w->review=w->bot.review;
+    w->customer=w->bot.customer;
+    w->records=w->bot.records;
+    w->walk=w->bot.walk;
+    w->service.walk=w->bot.report;
+    w->bot=now;
+    OPENSSL_cleanse(&now,sizeof now);
+}
+
+/* The ticket decides. That of the bot opens only what bot_allowed names. */
+static bool from_bot(Writer *w,const unsigned char *in,size_t n)
+{
+    struct timespec now;
+    Ticket t;
+    if (n<66 || in[0]!=1 || !bot_allowed(in[1]) || clock_gettime(CLOCK_MONOTONIC,&now)) return false;
+    memcpy(&t,in+2,sizeof t);
+    bool yes=admin_valid(&w->bot.admin,&t,now.tv_sec);
+    OPENSSL_cleanse(&t,sizeof t);
+    return yes;
+}
+#endif
+
 static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *out)
 {
+#ifdef BILLING_WRITER
+    bool bot=from_bot(context,in,n);
+    if (bot) change_desks(context);
+#endif
     size_t size=handle(context,in,n,out);
 #ifdef BILLING_WRITER
+    if (bot) change_desks(context);
     /* A failed store never recovers inside this process. Send the reply, then
      * leave. Bounded procd respawn reopens and checks the file from scratch. */
     if (((Writer *)context)->disabled) raise(SIGTERM);
