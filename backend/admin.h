@@ -25,6 +25,10 @@ int admin_login(Admin *admin, const Verifier *verifier, const char *password,
 int admin_stay(const Verifier *verifier, int64_t wall, Stay *out);
 int admin_resume(Admin *admin, const Verifier *verifier, const Stay *stay,
                  int64_t now, int64_t wall, Ticket *out);
+/* The same kind of key with another seal. It opens no session. Its holder may
+ * only ask policy/watch.c for a few numbers, so an app can notify the owner. */
+int admin_watch(const Verifier *verifier, int64_t wall, Stay *out);
+int admin_watching(const Verifier *verifier, const Stay *key, int64_t wall);
 /* For what the page asks by itself: it does not postpone the end. */
 bool admin_valid(Admin *a, const Ticket *t, int64_t now);
 bool admin_authorized(Admin *a, const Ticket *t, int64_t now);

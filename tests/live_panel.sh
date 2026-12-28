@@ -4,12 +4,13 @@
 # What the panel shows as speed must be what was sent. Needs root for the
 # namespaces, Chrome, Playwright, nftables and iproute2.
 #   live_panel.sh             the checks
+#   live_panel.sh app         the Rust half of the Android app against it, needs cargo
 #   live_panel.sh serve DIR   keeps the lab in DIR running, for screenshots
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-check}
 tmp=${2:-$(mktemp -d)}
-if [[ $mode == check ]]; then trap 'rm -rf "$tmp"' EXIT; else rm -rf "$tmp"; mkdir "$tmp"; fi
+if [[ $mode != serve ]]; then trap 'rm -rf "$tmp"' EXIT; else rm -rf "$tmp"; mkdir "$tmp"; fi
 chmod 755 "$tmp"
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
@@ -34,6 +35,10 @@ done
     -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DPORTS_TOOL="\"$tmp/init/kahaf-ports\"" \
     -DPORTS_LOCK="\"$tmp/ports.lock\"" -DTC_TOOL="\"$tmp/tc\"" -DREBOOT_TOOL="\"$tmp/reboot\"" \
     "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.c -o "$tmp/control-helper" &
+if [[ $mode == app ]]; then
+    (cd mobile/core && cargo build --quiet --locked --release --example ask --target-dir "${CARGO_TARGET_DIR:-target}")
+    cp "mobile/core/${CARGO_TARGET_DIR:-target}/release/examples/ask" "$tmp/ask"
+fi
 "${cc[@]}" tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases}.c "$sql" -o "$tmp/customers" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"

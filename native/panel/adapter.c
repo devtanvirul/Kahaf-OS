@@ -247,6 +247,7 @@ static int refused(FILE *out,unsigned status)
 #ifdef PANEL_BILLING
 #include "transfer.h"
 #include "stay.h"
+#include "watch.h"
 #endif
 #ifdef PANEL_STATUS
 #include "overview.h"
@@ -282,6 +283,8 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         return transfer_request(out,route,cookie,csrf,body,len);
     if (!strcmp(route,"/api/stay") || !strcmp(route,"/api/resume"))
         return stay_request(out,!strcmp(route,"/api/resume"),cookie,csrf,body,len);
+    if (!strcmp(route,"/api/watch") || !strcmp(route,"/api/alerts"))
+        return watch_request(out,!strcmp(route,"/api/alerts"),cookie,csrf,body,len);
 #endif
     if (!len || len>BODY_LIMIT || (len>256 && strcmp(route,"/api/review") && strcmp(route,"/api/uplink")) ||
         memchr(body,0,len)) return error_reply(out,400);

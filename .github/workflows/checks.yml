@@ -68,6 +68,29 @@ jobs:
           sudo apt-get install -y --no-install-recommends nftables iproute2 libsqlite3-dev
       - name: Shown speeds against sent traffic, 62 made-up customers
         run: bash tests/live_panel.sh
+  android-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy --target aarch64-linux-android,armv7-linux-androideabi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nftables iproute2 iputils-ping libsqlite3-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+      # The owner's signing key is never here, so nothing is uploaded.
+      - name: APK with a key made up for this run
+        run: bash mobile/build.sh --test "$RUNNER_TEMP/kahaf-test.apk"
+      - name: Rust tests, secrets and the finished APK
+        run: bash tests/mobile.sh "$RUNNER_TEMP/kahaf-test.apk"
+      - name: The app against the packaged panel and against imitations
+        run: bash tests/live_panel.sh app
   upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
