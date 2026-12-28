@@ -8,7 +8,7 @@
 /* A sign-in ends an hour after its last request and 12 hours after it began.
  * Five wrong passwords bring a pause. Every further five double it, up to 16
  * minutes. So a password of six digits takes years to guess on the page. */
-enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4, STAY=30*86400, WATCH=180*86400 };
+enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4, STAY=30*86400, WATCH=180*86400, BOT=20*365*86400 };
 
 static int derive(const char *password, const unsigned char salt[16], unsigned char key[32])
 {
@@ -87,9 +87,10 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
     return rc;
 }
 
-/* Both have the same length, and no seal of one use fits the other. */
-static const char staying[]="Kahaf stay signed in 1",watching[]="Kahaf only watching  1";
-_Static_assert(sizeof staying==sizeof watching,"one buffer for both");
+/* All have the same length, and no seal of one use fits the other. */
+static const char staying[]="Kahaf stay signed in 1",watching[]="Kahaf only watching  1",
+    chatting[]="Kahaf Telegram bot   1";
+_Static_assert(sizeof staying==sizeof watching && sizeof staying==sizeof chatting,"one buffer for all");
 
 static bool seal(const Verifier *v, const char use[sizeof staying], const Stay *s, unsigned char out[32])
 {
@@ -128,6 +129,18 @@ static int check(const Verifier *v, const char use[sizeof staying], int64_t life
 int admin_stay(const Verifier *v, int64_t wall, Stay *out) { return issue(v,staying,STAY,wall,out); }
 int admin_watch(const Verifier *v, int64_t wall, Stay *out) { return issue(v,watching,WATCH,wall,out); }
 int admin_watching(const Verifier *v, const Stay *s, int64_t wall) { return check(v,watching,WATCH,wall,s); }
+
+int admin_bot(const Verifier *v, int64_t wall, Stay *out) { return issue(v,chatting,BOT,wall,out); }
+int admin_bot_check(const Verifier *v, const Stay *s, int64_t wall) { return check(v,chatting,BOT,wall,s); }
+
+int admin_bot_open(Admin *a, const Verifier *v, const Stay *s, int64_t now, int64_t wall, Ticket *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Ticket){0};
+    if (!a || !tick(a,now)) return FORBIDDEN;
+    int rc=check(v,chatting,BOT,wall,s);
+    return rc ? rc : begin(a,now,out);
+}
 
 /* Guessing 256 bits is hopeless, so this neither counts as a wrong password
  * nor waits for the pause after some. */

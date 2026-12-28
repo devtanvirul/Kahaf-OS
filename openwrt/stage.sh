@@ -22,7 +22,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told bot_link; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
