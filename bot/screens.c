@@ -21,9 +21,11 @@ enum Input { SEARCH, AMOUNT, REFERENCE, UNTIL, FEE, END, GRACE_DAYS, MBIT, MAC, 
 
 /* What is being filled in now. It is only here: after a restart or ten minutes
  * the buttons of an old message change nothing. The serial number is in every
- * such button, so that one of an earlier form is not taken for this one. */
+ * such button, so that one of an earlier form is not taken for this one. It
+ * begins somewhere else after every start. */
 static struct {
     unsigned serial;
+    unsigned look;              /* counts the changes, so that Confirm only takes what was on the screen */
     int64_t at;                 /* when it was last touched */
     enum Form form;
     enum Input input;
@@ -60,7 +62,9 @@ static struct {
     enum Filter filter;         /* the list that Back leads to */
     int page;
     char query[128],notice[600];
-    bool listed,ended;
+    bool listed,ended,keep;     /* keep: what is on the screen stays */
+    unsigned done;              /* the form that was saved last */
+    int64_t claim[3];           /* the payment to check that was answered last */
 } ui;
 
 static Person *people;
@@ -77,8 +81,19 @@ static int64_t moment(void)
 static void forget(void)
 {
     unsigned serial=d.serial+1;
+    if (!d.serial) {
+        if (RAND_bytes((unsigned char *)&serial,sizeof serial)!=1) serial=(unsigned)moment();
+        serial=serial%1000000000+1;
+    }
     memset(&d,0,sizeof d);
     d.serial=serial;
+}
+
+/* The form was saved. A second tap on its button is not worth a word. */
+static void finished(void)
+{
+    ui.done=d.serial;
+    forget();
 }
 
 void screens_forget(void)
@@ -162,7 +177,7 @@ static void after(int64_t owner)
 {
     key(MAIN,"Open customer","c:%" N,owner);
     key(PLAIN,"Menu","h");
-    forget();
+    finished();
 }
 
 /* ---- Customers ---- */
@@ -428,7 +443,7 @@ static void draw_payment(void)
         PICK(PLAIN,d.waive ? "✓ Without overdue days" : "Without overdue days","f",d.serial);
         row();
     }
-    if (ok) { PICK(GOOD,mix("Confirm %s",taka(d.amount)),"ok",d.serial); row(); }
+    if (ok) { PICK(GOOD,mix("Confirm %s",taka(d.amount)),"ok:%u",d.serial,d.look); row(); }
     key(PLAIN,"‹ Back",d.op==PAY ? "c:%" N : "y:%" N ":0",d.owner);
 }
 
@@ -498,7 +513,7 @@ static void draw_reversal(void)
     line("Expiry","%s",date(d.entry.end));
     line("Credit","%s",taka(d.entry.credit));
     say("\nThe receipt stays in the history, marked as reversed.");
-    PICK(BAD,mix("Reverse %s",taka(d.amount)),"ok",d.serial);
+    PICK(BAD,mix("Reverse %s",taka(d.amount)),"ok:%u",d.serial,d.look);
     row();
     key(PLAIN,"‹ Back","y:%" N ":0",d.owner);
 }
@@ -531,7 +546,7 @@ static void settle(void)
         else draw_payment();
         return;
     }
-    if (rc==DONE && (rc=desk_save_payment(d.owner,&again,&receipt))==LOST) { lost(d.owner); forget(); return; }
+    if (rc==DONE && (rc=desk_save_payment(d.owner,&again,&receipt))==LOST) { lost(d.owner); finished(); return; }
     if (rc!=DONE) {
         notice("%s",unsaved(rc==LOST ? REFUSED : rc));
         card(d.owner);
@@ -629,7 +644,7 @@ static void draw_later(void)
         if (d.until!=first && d.until!=second) PICK(PLAIN,mix("✓ %.5s",date(d.until)),"d:%d",d.serial,d.until);
         row();
     }
-    if (rc==DONE && !same) { PICK(stop ? BAD : GOOD,stop ? "Turn off now" : "Confirm","ok",d.serial); row(); }
+    if (rc==DONE && !same) { PICK(stop ? BAD : GOOD,stop ? "Turn off now" : "Confirm","ok:%u",d.serial,d.look); row(); }
     if (d.promised && !stop && !usual) {
         PICK(PLAIN,"Usual grace days","d:0",d.serial);
         if (d.promise.on) PICK(BAD,"Turn off now","d:%d",d.serial,day_shift(today,-1));
@@ -663,7 +678,7 @@ static void agree(void)
         draw_later();
         return;
     }
-    if (rc==DONE && (rc=desk_save(d.owner,again.token))==LOST) { lost(d.owner); forget(); return; }
+    if (rc==DONE && (rc=desk_save(d.owner,again.token))==LOST) { lost(d.owner); finished(); return; }
     if (rc!=DONE) { notice("%s",unsaved(rc==LOST ? REFUSED : rc)); card(d.owner); return; }
     bool stop=d.until && d.until<d.profile.today;
     saved(!d.until ? "Back to the usual grace days" : stop ? "The internet is off" : "Saved",d.owner,d.who);
@@ -720,6 +735,7 @@ static void claim_answer(bool received,int64_t owner,int64_t revision,int64_t at
     Report c;
     Booking review,receipt;
     bool known;
+    if (ui.claim[0]==owner && ui.claim[1]==revision && ui.claim[2]==at) { ui.keep=true; return; }
     int rc=desk_claim(owner-1,&c,NULL);
     if (rc==GONE || (rc==DONE && (c.owner!=owner || c.revision!=revision || c.at!=at))) {
         notice("That request was already settled.");
@@ -751,6 +767,9 @@ static void claim_answer(bool received,int64_t owner,int64_t revision,int64_t at
         if (receipt.credit) line("Credit","%s",taka(receipt.credit));
         line("Receipt","#%" N,receipt.revision);
     }
+    ui.claim[0]=owner;
+    ui.claim[1]=revision;
+    ui.claim[2]=at;
     if (desk_claim(0,&c,NULL)==DONE) { key(PLAIN,"Next payment to check","q:0"); row(); }
     key(MAIN,"Open customer","c:%" N,owner);
     key(PLAIN,"Menu","h");
@@ -784,7 +803,7 @@ static void draw_terms(void)
         if (off) say("The internet of this customer goes off until you turn it on again.\n");
         if (on) say("The customer has internet again, if the plan allows it.\n");
         say("\nAfter this the last payment can no longer be corrected or reversed.");
-        PICK(off || (b->forced && !a->forced) ? BAD : GOOD,off ? "Turn off" : on ? "Turn on" : "Confirm","ok",d.serial);
+        PICK(off || (b->forced && !a->forced) ? BAD : GOOD,off ? "Turn off" : on ? "Turn on" : "Confirm","ok:%u",d.serial,d.look);
         row();
         key(PLAIN,"‹ Back",d.touched ? "a:%" N : "c:%" N,d.owner);
         return;
@@ -857,7 +876,7 @@ static void renew(void)
 static void finish(int rc,const char *token,const char *what)
 {
     if (rc==LOCKED) { failed(rc,0); return; }
-    if (rc==DONE && (rc=desk_save(d.owner,token))==LOST) { lost(d.owner); forget(); return; }
+    if (rc==DONE && (rc=desk_save(d.owner,token))==LOST) { lost(d.owner); finished(); return; }
     if (rc!=DONE) { notice("%s",unsaved(rc==LOST ? REFUSED : rc)); card(d.owner); return; }
     saved(what,d.owner,d.who);
     after(d.owner);
@@ -888,7 +907,7 @@ static void draw_speed(void)
     PICK(PLAIN,d.upload ? "Change download" : "Change upload","side",d.serial);
     PICK(PLAIN,"Change priority","prio",d.serial);
     row();
-    if (changed) { PICK(GOOD,"Save","ok",d.serial); row(); }
+    if (changed) { PICK(GOOD,"Save","ok:%u",d.serial,d.look); row(); }
     key(PLAIN,"‹ Back","c:%" N,d.owner);
 }
 
@@ -916,7 +935,7 @@ static void draw_person(void)
         if (strcmp(p->name,d.name)) line("Name","%s → %s",html(p->name),html(d.name));
         if (strcmp(p->phone,d.phone)) line("Phone","%s → %s",*p->phone ? html(p->phone) : "none",*d.phone ? html(d.phone) : "none");
         if (p->cap!=d.cap) line("Device limit","%s → %s",cap_text(p->cap),cap_text(d.cap));
-        PICK(GOOD,"Confirm","ok",d.serial);
+        PICK(GOOD,"Confirm","ok:%u",d.serial,d.look);
         row();
         key(PLAIN,"‹ Back","f:%" N,d.owner);
         return;
@@ -1055,7 +1074,7 @@ static void draw_device(void)
         if (*d.previous) line(detach ? "Device" : "Old","%s",mac_text(d.previous));
         if (!detach) line(*d.previous ? "New" : "Device","%s%s%s",html(d.nick),*d.nick ? " · " : "",mac_text(d.mac));
         if (detach) say("\nIt loses the internet. Its usage history stays.");
-        PICK(detach ? BAD : GOOD,detach ? "Detach" : "Confirm","ok",d.serial);
+        PICK(detach ? BAD : GOOD,detach ? "Detach" : "Confirm","ok:%u",d.serial,d.look);
         row();
         key(PLAIN,"‹ Back","d:%" N ":0",d.owner);
         return;
@@ -1155,7 +1174,7 @@ static void draw_code(void)
     title(d.step ? "Change the guest code?" : "Guest code",d.who);
     if (d.step) {
         line("Code","%s → %s",*d.had_code ? d.had_code : "none",*d.code ? d.code : "none");
-        PICK(GOOD,"Confirm","ok",d.serial);
+        PICK(GOOD,"Confirm","ok:%u",d.serial,d.look);
         row();
         key(PLAIN,"‹ Back","v:%" N,d.owner);
         return;
@@ -1212,7 +1231,7 @@ static void save_code(void)
 {
     int result=0,rc=desk_code(d.owner,d.code,&result);
     if (rc==LOCKED) { failed(rc,0); return; }
-    if (rc==LOST) { lost(d.owner); forget(); return; }
+    if (rc==LOST) { lost(d.owner); finished(); return; }
     if (rc!=DONE || result!=1) {
         notice("%s",rc!=DONE ? unsaved(rc) : result==2 ? "Another customer has this code. Choose a different one." : "Only a free customer can have a guest code.");
         guest(d.owner);
@@ -1248,7 +1267,7 @@ static void close_now(void)
     int rc=desk_close(d.owner,d.profile.version,&again);
     if (rc==LOCKED) { failed(rc,0); return; }
     if (rc==DONE && (again.devices!=c->devices || again.receipts!=c->receipts || again.end!=c->end || again.credit!=c->credit)) rc=REFUSED;
-    if (rc==DONE && (rc=desk_closed(again.token))==LOST) { lost(0); forget(); return; }
+    if (rc==DONE && (rc=desk_closed(again.token))==LOST) { lost(0); finished(); return; }
     if (rc!=DONE) {
         notice(rc==FULL ? "Nothing was deleted. The backup could not be saved, the storage may be full." : "Nothing was deleted. The details changed meanwhile.");
         card(d.owner);
@@ -1257,7 +1276,7 @@ static void close_now(void)
     page_new();
     say("✅ <b>Customer deleted</b>\n%s · %s\n\nTo undo this, restore Backup 1 in the panel.",html(d.who),khid(d.owner));
     key(PLAIN,"Menu","h");
-    forget();
+    finished();
     ui.listed=false;
 }
 
@@ -1277,7 +1296,7 @@ static void draw_new(void)
         }
         if (*d.mac) line("Device","%s%s%s",html(d.nick),*d.nick ? " · " : "",mac_text(d.mac));
         else line("Device","none");
-        PICK(GOOD,"Add customer","ok",d.serial);
+        PICK(GOOD,"Add customer","ok:%u",d.serial,d.look);
         row();
         if (d.terms.fee) {
             PICK(PLAIN,"Change date","ask:%d",d.serial,END);
@@ -1331,7 +1350,7 @@ static void create(void)
     int rc=desk_profile(0,&d.profile);
     if (rc==DONE) rc=desk_review_person(0,d.profile.version,d.cap,d.terms.fee,(int)d.terms.end,d.terms.fee ? d.terms.grace : 5,d.phone,d.name,token,&id);
     if (rc==LOCKED) { failed(rc,0); return; }
-    if (rc==DONE && (rc=desk_save(id,token))==LOST) { lost(0); forget(); return; }
+    if (rc==DONE && (rc=desk_save(id,token))==LOST) { lost(0); finished(); return; }
     if (rc!=DONE) {
         notice("%s",rc==REFUSED ? "Nothing was saved. Check the name for unusual signs." : unsaved(rc==LOST ? REFUSED : rc));
         draw_new();
@@ -1352,7 +1371,7 @@ static void create(void)
     key(PLAIN,"Add another","+");
     row();
     key(PLAIN,"Menu","h");
-    forget();
+    finished();
 }
 
 /* ---- What is pressed and typed ---- */
@@ -1448,7 +1467,14 @@ static void press(const char *what,const char *arg)
     int n=atoi(arg);
     char mac[13];
 #define IS(name) !strcmp(what,name)
-    if (IS("ok")) confirm();
+    if (IS("ok")) {
+        if (strtoul(arg,NULL,10)==d.look) { confirm(); return; }
+        notice("This changed just before you pressed. Look at it again.");
+        draw();
+        return;
+    }
+    d.look++;
+    if (d.form==NOTHING) home();
     else if (d.form==PAYMENT && IS("m") && n>0 && n<=120) {
         d.input=AMOUNT;
         int rc=price(n);
@@ -1583,6 +1609,7 @@ static void write_text(const char *raw)
     }
     if (alive()) {
         d.at=moment();
+        d.look++;
         if (fill(text)) return;
     }
     if (!*text) { home(); return; }
@@ -1598,6 +1625,7 @@ static void press_button(const char *data)
     if (*data=='~') {
         char *end;
         unsigned long serial=strtoul(data+1,&end,10);
+        if (serial && serial==ui.done) { ui.keep=true; return; }
         if (!alive() || serial!=d.serial || *end!=':') {
             int64_t owner=serial==d.serial ? d.owner : 0;
             notice("This was open for too long or in an older message, so nothing was changed.");
@@ -1727,7 +1755,7 @@ bool screens_update(const char *update,const BotLink *link,int64_t wall)
     int64_t account,room,number=0;
     if (!json_number(json_get(from,"id"),&account) || account<1 || json_true(json_get(from,"is_bot")) || !json_number(json_get(chat,"id"),&room) ||
         !json_text(json_get(chat,"type"),kind,sizeof kind) || strcmp(kind,"private") || room!=account) return true;
-    ui.ended=false;
+    ui.ended=ui.keep=false;
     if (!link->owner) {
         /* Before the link it only speaks while the panel shows a code. */
         if (press || !*link->code || wall>=link->until || !json_text(json_get(message,"text"),text,sizeof text)) return true;
@@ -1746,7 +1774,7 @@ bool screens_update(const char *update,const BotLink *link,int64_t wall)
         if (json_number(json_get(message,"message_id"),&number)) ui.message=number;
         if (json_text(json_get(press,"data"),data,sizeof data)) press_button(data);
         else home();
-        show(false);
+        if (!ui.keep) show(false);
         /* Ends the waiting sign on the button. */
         if (*id && strspn(id,"0123456789")==strlen(id)) post("answerCallbackQuery",NULL,NULL,"\"callback_query_id\":\"%s\"",id);
     } else {

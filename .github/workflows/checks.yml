@@ -93,6 +93,18 @@ jobs:
         run: bash tests/mobile.sh "$(bash release/check.sh)"
       - name: The app against the packaged panel and against imitations
         run: bash tests/live_panel.sh app
+  telegram-bot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iproute2 libsqlite3-dev
+      - name: Every screen of the bot against the packaged worker and an imitated Telegram
+        run: bash tests/bot.sh
   upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -28,10 +28,11 @@ void desk_key(const Stay *k)
     if ((keyed=k!=NULL)) key=*k;
 }
 
-static bool enter(void)
+/* A new session, or why there is none. */
+static int enter(void)
 {
     uint8_t packet[2+sizeof key]={1,BOT_OPEN},ticket[66];
-    if (!keyed) return false;
+    if (!keyed) return LOCKED;
     memcpy(packet+2,&key,sizeof key);
     ssize_t n=panel_exchange(packet,sizeof packet,ticket,sizeof ticket);
     OPENSSL_cleanse(packet,sizeof packet);
@@ -41,8 +42,9 @@ static bool enter(void)
         hex(cookie+strlen(cookie),ticket+1,32);
         hex(csrf,ticket+33,32);
     }
+    bool refused=n==1 && ticket[0]==2;
     OPENSSL_cleanse(ticket,sizeof ticket);
-    return ok;
+    return ok ? DONE : refused ? LOCKED : LOST;
 }
 
 int desk_link(const char code[BOT_CODE],int64_t account,const char *name,int *result)
@@ -91,9 +93,8 @@ __attribute__((format(printf,3,4))) static int ask(const char **json,const char 
     int n=vsnprintf(body,sizeof body,format,args);
     va_end(args);
     if (n<=0 || n>=(int)sizeof body) return REFUSED;
-    if (!*csrf && !enter()) return LOCKED;
-    int status=once(route,body,json);
-    if (status==LOCKED && enter()) status=once(route,body,json);
+    int status=*csrf ? once(route,body,json) : LOCKED;
+    if (status==LOCKED && (status=enter())==DONE) status=once(route,body,json);
     return status;
 }
 

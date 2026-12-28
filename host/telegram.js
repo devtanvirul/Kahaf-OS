@@ -42,11 +42,11 @@ function renderBot(row) {
   botState.textContent = !row.token ? "In Telegram write /newbot to @BotFather, choose a name, and paste the token that it gives you. The token stays on this router." :
     botModes[row.mode] || (row.account ? "Connected. " + called.replace("the", "The") + " answers only " + row.name + "." :
       row.code ? "Open " + called + " in Telegram and send it this code:" : "The code is no longer valid. Make a new one to link your Telegram.");
-  botCode.hidden = botLeft.hidden = !row.code || again;
+  botCode.hidden = botLeft.hidden = !row.code || row.mode !== 3;
   botCode.textContent = row.code.replace(/(...)(...)/, "$1 $2");
   botLeft.textContent = "Valid for " + Math.max(1, Math.ceil(row.left / 60)) + (row.left > 60 ? " minutes" : " minute") + ". From then on the bot answers only the account that sent it.";
   botForm.hidden = row.token && !again;
-  botNew.hidden = !row.token || row.account || again;
+  botNew.hidden = !row.token || row.account || row.mode !== 3;
   botOther.hidden = !row.account || again;
   botDrop.hidden = !row.token;
   clearTimeout(botWait);

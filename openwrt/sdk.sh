@@ -103,6 +103,7 @@ CONFIG_SIGNED_PACKAGES=n
 CONFIG_PACKAGE_kahaf-admin=m
 CONFIG_PACKAGE_libopenssl=m
 CONFIG_PACKAGE_libsqlite3=m
+CONFIG_PACKAGE_ca-bundle=m
 CONFIG
 run make defconfig
 grep -E '^CONFIG_(TARGET_ARCH_PACKAGES|USE_APK|PACKAGE_(kahaf-admin|libopenssl|libsqlite3))=' .config
@@ -136,20 +137,24 @@ if grep -aqE '/api/|kahaf_session|Set-Cookie|admin\.verifier|control\.sock|serve
 if readelf -d "$payload/usr/libexec/kahaf/portal" | grep -E 'NEEDED.*(libssl|libcrypto)'; then exit 1; fi
 test -x "$payload/etc/init.d/kahaf-portal"
 cmp "$payload/etc/init.d/kahaf-portal" "$repo/openwrt/kahaf-admin/files/kahaf-portal.init"
-for asset in app.js style.css theme.js; do
-  cmp "$payload/usr/share/kahaf/billing/$asset" "package/kahaf-admin/src/billing/$asset"
+# The pages are there once, packed, and are the ones of this source.
+for asset in billing/{app.js,style.css,theme.js} panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js}; do
+  gzip -dc "$payload/usr/share/kahaf/$asset.gz" | cmp - "package/kahaf-admin/src/$asset"
 done
-cmp "$payload/usr/share/kahaf/billing/index.html" package/kahaf-admin/src/panel/index.html
-for asset in billing/{index.html,app.js,style.css,theme.js} panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js}; do
-  gzip -dc "$payload/usr/share/kahaf/$asset.gz" | cmp - "$payload/usr/share/kahaf/$asset"
-done
+gzip -dc "$payload/usr/share/kahaf/billing/index.html.gz" | cmp - package/kahaf-admin/src/panel/index.html
+if find "$payload/usr/share/kahaf" -type f ! -name '*.gz' | grep -q .; then exit 1; fi
+# The Telegram bot: one address, the certificates of the router, no lab server.
+test -x "$payload/usr/libexec/kahaf/bot"
+readelf -h "$payload/usr/libexec/kahaf/bot" | grep -E 'Machine:.*AArch64'
+grep -aqF api.telegram.org "$payload/usr/libexec/kahaf/bot"
+grep -aqF /etc/ssl/certs/ca-certificates.crt "$payload/usr/libexec/kahaf/bot"
+if grep -aqE 'localhost|roots\.crt|8444' "$payload/usr/libexec/kahaf/bot"; then exit 1; fi
+if readelf -d "$payload/usr/libexec/kahaf/bot" | grep -E 'NEEDED.*libsqlite3'; then exit 1; fi
+cmp "$payload/etc/init.d/kahaf-bot" "$repo/openwrt/kahaf-admin/files/kahaf-bot.init"
 test ! -e "$payload/etc/kahaf"
 if find "$payload" -type f \( -name "*.key" -o -name "*.crt" -o -name "*.db" -o -name "*.verifier" \) | grep -q .; then exit 1; fi
 readelf -d "$payload/usr/libexec/kahaf/httpsd" | grep "libssl.so.3"
 readelf -h "$payload/usr/libexec/kahaf/panel.cgi" | grep -E 'Machine:.*AArch64'
-for asset in index.html app.js style.css theme.js enroll.html enroll.js; do
-  cmp "$payload/usr/share/kahaf/panel/$asset" "package/kahaf-admin/src/panel/$asset"
-done
 test -x "$payload/etc/init.d/kahaf"
 cmp "$payload/etc/init.d/kahaf" "$repo/openwrt/kahaf-admin/files/kahaf.init"
 cmp "$payload/etc/init.d/kahaf-traffic" "$repo/openwrt/kahaf-admin/files/kahaf-traffic.init"

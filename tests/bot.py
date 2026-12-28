@@ -444,12 +444,20 @@ def grace_customer():
     chat.press("✓ Without overdue days")
     has("Amount: ৳%s" % format(due, ","))
     assert row(10) == old
+    # The button of what was on the screen before the last changes.
+    chat.press("too fast", data=stale)
+    has("changed just before you pressed", "Amount: ৳%s" % format(due, ","))
+    assert row(10) == old
+    pressed = chat.data("Confirm ৳%s" % format(due, ","))
     chat.press("Confirm ৳%s" % format(due, ","))
     has("Payment saved", "KH-010", "Receipt")
     new = row(10)
     assert new["op"] == 1 and new["amount"] == due and new["rev"] == old["rev"] + 1 and not new["credit"]
-    # The same button once more, and an old one: nothing happens twice.
-    chat.press("again", data=stale)
+    # A second tap leaves the receipt on the screen, and nothing happens twice.
+    chat.press("again", data=pressed)
+    has("Payment saved")
+    chat.press("menu", data="h")
+    chat.press("older", data="~1:ok:0")
     has("nothing was changed")
     assert row(10) == new
     chat.write("kh10")
@@ -531,6 +539,7 @@ def money_in():
     first = chat.data("Received")
     chat.press("Next ›")
     has("KH-026", "less than what is due")
+    refused = chat.data("Not found")
     chat.press("Not found")
     has("now sees that the money was not found")
     old = row(9)
@@ -540,6 +549,8 @@ def money_in():
     has("Payment saved", "৳2,000")
     assert row(9)["rev"] == old["rev"] + 1 and row(9)["amount"] == 2000
     chat.press("again", data=first)
+    has("Payment saved")
+    chat.press("older", data=refused)
     has("already settled")
     assert row(9)["rev"] == old["rev"] + 1
     print("PASS bot: payments to check")
