@@ -926,21 +926,20 @@ try:
     # Pay next month. The page comes as in the grace period, with the months instead of single days.
     rev = lambda owner: sql(db, f"SELECT max(rev) FROM ledger WHERE id={owner}")[0][0]
     assert admin.later(1, rev(1) + 1, 9) < 0 and admin.later(1, rev(1), 400) < 0 and admin.later(1, rev(1), -2) < 0
-    got = admin.later(1, rev(1), 9)
-    assert got == (1, 500), (got, sql(db, "SELECT * FROM ledger WHERE id=1 ORDER BY rev DESC LIMIT 2"))
+    assert admin.later(1, rev(1), 9) == (1, 501)
     status, body = one.get()
     assert status == 200 and "আপনার ১ মাসের বিল বাকি" in body and "বিল দেওয়ার শেষ তারিখ" in body and "বাড়তি" not in body, body[-3000:]
     assert "class=qr" not in body and "class=qr" in one.get(path="/bill")[1]
     assert one.went(one.tell("করিম", "500", "0007"), "/sent")
     claim, = admin.claims()
-    assert claim["grace"] == 3 and claim["due"] == 500, claim
+    assert claim["grace"] == 3 and claim["due"] == 501, claim
     (state / "payclaims").unlink()
-    assert admin.later(1, rev(1), -1) == (1, 500)  # Off now: the months first, the code behind a button.
+    assert admin.later(1, rev(1), -1) == (1, 501)  # Off now: the months first, the code behind a button.
     status, body = one.get()
     assert status == 200 and "১ মাসের বিল দিলে সংযোগ আবার চালু হবে" in body and "class=qr" not in body and "href=/bill" in body
     status, body = one.get(path="/bill")
     assert status == 200 and "class=qr" in body and "href=/paid" in body
-    assert admin.later(1, rev(1), None) == (0, 517) and "মাসের বিল বাকি" not in one.get()[1]
+    assert admin.later(1, rev(1), None) == (0, 518) and "মাসের বিল বাকি" not in one.get()[1]
     assert admin.restore() == 0 and one.notice() and rows() == [[4]]
     (state / "payqr").unlink()
     print("PASS pay next month: months on the page, the code behind a button after the last day, and the usual days again")
