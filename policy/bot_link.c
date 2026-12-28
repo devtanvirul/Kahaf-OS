@@ -142,7 +142,8 @@ static size_t panel(Admin *bot,const Verifier *v,const char *runtime,const unsig
         memset(out,0,BOT_REPLY);
         out[1]=known;
         out[2]=known && l.owner;
-        out[3]=(unsigned char)s.mode;
+        /* A new panel password ends the key before the bot finds out. */
+        out[3]=(unsigned char)(known && admin_bot_check(v,&l.key,wall) ? BOT_ENDED : s.mode);
         if (known && waits(&l,wall)) {
             memcpy(out+4,l.code,BOT_CODE);
             out[10]=(unsigned char)((l.until-wall)>>8);
