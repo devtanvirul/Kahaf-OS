@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.60.0
+PKG_VERSION:=0.61.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -12,7 +12,7 @@ define Package/kahaf-admin
   CATEGORY:=Administration
   TITLE:=Kahaf private admin worker
   USERID:=kahaf:kahaf
-  DEPENDS:=+libopenssl +libsqlite3
+  DEPENDS:=+libopenssl +libsqlite3 +ca-bundle
 endef
 
 define Package/kahaf-admin/description
@@ -37,7 +37,7 @@ define Package/kahaf-admin/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.*
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
-	for one in tunnel luci renewal ports addresses; do /etc/init.d/kahaf-$$one enable; done
+	for one in tunnel luci renewal ports addresses bot; do /etc/init.d/kahaf-$$one enable; done
 }
 exit 0
 endef
@@ -53,7 +53,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/control ./src/setup $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/bot ./src/control ./src/setup $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -101,15 +101,18 @@ define Build/Compile
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/setup/main.c $(PKG_BUILD_DIR)/control/tool.c $(TARGET_LDFLAGS) -lcrypto -o $(PKG_BUILD_DIR)/kahaf-setup
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra -DPANEL_LIBRARY -DPANEL_BILLING -DPANEL_BOT \
+		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
+		$(PKG_BUILD_DIR)/bot/*.c $(PKG_BUILD_DIR)/panel/adapter.c \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,bot_link.c) $(PKG_BUILD_DIR)/backend/admin.c \
+		$(TARGET_LDFLAGS) -Wl,--gc-sections -lssl -lcrypto -o $(PKG_BUILD_DIR)/kahaf-bot
 endef
 
 define Package/kahaf-admin/install
 	$(INSTALL_DIR) $(1)/usr/share/kahaf/panel
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html $(PKG_BUILD_DIR)/panel/app.js $(PKG_BUILD_DIR)/panel/style.css $(PKG_BUILD_DIR)/panel/theme.js $(1)/usr/share/kahaf/panel/
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/enroll.html $(PKG_BUILD_DIR)/panel/enroll.js $(1)/usr/share/kahaf/panel/
+	# Only the packed copies. The plain ones would take the same place again.
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/*.gz $(1)/usr/share/kahaf/panel/
 	$(INSTALL_DIR) $(1)/usr/share/kahaf/billing
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html $(PKG_BUILD_DIR)/billing/app.js $(PKG_BUILD_DIR)/billing/style.css $(PKG_BUILD_DIR)/billing/theme.js $(1)/usr/share/kahaf/billing/
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html.gz $(PKG_BUILD_DIR)/billing/*.gz $(1)/usr/share/kahaf/billing/
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
 	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
@@ -123,6 +126,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-tunnel.init $(1)/etc/init.d/kahaf-tunnel
 	$(INSTALL_BIN) ./files/kahaf-luci.init $(1)/etc/init.d/kahaf-luci
 	$(INSTALL_BIN) ./files/kahaf-renewal.init $(1)/etc/init.d/kahaf-renewal
+	$(INSTALL_BIN) ./files/kahaf-bot.init $(1)/etc/init.d/kahaf-bot
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf
@@ -137,6 +141,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-policy $(1)/usr/libexec/kahaf/policy
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-ports $(1)/usr/libexec/kahaf/ports
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-control $(1)/usr/libexec/kahaf/control
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-bot $(1)/usr/libexec/kahaf/bot
 	# LuCI setup page. rpcd finds the helper by its place and offers it as "kahaf".
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/luci/menu.d $(1)/usr/share/rpcd/acl.d $(1)/www/luci-static/resources/view/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-setup $(1)/usr/libexec/rpcd/kahaf

@@ -200,3 +200,6 @@ The packaged writer answers POST /api/find with operation 69 (policy/find.h): th
 
 ## Customer names for lists of devices
 POST /api/names is operation 73 (policy/find.h): the customer to continue after. One read-only statement returns the numbers and names of customers with a registered device, packed one behind the other in an answer of fixed size, and whether more follow. The Devices page asks once per 11 to 160 customers instead of once per customer, which matters on a slow way such as ZeroTier over mobile data. The names are shown as text only. If the answer fails, the page keeps the names it had, or shows the customer numbers.
+
+## The Telegram bot
+/usr/libexec/kahaf/bot is a second client of the billing worker beside the HTTPS listener. It is linked with native/panel/adapter.c, so it builds and reads the same frames as a browser request, and it holds no SQL, no store and no money rule of its own. Operations 88 to 91 belong to the card on the System page and need the session of the panel. 92 opens the session of the bot with the key in telegram.bot, 93 spends one try of the code. That session is a separate Admin in the worker and passes only the operations of bot_allowed. A form that is being filled in is only in the memory of the bot; saving uses the review token of the worker, as the panel does.

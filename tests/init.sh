@@ -222,6 +222,35 @@ grep -Fx 'file /usr/libexec/rpcd/kahaf' "$tmp/calls"
 test "$(service_triggers)" = kahaf
 echo 'PASS certificate renewal: runs with the panel'
 
+# The Telegram bot runs with the billing worker and never as root.
+sh -n "$dir/kahaf-bot.init"
+sed "s|/etc/kahaf/state|$tmp/state|g;s|/var/run/kahaf-admin|$tmp/run|g" "$dir/kahaf-bot.init" >"$tmp/bot-init"
+config_get_bool() {
+    case "$*" in
+        'enabled main enabled 0') enabled=$flag ;;
+        'billing main billing 0') billing=$writer ;;
+        *) return 1 ;;
+    esac
+}
+. "$tmp/bot-init"
+for gates in '0 0' '0 1' '1 0'; do
+    set -- $gates
+    flag=$1 writer=$2
+    test -z "$(start_service)"
+done
+flag=1 writer=1
+mv "$tmp/state/billing.db" "$tmp/state/moved"
+if start_service; then exit 1; fi
+mv "$tmp/state/moved" "$tmp/state/billing.db"
+start_service >"$tmp/calls"
+grep -Fx "command /usr/libexec/kahaf/bot $tmp/state $tmp/run" "$tmp/calls"
+follows bot
+grep -Fx 'user kahaf' "$tmp/calls"
+grep -Fx 'group kahaf' "$tmp/calls"
+grep -Fx 'limits core=0 0' "$tmp/calls"
+test "$(service_triggers)" = kahaf
+echo 'PASS Telegram bot: with the billing worker only, its own identity'
+
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-portal.init"

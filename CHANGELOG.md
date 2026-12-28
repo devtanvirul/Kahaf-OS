@@ -1,3 +1,10 @@
+## Phase 12 · A Telegram bot for the owner 0.61.0-r1
+- New: customers in Telegram, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Lists, search, payments with correction and reversal, Pay next month, payments to check, plan, speed, devices, guest codes, data usage, delete, and Add customer. English, one message that changes in place, one Confirm before every change.
+- The bot answers one linked Telegram account and nobody else. The token is entered on the System page. No port is opened, and ZeroTier is not needed.
+- Smaller: the pages of the panel were in the package twice, plain and packed. Now only packed, and without comments. The pages work as before.
+- New dependency: ca-bundle, which OpenWrt images have already.
+- Records do not change. Before going back, press "Disconnect bot", and before going back to 0.59.0 also end the agreements of "Pay next month".
+
 ## Phase 12 · Pay next month 0.60.0-r1
 - New: "Pay next month" for a customer in the grace period or after expiry, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). After a call the owner chooses the last day with internet. Until then the payment page comes as in the grace period, after it the line is off.
 - The customer page shows how many months are unpaid, each with its dates and price, the total and "বিল দেওয়ার শেষ তারিখ". Every month that has begun is due in full, without extra days.

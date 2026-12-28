@@ -359,6 +359,11 @@ for encoding in ("Accept-Encoding: gzip, deflate, br\r\n", "Accept-Encoding: br,
 for encoding in ("Accept-Encoding: br\r\n", "Accept-Encoding: gzip;q=0\r\n", "Accept-Encoding: xgzip\r\n"):
     head, body = fetch("/app.js", encoding)
     assert body == script and "content-encoding" not in head
+# The package has only the packed ones, so these go to everybody.
+(tmp / "pkg/src/panel/app.js").unlink()
+for encoding in ("", "Accept-Encoding: br\r\n", "Accept-Encoding: gzip\r\n"):
+    head, body = fetch("/app.js", encoding)
+    assert "content-encoding: gzip\r\n" in head and gzip.decompress(body) == script
 print("PASS setup page: a slow link gets the whole script, packed where the browser takes it")
 second.kill()
 second.wait()

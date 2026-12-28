@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.61.0, a Telegram bot
+Asked for by the owner on 2026-12-29 and approved after two layouts: every control over a customer that the panel has, in Telegram, and adding customers. The owner wants it in one image and one public release together with 0.60.0 and app 1.2.0, and the image smaller if nothing is lost.
+
+- How it works, its rules, limits and rollback: docs/TELEGRAM.md.
+- Tested here: tests/bot.sh, tests/live_panel.sh, tests/setup_page.sh, tests/init.sh, with made-up customers and an imitated Telegram.
+- Not tested: the real Telegram, the real router, a real phone.
+
 # Phase 12 · Package 0.60.0, pay next month
 Asked for by the owner on 2026-12-28 and approved on 2026-12-29 after three layouts: customers who pay two months together, with a last day of internet that the owner sets after a call, the unpaid months and the total on the customer page, two better texts there, and a light mode in the app.
 
