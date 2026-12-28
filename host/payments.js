@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "claims", "claim-refuse", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -846,7 +846,10 @@ portalButton.onclick = async () => {
   discardPayment();
   const current = editing;
   let settings;
-  try { settings = await readPortal(current); }
+  try {
+    settings = await readPortal(current);
+    if (typeof readPayQr === "function") await readPayQr(); // for the sample pages
+  }
   catch {
     if (current===editing) message.textContent = "Settings unavailable. Reopen to retry.";
     return;
@@ -991,6 +994,25 @@ portalButton.onclick = async () => {
   modal.showModal();
 };
 
+// The payment part of an expired customer, for the samples.
+function portalPayPart(bill, one, phone) {
+  const {name, modules, open} = payQr, list = document.createElement("ol"), to = block("to", "প্রাপক: ", node("b", name));
+  for (const [step, more] of [["এই পাতার স্ক্রিনশট নিন","অন্য ফোন থাকলে সরাসরি স্ক্যান করুন।"],
+      ["বিকাশ, নগদ বা যেকোনো ব্যাংকের অ্যাপে QR স্ক্যান খুলুন","গ্যালারি থেকে স্ক্রিনশটটি বেছে নিন।"],
+      ["৳" + one.bill + " লিখে টাকা পাঠান","আগে প্রাপকের নাম মিলিয়ে নিন।"]]) {
+    const item = node("li","");
+    item.append(node("b",step),document.createElement("br"),more);
+    list.append(item);
+  }
+  const link = (look,text) => { const el = node("p",text); el.className = look; return el; };
+  const info = document.createElement("details"), apps = ["বিকাশ","নগদ","WhatsApp লেখা"].filter((app,i) => open & 2 << i);
+  info.append(node("summary","বিলের হিসাব দেখুন"),...bill);
+  return [block("pay",block("amt",node("span","মোট বিল"),node("strong","৳" + one.bill)),payQrArt(modules),...(name ? [to] : [])),list,
+    link("preview-info","টাকা পাঠিয়েছি"),info,
+    ...(open & 1 && apps.length ? [block("open","মেয়াদ শেষেও এগুলো খোলা",document.createElement("br"),...apps.map(app => node("i",app)))] : []),
+    ...(phone && open & 1 && open & 8 ? [link("preview-link","WhatsApp-এ লিখুন")] : [])];
+}
+
 // The pages with sample data, drawn like the ones of the router.
 function portalSamples(data) {
   const day = n => new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"2-digit",year:"numeric"})
@@ -1008,12 +1030,16 @@ function portalSamples(data) {
       list.append(node("dt",name),node("dd",value));
     return list;
   };
+  const qr = bit => typeof payQr !== "undefined" && payQr?.modules.length && payQr.shown & 1 && payQr.shown & bit;
   const bill = (title,text,one,end) => {
     const fee = node("section","মোট বিল"), info = document.createElement("details"), open = node("summary","বিল পরিশোধের তথ্য");
     open.prepend(icon("wallet"));
     info.append(open,node("p",portalFill(data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",one)));
     fee.append(node("strong","৳" + one.bill));
-    return [node("h3",portalFill(title,one)),el("p","",portalFill(text,one)),fee,who(["মাসিক বিল","৳500"],["বাড়তি " + bengaliDigits(one.used) + " দিনের বিল","৳" + one.extra],["জমা আছে","৳0"],[end,one.date]),info,
+    const head = [node("h3",portalFill(title,one)),el("p","",portalFill(text,one))];
+    const list = who(["মাসিক বিল","৳500"],["বাড়তি " + bengaliDigits(one.used) + " দিনের বিল","৳" + one.extra],["জমা আছে","৳0"],[end,one.date]);
+    return [...head,...(one===over && qr(4) ? portalPayPart([list,...(data[2] ? [node("p",portalFill(data[2],one))] : [])],one,Boolean(data[1])) :
+        [fee,list,one===sample && qr(2) ? el("p","preview-info","QR দিয়ে বিল দিন") : info]),
       ...(data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [])];
   };
   const call = () => {

@@ -123,7 +123,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             page.goto(ORIGIN + "/")
             expect(heading).to_have_text(NONE)
         elif who == "pays":
-            expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
+            expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
             box = page.locator("svg.qr").bounding_box()
             assert box["width"] > 220 and abs(box["width"] - box["height"]) < 1, box
             assert page.locator("body").inner_text().count("Kahaf") == 0
@@ -537,7 +537,7 @@ class Admin:
         """Received, turn on: the usual review and its confirmation."""
         reference = f"Bangla QR {claim['last']}".encode()
         rc, data = self.op(9, claim["owner"].to_bytes(8, "big") + claim["revision"].to_bytes(8, "big") +
-                           (amount or claim["amount"]).to_bytes(8, "big") + b"\0\3\5" + reference, 96)
+                           (amount or claim["amount"]).to_bytes(8, "big") + b"\1\2\5" + reference, 96)
         assert not rc, rc
         assert not self.op(10, claim["owner"].to_bytes(8, "big") + data[80:96], 81)[0]
 
@@ -894,7 +894,7 @@ try:
     assert admin.claims() == [] and paid(2)[1:] == [0, 1, 502] and "টাকা" not in two.get()[1]
     # In the grace period the bill grows at midnight. What was the whole bill yesterday still is.
     assert one.went(one.tell("করিম", "501", "0007"), "/sent") and "ইন্টারনেট চালুই আছে" in one.get(path="/sent")[1]
-    assert "বিল পরিশোধের সময় হয়েছে" in one.get()[1]
+    assert "বিল পরিশোধের সময় হয়েছে" in one.get()[1]
     claim, = admin.claims()
     assert claim["grace"] == 1 and claim["due"] == 518, claim
     file = bytearray((state / "payclaims").read_bytes())

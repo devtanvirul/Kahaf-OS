@@ -39,7 +39,7 @@ if [[ $mode == app ]]; then
     (cd mobile/core && cargo build --quiet --locked --release --example ask --target-dir "${CARGO_TARGET_DIR:-target}")
     cp "mobile/core/${CARGO_TARGET_DIR:-target}/release/examples/ask" "$tmp/ask"
 fi
-"${cc[@]}" tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases}.c "$sql" -o "$tmp/customers" &
+"${cc[@]}" tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases,payqr,claims}.c "$sql" -o "$tmp/customers" &
 for job in $(jobs -p); do wait "$job"; done
 mkdir "$tmp/assets"
 cp "$src/panel/index.html" "$src/panel/index.html.gz" "$src"/billing/* "$tmp/assets/"

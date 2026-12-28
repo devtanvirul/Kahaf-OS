@@ -163,7 +163,7 @@ static void open_page(FILE *f,const char *title,const char *brand,const char *he
           "header{position:relative;display:flex;align-items:flex-start;gap:9px;min-height:146px;margin:0 -15px;padding:19px 15px 40px;"
           "background:#103e37;color:#fff;font-size:16px;font-weight:700;line-height:1.35;text-align:left}"
           "header>*{position:relative}"
-          "header>.sky{position:absolute;left:0;bottom:0;width:100%;height:105px;stroke:none}header>span{flex:1;min-width:0;padding-top:3px}"
+          "header>.sky{position:absolute;inset:0;width:100%;height:100%;stroke:none}header>span{flex:1;min-width:0;padding-top:3px;text-shadow:0 0 5px #103e37,0 0 2px #103e37}"
           "em{flex:none;margin-top:2px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-style:normal;font-weight:600;line-height:1.6}"
           "em:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;"
           "vertical-align:middle}"
