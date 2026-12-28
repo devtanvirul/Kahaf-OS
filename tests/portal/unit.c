@@ -6,6 +6,8 @@
 #include "../../policy/guest_code.h"
 #include "../../policy/guard.h"
 #include "../../policy/portal_settings.h"
+#include "../../policy/claims.h"
+#include "../../policy/payqr.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +21,7 @@
 #define SAME "Origin: http://" HOST "\r\n"
 #define FORM "Content-Type: application/x-www-form-urlencoded\r\n"
 #define CODE "POST /guest HTTP/1.1\r\nHost: " HOST "\r\n"
+#define TELL_ "POST /paid HTTP/1.1\r\nHost: " HOST "\r\n"
 #define SIZE "Content-Length: 38\r\n"
 
 static int parse(const char *text,size_t n,Ask *ask)
@@ -58,6 +61,11 @@ static void requests(void)
         {200,"GET /guest HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /welcome HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {405,"POST /welcome HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"PUT /guest HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {404,"GET /guest?code=K7M4 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"POST /guest/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {200,"GET /paid HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /sent HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {200,TELL_ SAME FORM "Content-Length: 1\r\n\r\n"},{200,TELL_ SAME FORM "Content-Length: 640\r\n\r\n"},
+        {400,TELL_ SAME FORM "Content-Length: 641\r\n\r\n"},{400,TELL_ SAME FORM "Content-Length: 1000\r\n\r\n"},
+        {400,TELL_ SAME FORM "\r\n"},{403,TELL_ FORM "Content-Length: 9\r\n\r\n"},{403,TELL_ "Origin: http://evil.example\r\n" FORM "Content-Length: 9\r\n\r\n"},
+        {405,"POST /sent HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET /paid?x=1 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {0,"GET / HTTP/1.1\r\nHos"},{0,""},
         {400,"GET / HTTP/1.1\r\n\r\n"},{302,"GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n"},
         {302,"GET /generate_204?x=1 HTTP/1.1\r\nHost: example.net\r\n\r\n"},
@@ -298,7 +306,7 @@ static void guards(void)
 static void page(void)
 {
     Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.bill=500,.name="<রিমা>"};
-    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10};
+    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10,NULL};
     char *text[2]={0};
     size_t size;
     const char *token="0123456789abcdef0123456789abcdef";
@@ -404,6 +412,126 @@ static void page(void)
     free(text[1]);
 }
 
+static char *drawn(int rc,FILE *f,char **text)
+{
+    assert(!rc && !fclose(f));
+    assert(!strstr(*text,"<script") && !strstr(*text,"Kahaf") && !strstr(*text,"<img") && strstr(*text,AUTHOR) && !strcasestr(*text,"refresh"));
+    return *text;
+}
+
+/* The payment QR, and what a customer says about a payment. */
+static void payments(void)
+{
+    static PayQr q,back;
+    unsigned char raw[PAYQR_BYTES];
+    q=(PayQr){.shown=QR_ON|QR_GRACE|QR_EXPIRED,.open=OPEN_ON|OPEN_BKASH|OPEN_WHATSAPP,.pace=128,.side=21,.name="Tanvir <Net>"};
+    q.bits[0]=0xa0; /* 1 0 1 in the first row */
+    q.bits[55]=0x80; /* the last module */
+    assert(payqr_read(&back) && !back.shown && !back.open && back.pace==128);
+    assert(!payqr_save(&q) && payqr_read(&back) && !memcmp(back.bits,q.bits,sizeof q.bits) && !strcmp(back.name,q.name) && back.open==q.open);
+    assert(payqr_dark(&q,0,0) && !payqr_dark(&q,1,0) && payqr_dark(&q,2,0) && payqr_dark(&q,20,20));
+    static const struct { size_t at; unsigned char value; } broken[]={{0,8},{1,16},{3,100},{4,22},{4,20},{4,101},{4,0},{5+120+55,0x81},
+        {5+120+56,1},{5+119,'x'},{5+120+1177,'a'},{5+120+1177+5,'.'}};
+    for (size_t i=0;i<sizeof broken/sizeof *broken;i++) {
+        payqr_encode(&q,raw);
+        assert(payqr_decode(raw,&back));
+        raw[broken[i].at]=broken[i].value;
+        assert(!payqr_decode(raw,&back));
+    }
+    static const char *const hosts[]={"a.b","1.2.3.4","bank.example.","-a.example","A.example","a..example","x.example\n","x.example\n\ny.example","a b.example","*.example.com","x.example;drop"};
+    PayQr other=q;
+    for (size_t i=0;i<sizeof hosts/sizeof *hosts;i++) { strcpy(other.hosts,hosts[i]); assert(payqr_save(&other)==BAD_INPUT); }
+    strcpy(other.hosts,"x-1.example\nbkash.com.bd");
+    assert(!payqr_save(&other) && payqr_read(&back) && !strcmp(back.hosts,other.hosts));
+    assert(!chmod("payqr",0644) && !payqr_read(&back) && !back.shown && !unlink("payqr"));
+
+    Notice n={.access=NOTICE_ONLY,.fee=500,.bill=617,.extra=117,.extra_days=7,.name="রিমা",.revision=3,.end=20270115};
+    PortalPrefs p={"Kahaf OS","01700000000","{bill}","ক","খ","গ","ঘ",false,"নতুন","খ",10,&q};
+    char *text;
+    size_t size;
+    FILE *f=open_memstream(&text,&size);
+    drawn(portal_render_page(f,&n,&p,PAGE_OPEN,NULL),f,&text);
+    assert(strstr(text,"<svg class=qr viewBox='-4 -4 29 29'") && strstr(text,"d='M0 0.5h1m1 0h1M20 20.5h1'") && strstr(text,"প্রাপক: <b>Tanvir &lt;Net&gt;</b>") &&
+           strstr(text,"যেকোনো ব্যাংকের অ্যাপে QR স্ক্যান খুলুন") && strstr(text,"৳617 লিখে টাকা পাঠান") && strstr(text,"href=/paid>") &&
+           strstr(text,"<i>বিকাশ</i><i>WhatsApp লেখা</i>") && !strstr(text,"<i>নগদ</i>") && strstr(text,"whatsapp://send?phone=8801700000000\"") &&
+           strstr(text,"tel:01700000000") && strstr(text,"<title>ইন্টারনেট</title>"));
+    free(text);
+    n.spent=true;
+    f=open_memstream(&text,&size);
+    drawn(portal_render_page(f,&n,&p,PAGE_OPEN,NULL),f,&text);
+    assert(strstr(text,"class=qr") && !strstr(text,"href=/paid"));
+    free(text);
+    n.spent=false;
+    /* Switched off for this page, or no code: the page as before. */
+    for (int i=0;i<3;i++) {
+        PayQr off=q;
+        if (!i) off.shown=QR_ON|QR_GRACE; else if (i==1) off.side=0; else off.shown=QR_GRACE|QR_EXPIRED;
+        p.qr=&off;
+        assert(!portal_pays(&p,n.access));
+        f=open_memstream(&text,&size);
+        drawn(portal_render_page(f,&n,&p,PAGE_OPEN,NULL),f,&text);
+        assert(!strstr(text,"class=qr") && !strstr(text,"/paid") && strstr(text,"বিল পরিশোধের তথ্য"));
+        free(text);
+    }
+    p.qr=&q;
+    p.brand="রহিম নেট";
+    n.access=ALLOW_GRACE;
+    f=open_memstream(&text,&size);
+    drawn(portal_render_page(f,&n,&p,PAGE_TIMED,NULL),f,&text);
+    assert(strstr(text,"href=/bill>") && strstr(text,"QR দিয়ে বিল দিন") && !strstr(text,"class=qr") && strstr(text,"<title>রহিম নেট</title>"));
+    free(text);
+    /* The fields keep what was typed, as text only. */
+    Typed typed={"<b>\"x\"","5<","12"};
+    f=open_memstream(&text,&size);
+    drawn(portal_render_tell(f,&n,&p,&typed,"ভুল"),f,&text);
+    assert(strstr(text,"action=/paid") && strstr(text,"value=\"&lt;b&gt;&quot;x&quot;\"") && strstr(text,"role=alert>ভুল<") && strstr(text,"৳617"));
+    free(text);
+    Claim c={.owner=7,.revision=3,.amount=500,.at=1798460040,.day=20261228,.state=CLAIM_WAITS,.name="করিম <x>",.last="4821"};
+    for (enum ClaimView v=CLAIM_LOOKING;v<=CLAIM_MISSED;v++) {
+        n.access=v==CLAIM_FOUND ? ALLOW : NOTICE_ONLY;
+        f=open_memstream(&text,&size);
+        drawn(portal_render_claim(f,&n,&p,&c,v),f,&text);
+        assert(!strstr(text,"<x>") && (v==CLAIM_FOUND ? strstr(text,"15/01/2027")!=NULL : strstr(text,"4821") && strstr(text,"৳500") && strstr(text,"PM")));
+        free(text);
+    }
+    n.access=ALLOW;
+    assert(portal_render_claim(stdout,&n,&p,&c,CLAIM_LOOKING)==BAD_INPUT && portal_render_tell(stdout,&n,&p,NULL,NULL)==BAD_INPUT);
+
+    /* One question for each customer, settled by any change of the account. */
+    Claim got;
+    assert(claim_read(7,&got)==MISSING && !claim_add(&c) && !claim_read(7,&got) && claim_open(&got,3) && !claim_open(&got,4));
+    assert(!strcmp(got.name,c.name) && !strcmp(got.last,"4821") && got.amount==500 && got.at==c.at);
+    Claim next=c;
+    next.amount=1; next.at++;
+    assert(claim_add(&next)==EXISTS && !claim_read(7,&got) && got.amount==500);
+    assert(claim_refuse(7,3,c.at+9,c.day)==STALE && claim_refuse(8,3,c.at,c.day)==MISSING);
+    for (int i=0;i<CLAIM_REFUSALS;i++) {
+        next.at=c.at+i;
+        assert(i==0 || !claim_add(&next));
+        assert(!claim_read(7,&got) && !claim_spent(&got,c.day) && !claim_refuse(7,3,got.at,c.day));
+        assert(!claim_read(7,&got) && got.state==CLAIM_REFUSED && got.refusals==i+1);
+    }
+    assert(claim_spent(&got,c.day) && !claim_spent(&got,c.day+1) && claim_add(&next)==RANGE_ERROR);
+    next.day++;
+    assert(!claim_add(&next) && claim_refuse(7,3,next.at,next.day)==OK && !claim_read(7,&got) && got.refusals==1);
+    static const struct { const char *name,*last; int64_t amount; } bad[]={{"","1234",1},{"x","123",1},{"x","12a4",1},{"x","1234",0},{"x\n","1234",1},{"x","1234",CLAIM_MOST+1LL}};
+    for (size_t i=0;i<sizeof bad/sizeof *bad;i++) {
+        Claim wrong=c;
+        strcpy(wrong.name,bad[i].name); strcpy(wrong.last,bad[i].last); wrong.amount=bad[i].amount;
+        assert(claim_add(&wrong)==BAD_INPUT);
+    }
+    /* A bounded file, in order, without rows of last month. */
+    for (int i=1;i<=CLAIMS_MAX+3;i++) { next=c; next.owner=1000-i; next.at=c.at+i; assert(!claim_add(&next)); }
+    int rows=0;
+    int64_t last=0;
+    while (!claim_next(last,&got)) { assert(got.owner>last); last=got.owner; rows++; }
+    assert(rows==CLAIMS_MAX && claim_read(7,&got)==MISSING);
+    next=c; next.at+=(CLAIM_DAYS+1)*86400LL;
+    assert(!claim_add(&next) && claim_next(7,&got)==MISSING);
+    assert(!truncate("payclaims",50) && claim_read(7,&got)==MISSING && !claim_add(&c) && !claim_read(7,&got) && !unlink("payclaims"));
+    puts("PASS payment QR, its settings, fields for a payment, one question for each customer and a bounded file");
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==2 && !chdir(argv[1]));
@@ -414,6 +542,7 @@ int main(int argc,char **argv)
     codes();
     guards();
     page();
+    payments();
     assert(!clock_trusted());
     puts("PASS portal requests, lease evidence, restore guard, acknowledgment form, page without internet and unset clock");
 }

@@ -185,7 +185,7 @@ def run(g):
     assert app("key", known, key[:-1]) == app("key", known, key.upper()) == []
     status, head, text = panel("/api/alerts", key.encode())
     counts = json.loads(text)
-    assert status == 200 and "set-cookie" not in head and set(counts) == {"day", "expired", "grace", "expiredNew", "graceNew", "line", "marks"}, (status, head, text)
+    assert status == 200 and "set-cookie" not in head and set(counts) == {"day", "expired", "grace", "expiredNew", "graceNew", "line", "told", "toldAt", "marks"}, (status, head, text)
     # Counted here a second time from the records.
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=6))).date()
     date = lambda v: datetime.date(v // 10000, v // 100 % 100, v % 100)

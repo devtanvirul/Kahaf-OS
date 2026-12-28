@@ -210,9 +210,10 @@ int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
     return finish(db,append(db,(Entry){a,POLICY,AUTO,expected,0,0}));
 }
 
-/* Caller owns the transaction. Preview and append use identical rules. */
+/* Caller owns the transaction. Preview and append use identical rules. A cut is
+ * the last day that counts for the bill, or 0. */
 static int propose(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
-                   int day, enum Operation op, int64_t amount, enum Basis basis, Entry *out)
+                   int day, int cut, enum Operation op, int64_t amount, enum Basis basis, Entry *out)
 {
     if (!db || !out || !valid_id(id) || !valid_id(request) ||
         (op!=PAY && op!=CORRECT && op!=UNDO) ||
@@ -226,6 +227,7 @@ static int propose(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request
     Receipt receipt={0};
     uint64_t base=expected;
     if (op==PAY) {
+        if (cut && (!a.cut || cut<a.cut)) a.cut=cut;
         rc=billing_pay(&a,request,day,amount,basis,&receipt);
     } else {
         if (prev.op!=PAY && prev.op!=CORRECT) return STALE;
@@ -248,9 +250,9 @@ int store_preview(sqlite3 *db, const Account *current, int day, enum Operation o
     if (run(db,"BEGIN")) return DB_ERROR;
     Entry next;
     int rc=propose(db,current->id,current->revision,current->last_request+1,
-                   day,op,amount,basis,&next);
+                   day,current->cut,op,amount,basis,&next);
     rc=finish(db,rc);
-    if (!rc) *out=next;
+    if (!rc) { *out=next; out->account.cut=current->cut; }
     return rc;
 }
 
@@ -303,7 +305,7 @@ int store_confirm_with(sqlite3 *db,const Entry *review,uint64_t profile_version,
     bool exists=next.account.revision==a->revision;
     if (!exists) {
         if (a->last_day!=day) return finish(db,STALE);
-        rc=propose(db,a->id,a->revision-1,a->last_request,day,review->op,
+        rc=propose(db,a->id,a->revision-1,a->last_request,day,a->cut,review->op,
                    review->amount,review->basis,&next);
         if (rc) return finish(db,rc);
     }
@@ -327,7 +329,7 @@ int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
         (op==UNDO && (amount || basis!=AUTO))) return BAD_INPUT;
     if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
     Entry next;
-    int rc=propose(db,id,expected,request,day,op,amount,basis,&next);
+    int rc=propose(db,id,expected,request,day,0,op,amount,basis,&next);
     if (!rc) rc=append(db,next);
     rc=finish(db,rc);
     if (!rc) *out=next;

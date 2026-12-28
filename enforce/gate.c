@@ -55,6 +55,11 @@
  * If the portal leaves a router without an answer for PATIENCE seconds, or
  * refuses, that router is left alone for RECOVER seconds.
  *
+ * A customer whose plan has ended can still reach the addresses that the owner
+ * keeps open, for example to pay: TCP only, no port 80, which shows the notice
+ * page, and slowly. Which addresses belong to which name is decided by the other
+ * process, see open.c. This one takes public IPv4 addresses and nothing else.
+ *
  * Priority -10 runs before the collector at 0, which then never counts a
  * blocked packet. Accept ends only this chain, so fw4 still decides. */
 #include "gate.h"
@@ -94,15 +99,48 @@ bool gate_valid(const GateRequest *r,size_t bytes)
         const Pass *p=&r->rows[i];
         if (!p->key || p->key>INT64_MAX || !p->group || p->group>INT64_MAX ||
             p->down>GATE_RATE || p->up>GATE_RATE || (p->mac[0]&1) || !memcmp(p->mac,none,6) ||
-            memcmp(p->zero,none,4) || p->grace>1 || p->priority>2) return false;
+            (p->late && (p->down || p->up || p->grace || p->priority)) || (i && r->rows[i-1].late>p->late) ||
+            memcmp(p->zero,none,3) || p->late>1 || p->grace>1 || p->priority>2) return false;
         for (size_t j=0;j<i;j++) {
             const Pass *q=&r->rows[j];
             if (q->key==p->key || !memcmp(q->mac,p->mac,6) ||
                 (q->group==p->group && (q->down!=p->down || q->up!=p->up || q->grace!=p->grace ||
-                q->priority!=p->priority))) return false;
+                q->priority!=p->priority || q->late!=p->late))) return false;
         }
     }
     return true;
+}
+
+bool gate_open_valid(const OpenRequest *r,size_t bytes)
+{
+    size_t head=offsetof(OpenRequest,to);
+    if (bytes<head || r->op!=GATE_ENDED || r->count>OPEN_MAX || bytes!=head+r->count*sizeof *r->to || r->pace>1024) return false;
+    for (size_t i=0;i<r->count;i++) {
+        const unsigned char *a=r->to[i];
+        /* Never this network, the owner's, the line or a group. */
+        if (!a[0] || a[0]==10 || a[0]==127 || a[0]>=224 || (a[0]==100 && a[1]>=64 && a[1]<128) || (a[0]==169 && a[1]==254) ||
+            (a[0]==172 && a[1]>=16 && a[1]<32) || (a[0]==192 && a[1]==168)) return false;
+        for (size_t j=0;j<i;j++) if (!memcmp(a,r->to[j],4)) return false;
+    }
+    return true;
+}
+
+size_t gate_passing(const Gate *gate)
+{
+    size_t n=0;
+    while (n<gate->count && !gate->rows[n].late) n++;
+    return n;
+}
+
+static bool opens(const Gate *gate) { return gate->pace && gate_passing(gate)<gate->count; }
+
+static void open_elements(Text *t,const Gate *next)
+{
+    for (size_t i=0;i<next->opens;i++) {
+        const unsigned char *a=next->open[i];
+        nft_text(t,"%s%u.%u.%u.%u",i ? "," : "add element " OWN " open4 { ",a[0],a[1],a[2],a[3]);
+    }
+    if (next->opens) nft_text(t," }\n");
 }
 
 /* The kernel adds one second at full rate to the burst, so a download starts
@@ -135,10 +173,10 @@ bool gate_portal(const Gate *gate)
     return false;
 }
 
-static void addresses(Text *t,const Gate *next,const char *set,bool grace)
+static void addresses(Text *t,const Gate *next,const char *set,bool grace,size_t from,size_t to)
 {
     bool some=false;
-    for (size_t i=0;i<next->count;i++) {
+    for (size_t i=from;i<to;i++) {
         const unsigned char *m=next->rows[i].mac;
         if (grace && !next->rows[i].grace) continue;
         if (!some) nft_text(t,"add element " OWN " %s { ",set);
@@ -160,7 +198,9 @@ size_t gate_create(const Gate *next,char *out,size_t size)
 {
     Text t={out,size,0,false};
     nft_text(&t,"add table " OWN "\ndelete table " OWN "\ntable " OWN " {\n");
-    for (size_t i=0;i<next->count;i++) {
+    size_t pass=gate_passing(next);
+    bool late=opens(next);
+    for (size_t i=0;i<pass;i++) {
         size_t j=0;
         while (next->rows[j].group!=next->rows[i].group) j++;
         if (j<i) continue; /* one bucket per customer */
@@ -185,6 +225,9 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         "set waiting { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n"
         "set patient { type ether_addr; size %d; flags dynamic,timeout; timeout %ds; }\n",
         GATE_MAX,GATE_SILENCE,GATE_MAX,GATE_MAX,GATE_ASKING,GATE_BEYOND,GATE_MAX,GATE_RECOVER,GATE_MAX,GATE_PATIENCE);
+    if (late) nft_text(&t,"set late { type ether_addr; }\nset open4 { type ipv4_addr; }\n"
+        "set slow_up { type ether_addr; size %d; flags dynamic,timeout; timeout 1m; }\n"
+        "set slow_down { type ether_addr; size %d; flags dynamic,timeout; timeout 1m; }\n",GATE_MAX,GATE_MAX);
     nft_text(&t,"set self4 { type ipv4_addr; }\nset self6 { type ipv6_addr; }\n"
         "set allowed { type ether_addr; }\n"
         "map down { type ether_addr : limit; }\nmap up { type ether_addr : limit; }\n"
@@ -206,6 +249,9 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " tcp dport 80 ip saddr . tcp sport . ip daddr @led update @origin { ip saddr . tcp sport : ip daddr } "
         "ip daddr set %s tcp dport set %u accept\n",page,next->port);
     nft_text(&t," limit name ether saddr map @up drop\n ether saddr @allowed accept\n");
+    if (late) nft_text(&t," ether saddr @late ip daddr @open4 tcp dport != 80 update @slow_up "
+        "{ ether saddr limit rate over %u bytes/second burst 131072 bytes } drop\n"
+        " ether saddr @late ip daddr @open4 tcp dport != 80 accept\n",next->pace*125);
     /* A full map changes nothing, so the packet falls through and is dropped. */
     if (notice) nft_text(&t," ip protocol tcp tcp dport 80 update @origin { ip saddr . tcp sport : ip daddr } "
         "ip daddr set %s tcp dport set %u accept\n"
@@ -217,7 +263,11 @@ size_t gate_create(const Gate *next,char *out,size_t size)
         " ether type { 8021q, 8021ad } accept\n"
         " ip saddr @self4 accept\n ip6 saddr @self6 accept\n ip6 saddr fe80::/10 accept\n"
         " limit name ether daddr map @down drop\n"
-        " ether daddr @allowed accept\n meta protocol { ip, ip6 } drop\n}\n");
+        " ether daddr @allowed accept\n");
+    if (late) nft_text(&t," ether daddr @late ip saddr @open4 tcp sport != 80 update @slow_down "
+        "{ ether daddr limit rate over %u bytes/second burst 131072 bytes } drop\n"
+        " ether daddr @late ip saddr @open4 tcp sport != 80 accept\n",next->pace*125);
+    nft_text(&t," meta protocol { ip, ip6 } drop\n}\n");
     /* After the collector, which must see the router as the sender. */
     if (notice) nft_text(&t,"chain answer {\n type filter hook egress device \"%s\" priority 10; policy accept;\n",next->device);
     if (remind) nft_text(&t," ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 delete @remind { ether daddr }\n"
@@ -234,8 +284,12 @@ size_t gate_create(const Gate *next,char *out,size_t size)
     if (notice) nft_text(&t,"}\n");
     nft_text(&t,"}\n");
     nft_text_addresses(&t,OWN,&next->self);
-    addresses(&t,next,"allowed",false);
-    if (remind) addresses(&t,next,"grace",true);
+    addresses(&t,next,"allowed",false,0,pass);
+    if (remind) addresses(&t,next,"grace",true,0,pass);
+    if (late) {
+        addresses(&t,next,"late",false,pass,next->count);
+        open_elements(&t,next);
+    }
     members(&t,next,'d');
     members(&t,next,'u');
     return nft_text_size(&t);
@@ -251,7 +305,7 @@ static bool ends(const char *line,const char *word)
 static bool moves(const char *line)
 {
     static const char *const names[]={"map origin ","map asked ","set seen ","set fresh ","set remind ","set led ","set beyond ",
-        "set waiting ","set patient "};
+        "set waiting ","set patient ","set slow_up ","set slow_down "};
     for (size_t i=0;i<sizeof names/sizeof *names;i++) if (!strncmp(line,names[i],strlen(names[i]))) return true;
     return false;
 }
@@ -292,7 +346,7 @@ bool gate_parse(char *listing,const Gate *gate,uint64_t *signature)
         if (ends(line," drop")) drops++;
         if (!skip) *signature+=nft_digest(line);
     }
-    return hooks==(gate_portal(gate) ? 3u : 2u) && drops==5 && found==gate->count;
+    return hooks==(gate_portal(gate) ? 3u : 2u) && drops==(opens(gate) ? 7u : 5u) && found==gate_passing(gate);
 }
 
 /* True if any chain is attached to an interface other than the given one. */
@@ -359,6 +413,38 @@ static enum GateResult check(Gate *g)
     if (!nft_path(&g->offload)) return GATE_FAILED;
     g->listed=now;
     return GATE_OK;
+}
+
+/* Only the addresses change most of the time. Then the rules stay, and with them
+ * what they know about each connection. */
+void gate_open(Gate *g,const OpenRequest *r,GateReply *reply)
+{
+    bool light=g->pace==r->pace;
+    next=*g;
+    next.pace=r->pace;
+    next.opens=r->count;
+    memset(next.open,0,sizeof next.open);
+    memcpy(next.open,r->to,r->count*sizeof *r->to);
+    reply->result=GATE_OK;
+    if (!g->valid || !opens(&next)) {
+        bool shut=g->valid && opens(g);
+        *g=next;
+        if (shut) reply->result=install(g,NULL);
+    } else if (!light || !opens(g)) {
+        *g=next;
+        reply->result=install(g,NULL);
+    } else {
+        Text t={listing,sizeof listing,0,false};
+        nft_text(&t,"flush set " OWN " open4\n");
+        open_elements(&t,&next);
+        bool ok=nft_apply(listing,nft_text_size(&t)) && if_nametoindex(next.device)==next.index &&
+            nft_list(OWN,listing) && gate_parse(listing,&next,&next.signature);
+        next.listed=seconds();
+        *g=next;
+        if (!ok) reply->result=install(g,NULL);
+    }
+    if (reply->result) g->valid=false;
+    reply->offload=g->valid && g->offload;
 }
 
 void gate_request(Gate *g,const GateRequest *r,GateReply *reply)

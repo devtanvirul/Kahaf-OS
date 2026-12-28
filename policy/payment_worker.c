@@ -36,6 +36,7 @@
 #include "seen.h"
 #include "foreign.h"
 #include "guest_code.h"
+#include "told.h"
 #include "watch.h"
 #include "live.h"
 #include "switches.h"
@@ -78,6 +79,7 @@ typedef struct {
     CleanupReview cleanup;
     SeenList seen;
     LiveView live;
+    QrDraft qr;
     const char *runtime;
     struct stat usage;
 #endif
@@ -458,7 +460,11 @@ static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state)
 static bool dated(unsigned char op)
 {
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
-        op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61;
+        op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
+#ifdef BILLING_WRITER
+        || op==TOLD_REFUSE
+#endif
+        ;
 }
 
 /* The records need room for their journal. A transaction that runs out of it
@@ -1110,6 +1116,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)
+        return told_request(&w->qr,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif
     if (n>=2 && in[0]==1 && in[1]>=25 && in[1]<=29) return recovery(w,in,n,out,now.tv_sec);
@@ -1145,6 +1153,9 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
             close_transfer(w);
             records_clear(&w->records);
 #endif
+#ifdef BILLING_WRITER
+            w->qr=(QrDraft){0};
+#endif
             OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);
             customer_clear(&w->customer);
@@ -1169,8 +1180,12 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     size_t size=1;
     if (in[1]==PREPARE) {
         int64_t revision=number(in+74),amount=number(in+82);
+        int of=0;
+#ifdef BILLING_WRITER
+        if (in[90]==PAY && in[91]==DAILY) of=told_day(owner,revision,amount,day);
+#endif
         if (revision>=0 && amount>=0 && in[90]>=PAY && in[90]<=UNDO && in[91]<=DAILY)
-            rc=payment_prepare(&w->review,&s->admin,&ticket,s->billing,now.tv_sec,day,
+            rc=payment_prepare_of(&w->review,&s->admin,&ticket,s->billing,now.tv_sec,day,of,
                                owner,revision,(enum Operation)in[90],amount,(enum Basis)in[91]);
         if (!rc) {
             w->review.note=note;

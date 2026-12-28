@@ -12,6 +12,7 @@
  * A clean stop removes the table. After any other end the rules stay, and
  * the next start takes them over without an open moment. */
 #include "decide.h"
+#include "open.h"
 #include "share.h"
 #include "../traffic/split.h"
 #include <arpa/inet.h>
@@ -72,6 +73,19 @@ static enum GateResult ask(Link *l,uint32_t op,const Pass *rows,size_t count,boo
     return l->reply.result;
 }
 
+static bool open_up(Link *l,const Opening *o)
+{
+    OpenRequest r={.op=GATE_ENDED,.count=(uint32_t)o->count,.pace=o->pace};
+    memcpy(r.to,o->to,o->count*sizeof *o->to);
+    size_t size=offsetof(OpenRequest,to)+o->count*sizeof *o->to;
+    if (l->failed || send(l->fd,&r,size,MSG_NOSIGNAL)!=(ssize_t)size) l->failed=true;
+    ssize_t n=0;
+    for (int waited=0;!l->failed && !n && waited<REPLY_MS;waited+=1000) n=receive(l,1000);
+    if (n!=(ssize_t)sizeof l->reply) l->failed=true;
+    /* After a failure the next check finds the rules missing and installs them. */
+    return !l->failed && l->reply.result==GATE_OK;
+}
+
 static enum GateResult set(void *link,const Pass *rows,size_t count,bool *offload,uint32_t *share)
 {
     return ask(link,GATE_SET,rows,count,offload,share);
@@ -86,6 +100,7 @@ static int decide(int fd,const char *state,const char *runtime)
 {
     static Link link;
     static Decider d;
+    static Opening o={.fd=-1};
     struct stat st;
     link.fd=fd;
     if (!split_private(".",geteuid(),&st) || !split_private(runtime,geteuid(),&st)) {
@@ -96,7 +111,10 @@ static int decide(int fd,const char *state,const char *runtime)
     d.probe=(GateProbe){&link,set,check,split_clock};
     AccessState shown={0};
     while (!link.stop && !link.failed) {
+        opening_read(&o);
+        d.keep=o.pace;
         decide_step(&d);
+        if (!link.stop && !link.failed && opening_step(&o,d.state.beat,d.late>0)) o.told=open_up(&link,&o);
         AccessState now=d.state;
         now.beat=shown.beat;
         if (!link.failed && (d.state.beat-shown.beat>=ACCESS_BEAT || memcmp(&now,&shown,sizeof now))) {
@@ -116,7 +134,7 @@ static int decide(int fd,const char *state,const char *runtime)
 static int serve(int fd,pid_t child,const Gate *start,Share *share)
 {
     static Gate gate;
-    static GateRequest request;
+    static union { GateRequest rows; OpenRequest open; } request;
     gate=*start;
     sigset_t set;
     sigemptyset(&set);
@@ -138,10 +156,17 @@ static int serve(int fd,pid_t child,const Gate *start,Share *share)
         }
         if (!p[0].revents) continue;
         ssize_t n=recv(fd,&request,sizeof request,0);
-        if (n<=0 || !gate_valid(&request,(size_t)n)) break; /* The child is gone or broken. */
         GateReply reply={0};
-        gate_request(&gate,&request,&reply);
-        if (!reply.result) reply.share=share_step(share,gate.rows,gate.count,request.op==GATE_SET);
+        /* Anything else: the child is gone or broken. */
+        if (n>=(ssize_t)sizeof request.open.op && request.open.op==GATE_ENDED) {
+            if (!gate_open_valid(&request.open,(size_t)n)) break;
+            gate_open(&gate,&request.open,&reply);
+        } else {
+            if (n<=0 || !gate_valid(&request.rows,(size_t)n)) break;
+            gate_request(&gate,&request.rows,&reply);
+            /* The line is shared by those who may use all of it. */
+            if (!reply.result) reply.share=share_step(share,gate.rows,gate_passing(&gate),request.rows.op==GATE_SET);
+        }
         if (send(fd,&reply,sizeof reply,MSG_NOSIGNAL)!=(ssize_t)sizeof reply) break;
     }
     close(fd); /* Ends the child if it is still there. */

@@ -21,8 +21,10 @@ typedef struct {
     int clock;
     int64_t good;             /* boot-time second of the last successful read */
     bool known,pending,excess; /* known: rows hold a complete decision */
-    Pass rows[GATE_MAX],next[GATE_MAX];
+    Pass rows[GATE_MAX],next[GATE_MAX],ended[GATE_MAX];
     size_t count;
+    bool keep,kept;           /* something stays open after a plan has ended */
+    size_t late;              /* devices for which it does */
     char said[160];
     AccessState state;
 } Decider;

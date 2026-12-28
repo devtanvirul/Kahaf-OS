@@ -161,6 +161,20 @@ print("|".join(answers[i][3] if i in answers else "" for i in range(len(sys.argv
 """
 
 
+# The name server of the router: one known name, whose addresses are in a file.
+RESOLVER = """
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("127.0.0.1", 53))
+print("ready", flush=True)
+while True:
+    data, peer = s.recvfrom(512)
+    found = [] if b"\\3app\\4bank\\7example\\0" not in data else open(sys.argv[1]).read().split()
+    s.sendto(data[:2] + bytes([129, 128 if found else 131]) + data[4:6] + bytes([0, len(found), 0, 0, 0, 0]) + data[12:] + b"".join(
+        b"\\xc0\\x0c\\0\\1\\0\\1\\0\\0\\0\\x09\\0\\4" + socket.inet_aton(a) for a in found), peer)
+"""
+
+
 def inside(ns):
     return ["nsenter", "-t", str(ns.pid), "-n"] if ns else []
 
@@ -451,6 +465,65 @@ def reminder():
     flow.process.wait(timeout=5)
     print("PASS reminder in the grace period: each new connection, checks only, held, closed, time limit, no portal")
     print("PASS behind another router: every connection, other addresses directly, refused or hanging portal is left alone")
+
+
+def keep_open(on, pace=512, hosts="app.bank.example"):
+    """The settings file as the panel saves it, see policy/payqr.c."""
+    data = b"KQR\1" + bytes([0, on]) + pace.to_bytes(2, "big") + bytes(1 + 120 + 1177) + hosts.encode().ljust(300, b"\0")
+    temp = state / "payqr.new"
+    temp.write_bytes(data)
+    temp.chmod(0o600)
+    os.chown(temp, UID, GID)
+    temp.replace(state / "payqr")
+
+
+def after_expiry():
+    """A device whose plan has ended reaches only what the owner keeps open."""
+    shop, moved, late = "192.0.2.3", "192.0.2.4", people["expired"]
+    portal = web(None, "10.66.0.3", 8080, "notice")
+    answers = build / "answers"
+    answers.write_text(f"10.66.0.1 {shop}")  # The first one is private and must never open.
+    ready(subprocess.Popen([sys.executable, "-c", RESOLVER, answers], stdout=subprocess.PIPE))
+    edit("expire", OWNER["expired"], 1)
+    until(lambda: mode()[2:4] == (3, 2), "expired")
+    assert visit(late, shop, 8080) is None and visit(late, shop) == f"notice 10.66.0.13 {shop}" and "open4" not in listing()
+    keep_open(1)
+    until(lambda: re.search(r"elements = \{ 192.0.2.3 \}", held("open4") if "set open4" in listing() else ""), "open address", 12)
+    assert mode()[2:4] == (3, 2) and MAC["expired"] in held("late") and MAC["expired"] not in held("allowed")
+    assert visit(late, shop, 8080) == f"other 10.66.0.13 {shop}"
+    assert visit(late, shop) == f"notice 10.66.0.13 {shop}"  # The check still finds the page.
+    assert visit(late, SERVER, 8080) is None and not reaches(late, shop, 2) and not reaches(late, SERVER, 1)
+    for name in ("blocked", "stranger"):
+        assert visit(people[name], shop, 8080) is None, name
+    assert visit(people["paid"], SERVER, 8080) == f"other 10.66.0.11 {SERVER}"
+    # Slow, both ways.
+    for up in (False, True):
+        port, ends = str(7390 + up), []
+        for where, host, role in ((server, "", "send recv"), (late, shop, "recv send")):
+            ends.append(ready(subprocess.Popen([*inside(where), sys.executable, "-c", BULK, host, port, role.split()[up]],
+                                               stdout=subprocess.PIPE)))
+        rate = float(ends[not up].communicate(timeout=40)[0]) * 8 / 1e6
+        ends[up].wait(timeout=30)
+        assert rate < .8, rate
+    # The name moves. Only the list changes, the rules stay.
+    table = [line for line in listing().splitlines() if "handle" in line]
+    answers.write_text(moved)
+    until(lambda: moved in held("open4"), "another address", 30)
+    assert shop in held("open4")  # A phone can still know the old one.
+    assert visit(late, moved, 8080) == f"other 10.66.0.13 {moved}"
+    time.sleep(2.5)  # One full comparison of the table.
+    assert [line for line in listing().splitlines() if "handle" in line] == table
+    nft(f"add element {TABLE} open4 {{ {SERVER} }}\n")  # Somebody else's change is repaired.
+    until(lambda: SERVER not in held("open4"), "edited list")
+    keep_open(0)
+    until(lambda: "open4" not in listing(), "closed")
+    assert visit(late, shop, 8080) is None and visit(late, shop) == f"notice 10.66.0.13 {shop}"
+    (state / "payqr").unlink()
+    edit("expire", OWNER["expired"], 0)
+    until(lambda: mode()[2:4] == (4, 1), "after expiry")
+    portal.kill()
+    portal.wait(timeout=5)
+    print("PASS after a plan has ended: only the open addresses, slowly, never for a block, moved names, repaired and closed")
 
 
 process, people = None, {}
@@ -831,6 +904,7 @@ try:
     ip("addr", "add", "10.66.0.3/24", "dev", "br-customer")
     until(lambda: "set remind" in listing(), "reminder rules")
     reminder()
+    after_expiry()
     ip("addr", "del", "10.66.0.3/24", "dev", "br-customer")
     until(lambda: "origin" not in listing() and mode()[:2] == (ACTIVE, 1), "notice address gone again")
     meter.terminate()
