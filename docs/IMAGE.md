@@ -10,7 +10,7 @@ One file with OpenWrt 25.12.6 and Kahaf OS together. The owner asked for it on 2
 
 ## Which file
 
-Only `kahaf-os-…-cudy_wr3000s-v1-sysupgrade.bin`, from [Releases](https://github.com/devtanvirul/kahaf-os/releases) or from the Actions page, "Image for the Cudy WR3000S V1". A download on the Actions page ends after three days, a release stays. When the owner asks for one, .github/workflows/release.yml makes it from a finished run and its SHA-256. It never replaces an existing release. It is for a router that already runs OpenWrt and shows the model "Cudy WR3000S v1" in LuCI, Status, Overview. If "(OpenWrt U-Boot layout)" stands behind it, stop. Never use a file with "ubootmod" in its name.
+Only `kahaf-os-…-cudy_wr3000s-v1-sysupgrade.bin`, from [Releases](https://github.com/devtanvirul/kahaf-os/releases) or from the Actions page, "Image for the Cudy WR3000S V1". A download on the Actions page ends after three days, a release stays. When the owner asks for one, .github/workflows/release.yml makes it from a finished run and its SHA-256. It never replaces an existing release. The Android app from [release/](../release/README.md) goes with it; that one is for the phone, not for the router. It is for a router that already runs OpenWrt and shows the model "Cudy WR3000S v1" in LuCI, Status, Overview. If "(OpenWrt U-Boot layout)" stands behind it, stop. Never use a file with "ubootmod" in its name.
 
 ## What was checked
 

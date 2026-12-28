@@ -1,7 +1,8 @@
 # Roadmap and acceptance gates
 - [ ] 12 An Android app for the owner, asked for on 2026-12-28 (0.58.0).
   - [x] The panel, routers behind this one, the lock with a PIN, backup files and notifications, tried by hand on an emulated Android 14.
-  - [ ] On the owner's phone: install, compare the code, sign in, open a customer router and an access point, at home and with ZeroTier.
+  - [x] On the owner's phone, as the owner reported on 2026-12-28: installed, works, also with ZeroTier on mobile data, opens a customer router.
+  - [ ] One image and one public release of 0.58.0 with the APK, asked for by the owner on 2026-12-28.
   - [ ] On the owner's router: 0.58.0, then a notification that arrives by itself.
 - [ ] 12 The bill grows with the days of grace, asked for by the owner on 2026-12-27 (0.57.0).
   - [x] Customer page, payment, history and Overview, with the owner's example of 1,450 taka as a test.

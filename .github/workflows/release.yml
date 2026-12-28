@@ -1,8 +1,9 @@
 # Keeps one finished image for good, as a GitHub Release. Only a person starts
 # this, or a session that the owner told to. It builds nothing: it takes the
 # download of a run of "Image for the Cudy WR3000S V1" before that expires, and
-# publishes it only if the .bin has the given SHA-256. The repository is public,
-# so everybody can see and download a release.
+# publishes it only if the .bin has the given SHA-256. The finished Android app
+# from release/ goes with it, only with the signature of the owner. The
+# repository is public, so everybody can see and download a release.
 name: Keep an image as a release
 on:
   workflow_dispatch:
@@ -56,10 +57,21 @@ jobs:
           image=${BASH_REMATCH[1]} version=${BASH_REMATCH[2]}
           sha256sum -c SHA256SUMS
           echo "$SHA256  $image" | sha256sum -c -
-          sed -e "s/@VERSION@/$version/g" -e "s/@FILE@/$image/g" -e "s/@SHA256@/$SHA256/g" \
+          # The app, signed elsewhere: its key is not in GitHub.
+          apks=("$GITHUB_WORKSPACE"/release/*.apk)
+          app=$(basename "${apks[0]}")
+          [[ ${#apks[@]} == 1 && $app =~ ^kahaf-app-([0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]
+          app_version=${BASH_REMATCH[1]}
+          signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --min-sdk-version 29 --print-certs "${apks[0]}")
+          [[ $(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$signer") == "$(<"$GITHUB_WORKSPACE/release/signer.txt")" ]]
+          cp "${apks[0]}" .
+          sha256sum "$app" >>SHA256SUMS
+          app_sha=$(sha256sum "$app" | cut -d' ' -f1)
+          sed -e "s/@APP@/$app/g" -e "s/@APPVERSION@/$app_version/g" -e "s/@APPSHA@/$app_sha/g" \
+            -e "s/@VERSION@/$version/g" -e "s/@FILE@/$image/g" -e "s/@SHA256@/$SHA256/g" \
             -e "s/@COMMIT@/$commit/g" -e "s/@RUN@/$RUN/g" \
             "$GITHUB_WORKSPACE/docs/RELEASE-NOTES.md" >"$RUNNER_TEMP/notes.md"
           # An existing release is never replaced: this fails then.
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$commit" \
             --title "Kahaf OS $version · Cudy WR3000S V1 only" --notes-file "$RUNNER_TEMP/notes.md" \
-            "$image" SHA256SUMS packages.txt README.txt
+            "$image" "$app" SHA256SUMS packages.txt README.txt
