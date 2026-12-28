@@ -15,7 +15,7 @@ pub mod watch;
 use links::Go;
 use net::Failure;
 use rustls::pki_types::UnixTime;
-use settings::{PORT, Settings, address, hex, typed, unhex};
+use settings::{PORT, Settings, Theme, address, hex, typed, unhex};
 use std::net::Ipv4Addr;
 use watch::{Heard, Memory};
 
@@ -101,6 +101,15 @@ pub fn answer(question: &str) -> Option<Vec<String>> {
                 "router" => &mut s.router,
                 _ => return None,
             } = on;
+            one(s.write())
+        }
+        // 2 the choice, or nothing to hear the present one
+        "theme" => {
+            let mut s = q.settings();
+            if q.at(2).is_empty() {
+                return one(s.theme.name().to_owned());
+            }
+            s.theme = Theme::read(q.at(2))?;
             one(s.write())
         }
         "locked" => yes(q.settings().lock),

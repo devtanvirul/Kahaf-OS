@@ -124,6 +124,63 @@ static void words(void)
     puts("PASS days since and until, first and last day, no last day, digits and both spellings");
 }
 
+/* The words of a customer who pays next month, and the page after the payment. */
+static void later(sqlite3 *db)
+{
+    ChangeSet c={.customer=2,.request=1,.day=20261225,.change=ENROLL,.cap=1,.name="রহিম",.phone="",
+        .plan={20261225,25,5,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    c.change=ATTACH; c.device=9; c.mac="02AB00000009"; c.request=2; c.expected=1;
+    assert(!registry_change(db,&c));
+    Station s={2,9,"02AB00000009"};
+    Entry e;
+    assert(!store_latest(db,2,&e));
+    Plan q;
+    assert(!billing_postpone(&e.account,20261228,20270205,&q) && !store_plan(db,2,2,0,20261228,q));
+    static const struct { int day; enum PortalView view; const char *want[5],*no; } at[]={
+        {20270120,PAGE_OPEN,{"<em>১ মাস বাকি</em>","<h1>আপনার ১ মাসের বিল বাকি</h1><p>05/02/2027 তারিখের মধ্যে বিল পরিশোধ করুন।</p>",
+            "মোট বিল<strong>৳500</strong>","<dt>26/12 থেকে 25/01</dt><dd>৳500</dd><dt>বিল দেওয়ার শেষ তারিখ</dt><dd>05/02/2027</dd></dl>","বুঝেছি"},"26/01"},
+        {20270202,PAGE_TIMED,{"সেকেন্ড পরে বন্ধ হবে","<h1>আপনার ২ মাসের বিল বাকি</h1><p>আগামী ৩ দিনের মধ্যে বিল দিলে সংযোগ চালু থাকবে।</p>",
+            "মোট বিল<strong>৳1000</strong>","<dt>26/12 থেকে 25/01</dt><dd>৳500</dd><dt>26/01 থেকে 25/02</dt><dd>৳500</dd><dt>বিল দেওয়ার","/bill"},"জমা আছে"},
+        {20270205,PAGE_OPEN,{"২ মাস বাকি","আজকের মধ্যে বিল দিলে সংযোগ চালু থাকবে।","৳1000","05/02/2027","বুঝেছি"},"বাড়তি"},
+        {20270208,PAGE_BRIEF,{"<em>মেয়াদ শেষ</em>","<h1>ইন্টারনেটের মেয়াদ শেষ</h1><p>২ মাসের বিল দিলে সংযোগ আবার চালু হবে।</p>",
+            "মোট বিল<strong>৳1000</strong>","<dt>মেয়াদ ছিল</dt><dd>05/02/2027</dd></dl>","/bill"},"বুঝেছি"}};
+    Notice n;
+    for (size_t i=0;i<sizeof at/sizeof *at;i++) {
+        assert(!portal_read(db,&s,at[i].day,&n) && n.months==1+(at[i].day>20270125) && n.bill==500*n.months && !n.extra);
+        char *body=NULL;
+        size_t size;
+        FILE *f=open_memstream(&body,&size);
+        assert(f && !portal_render_page(f,&n,&prefs,at[i].view,NULL) && !fclose(f));
+        const char *words=strstr(body,"</style>");
+        for (int k=0;k<5;k++) if (!strstr(words,at[i].want[k])) { fprintf(stderr,"%s\nnot in %s\n",at[i].want[k],words); abort(); }
+        assert(!strstr(words,at[i].no));
+        free(body);
+    }
+    n.months=0;
+    assert(portal_render_page(stdout,&n,&prefs,PAGE_BRIEF,NULL)==BAD_INPUT);
+    /* Many months: the oldest one by one, the rest in a line. */
+    n.months=15; n.access=ALLOW_GRACE; n.left=9;
+    char *body=NULL;
+    size_t size;
+    FILE *f=open_memstream(&body,&size);
+    assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
+    assert(strstr(body,"26/10 থেকে 25/11") && !strstr(body,"26/11 থেকে") && strstr(body,"<dt>আরও ৪ মাস</dt><dd>৳2000</dd>"));
+    free(body);
+    /* 02/02: one month paid, one is left with the same last day. 08/02: all paid. */
+    assert(!store_apply(db,2,1,2,20270202,PAY,600,DAILY,&e));
+    assert(!portal_read(db,&s,20270202,&n) && n.access==ALLOW_GRACE && n.months==1 && n.bill==400 && n.credit==100 && n.due==20270205);
+    assert(!store_apply(db,2,2,3,20270208,PAY,400,DAILY,&e));
+    assert(!portal_read(db,&s,20270208,&n) && n.access==ALLOW && n.end==20270227 && n.paid==400 && !n.months);
+    Claim claim={.owner=2,.revision=2,.day=20270208,.at=1,.amount=400,.state=CLAIM_WAITS,.name="রহিম",.last="1234"};
+    f=open_memstream(&body,&size);
+    assert(f && !portal_render_claim(f,&n,&prefs,&claim,CLAIM_FOUND) && !fclose(f));
+    assert(strstr(body,"<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><dl><dt>জমা হয়েছে</dt><dd>৳400</dd>"
+        "<dt>বাকি</dt><dd>নেই</dd><dt>মেয়াদ</dt><dd>27/02/2027</dd></dl>"));
+    free(body);
+    puts("PASS pay next month: months, last day, expired page, partial payment and the paid page");
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==4);
@@ -206,6 +263,7 @@ int main(int argc,char **argv)
     assert(!store_policy(db,1,3,4,20240330,true,true));
     assert(!portal_read(db,&a,20240330,&n) && n.access==DENY && *n.name);
     assert(portal_read(db,&a,20240329,&n)==CLOCK_BACK);
+    later(db);
     c.change=DETACH;
     c.request=4;
     c.expected=3;

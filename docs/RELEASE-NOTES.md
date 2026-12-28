@@ -1,11 +1,11 @@
 ## নতুন কী (@VERSION@)
 
-- **Bangla QR দিয়ে বিল।** প্যানেলের নতুন **Bangla QR** পাতায় নিজের QR-এর ছবি দিন। গ্রেস আর মেয়াদ শেষের পাতায় গ্রাহক বিল, QR আর প্রাপকের নাম দেখবেন। বিকাশ, নগদ বা Bangla QR পড়ে এমন যেকোনো ব্যাংক অ্যাপে টাকা পাঠানো যায়।
-- **"টাকা পাঠিয়েছি"।** গ্রাহক নাম, কত টাকা আর যে নম্বর থেকে পাঠিয়েছেন তার শেষ ৪ সংখ্যা লেখেন। প্যানেলের Overview-তে **Payments to check**-এ মিলিয়ে **Received, turn on** চাপলে তবেই ইন্টারনেট চালু হয়। অনুরোধ একা কিছুই চালু করে না। কম টাকা জমা হিসেবে থাকে।
-- **মেয়াদ শেষেও খোলা।** চাইলে বিকাশ, নগদ আর WhatsApp-এর লেখা মেয়াদ শেষ গ্রাহকের জন্য কম গতিতে খোলা রাখা যায়। শুরুতে বন্ধ থাকে। আসল অ্যাপে এখনও পরীক্ষা হয়নি, কোনো অ্যাপ না খুললে মোবাইল ডেটা লাগবে বা তার ঠিকানা **Extra addresses**-এ যোগ করতে হবে।
-- গ্রাহকের পাতায় আর "Kahaf OS" লেখা নেই, উপরের ছবিটা পুরো মাথা জুড়ে।
-- **অ্যাপ @APPVERSION@**: কোনো গ্রাহক টাকা পাঠিয়েছেন বললে নোটিফিকেশন দেয়।
-- হিসাবের রেকর্ড বদলায়নি, 0.58.0-তে ফেরা যায়। QR আর অপেক্ষায় থাকা অনুরোধ প্যানেলের Backups-এ থাকে না।
+- **পরের মাসে বিল।** গ্রাহকের সাথে কথা বলে কার্ডের **Pay next month** চাপুন, আর কত তারিখ পর্যন্ত ইন্টারনেট থাকবে বেছে দিন। সেই তারিখ পর্যন্ত বিলের পাতা গ্রেসের মতোই আসবে, তারপর লাইন নিজে বন্ধ হবে।
+- **গ্রাহকের পাতায় বাকি মাস।** কয় মাসের বিল বাকি, প্রতি মাসের তারিখ আর দাম, মোট টাকা আর বিল দেওয়ার শেষ তারিখ দেখায়। শুরু হওয়া প্রতিটা মাস পুরো ধরা হয়, দিনের বাড়তি হিসাব নেই।
+- **কিছু টাকা দিলে** সবচেয়ে পুরোনো মাস আগে শোধ হয়। সব শোধ হলে লাইন বন্ধ থাকা দিনগুলো মেয়াদে যোগ হয়।
+- Billing-এ নতুন তালিকা **Paying next month**: তারিখ বদলানো, এখনই বন্ধ করা, বা আগের গ্রেসে ফেরা।
+- **অ্যাপ @APPVERSION@**: App settings-এর **Appearance**-এ Light, Dark বা ফোনের মতো।
+- **0.59.0-তে ফেরার আগে** ওই তালিকার সবাইকে **Back to the usual grace days** দিন। না দিলে পুরোনো ভার্সনে তাদের লাইন বন্ধ হবে না।
 
 ## ডাউনলোড
 
@@ -28,7 +28,7 @@
 
 ## In English
 
-**New in @VERSION@.** Customers pay by the owner's Bangla QR on the billing portal, then write their name, the amount and the last four digits of the sending number. The owner compares this with the SMS and confirms in the panel. Only that turns the internet on. bKash, Nagad and WhatsApp text can stay open after expiry (off by default, not yet tried with the real apps). The app notifies about such requests. Details: [PAYMENT-QR.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAYMENT-QR.md).
+**New in @VERSION@.** "Pay next month": after a call the owner chooses the last day with internet for a customer who will pay later. The payment page keeps coming until then, and the line goes off after it. The customer page lists the unpaid months and the total. The app has light, dark and system colours. Before going back to 0.59.0, end these agreements, or the older version leaves those customers online. Details: [PAY-NEXT-MONTH.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAY-NEXT-MONTH.md).
 
 Kahaf OS @VERSION@ with OpenWrt 25.12.6 in one sysupgrade file. **Only for a Cudy WR3000S V1 that already runs OpenWrt 25.12 with the stock flash layout.** For no other model, not for the "OpenWrt U-Boot layout" (ubootmod), and not for a router with Cudy's own software.
 
