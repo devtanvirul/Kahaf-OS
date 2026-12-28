@@ -39,6 +39,33 @@ static int yesterday(int date)
     return y*10000 + m*100 + days(y,m);
 }
 
+/* 0 beyond year 9999. */
+static int calendar(int target)
+{
+    int lo=1000,hi=9999;
+    if (target>ordinal(99991231)) return 0;
+    while (lo<hi) {
+        int mid=lo+(hi-lo+1)/2;
+        if (ordinal(mid*10000+101)<=target) lo=mid;
+        else hi=mid-1;
+    }
+    int day=target-ordinal(lo*10000+101)+1,m=1;
+    while (day>days(lo,m)) {
+        day-=days(lo,m);
+        m++;
+    }
+    return lo*10000+m*100+day;
+}
+
+static int shift(int date,int by) { return calendar(ordinal(date)+by); }
+
+bool billing_promised(const Plan *p) { return p->grace>=PROMISE && p->grace<PROMISE*10002; }
+
+int billing_usual(const Plan *p) { return billing_promised(p) ? p->grace/PROMISE-2 : p->grace; }
+
+/* Days with internet after the end. */
+static int spare(const Plan *p) { return billing_promised(p) ? p->grace%PROMISE : p->grace; }
+
 static bool valid(const Plan *p)
 {
     return p && date_ok(p->end) && p->anchor >= 1 && p->anchor <= 31 &&
@@ -52,7 +79,7 @@ enum State billing_state(const Plan *p, int today)
     if (p->forced) return EXPIRED;
     if (!p->fee) return FREE;
     if (today <= p->end) return ACTIVE;
-    return p->grace == -1 || ordinal(today)-ordinal(p->end) <= p->grace
+    return p->grace == -1 || ordinal(today)-ordinal(p->end) <= spare(p)
            ? GRACE : EXPIRED;
 }
 
@@ -63,6 +90,14 @@ enum Result billing_amount(const Plan *p, int months, int64_t *amount)
     int64_t total = months*p->fee;
     *amount = total > p->credit ? total-p->credit : 0;
     return OK;
+}
+
+/* The end has moved. A promise that is kept ends, otherwise its day stays. */
+static void settle(const Plan *p, Plan *q, int today)
+{
+    if (!billing_promised(p)) return;
+    int left=ordinal(p->end)+spare(p)-ordinal(q->end);
+    q->grace=q->end>=today || left<=0 ? billing_usual(p) : p->grace/PROMISE*PROMISE+left;
 }
 
 enum Result billing_quote(const Plan *p, int today, int64_t amount,
@@ -83,6 +118,7 @@ enum Result billing_quote(const Plan *p, int today, int64_t amount,
         } else q.end = extend(p->end,n,p->anchor);
         if (!date_ok(q.end)) return RANGE_ERROR;
         q.forced = false;
+        settle(p,&q,today);
     }
     *next = q;
     *months = n;
@@ -91,11 +127,71 @@ enum Result billing_quote(const Plan *p, int today, int64_t amount,
 
 int billing_overdue(const Account *a, int today)
 {
-    if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee) return 0;
+    if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee || billing_promised(&a->plan)) return 0;
     if (a->cut && a->cut < today) today = a->cut;
     int n = billing_days(a->plan.end,today);
     if (a->plan.grace >= 0 && n > a->plan.grace) n = a->plan.grace;
     return n > 0 ? n : 0;
+}
+
+/* The last day with internet, or 0 without an end. */
+static int last_day(const Account *a)
+{
+    const Plan *p=&a->plan;
+    int last=p->grace==-1 ? 0 : shift(p->end,spare(p));
+    if ((p->blocked || p->forced) && a->cut && (!last || a->cut<last)) last=a->cut>p->end ? a->cut : p->end;
+    return last;
+}
+
+/* The day that has to be paid for: today, or the one after the last with internet. */
+static int wanted(const Account *a, int today)
+{
+    int last=last_day(a);
+    return last && today>last ? shift(last,1) : today;
+}
+
+int billing_months(const Account *a, int today)
+{
+    if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee || !billing_promised(&a->plan)) return 0;
+    int day=wanted(a,today),n=1;
+    while (n<PROMISE && extend(a->plan.end,n,a->plan.anchor)<day) n++;
+    return n;
+}
+
+void billing_month(const Plan *p, int n, int *from, int *to)
+{
+    *from=shift(n>1 ? extend(p->end,n-1,p->anchor) : p->end,1);
+    *to=extend(p->end,n,p->anchor);
+}
+
+enum Result billing_postpone(const Account *a, int today, int until, Plan *next)
+{
+    if (!a || !valid(&a->plan) || !date_ok(today) || !next) return BAD_INPUT;
+    Plan q=a->plan;
+    if (!q.fee || q.blocked || today<=q.end) return BAD_INPUT;
+    if (!until) {
+        if (!billing_promised(&q)) return BAD_INPUT;
+        q.grace=billing_usual(&q);
+        *next=q;
+        return OK;
+    }
+    if (!date_ok(until) || until<q.end) return BAD_INPUT;
+    int last=last_day(a);
+    if (until>=today) {
+        if (last && today>last) {
+            int gone=billing_days(last,today)-1;
+            if (gone) {
+                q.end=shift(q.end,gone);
+                q.anchor=q.end%100;
+            }
+        }
+        q.forced=false;
+    }
+    int left=billing_days(q.end,until);
+    if (left>=PROMISE || billing_usual(&q)>=PROMISE) return RANGE_ERROR;
+    q.grace=PROMISE*(billing_usual(&q)+2)+left;
+    *next=q;
+    return OK;
 }
 
 enum Result billing_charge(const Account *a, int today, int64_t *charge)
@@ -113,9 +209,38 @@ enum Result billing_total(const Account *a, int today, int months, int64_t *amou
     enum Result rc = billing_charge(a,today,&charge);
     if (rc != OK) return rc;
     if (!a->plan.fee || !amount || months<1 || months>120) return BAD_INPUT;
-    if (a->plan.fee > (INT64_MAX-charge)/months) return RANGE_ERROR;
+    if (billing_promised(&a->plan)) months += billing_months(a,today)-1;
+    if (months>120 || a->plan.fee > (INT64_MAX-charge)/months) return RANGE_ERROR;
     int64_t total = months*a->plan.fee + charge;
     *amount = total > a->plan.credit ? total-a->plan.credit : 0;
+    return OK;
+}
+
+/* Whole months, the oldest first. The days without internet after the promised
+ * day are added once everything is paid. */
+static enum Result billing_kept(const Account *a, int today, int64_t amount, Plan *next, int *months)
+{
+    const Plan *p=&a->plan;
+    int64_t total=p->credit+amount;
+    if (total/p->fee>120) return RANGE_ERROR;
+    int n=(int)(total/p->fee);
+    Plan q=*p;
+    q.credit=total%p->fee;
+    if (n) {
+        int day=wanted(a,today);
+        q.end=extend(p->end,n,p->anchor);
+        if (date_ok(q.end) && q.end>=day) {
+            if (day<today) {
+                q.end=shift(q.end,billing_days(day,today));
+                q.anchor=q.end%100;
+            }
+            q.forced=false;
+        }
+        if (!date_ok(q.end)) return RANGE_ERROR;
+        settle(p,&q,today);
+    }
+    *next=q;
+    *months=n;
     return OK;
 }
 
@@ -126,6 +251,7 @@ enum Result billing_daily(const Account *a, int today, int64_t amount, Plan *nex
     if (rc != OK) return rc;
     if (!a->plan.fee || amount < 0 || !next || !months) return BAD_INPUT;
     if (amount > INT64_MAX-a->plan.credit) return RANGE_ERROR;
+    if (billing_promised(&a->plan)) return billing_kept(a,today,amount,next,months);
     int64_t total = a->plan.credit + amount;
     if (total < charge || total-charge < a->plan.fee) {
         /* Too little for a month. All of it waits as credit, and the days stay due. */
@@ -179,7 +305,10 @@ static enum Result post(Account *a, uint64_t req, int today, Account base,
     Plan next;
     int months;
     enum Result rc;
-    if (basis == DAILY) {
+    if (basis == DAILY && billing_promised(&base.plan)) {
+        /* As it was on the day of the payment, also when that is corrected later. */
+        rc = billing_daily(&base,used_until,amount,&next,&months);
+    } else if (basis == DAILY) {
         /* The new month starts today, also when a payment is corrected later.
            The days are charged as of the payment that is replaced. */
         if (!base.cut || base.cut > used_until) base.cut = used_until;
@@ -228,19 +357,6 @@ int billing_grace_end(const Plan *p)
 {
     if (!valid(p)) return -1;
     if (p->grace==-1) return 0;
-    int target=ordinal(p->end);
-    if (p->grace>ordinal(99991231)-target) return -1;
-    target+=p->grace;
-    int lo=p->end/10000,hi=9999;
-    while (lo<hi) {
-        int mid=lo+(hi-lo+1)/2;
-        if (ordinal(mid*10000+101)<=target) lo=mid;
-        else hi=mid-1;
-    }
-    int day=target-ordinal(lo*10000+101)+1,m=1;
-    while (day>days(lo,m)) {
-        day-=days(lo,m);
-        m++;
-    }
-    return lo*10000+m*100+day;
+    if (spare(p)>ordinal(99991231)-ordinal(p->end)) return -1;
+    return shift(p->end,spare(p));
 }

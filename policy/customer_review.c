@@ -137,9 +137,39 @@ int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite
     Plan old=e.account.plan;
     plan.credit=old.credit;
     plan.anchor=old.end==plan.end ? old.anchor : plan.end%100;
+    /* The promised day stays while the plan still ends on the same day. */
+    if (billing_promised(&old) && old.end==plan.end && plan.fee) plan.grace=PROMISE*(plan.grace+2)+old.grace%PROMISE;
     if (billing_state(&plan,today)==INVALID ||
         (old.end==plan.end && old.grace==plan.grace && old.fee==plan.fee &&
          old.blocked==plan.blocked && old.forced==plan.forced)) return BAD_INPUT;
+    review->plan=plan;
+    review->revision=revision;
+    review->plan_edit=true;
+    return issue(review,ticket,now,today,&p);
+}
+
+int postpone_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
+                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until)
+{
+    if (!review || !db) return BAD_INPUT;
+    if (!admin_authorized(admin,ticket,now)) return FORBIDDEN;
+    customer_clear(review);
+    Profile p;
+    Entry e;
+    Plan plan;
+    int rc=registry_profile(db,owner,&p);
+    if (!rc) rc=store_latest(db,owner,&e);
+    if (rc) return rc;
+    const Account *a=&e.account;
+    if (a->revision!=revision) return STALE;
+    if (today<a->last_day) return CLOCK_BACK;
+    if (a->last_request>=INT64_MAX) return RANGE_ERROR;
+    rc=billing_postpone(a,today,until,&plan);
+    if (rc) return rc;
+    if (until && (billing_days(today,until)>POSTPONE_MOST || billing_days(today,until)< -1 ||
+        /* Only what is on can be switched off. */
+        (until<today && billing_state(&a->plan,today)!=GRACE))) return BAD_INPUT;
+    if (plan.grace==a->plan.grace && plan.end==a->plan.end && plan.forced==a->plan.forced) return BAD_INPUT;
     review->plan=plan;
     review->revision=revision;
     review->plan_edit=true;

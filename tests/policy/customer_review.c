@@ -4,6 +4,55 @@
 #include <stdio.h>
 #include <string.h>
 
+/* "Pay next month" through the same approval as an edited plan. */
+static void later(sqlite3 *db,CustomerReview *r,Admin *a,const Ticket *t,int64_t now)
+{
+    ChangeSet c={.customer=2,.request=1,.day=20261225,.change=ENROLL,.cap=1,.name="Later",.phone="",
+        .plan={20261225,25,5,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    Entry e;
+    Profile p;
+    assert(!registry_profile(db,2,&p));
+    assert(postpone_prepare(r,a,&(Ticket){0},db,now,20261228,2,0,20270205)==FORBIDDEN);
+    assert(postpone_prepare(r,a,t,db,now,20261225,2,0,20270205)==BAD_INPUT);  /* Still paid. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205)==STALE);
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20261226)==BAD_INPUT);  /* Longer ago than yesterday. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20271230)==BAD_INPUT);  /* More than a year. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,0)==BAD_INPUT);         /* Nothing to take back. */
+    assert(postpone_prepare(r,a,t,db,now,20270110,2,0,20270109)==BAD_INPUT);  /* Off already. */
+    assert(!postpone_prepare(r,a,t,db,now,20261228,2,0,20270205));
+    assert(!customer_confirm(r,a,t,db,now,20261228,2,r->token));
+    assert(!store_latest(db,2,&e) && e.op==POLICY && e.account.revision==1 && e.account.plan.end==20261225);
+    assert(billing_grace_end(&e.account.plan)==20270205 && billing_usual(&e.account.plan)==5);
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205)==BAD_INPUT);  /* The same day again. */
+    /* An edited fee or edited grace days keep the promised day, another end takes it away. */
+    Plan plan=e.account.plan;
+    plan.grace=5;
+    assert(plan_prepare(r,a,t,db,now,20261228,2,p.version,1,plan)==BAD_INPUT);
+    plan.grace=7;
+    assert(!plan_prepare(r,a,t,db,now,20261228,2,p.version,1,plan) && billing_usual(&r->plan)==7 &&
+        billing_grace_end(&r->plan)==20270205);
+    plan.end=20270125;
+    assert(!plan_prepare(r,a,t,db,now,20261228,2,p.version,1,plan) && r->plan.grace==7);
+    /* A payment in between makes the approval stale. */
+    assert(!postpone_prepare(r,a,t,db,now,20270126,2,1,20270210));
+    assert(!store_apply(db,2,1,2,20270126,PAY,500,DAILY,&e) && e.months==1 && billing_promised(&e.account.plan));
+    assert(customer_confirm(r,a,t,db,now,20270126,2,r->token)==STALE);
+    /* Off now, on again on a later day without paying for the days between, and back. */
+    assert(!postpone_prepare(r,a,t,db,now,20270130,2,2,20270129) && !customer_confirm(r,a,t,db,now,20270130,2,r->token));
+    assert(!store_latest(db,2,&e) && billing_state(&e.account.plan,20270130)==EXPIRED);
+    assert(!postpone_prepare(r,a,t,db,now,20270204,2,3,20270210) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
+    assert(!store_latest(db,2,&e) && e.account.plan.end==20270130 && e.account.plan.anchor==30 &&
+        billing_state(&e.account.plan,20270210)==GRACE);
+    assert(!postpone_prepare(r,a,t,db,now,20270204,2,4,0) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
+    assert(!store_latest(db,2,&e) && e.account.plan.grace==5);
+    /* Switched off by hand counts as a day without internet, and a promise turns it on. */
+    assert(!store_policy(db,2,5,6,20270204,false,true));
+    assert(!postpone_prepare(r,a,t,db,now,20270207,2,6,20270215) && !customer_confirm(r,a,t,db,now,20270207,2,r->token));
+    assert(!store_latest(db,2,&e) && !e.account.plan.forced && billing_state(&e.account.plan,20270207)==GRACE);
+    puts("PASS pay next month: limits, approval, plan edit, partial payment, off, on again and back");
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==2);
@@ -125,6 +174,7 @@ int main(int argc,char **argv)
     assert(!store_latest(db,1,&e) && e.account.revision==4 && e.account.plan.credit==175);
     rates.up=10000;
     assert(rates_append(db,1,found.version,&rates)==BAD_INPUT);
+    later(db,&r,&a,&ticket,88);
     rates.up=9999;
     rates.priority=3;
     assert(rates_append(db,1,found.version,&rates)==BAD_INPUT);

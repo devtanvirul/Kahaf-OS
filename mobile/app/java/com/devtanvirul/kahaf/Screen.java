@@ -3,7 +3,9 @@ package com.devtanvirul.kahaf;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -38,6 +40,18 @@ abstract class Screen extends Activity {
     FrameLayout content;
     private long left;
     private ValueCallback<Uri[]> picking;
+
+    /** Light or dark as chosen in the app, for the windows and what they show. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        String theme = Core.text("theme", Store.read(base, Store.SETTINGS));
+        if (!theme.equals("light") && !theme.equals("dark")) return;
+        Configuration own = new Configuration();
+        own.fontScale = 0; // Only the theme. The rest follows the phone.
+        own.uiMode = theme.equals("dark") ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        applyOverrideConfiguration(own);
+    }
 
     @Override
     @SuppressWarnings("deprecation") // Android 10 has only the older insets.

@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "claims", "claim-refuse", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "claims", "claim-refuse", "postpone", "postponed", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -107,7 +107,7 @@ function paymentActions(owner, entry) {
   basis.add(new Option("From previous expiry", "paid"));
   basis.add(new Option("Without overdue days", "auto"));
   const due = node("p", "");
-  let overdue = 0n;
+  let overdue = 0n, later = null;
   due.hidden = true;
   billToday(owner).then(bill => {
     if (bill.revision !== entry.revision) return;
@@ -119,16 +119,22 @@ function paymentActions(owner, entry) {
   }, () => {});
   const presets = document.createElement("div");
   presets.className = "month-options";
-  for (const months of [1, 3, 6, 12]) {
+  function preset(months) {
     const quick = node("button", months + (months === 1 ? " month" : " months"));
     quick.onclick = async () => {
       if (confirming) return;
       reset();
+      // The oldest of several unpaid months.
+      if (later && months < later.months) {
+        money.value = String(BigInt(months) * later.fee - BigInt(entry.credit));
+        details.textContent = months + (months === 1 ? " month · " : " months · ") + taka(money.value);
+        return;
+      }
       const current = serial;
       money.value = "";
       review.disabled = true;
       try {
-        const quote = await post("quote", {owner, value:String(months), unit:"months", basis:basis.value});
+        const quote = await post("quote", {owner, value:String(later ? months - later.months + 1 : months), unit:"months", basis:basis.value});
         if (serial !== current || !box.isConnected) return;
         if (quote.revision !== entry.revision) throw new Error("Changed revision");
         money.value = quote.amount;
@@ -140,8 +146,24 @@ function paymentActions(owner, entry) {
         if (serial === current) review.disabled = false;
       }
     };
-    presets.append(quick);
+    return quick;
   }
+  presets.append(...[1, 3, 6, 12].map(preset));
+  // A customer who pays next month: whole months, the oldest first, and no overdue days.
+  if (typeof readLaterOne === "function") readLaterOne(owner).then(({row}) => {
+    if (!row || !box.isConnected) return;
+    later = row;
+    due.replaceChildren(laterWords(row) + " ", node("strong", taka(row.due)), " · " + (row.on ? "Turns off after " : "Turned off after ") + recordDate(row.last));
+    due.hidden = false;
+    presets.replaceChildren(...[...new Set([1, row.months, row.months + 2, row.months + 5])].map(preset));
+    // The other ways to count are for the days of the usual grace period.
+    basis.value = "daily";
+    basis.parentElement.hidden = true;
+    if (!money.value && op.value === "pay") {
+      money.value = String(row.due);
+      if (document.activeElement === money) money.select();
+    }
+  }, () => {});
   const method = document.createElement("select");
   method.setAttribute("aria-label", "Payment method");
   for (const label of ["Cash", "bKash", "Nagad", "Bank", "Other"]) method.add(new Option(label));
@@ -163,7 +185,7 @@ function paymentActions(owner, entry) {
     presets.hidden = op.value !== "pay";
     for (const field of [money, basis, method, reference]) {
       field.hidden = op.value === "undo";
-      if (field.parentElement !== box) field.parentElement.hidden = field.hidden;
+      if (field.parentElement !== box) field.parentElement.hidden = field.hidden || (field === basis && Boolean(later));
     }
     if (activePayment === reset) activePayment = null;
   }
@@ -205,9 +227,19 @@ function paymentActions(owner, entry) {
       details.append(node("strong", customer + " · #" + owner),
           node("p", action + " · " + taka(value) + " · " + (op.value === "pay" ? "New entry" :
               "Previous entry #" + entry.revision + " · " + taka(entry.amount))),
-          node("p", "New expiry " + date + " · Credit " + taka(result.credit)));
+          ...(later && op.value === "pay" ? [] : [node("p", "New expiry " + date + " · Credit " + taka(result.credit))]));
+      if (later && op.value === "pay") {
+        // What stays unpaid keeps the day that the owner chose.
+        const left = later.due > BigInt(amount) ? later.due - BigInt(amount) : 0n, list = document.createElement("dl"), months = Number(result.months);
+        list.className = "sums";
+        list.append(...laterLine("Months cleared", !months ? "None" : !left ? String(months) : months === 1 ? "1, the oldest" : months + ", the oldest"), ...laterLine("Still due", taka(left)));
+        if (result.credit !== "0") list.append(...laterLine("Credit", taka(result.credit)));
+        list.append(...laterLine(!left ? "New expiry" : later.on ? "Turns off after" : "Turned off after", left ? recordDate(later.last) : date));
+        details.append(list);
+        if (left) details.append(node("p", later.on ? "The day you chose stays. You can change it." : "The internet stays off until all is paid or you choose a later day."));
+      }
       if (extra) details.append(node("p", "Overdue days " + taka(extra) + " · Months added " + result.months));
-      if (op.value !== "undo" && result.months === "0") {
+      if (op.value !== "undo" && result.months === "0" && !later) {
         const short = op.value === "pay" ? BigInt(entry.fee) - credit - BigInt(amount) : 0n;
         details.append(node("p", "Not enough for a month, so the expiry stays and the money waits as credit." +
           (short > 0n ? " " + taka(short) + " more is needed today." : "") +

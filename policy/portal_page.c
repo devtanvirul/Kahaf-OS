@@ -262,11 +262,62 @@ static void call(FILE *f,const PortalPrefs *p,const char *phone)
     fputs("</span></a>",f);
 }
 
+static const char *bill_name(const Notice *n)
+{
+    return n->bill==n->fee && !n->months ? "মাসিক বিল" : "মোট বিল";
+}
+
+/* The word in the corner: how many months are due, as long as the internet is on. */
+static const char *chip(const Notice *n,char out[48])
+{
+    if (n->access!=ALLOW_GRACE) return "মেয়াদ শেষ";
+    if (!n->months) return "অতিরিক্ত সময়";
+    char digits[12],*to=out;
+    snprintf(digits,sizeof digits,"%d",n->months);
+    for (const char *c=digits;*c;c++) to+=snprintf(to,4,"\xe0\xa7%c",0xa6+*c-'0');
+    snprintf(to,(size_t)(out+48-to)," মাস বাকি");
+    return out;
+}
+
+/* A customer who pays next month: fixed words, because the texts of the owner
+ * speak about one bill and its date. */
+static void later(FILE *f,const Notice *n,const char *date)
+{
+    if (n->access!=ALLOW_GRACE) {
+        fputs("ইন্টারনেটের মেয়াদ শেষ</h1><p>",f);
+        bengali(f,n->months);
+        fputs(" মাসের বিল দিলে সংযোগ আবার চালু হবে।",f);
+        return;
+    }
+    fputs("আপনার ",f);
+    bengali(f,n->months);
+    fputs(" মাসের বিল বাকি</h1><p>",f);
+    if (n->left>3) { fprintf(f,"%s তারিখের মধ্যে বিল পরিশোধ করুন।",date); return; }
+    if (n->left) { fputs("আগামী ",f); bengali(f,n->left); fputs(" দিনের মধ্যে",f); }
+    else fputs("আজকের মধ্যে",f);
+    fputs(" বিল দিলে সংযোগ চালু থাকবে।",f);
+}
+
+enum { MONTH_ROWS=12 };
+static void months(FILE *f,const Notice *n)
+{
+    int rows=n->months>MONTH_ROWS ? MONTH_ROWS-1 : n->months;
+    for (int i=1;i<=rows;i++) {
+        int from,to;
+        billing_month(&n->plan,i,&from,&to);
+        fprintf(f,"</dd><dt>%02d/%02d থেকে %02d/%02d</dt><dd>৳%" PRId64,from%100,from/100%100,to%100,to/100%100,n->fee);
+    }
+    if (rows==n->months) return;
+    fputs("</dd><dt>আরও ",f);
+    bengali(f,n->months-rows);
+    fprintf(f," মাস</dt><dd>৳%" PRId64,(n->months-rows)*n->fee);
+}
+
 static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
 {
     const PayQr *q=p->qr;
     fprintf(f,"<div class=pay><div class=amt><span>%s</span><strong>৳%" PRId64 "</strong></div>",
-            n->bill==n->fee ? "মাসিক বিল" : "মোট বিল",n->bill);
+            bill_name(n),n->bill);
     modules(f,q);
     if (*q->name) { fputs("<div class=to>প্রাপক: <b>",f); text(f,q->name); fputs("</b></div>",f); }
     fprintf(f,"</div><ol><li><b>এই পাতার স্ক্রিনশট নিন</b><br>অন্য ফোন থাকলে সরাসরি স্ক্যান করুন।</li>"
@@ -301,7 +352,7 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
         !panel_text(n->name,sizeof n->name,128) ||
         (p->show_phone && !panel_text(n->phone,sizeof n->phone,32))) return BAD_INPUT;
     if (n->due) day(date,n->due);
-    if (!grace && view==PAGE_TIMED) return BAD_INPUT;
+    if ((!grace && view==PAGE_TIMED) || (view==PAGE_BRIEF && (grace || !n->months))) return BAD_INPUT;
     bool button=grace && view!=PAGE_PREVIEW;
     char head[256],timer[640]="";
     snprintf(head,sizeof head,"<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
@@ -317,8 +368,8 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
-    bool pays=portal_pays(p,n->access) && view!=PAGE_TIMED;
-    char style[4096],code[2048]="";
+    bool pays=portal_pays(p,n->access) && view!=PAGE_TIMED && view!=PAGE_BRIEF;
+    char style[4096],code[2048]="",corner[48];
     /* A code with many modules needs more room for the camera. */
     if (pays) snprintf(code,sizeof code,PAY_STYLE,p->qr->side>45 ? 290 : 236);
     snprintf(style,sizeof style,"%s"
@@ -332,29 +383,34 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
           "background:none!important;color:inherit!important}"
           "details p{margin:0;padding:4px 14px 12px;color:#3d5552;white-space:pre-wrap}form{margin:0}%s%s",
           grace ? WARN : BAD,grace ? "background:#fff2d3;color:#895400" : "background:#def3eb;color:#006756",timer,code);
-    open_page(f,p->brand,p->brand,head,style,view==PAGE_TIMED ? NULL : grace ? "অতিরিক্ত সময়" : "মেয়াদ শেষ");
+    open_page(f,p->brand,p->brand,head,style,view==PAGE_TIMED ? NULL : chip(n,corner));
     if (view==PAGE_TIMED) countdown(f,p->seconds);
     fprintf(f,"</header>%s<h1>",grace ? SIGN(CLOCK) : SIGN(LOCK));
-    fill(f,title,n,date);
-    fputs("</h1><p>",f);
-    fill(f,message,n,date);
+    if (n->months) later(f,n,date);
+    else {
+        fill(f,title,n,date);
+        fputs("</h1><p>",f);
+        fill(f,message,n,date);
+    }
     if (pays) {
         fputs("</p>",f);
         pay(f,n,p,view==PAGE_OPEN && !n->spent);
         fputs("<details><summary>বিলের হিসাব দেখুন</summary><dl><dt>গ্রাহক</dt><dd>",f);
     } else fprintf(f,"</p><section>%s<strong>৳%" PRId64 "</strong></section><dl><dt>গ্রাহক</dt><dd>",
-            n->bill==n->fee ? "মাসিক বিল" : "মোট বিল",n->bill);
+            bill_name(n),n->bill);
     text(f,n->name);
     if (p->show_phone && *n->phone) { fputs("</dd><dt>মোবাইল</dt><dd>",f); text(f,n->phone); }
-    if (n->bill!=n->fee) fprintf(f,"</dd><dt>মাসিক বিল</dt><dd>৳%" PRId64,n->fee);
+    if (n->months) months(f,n);
+    else if (n->bill!=n->fee) fprintf(f,"</dd><dt>মাসিক বিল</dt><dd>৳%" PRId64,n->fee);
     if (n->extra) {
         fputs("</dd><dt>বাড়তি ",f);
         bengali(f,n->extra_days);
         fprintf(f," দিনের বিল</dt><dd>৳%" PRId64,n->extra);
     }
-    fprintf(f,"</dd><dt>জমা আছে</dt><dd>৳%" PRId64 "</dd><dt>%s</dt><dd>%s</dd></dl>",n->credit,
-            grace ? "শেষ সময়" : "মেয়াদ শেষ",date);
-    if (view==PAGE_TIMED) {
+    if (!n->months || n->credit) fprintf(f,"</dd><dt>জমা আছে</dt><dd>৳%" PRId64,n->credit);
+    fprintf(f,"</dd><dt>%s</dt><dd>%s</dd></dl>",n->months ? (grace ? "বিল দেওয়ার শেষ তারিখ" : "মেয়াদ ছিল") :
+            grace ? "শেষ সময়" : "মেয়াদ শেষ",date);
+    if (view==PAGE_TIMED || view==PAGE_BRIEF) {
         /* Reading takes longer than the countdown, so the details open on a page that stays. */
         fputs(portal_pays(p,n->access) ? "<a class=info href=/bill>" QR "QR দিয়ে বিল দিন</a>" :
               "<a class=info href=/bill>" WALLET "বিল পরিশোধের তথ্য</a>",f);
@@ -412,6 +468,7 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
 {
     if (!f || !n || !p || !portal_valid(p) || (n->access!=ALLOW_GRACE && n->access!=NOTICE_ONLY)) return BAD_INPUT;
     static const Typed none;
+    char corner[48];
     if (!typed) typed=&none;
     open_page(f,p->brand,p->brand,"",BAD "section{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:10px 15px;"
           "border-radius:13px;background:#def3eb;color:#006756}strong{font-size:24px;line-height:1.5}"
@@ -420,7 +477,7 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
           "background:#fff;color:#132d29;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif;text-align:center}"
           "#last{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3em}"
           "form b{display:block;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:#ffe9eb;color:#b52942;font-size:13px;line-height:1.5}"
-          "button{margin:0;border-color:#075d4d;background:#096857;color:#fff}",n->access==ALLOW_GRACE ? "অতিরিক্ত সময়" : "মেয়াদ শেষ");
+          "button{margin:0;border-color:#075d4d;background:#096857;color:#fff}",chip(n,corner));
     fprintf(f,"</header>" SIGN(LOCK) "<h1>টাকা পাঠিয়েছেন?</h1><p>নিচের তিনটি ঘর পূরণ করে জমা দিন।</p>"
           "<section>মোট বিল<strong>৳%" PRId64 "</strong></section><form method=post action=/paid>",n->bill);
     if (why) fprintf(f,"<b role=alert>%s</b>",why);
@@ -454,9 +511,9 @@ int portal_render_claim(FILE *f,const Notice *n,const PortalPrefs *p,const Claim
     open_page(f,p->brand,p->brand,"",style,chips[view]);
     fprintf(f,"</header>%s",signs[view]);
     if (view==CLAIM_FOUND) {
-        fprintf(f,"<h1>বিল পেয়েছি, ইন্টারনেট চালু</h1><p>ধন্যবাদ। এই পাতাটি বন্ধ করতে পারেন।</p>"
-                "<dl><dt>গ্রাহক</dt><dd>");
-        text(f,n->name);
+        fputs("<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><dl>",f);
+        if (n->paid) fprintf(f,"<dt>জমা হয়েছে</dt><dd>৳%" PRId64 "</dd>",n->paid);
+        fputs("<dt>বাকি</dt><dd>নেই",f);
         if (n->fee) fprintf(f,"</dd><dt>মেয়াদ</dt><dd>%02d/%02d/%04d",n->end%100,n->end/100%100,n->end/10000);
         fputs("</dd></dl>",f);
     } else {
