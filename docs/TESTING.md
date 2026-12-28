@@ -1,3 +1,8 @@
+## The Android app
+- bash tests/mobile.sh [APK] runs the Rust tests and searches the sources, and the APK if one is given, for addresses, codes, keys and settings that open the app to others. mobile/build.sh --test makes an APK with a key for that run only.
+- bash tests/live_panel.sh app puts the Rust half of the app against the packaged panel and writer: first comparison, an imitation of the panel at the same address, forged certificates of the owner's authority (other address, other signer, old dates), the key for the counts, what the counts say against the records, and the notifications. Needs root, cargo, nftables and openssl.
+- Windows, web view, lock and notifications need Android. They were tried by hand on an emulator, see STATUS.md. No automatic test covers them, because the runners would need half an hour for one start.
+
 ## Access enforcement and record deletion
 bash tests/policy_service.sh checks decisions with simulated time, then live connections cut in both directions, payment, crash, clean stop, table loss, restore, unset clock and use beside the collector. IPv6 packets and a live flowtable report SKIP on a kernel without them. A SKIP is not a pass. tests/storage.sh runs tests/records.c, which stops or fails each write, sync and rename of a deletion. tests/billing_panel.sh covers the device list with other networks, expired leases and hostile names, the impact review, a stale review, a lost answer, restore and contrast in both themes. The clean-install SDK job requires KAHAF_POLICY_PASS. Roll back by setting main.policy to 0, which removes the table and opens access for everybody.
 

@@ -38,6 +38,9 @@ size_t status_request(const StatusLinks *links, Admin *admin, sqlite3 *db,
                       const unsigned char *in, size_t n, unsigned char *out,
                       int64_t now, int day);
 
+/* The state of that device. LINK_UNSET if there is none. */
+enum LinkState status_line(const StatusLinks *links);
+
 /* Bytes received and sent by one interface. False if either is unreadable. */
 bool status_counters(const char *name, uint64_t *rx, uint64_t *tx);
 #endif

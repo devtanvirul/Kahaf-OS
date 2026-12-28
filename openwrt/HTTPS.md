@@ -68,6 +68,25 @@ accepted, `POST /api/stay` hands out a second cookie, `__Secure-kahaf-stay`, and
   lost on the way. A wrong cookie neither ends a session nor counts as a wrong
   password: 256 bits cannot be guessed.
 
+### Counts for the owner's app
+
+Since 0.58.0, for the [Android app](../mobile/README.md). A browser never asks for it.
+
+* `POST /api/watch` needs a session and gives out a key: a date 180 days ahead, 16
+  random bytes and an HMAC-SHA256 seal with the password verifier. The seal is made
+  for this use only, so a key never opens a session and a cookie never works as a
+  key. Nothing is stored, and a new admin password ends every key.
+* `POST /api/alerts` takes the key in its body and no cookie. It answers with the
+  day, how many customers are expired and in grace, how many of them since
+  yesterday, the state of the internet line and one mark of four bytes for each
+  unregistered device, 32 at most. No name, phone number, amount or MAC address is
+  in it. A mark is sealed too, so it only says "the same device as before".
+* The answer changes nothing: no session is taken, renewed or ended by it.
+* Without a set clock there is no answer. A wrong key gets 403 and does not count
+  as a wrong password: 256 bits cannot be guessed.
+
+Private operations 80 and 81, policy/watch.c and native/panel/watch.h. Test: `tests/live_panel.sh app`.
+
 See [browser enrollment](ENROLLMENT.md) for the separately launched one-use mode.
 
 ## Certificates: validity and renewal

@@ -36,6 +36,7 @@
 #include "seen.h"
 #include "foreign.h"
 #include "guest_code.h"
+#include "watch.h"
 #include "live.h"
 #include "switches.h"
 #include "totals.h"
@@ -717,6 +718,42 @@ static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *
     return size+sizeof s;
 }
 
+/* 80 gives the owner's phone a key that only watches, and needs a session. 81 is
+ * what the phone asks with it, without one. Both need a date that can be trusted. */
+static size_t watching(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int64_t wall)
+{
+    out[0]=4;
+    Ticket t;
+    Stay key;
+    if (in[1]==WATCH_KEY) {
+        if (n!=67 || in[66]!=1) return 1;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_valid(&w->service.admin,&t,now);
+        OPENSSL_cleanse(&t,sizeof t);
+        if (!allowed) { out[0]=2; return 1; }
+    } else {
+        if (n!=2+sizeof key) return 1;
+        memcpy(&key,in+2,sizeof key);
+        /* The seal first, so that a stranger learns nothing about the clock. */
+        int rc=admin_watching(&w->service.verifier,&key,wall);
+        OPENSSL_cleanse(&key,sizeof key);
+        if (rc) { out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
+    }
+    int latest;
+    enum ClockState state;
+    out[0]=5;
+    if (!clock_now(w,report_day(wall),&latest,&state)) return 1;
+    if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
+    if (in[1]==WATCH_ASK)
+        return watch_reply(w->links.role[1].name,status_line(&w->links),&w->service.verifier,w->service.billing,out,
+                           wall,report_day(wall),report_day(wall-86400));
+    if (admin_watch(&w->service.verifier,wall,&key)) return 1;
+    memcpy(out+1,&key,sizeof key);
+    OPENSSL_cleanse(&key,sizeof key);
+    out[0]=0;
+    return 1+sizeof key;
+}
+
 static size_t enforcement(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
 {
     out[0]=4;
@@ -1071,6 +1108,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return monitor_request(&w->live,&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==72) return foreign(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
 #endif

@@ -312,13 +312,16 @@ try:
         while not (build / "stop").exists():
             time.sleep(1)
         sys.exit()
-    import live_checks
-    live_checks.run(globals())
+    if sys.argv[5] == "app":
+        import mobile_checks as checks
+    else:
+        import live_checks as checks
+    checks.run(globals())
 finally:
     for p in reversed(processes):
         if p.poll() is None:
             p.kill()
             p.wait(timeout=5)
-    if sys.argv[5] == "check":
+    if sys.argv[5] != "serve":
         for name in ("values", "init", "uci-root", "keep", "control", "root"):
             shutil.rmtree(build / name, ignore_errors=True)

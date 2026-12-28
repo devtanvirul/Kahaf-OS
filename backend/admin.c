@@ -8,7 +8,7 @@
 /* A sign-in ends an hour after its last request and 12 hours after it began.
  * Five wrong passwords bring a pause. Every further five double it, up to 16
  * minutes. So a password of six digits takes years to guess on the page. */
-enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4, STAY=30*86400 };
+enum { LIFETIME=3600, LONGEST=43200, COOLDOWN=60, MAX_FAILURES=5, DOUBLINGS=4, STAY=30*86400, WATCH=180*86400 };
 
 static int derive(const char *password, const unsigned char salt[16], unsigned char key[32])
 {
@@ -87,28 +87,47 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
     return rc;
 }
 
-static bool seal(const Verifier *v, const Stay *s, unsigned char out[32])
+/* Both have the same length, and no seal of one use fits the other. */
+static const char staying[]="Kahaf stay signed in 1",watching[]="Kahaf only watching  1";
+_Static_assert(sizeof staying==sizeof watching,"one buffer for both");
+
+static bool seal(const Verifier *v, const char use[sizeof staying], const Stay *s, unsigned char out[32])
 {
-    static const char use[]="Kahaf stay signed in 1";
-    unsigned char text[sizeof use+sizeof s->until+sizeof s->nonce];
+    unsigned char text[sizeof staying+sizeof s->until+sizeof s->nonce];
     unsigned size=0;
-    memcpy(text,use,sizeof use);
-    memcpy(text+sizeof use,s->until,sizeof s->until);
-    memcpy(text+sizeof use+sizeof s->until,s->nonce,sizeof s->nonce);
+    memcpy(text,use,sizeof staying);
+    memcpy(text+sizeof staying,s->until,sizeof s->until);
+    memcpy(text+sizeof staying+sizeof s->until,s->nonce,sizeof s->nonce);
     return HMAC(EVP_sha256(),v->digest,sizeof v->digest,text,sizeof text,out,&size) && size==32;
 }
 
-int admin_stay(const Verifier *v, int64_t wall, Stay *out)
+static int issue(const Verifier *v, const char use[sizeof staying], int64_t life, int64_t wall, Stay *out)
 {
-    if (!v || !out || wall<0 || wall>INT64_MAX-STAY) return BAD_INPUT;
+    if (!v || !out || wall<0 || wall>INT64_MAX-life) return BAD_INPUT;
     Stay s;
-    uint64_t until=(uint64_t)(wall+STAY);
+    uint64_t until=(uint64_t)(wall+life);
     for (int i=7;i>=0;i--,until>>=8) s.until[i]=(unsigned char)until;
-    int rc=RAND_bytes(s.nonce,sizeof s.nonce)==1 && seal(v,&s,s.seal) ? OK : AUTH_ERROR;
+    int rc=RAND_bytes(s.nonce,sizeof s.nonce)==1 && seal(v,use,&s,s.seal) ? OK : AUTH_ERROR;
     if (!rc) *out=s;
     OPENSSL_cleanse(&s,sizeof s);
     return rc;
 }
+
+static int check(const Verifier *v, const char use[sizeof staying], int64_t life, int64_t wall, const Stay *s)
+{
+    if (!v || !s || wall<0 || wall>INT64_MAX-life) return FORBIDDEN;
+    unsigned char right[32];
+    if (!seal(v,use,s,right)) return AUTH_ERROR;
+    int bad=CRYPTO_memcmp(right,s->seal,sizeof right);
+    OPENSSL_cleanse(right,sizeof right);
+    uint64_t until=0;
+    for (int i=0;i<8;i++) until=until<<8|s->until[i];
+    return bad || until<=(uint64_t)wall || until>(uint64_t)(wall+life) ? FORBIDDEN : OK;
+}
+
+int admin_stay(const Verifier *v, int64_t wall, Stay *out) { return issue(v,staying,STAY,wall,out); }
+int admin_watch(const Verifier *v, int64_t wall, Stay *out) { return issue(v,watching,WATCH,wall,out); }
+int admin_watching(const Verifier *v, const Stay *s, int64_t wall) { return check(v,watching,WATCH,wall,s); }
 
 /* Guessing 256 bits is hopeless, so this neither counts as a wrong password
  * nor waits for the pause after some. */
@@ -117,14 +136,9 @@ int admin_resume(Admin *a, const Verifier *v, const Stay *s, int64_t now,
 {
     if (!out) return BAD_INPUT;
     *out=(Ticket){0};
-    if (!a || !v || !s || wall<0 || wall>INT64_MAX-STAY || !tick(a,now)) return FORBIDDEN;
-    unsigned char right[32];
-    if (!seal(v,s,right)) return AUTH_ERROR;
-    int bad=CRYPTO_memcmp(right,s->seal,sizeof right);
-    OPENSSL_cleanse(right,sizeof right);
-    uint64_t until=0;
-    for (int i=0;i<8;i++) until=until<<8|s->until[i];
-    if (bad || until<=(uint64_t)wall || until>(uint64_t)(wall+STAY)) return FORBIDDEN;
+    if (!a || !tick(a,now)) return FORBIDDEN;
+    int rc=check(v,staying,STAY,wall,s);
+    if (rc) return rc;
     return begin(a,now,out);
 }
 
