@@ -16,8 +16,13 @@ grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
 # The pages name the version of the package that they came with.
 version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/kahaf-admin/Makefile)-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/kahaf-admin/Makefile)
 [[ "$version" =~ ^[0-9.]+-r[0-9]+$ ]]
+# Comments that fill a line and the space in front of a line say nothing to a
+# browser. A text over several lines would lose its spaces, so there may be none.
+lean() {
+    awk '{ if (gsub(/`/, "`") % 2) { print "Text over several lines: " $0 > "/dev/stderr"; exit 1 } sub(/^[ \t]+/, "") } /^\/\// || /^$/ { next } { print }'
+}
 known() { printf 'const kahafVersion = "%s";\n' "$version"; }
-{ cat native/panel/transport.js; known; cat host/{app,art,shell,health,overview,arrange,stay}.js; } > "$target/src/panel/app.js"
+{ cat native/panel/transport.js; known; cat host/{app,art,shell,health,overview,arrange,stay}.js; } | lean > "$target/src/panel/app.js"
 # Packaged billing writer. Name each source so no lab driver can slip in.
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
@@ -49,10 +54,10 @@ cp bot/{main,screens,page,desk,telegram,json}.c bot/{screens,page,desk,telegram,
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,quick,stay,device,pocket}.js; } > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
-# Packed copies for slow links. The listener sends them to browsers that take them.
+# Packed copies. The package installs only these.
 for asset in "$target"/src/panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js} "$target"/src/billing/{app.js,style.css,theme.js}; do
     gzip -9nc "$asset" > "$asset.gz"
 done

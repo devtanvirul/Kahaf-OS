@@ -36,8 +36,8 @@ components. Never reuse it for LuCI, customer traffic or extensions.
 * TLS 1.2 or newer, HTTP/1.1, one request per connection, four concurrent
   children, 12-second deadline for a request, 8 KiB headers and 256-byte bodies. GET
   serves only /, /app.js, /style.css and /theme.js. A file may take 90 seconds
-  while every 4 KiB of it move within 12, and goes out as gzip when the browser
-  accepts that. Answers of the API are never compressed. POST requires exact authority and
+  while every 4 KiB of it move within 12, and goes out as gzip. Since 0.61.0 the
+  package holds no other copy. Answers of the API are never compressed. POST requires exact authority and
   HTTPS origin, octet-stream type and an explicit length. The listener rejects
   duplicate fields, forwarding headers, transfer encoding and arbitrary paths.
   It shares the C panel request function with the original CGI. No execution

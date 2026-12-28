@@ -8,6 +8,7 @@ import re
 import signal
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import time
@@ -488,6 +489,66 @@ def next_month(page, expect, nav, tell, newest, records, today):
     print("PASS pay next month: day, refusal, back, two months, list, part of the bill, off now, on again and paid", flush=True)
 
 
+def telegram(page, expect, lab):
+    """The card of the bot. The bot itself is tested in bot.py: here its two files are written as it writes them."""
+    card, saved = page.locator("#telegram"), lab / "state/telegram.bot"
+    system = page.locator("#system")
+    press = lambda name: card.get_by_role("button", name=name, exact=True).click()
+
+    def says(mode, text):
+        beat = int(time.clock_gettime(time.CLOCK_BOOTTIME))
+        fresh = lab / "run/bot.state.new"
+        fresh.write_bytes(struct.pack("<8sqq40s", b"KBOTST1", mode, beat, b"kahaf_test_bot"))
+        fresh.chmod(0o600)
+        fresh.rename(lab / "run/bot.state")
+        system.get_by_role("button", name="Refresh").first.click()
+        expect(card).to_contain_text(text)
+
+    expect(card).to_contain_text("@BotFather")
+    expect(card.get_by_role("button", name="Disconnect bot")).to_be_hidden()
+    card.get_by_label("Bot token").fill("hello")
+    press("Connect")
+    expect(card).to_contain_text("This is no bot token")
+    assert not saved.exists()
+    token = "123456789:" + "A" * 35
+    card.get_by_label("Bot token").fill(token)
+    press("Connect")
+    expect(card).to_contain_text("starting")
+    assert token.encode() in saved.read_bytes() and saved.stat().st_mode & 0o777 == 0o600
+    assert card.locator("input").input_value() == "" and token not in page.content()
+    says(3, "Open @kahaf_test_bot in Telegram")
+    code = card.get_by_label("Code", exact=True)
+    first = code.inner_text()
+    assert re.fullmatch(r"\d{3} \d{3}", first)
+    press("New code")
+    expect(code).not_to_have_text(first)
+
+    def link():
+        row = bytearray(saved.read_bytes())
+        row[144:168] = bytes(24)
+        row[168:176] = (5).to_bytes(8, "little")
+        name = "Owner <b>".encode()
+        row[176:176 + len(name)] = name
+        saved.write_bytes(row)
+
+    link()
+    says(3, "answers only Owner <b>.")
+    expect(code).to_be_hidden()
+    says(5, "does not reach Telegram")
+    says(6, "Another program uses this bot")
+    says(4, "does not accept this token")
+    expect(card.get_by_label("Bot token")).to_be_visible()
+    says(3, "answers only Owner <b>.")
+    press("Link another account")
+    page.get_by_role("dialog", name="Link another account").get_by_role("button", name="Continue").click()
+    expect(code).to_be_visible()
+    press("Disconnect bot")
+    page.get_by_role("dialog", name="Disconnect bot").get_by_role("button", name="Disconnect").click()
+    expect(card).to_contain_text("The bot is disconnected.")
+    assert not saved.exists()
+    print("PASS Telegram bot card: token, code, account, troubles, another account, disconnect", flush=True)
+
+
 def browse(origin, secret):
     from playwright.sync_api import sync_playwright, expect
     from billing_flow import chrome
@@ -580,6 +641,8 @@ def browse(origin, secret):
         monitor.get_by_role("button", name="Restore defaults").click()
         expect(monitor).to_contain_text("every 3 s")
         print("PASS a new interval works at once, without a restart, and one request waits for the other", flush=True)
+
+        telegram(page, expect, build / "lab")
 
         # Quick find in 60 customers, with the keyboard only.
         for text, want in (("KH-041", "KH-041"), ("01711001507", "KH-011"), ("02:ab:cd:00:0b:01", "KH-011")):

@@ -55,8 +55,9 @@ static void reject(SSL *tls)
     SSL_write(tls,msg,sizeof msg-1);
 }
 
-/* A file of the package, the same for everybody. It goes out compressed where a
- * packed copy lies beside it. A slow link may take its time as long as it moves:
+/* A file of the package, the same for everybody. The package only holds packed
+ * copies, which every browser takes over HTTPS. A plain file beside one goes to
+ * those who do not ask for gzip. A slow link may take its time as long as it moves:
  * half a script leaves a page that does nothing. The length lets the browser
  * notice a file that was cut off all the same. */
 static void asset(SSL *tls,const char *path,const char *type,int packed)
@@ -64,12 +65,15 @@ static void asset(SSL *tls,const char *path,const char *type,int packed)
     char buf[4096];
     FILE *file=NULL;
     struct stat st;
+    if (!packed && !(file=fopen(path,"rb"))) packed=1;
     if (packed) {
         int n=snprintf(buf,sizeof buf,"%s.gz",path);
         if (n>0 && (size_t)n<sizeof buf) file=fopen(buf,"rb");
-        if (!file) packed=0;
+        if (!file) {
+            packed=0;
+            file=fopen(path,"rb");
+        }
     }
-    if (!file) file=fopen(path,"rb");
     if (!file) { reject(tls); return; }
     if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
     int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY

@@ -233,7 +233,9 @@ article code{display:block;padding:8px 0}
 #restart form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;max-width:none;margin:0;padding:0;border:0;box-shadow:none}
 #restart select,#restart input,#keep select,#line input{display:block;margin-top:6px}
 #line,#telegram form{max-width:none}
-#telegram form{padding:0;border:0;box-shadow:none}
+#telegram form{margin:0;padding:0;border:0;box-shadow:none}
+#telegram form button{width:auto}
+#telegram .actions{margin-top:12px}
 #telegram input{display:block;width:min(100%,460px);margin:6px 0 12px}
 #telegram output{display:block;margin:12px 0;font-size:30px;font-weight:700;letter-spacing:4px}
 #line label{display:inline-block;margin:0 12px 12px 0}
