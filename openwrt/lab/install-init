@@ -632,7 +632,7 @@ check_disabled() {
     portal_off
     echo KAHAF_REMOTE_OFF_PASS
 }
-services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy kahaf-ports'
+services='kahaf kahaf-https kahaf-control kahaf-portal kahaf-traffic kahaf-policy kahaf-ports kahaf-bot'
 # Until every service runs a program file that exists, in a new process.
 await_replaced() {
     count=0
@@ -641,7 +641,7 @@ await_replaced() {
             number="$(ubus -t 2 call service list "{\"name\":\"$one\"}" | jsonfilter -e "@['$one'].instances.*.pid")"
             echo "$one $number $(readlink "/proc/$number/exe")"
         done >/tmp/programs
-        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 7 ] &&
+        if [ "$(grep -c '^[a-z-]* [0-9]* /usr/libexec/kahaf/[a-z-]*$' /tmp/programs)" = 8 ] &&
             ! grep -Fqxf /tmp/programs.old /tmp/programs; then
             # Not one that ends at once and is started again and again.
             [ "$settled" != "$(cat /tmp/programs)" ] || break
@@ -675,7 +675,7 @@ check_replace() {
     cp /tmp/kahaf.gates /etc/config/kahaf || fail replace_restore
     for one in $services; do "/etc/init.d/$one" reload || fail replace_restore; done
     count=0
-    while pidof portal traffic policy ports control billing httpsd-billing >/dev/null; do
+    while pidof portal traffic policy ports control bot billing httpsd-billing >/dev/null; do
         count=$((count + 1))
         [ "$count" -lt 30 ] || fail replace_stop
         sleep 1
@@ -687,7 +687,7 @@ check_replace() {
 # The owner's first setup in the LuCI of this image, on an empty private folder.
 gone() {
     count=0
-    while [ -n "$(pid)$(tls_pid)" ]; do
+    while [ -n "$(pid)$(tls_pid)$(pidof bot)" ]; do
         count=$((count + 1))
         [ "$count" -lt 15 ] || fail setup_stop
         sleep 1
@@ -783,6 +783,8 @@ EOF
         ! uci -q get wireless.kahaf_customer5 >/dev/null && [ -z "$(uci changes)" ] || fail setup_customer
     # The service that renews certificates came up with the panel, without a restart.
     [ -n "$(ubus -t 2 call service list '{"name":"kahaf-renewal"}' | jsonfilter -e '@["kahaf-renewal"].instances.*.pid')" ] || fail setup_renewal
+    # So did the Telegram bot. It has no token, so it only waits.
+    [ -n "$(ubus -t 2 call service list '{"name":"kahaf-bot"}' | jsonfilter -e '@["kahaf-bot"].instances.*.pid')" ] || fail setup_bot
     # The way from outside: one device, one port. LuCI, SSH and other networks stay closed.
     [ "$(uci get kahaf.main.remote)" = 0 ] && [ "$(uci get kahaf.main.remote_network)" = 0123456789abcdef ] &&
         [ "$(uci get kahaf.main.remote_address)" = 10.99.0.1 ] && [ "$(uci get zerotier.global.enabled)" = 0 ] &&
@@ -822,7 +824,8 @@ EOF
     ubus call session destroy '{"ubus_rpc_session":"'"$sid"'"}' && ! grep -qs traffic_keep /var/run/rpcd/uci-*/kahaf || fail setup_edit_gone
     /etc/init.d/uhttpd stop
     /etc/init.d/rpcd stop
-    /etc/init.d/kahaf-https stop && /etc/init.d/kahaf stop || fail setup_stop
+    # The bot works in the folder that is taken away below.
+    /etc/init.d/kahaf-bot stop && /etc/init.d/kahaf-https stop && /etc/init.d/kahaf stop || fail setup_stop
     gone
     for one in network dhcp firewall wireless; do
         rm -f "/etc/config/$one"
