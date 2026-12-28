@@ -66,7 +66,7 @@ public final class Main extends Screen {
     private WebView panel, pages;
     private Button unlock;
     private ImageButton gear;
-    private boolean locked = true, asking, shown, back;
+    private boolean locked = true, asking, shown, back, set; // set: App settings are on the screen.
     /** The address that the panel was loaded from, or empty. */
     private String at = "";
     private String[] compare;
@@ -203,7 +203,7 @@ public final class Main extends Screen {
 
     /** One of the app's own pages instead of the panel. */
     private void page(String html, String name) {
-        shown = false;
+        shown = set = false;
         title.setText(name);
         show(pages, html);
         cover();
@@ -242,6 +242,7 @@ public final class Main extends Screen {
         round++; // A search that still runs must not take this page away.
         String secure = getSystemService(KeyguardManager.class).isDeviceSecure() ? "yes" : "no";
         page(Core.text("page-settings", read(), version(), secure, allowed() ? "yes" : "no", Store.read(this, Store.MEMORY)), "App settings");
+        set = true;
     }
 
     private String version() {
@@ -546,6 +547,7 @@ public final class Main extends Screen {
         } else if (shown) panel.evaluateJavascript(BACK, value -> {
             if (!"1".equals(value)) moveTaskToBack(true);
         });
+        else if (set) enter(); // Without a panel behind, as after another theme.
         else moveTaskToBack(true);
     }
 
