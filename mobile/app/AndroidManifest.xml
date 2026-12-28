@@ -25,6 +25,8 @@
         android:networkSecurityConfig="@xml/network"
         android:supportsRtl="true">
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <!-- Only addresses of the own network open here. Nobody outside needs to know. -->
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <activity
             android:name=".Main"
             android:exported="true"

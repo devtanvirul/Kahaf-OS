@@ -95,7 +95,8 @@ impl Memory {
 }
 
 pub struct Note {
-    /// A newer note of the same kind takes the place of the old one.
+    /// A newer note of the same kind takes the place of the old one, and one
+    /// without a title takes it away.
     pub kind: &'static str,
     pub title: String,
     pub text: String,
@@ -120,8 +121,14 @@ pub fn notes(settings: &Settings, memory: &mut Memory, heard: &Heard, hour: u32)
             }
         }
         Heard::Counts(now) => {
-            (memory.refused, memory.silent) = (false, 0);
             let down = matches!(now.line, 3 | 4);
+            // What was told is over.
+            for (kind, over) in [("router", memory.silent > 1), ("line", memory.down && !down)] {
+                if over {
+                    out.push(Note { kind, title: String::new(), text: String::new() });
+                }
+            }
+            (memory.refused, memory.silent) = (false, 0);
             if down && !memory.down && settings.router {
                 out.push(Note { kind: "line", title: "Internet line is down".into(), text: "The router answers, but its internet line has no connection.".into() });
             }
@@ -232,8 +239,10 @@ mod tests {
         assert_eq!(titles(&mut m, &Heard::Nothing, 9), ["Router does not answer"]);
         assert!(titles(&mut m, &Heard::Nothing, 9).is_empty());
         let down = || Heard::Counts(Counts { day: 20261228, line: 3, ..Counts::default() });
-        assert_eq!(titles(&mut m, &down(), 9), ["Internet line is down"]);
+        assert_eq!(titles(&mut m, &down(), 9), ["", "Internet line is down"]);
         assert!(titles(&mut m, &down(), 9).is_empty());
+        let up = notes(&Settings::default(), &mut m, &Heard::Counts(Counts { day: 20261228, line: 2, ..Counts::default() }), 9);
+        assert!(up.len() == 1 && up[0].kind == "line" && up[0].title.is_empty());
         assert!(titles(&mut m, &Heard::Refused, 9).is_empty() && m.refused && m.silent == 0);
     }
 

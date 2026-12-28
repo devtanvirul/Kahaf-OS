@@ -11,6 +11,8 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import java.util.Calendar;
 
 /** The look in the background, about every 15 minutes, which is the least that Android allows. */
@@ -23,7 +25,9 @@ public final class Look extends JobService {
         if (!Core.yes("watching", Store.read(context, Store.SETTINGS))) jobs.cancel(JOB);
         else if (jobs.getPendingJob(JOB) == null) jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(context, Look.class))
                 .setPeriodic(15 * 60_000L)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                // The usual NETWORK_TYPE_ANY waits for a tested way to the internet. Then
+                // nobody would hear that the internet line of the router is down.
+                .setRequiredNetwork(new NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build())
                 .setPersisted(true)
                 .build());
     }
@@ -54,6 +58,10 @@ public final class Look extends JobService {
 
     private static void show(Context context, String kind, String title, String text) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (title.isEmpty()) {
+            manager.cancel(kind, 1);
+            return;
+        }
         String channel = kind.equals("customers") ? "Customers" : kind.equals("devices") ? "New devices" : "Router and line";
         manager.createNotificationChannel(new NotificationChannel(channel, channel, NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, Main.class), PendingIntent.FLAG_IMMUTABLE);

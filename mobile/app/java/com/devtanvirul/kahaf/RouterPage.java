@@ -3,6 +3,7 @@ package com.devtanvirul.kahaf;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.http.SslError;
 import android.os.Bundle;
 import android.text.InputType;
@@ -55,6 +56,8 @@ public final class RouterPage extends Screen {
         WebStorage.getInstance().deleteAllData();
         web = web(true);
         web.clearCache(true);
+        // Old pages count on it and write in black, also when the phone is dark.
+        web.setBackgroundColor(Color.WHITE);
         WebSettings set = web.getSettings();
         set.setUseWideViewPort(true);
         set.setLoadWithOverviewMode(true);

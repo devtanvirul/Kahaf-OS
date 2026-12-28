@@ -65,7 +65,7 @@ public final class Main extends Screen {
     /** The address that the panel was loaded from, or empty. */
     private String at = "";
     private String[] compare;
-    private int round, crashes;
+    private int round, crashes, scroll;
     private byte[] file;
 
     @Override
@@ -280,6 +280,7 @@ public final class Main extends Screen {
                         guard();
                         Look.plan(Main.this);
                     }
+                    scroll = view.getScrollY();
                     settings();
                 }
                 case "/allow" -> allow();
@@ -300,9 +301,23 @@ public final class Main extends Screen {
             return true;
         }
 
+        /** The switch that was pressed stays where it is. */
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            int to = scroll;
+            scroll = 0;
+            if (to > 0) view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long id) {
+                    view.scrollTo(0, to);
+                }
+            });
+        }
+
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            return nothing();
+            // The page itself comes this way. It holds nothing else.
+            return "data".equals(request.getUrl().getScheme()) ? null : nothing();
         }
 
         @Override
