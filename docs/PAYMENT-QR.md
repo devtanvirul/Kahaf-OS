@@ -22,6 +22,8 @@ Since 0.59.0, asked for and designed with the owner on 2026-12-28. Customers sca
 - In the grace period the bill grows at midnight. Who sent the whole bill of yesterday has paid it, also when the owner confirms today.
 - Any other change of the account, a payment by hand for example, settles the request.
 
+- With an agreement to pay next month the months come first and the QR is behind a button, see [PAY-NEXT-MONTH.md](PAY-NEXT-MONTH.md). The bill then grows by whole months.
+
 ## Where it is
 | What | Where |
 | --- | --- |

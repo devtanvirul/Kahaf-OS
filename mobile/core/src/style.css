@@ -31,3 +31,6 @@ u:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;bor
 [aria-checked=true] u{background:var(--primary)}
 [aria-checked=true] u:after{left:19px}
 .note{font-size:14px}
+.theme{display:flex;gap:6px;padding:10px 0}
+.theme a{flex:1;padding:11px 4px;border-radius:10px;text-align:center;font-weight:700;font-size:15px;text-decoration:none;color:var(--label);background:var(--inset)}
+.theme a[aria-checked=true]{color:#fff;background:var(--primary)}

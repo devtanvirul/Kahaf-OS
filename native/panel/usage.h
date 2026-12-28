@@ -129,7 +129,8 @@ static int quote_reply(FILE *out,const uint8_t *packet,const uint8_t *data)
     }
     if (v[0]!=value(packet+66) || v[2]<10000101 || v[2]>99991231 ||
         v[4]>120 || (v[4] && v[5]<=v[6]) || v[7]<10000101 || v[7]>99991231 ||
-        v[packet[82]?4:3]!=value(packet+74)) return error_reply(out,503);
+        /* Who pays next month also owes the months before the one asked for. */
+        (packet[82] ? v[4]<value(packet+74) : v[3]!=value(packet+74))) return error_reply(out,503);
     headers(out,200,NULL,0);
     for (int i=0;i<8;i++)
         fprintf(out,"%c\"%s\":\"%" PRIu64 "\"",i?',':'{',keys[i],v[i]);

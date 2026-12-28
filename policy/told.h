@@ -14,7 +14,8 @@
  * TOLD_LIST  the customer after whom to go on (8). Reply: zero, rows, 1 if there
  *            are more, day (4), TOLD_ROWS rows: customer, revision, time (8
  *            each), day of the claim (4), amount (4), bill of that day (8),
- *            1 in the grace period, refusals of today, name in the records
+ *            1 in the grace period and 2 more if the owner lets the customer
+ *            pay next month, refusals of today, name in the records
  *            (128), name as written (120), last digits (4).
  * TOLD_REFUSE customer, revision, time (8 each). Reply: zero, 1 if it is refused
  *            now and 2 if it was settled in the meantime.

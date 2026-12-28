@@ -34,6 +34,9 @@ typedef struct {
     int extra_days;     /* Days with internet since the bill was due, and their price. */
     int64_t extra,bill; /* bill is what buys the next month today: fee and extra without the credit. */
     char name[129],phone[33];
+    int months; /* Unpaid months of a customer who pays next month, otherwise 0. */
+    Plan plan;  /* Only with these months, for their dates. */
+    int64_t paid; /* An active customer's payment, if it was the last change. */
     bool spent; /* Too many payments of today were not found, so no further claim. */
 } Notice;
 
@@ -47,7 +50,9 @@ int portal_render(FILE *out,const Notice *notice,const PortalPrefs *prefs);
  * grace period. PAGE_TIMED is the reminder with a countdown: the caller sends the
  * browser to /done after prefs->seconds. With a token, 32 lowercase hex digits,
  * the button records that the customer has read it. */
-enum PortalView { PAGE_PREVIEW, PAGE_OPEN, PAGE_TIMED };
+/* PAGE_BRIEF is for an expired customer who pays next month: the months first,
+ * and the payment QR behind a button. */
+enum PortalView { PAGE_PREVIEW, PAGE_OPEN, PAGE_TIMED, PAGE_BRIEF };
 int portal_render_page(FILE *out,const Notice *notice,const PortalPrefs *prefs,enum PortalView view,const char *token);
 /* The end of the reminder. bill offers the notice once more. */
 int portal_render_done(FILE *out,const PortalPrefs *prefs,bool bill);

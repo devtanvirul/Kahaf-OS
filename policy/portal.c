@@ -55,6 +55,7 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
         n->access=ALLOW;
         n->end=plan.end;
         n->revision=e.account.revision;
+        if (e.op==PAY || e.op==CORRECT) n->paid=e.amount;
         return OK;
     }
     n->access=state==GRACE ? ALLOW_GRACE : NOTICE_ONLY;
@@ -65,6 +66,8 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     n->revision=e.account.revision;
     n->end=plan.end;
     n->credit=plan.credit;
+    n->months=billing_months(&e.account,today);
+    if (n->months) n->plan=plan;
     n->extra_days=billing_overdue(&e.account,today);
     if ((rc=billing_charge(&e.account,today,&n->extra)) ||
         (rc=billing_total(&e.account,today,1,&n->bill))) return rc;
@@ -86,6 +89,7 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
         else if (sqlite3_column_int(q,0)) n->due=sqlite3_column_int(q,0);
         if (sqlite3_finalize(q)) rc=DB_ERROR;
     }
+    else if (n->months) n->due=billing_grace_end(&plan);
     if (!rc) n->days=billing_days(n->due,today);
     n->left=0;
     return rc;

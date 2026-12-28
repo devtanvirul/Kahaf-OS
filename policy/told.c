@@ -69,7 +69,7 @@ static size_t list(sqlite3 *db,int64_t after,unsigned char *out,int today)
         at=put(at,4,(unsigned)c.day);
         at=put(at,4,(uint64_t)c.amount);
         at=put(at,8,(uint64_t)due);
-        *at++=billing_state(&e.account.plan,today)==GRACE;
+        *at++=(unsigned char)((billing_state(&e.account.plan,today)==GRACE)|billing_promised(&e.account.plan)<<1);
         *at++=c.refused==today ? (unsigned char)c.refusals : 0;
         memcpy(at,p.name,strlen(p.name));
         memcpy(at+128,c.name,strlen(c.name));
