@@ -186,6 +186,10 @@ Set `main.policy` to 1 to let only registered customers in good standing use the
 
 Run `bash tests/policy_service.sh` for the unit and namespace tests. The installed-package check runs only in Actions. Neither covers physical hardware.
 
+### Open after expiry
+
+Since 0.59.0, off by default, switched on the page "Bangla QR" of the panel. A registered customer whose plan has ended, not one who is blocked by hand and not an unknown device, still reaches the servers of bKash, Nagad and WhatsApp messages, and up to 16 further names. The unprivileged half of access enforcement asks the name server of the router for them (127.0.0.1, port 53) and hands public IPv4 addresses, at most 128, to the half that writes the rules. Private addresses are never opened. An address is forgotten an hour after it was last seen. TCP port 80 still leads to the notice page. Each device gets 64 to 512 kbit/s in each direction, by dropping. Test: `tests/policy_service.sh`. How it is used: [PAYMENT-QR.md](../docs/PAYMENT-QR.md).
+
 ## Service control
 `main.control=1` adds a root helper, `/usr/libexec/kahaf/control`. It needs `main.enabled` and `main.billing`. The System page in the billing panel uses it to change `main.traffic`, `main.portal` and `main.policy`. With `main.network=1` it also edits customer Wi-Fi, see below. Nothing else can be changed through it. In particular it cannot change `enabled`, `https`, `billing`, `control` itself, addresses or interfaces.
 

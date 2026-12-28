@@ -79,7 +79,8 @@ Since 0.58.0, for the [Android app](../mobile/README.md). A browser never asks f
 * `POST /api/alerts` takes the key in its body and no cookie. It answers with the
   day, how many customers are expired and in grace, how many of them since
   yesterday, the state of the internet line and one mark of four bytes for each
-  unregistered device, 32 at most. No name, phone number, amount or MAC address is
+  unregistered device, 32 at most. Since 0.59.0 also how many customers say that
+  they have paid, and when the newest of them said so. No name, phone number, amount or MAC address is
   in it. A mark is sealed too, so it only says "the same device as before".
 * The answer changes nothing: no session is taken, renewed or ended by it.
 * Without a set clock there is no answer. A wrong key gets 403 and does not count
