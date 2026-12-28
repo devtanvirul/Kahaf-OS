@@ -11,6 +11,7 @@
 #include "../enforce/gate.h"
 #include "management.h"
 #include "portal_settings.h"
+#include "payment_note.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <net/if.h>
@@ -32,6 +33,9 @@
 enum { CLIENTS=48, PER_PEER=8, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
        REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
 #define BUSY_AGAIN 30 /* seconds */
+#ifndef SENT_AGAIN /* While the owner looks for a payment. Shorter only in tests. */
+#define SENT_AGAIN 15
+#endif
 #ifndef NOTICE_AGAIN /* Shorter only in tests/portal_service.sh. */
 #define NOTICE_AGAIN 60 /* A new page folds the payment details, so leave time to read them. */
 #endif
@@ -44,7 +48,7 @@ typedef struct {
     enum { READING, SENDING, CLOSING } state;
     size_t used,sent,size;
     char *out;
-    char in[HEAD_MAX+BODY_BYTES+1];
+    char in[HEAD_MAX+FORM_BYTES+1];
 } Client;
 
 /* What one displayed page showed, kept here and never sent. */
@@ -246,8 +250,33 @@ static bool claim(uint32_t peer,const char *body,int64_t now,Page *out)
     return found;
 }
 
-/* guest is what the field for the code says, or GUEST_NONE for a plain visit. */
-static int show(Client *c,enum Route route,enum GuestView guest)
+/* What a visit to the pages about a payment shows. HOME stands for the notice. */
+static enum Route paying(sqlite3_int64 owner,int day,enum Route route,Notice *n,const PortalPrefs *p,Claim *claim,enum ClaimView *view)
+{
+    bool known=!claim_read(owner,claim),pays=portal_pays(p,n->access);
+    if (n->access==ALLOW) {
+        /* The payment is in the account now, or the plan was changed for it. */
+        if (route!=SENT || !known || claim->state!=CLAIM_WAITS || claim->revision>=(int64_t)n->revision ||
+            billing_days(claim->day,day)>CLAIM_DAYS) return HOME;
+        *view=CLAIM_FOUND;
+        return SENT;
+    }
+    if (n->access!=ALLOW_GRACE && n->access!=NOTICE_ONLY) return HOME;
+    n->spent=known && claim_spent(claim,day);
+    if (known && claim_open(claim,(int64_t)n->revision)) {
+        *view=CLAIM_LOOKING;
+        return n->access==ALLOW_GRACE && route==HOME ? HOME : SENT;
+    }
+    if (known && claim->state==CLAIM_REFUSED && claim->revision==(int64_t)n->revision && n->access==NOTICE_ONLY && route==HOME) {
+        *view=CLAIM_MISSED;
+        return SENT;
+    }
+    return route==PAID && pays && !n->spent ? PAID : HOME;
+}
+
+/* guest is what the field for the code says, or GUEST_NONE for a plain visit.
+ * typed and why belong to a form about a payment that was not accepted. */
+static int show(Client *c,enum Route route,enum GuestView guest,const Typed *typed,const char *why)
 {
     Witness w,again;
     struct stat id;
@@ -271,24 +300,41 @@ static int show(Client *c,enum Route route,enum GuestView guest)
     /* The address must not have changed hands while the page was made. */
     seen=witness(c->peer,&again);
     if (seen!=KNOWN || memcmp(w.mac,again.mac,6)) return seen==UNCERTAIN ? 503 : 403;
+    PortalPrefs prefs;
+    char scratch[PORTAL_MAX+1],token[TOKEN+1]={0},*body=NULL;
+    if (!portal_decode(settings.data,scratch,&prefs)) return 503;
+    /* A damaged file must not hide the bill. */
+    PayQr qr;
+    if (payqr_read(&qr)) prefs.qr=&qr;
+    Claim claim;
+    enum ClaimView view=CLAIM_LOOKING;
+    enum Route about=off || ended ? HOME : paying(station.owner,w.day,route,&notice,&prefs,&claim,&view);
+    if ((route==PAID || route==SENT) && about!=route) {
+        finish(c,303,"See Other","",0,0,about==SENT ? "/sent" : notice.spent ? "/bill" : "/");
+        return 0;
+    }
+    if (route==BILL && about==SENT) {
+        finish(c,303,"See Other","",0,0,"/sent");
+        return 0;
+    }
     if ((route==DONE && !ended) || (route==GUEST && guest<GUEST_FIELD) || (route==WELCOME && !fine)) {
         finish(c,303,"See Other","",0,0,"/");
         return 0;
     }
     bool grace=notice.access==ALLOW_GRACE,timed=grace && route==HOME;
-    PortalPrefs prefs;
-    char scratch[PORTAL_MAX+1],token[TOKEN+1]={0},*body=NULL;
     size_t size=0;
-    if (!portal_decode(settings.data,scratch,&prefs) || (!ended && notice.pending && !random_token(token))) return 503;
+    bool plain_page=about==HOME;
+    if ((!ended && plain_page && notice.pending && !random_token(token))) return 503;
     FILE *f=open_memstream(&body,&size);
     if (!f) return 503;
-    rc=off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac,guest) : fine ? portal_render_on(f,&notice,&prefs,route==WELCOME) : ended ? portal_render_done(f,&prefs,grace) :
+    rc=about==PAID ? portal_render_tell(f,&notice,&prefs,typed,why) : about==SENT ? portal_render_claim(f,&notice,&prefs,&claim,view) :
+        off ? portal_render_off(f,&prefs,blocked ? &notice : NULL,w.mac,guest) : fine ? portal_render_on(f,&notice,&prefs,route==WELCOME) : ended ? portal_render_done(f,&prefs,grace) :
         portal_render_page(f,&notice,&prefs,timed ? PAGE_TIMED : PAGE_OPEN,notice.pending ? token : NULL);
     if (fclose(f) || rc || !size || size>BODY_MAX) {
         free(body);
         return 503;
     }
-    if (notice.pending && !ended) {
+    if (notice.pending && !ended && plain_page) {
         int64_t now=ticks();
         Page *p=slot(c->peer,now);
         *p=(Page){.until=now+PAGE_MS,.peer=c->peer,.store=id,.shown=notice};
@@ -303,7 +349,8 @@ static int show(Client *c,enum Route route,enum GuestView guest)
     /* A payment or a registration then shows by itself. The reminder goes away.
      * Nothing moves while somebody types a code. */
     finish(c,off ? 403 : 200,off ? "Forbidden" : "OK",body,size,
-        timed ? prefs.seconds : guest>=GUEST_FIELD ? 0 : off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0,timed ? "/done" : "/");
+        about==PAID || (about==SENT && view==CLAIM_FOUND) ? 0 : about==SENT ? (view==CLAIM_LOOKING ? SENT_AGAIN : NOTICE_AGAIN) :
+        timed ? prefs.seconds : guest>=GUEST_FIELD ? 0 : off || notice.access==NOTICE_ONLY ? NOTICE_AGAIN : 0,timed ? "/done" : about==SENT && view==CLAIM_LOOKING ? "/sent" : "/");
     free(body);
     return 0;
 }
@@ -458,7 +505,109 @@ static int join(Client *c,const char *body,size_t size)
         if (sqlite3_close(db)) abort();
     }
     close(guard);
-    return view ? show(c,GUEST,view) : result;
+    return view ? show(c,GUEST,view,NULL,NULL) : result;
+}
+
+/* One field of a form as text. Empty when it is missing, broken or too long. */
+static void entry(const char *body,size_t size,const char *name,char *out,size_t most)
+{
+    size_t skip=strlen(name),n=0,i=0;
+    *out=0;
+    while (i<size && !(size-i>skip && !memcmp(body+i,name,skip) && body[i+skip]=='=')) {
+        while (i<size && body[i]!='&') i++;
+        i++;
+    }
+    for (i+=skip+1;i<size && body[i]!='&';i++) {
+        char ch=body[i]=='+' ? ' ' : body[i];
+        if (ch=='%') {
+            char hex[]={i+1<size ? body[i+1] : 0,i+2<size ? body[i+2] : 0,0};
+            if (strspn(hex,"0123456789abcdefABCDEF")!=2) { *out=0; return; }
+            ch=(char)strtol(hex,NULL,16);
+            i+=2;
+        }
+        if (!ch || n+1>=most) { *out=0; return; }
+        if (ch==' ' && !n) continue;
+        out[n++]=ch;
+        out[n]=0;
+    }
+    while (n && out[n-1]==' ') out[--n]=0;
+}
+
+/* The digits in what a person typed: Bengali ones too, without the signs that
+ * belong to an amount or a phone number. Empty for anything else. */
+static void digits(const char *in,char *out,size_t most)
+{
+    size_t n=0;
+    const unsigned char *s=(const unsigned char *)in;
+    for (*out=0;*s;s++) {
+        char ch=(char)*s;
+        if (strchr(" ,-+",ch)) continue;
+        if (!strncmp((const char *)s,"৳",3)) { s+=2; continue; }
+        if (s[0]==0xe0 && s[1]==0xa7 && s[2]>=0xa6 && s[2]<=0xaf) { ch=(char)('0'+s[2]-0xa6); s+=2; }
+        if (ch<'0' || ch>'9' || n+1>=most) { *out=0; return; }
+        out[n++]=ch;
+        out[n]=0;
+    }
+}
+
+/* "I have sent the money". It is written down for the owner and opens nothing. */
+static int tell(Client *c,const char *body,size_t size)
+{
+    Typed typed;
+    char amount[32],last[32];
+    Claim claim={.state=CLAIM_WAITS};
+    entry(body,size,"name",typed.name,sizeof typed.name);
+    entry(body,size,"amount",typed.amount,sizeof typed.amount);
+    entry(body,size,"last",typed.last,sizeof typed.last);
+    digits(typed.amount,amount,sizeof amount);
+    digits(typed.last,last,sizeof last);
+    bool named=*typed.name && panel_text(typed.name,sizeof typed.name,CLAIM_LETTERS);
+    if (!named) *typed.name=0;
+    if (!panel_text(typed.amount,sizeof typed.amount,31)) *typed.amount=0;
+    if (!panel_text(typed.last,sizeof typed.last,31)) *typed.last=0;
+    claim.amount=strtoll(amount,NULL,10);
+    const char *why=!named ? "আপনার নাম লিখুন।" : claim.amount<1 || claim.amount>CLAIM_MOST ? "কত টাকা পাঠিয়েছেন, শুধু সংখ্যায় লিখুন।" :
+        strlen(last)<4 ? "নম্বরের শেষ ৪টি সংখ্যা লিখুন।" : NULL;
+    if (why) return show(c,PAID,GUEST_NONE,&typed,why);
+    memcpy(claim.name,typed.name,sizeof claim.name);
+    memcpy(claim.last,last+strlen(last)-4,5);
+    struct stat id;
+    if (!private_store(&id)) return 503;
+    int guard=store_guard(300);
+    if (guard<0) return 503;
+    int result=503;
+    sqlite3 *db=store(false,&id);
+    if (db) {
+        Witness w;
+        Station station;
+        Notice notice;
+        PortalSettings settings;
+        PortalPrefs prefs;
+        PayQr qr;
+        char scratch[PORTAL_MAX+1];
+        enum Seen seen=witness(c->peer,&w);
+        int rc=seen==KNOWN ? portal_resolve(db,&w.leases,w.now,c->peer,w.mac,&station) : MISSING;
+        if (seen!=KNOWN) result=seen==STRANGER ? 403 : 503;
+        else if (rc==MISSING) result=303;
+        else if (!rc) rc=portal_display(db,&station,w.day,&notice,&settings);
+        if (seen==KNOWN && !rc) {
+            prefs.qr=NULL;
+            /* Anything but a bill with a code: the next page says what is so. */
+            if (notice.access!=ALLOW_GRACE && notice.access!=NOTICE_ONLY) result=303;
+            else if (portal_decode(settings.data,scratch,&prefs) && payqr_read(&qr)) {
+                prefs.qr=&qr;
+                claim.owner=station.owner;
+                claim.revision=(int64_t)notice.revision;
+                claim.at=(int64_t)w.now;
+                claim.day=w.day;
+                rc=portal_pays(&prefs,notice.access) ? claim_add(&claim) : EXISTS;
+                if (rc!=DB_ERROR && rc!=BAD_INPUT) result=303;
+            }
+        }
+        if (sqlite3_close(db)) abort();
+    }
+    close(guard);
+    return result;
 }
 
 static void answer(Client *c,int status,const Ask *ask)
@@ -466,9 +615,9 @@ static void answer(Client *c,int status,const Ask *ask)
     if (status==200) {
         const char *body=c->in+c->used-ask->body;
         status=ask->route==ACK ? acknowledge(c,body) : ask->route==JOIN ? join(c,body,ask->body) :
-            show(c,ask->route,GUEST_NONE);
+            ask->route==TELL ? tell(c,body,ask->body) : show(c,ask->route,GUEST_NONE,NULL,NULL);
     }
-    if (status==303) finish(c,303,"See Other","",0,0,ask->route==JOIN ? "/welcome" : "/done");
+    if (status==303) finish(c,303,"See Other","",0,0,ask->route==JOIN ? "/welcome" : ask->route==TELL ? "/sent" : "/done");
     else if (ask->check && settled(c,ask)) return;
     else if (ask->site && !ask->check && online(c->peer)) onward(c,ask);
     /* Some devices and routers check with HEAD or unusual headers. Without

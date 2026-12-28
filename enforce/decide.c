@@ -77,7 +77,7 @@ static int limits(sqlite3 *db,sqlite3_int64 owner,Pass *p)
 static bool evaluate(Decider *d,int day,bool exact)
 {
     sqlite3_int64 last=0;
-    size_t count=0;
+    size_t count=0,late=0;
     uint32_t denied=0;
     bool room=true;
     sqlite3_stmt *q=NULL;
@@ -97,7 +97,12 @@ static bool evaluate(Decider *d,int day,bool exact)
             limits(d->registry,owner,&p)) { rc=SQLITE_ERROR; break; }
         /* No single device sends from a group or empty address. */
         bool usable=!(p.mac[0]&1) && strcmp(mac,"000000000000");
-        if (!usable || (access!=ALLOW && access!=ALLOW_GRACE)) denied++;
+        if (usable && access==NOTICE_ONLY && d->keep) {
+            denied++;
+            d->ended[late++]=(Pass){.key=p.key,.group=p.group,.late=1};
+            memcpy(d->ended[late-1].mac,p.mac,6);
+            if (late==GATE_MAX) late--;
+        } else if (!usable || (access!=ALLOW && access!=ALLOW_GRACE)) denied++;
         else if (count==GATE_MAX) { room=false; break; }
         else {
             /* The days are counted only with a clock that is right, and so is the reminder. */
@@ -108,11 +113,17 @@ static bool evaluate(Decider *d,int day,bool exact)
     sqlite3_finalize(q);
     d->excess=!room;
     if (rc!=SQLITE_DONE || !room) return false;
+    uint32_t allowed=(uint32_t)count;
+    /* Whoever has internet comes first when there are too many. */
+    if (late>GATE_MAX-count) late=GATE_MAX-count;
+    memcpy(d->next+count,d->ended,late*sizeof *d->ended);
+    count+=late;
+    d->late=late;
     if (!d->known || count!=d->count || memcmp(d->rows,d->next,count*sizeof *d->next)) d->pending=true;
     memcpy(d->rows,d->next,count*sizeof *d->next);
     d->count=count;
     d->known=true;
-    d->state.allowed=(uint32_t)count;
+    d->state.allowed=allowed;
     d->state.denied=denied;
     d->state.day=(uint32_t)day;
     return true;
@@ -131,8 +142,9 @@ static bool read_registry(Decider *d,int64_t wall,bool synced)
     int today=dhaka(wall);
     int clock=clock_state(synced && today,today,d->latest);
     int day=clock==CLOCK_UNSET ? d->latest : today;
-    if ((changed || day!=d->day || clock!=d->clock) && !evaluate(d,day,clock==CLOCK_READY)) return false;
+    if ((changed || day!=d->day || clock!=d->clock || d->keep!=d->kept) && !evaluate(d,day,clock==CLOCK_READY)) return false;
     d->version=version;
+    d->kept=d->keep;
     d->day=day;
     d->clock=clock;
     return true;

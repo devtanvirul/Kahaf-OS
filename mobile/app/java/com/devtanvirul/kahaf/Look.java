@@ -62,7 +62,7 @@ public final class Look extends JobService {
             manager.cancel(kind, 1);
             return;
         }
-        String channel = kind.equals("customers") ? "Customers" : kind.equals("devices") ? "New devices" : "Router and line";
+        String channel = kind.equals("customers") ? "Customers" : kind.equals("payments") ? "Payments to check" : kind.equals("devices") ? "New devices" : "Router and line";
         manager.createNotificationChannel(new NotificationChannel(channel, channel, NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, Main.class), PendingIntent.FLAG_IMMUTABLE);
         manager.notify(kind, 1, new Notification.Builder(context, channel)

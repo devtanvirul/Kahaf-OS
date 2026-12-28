@@ -53,6 +53,8 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     n->fee=plan.fee;
     if (state==ACTIVE || state==FREE) {
         n->access=ALLOW;
+        n->end=plan.end;
+        n->revision=e.account.revision;
         return OK;
     }
     n->access=state==GRACE ? ALLOW_GRACE : NOTICE_ONLY;

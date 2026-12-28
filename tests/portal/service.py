@@ -122,6 +122,32 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(page.locator("main")).to_contain_text("মেহমান ঘর")
             page.goto(ORIGIN + "/")
             expect(heading).to_have_text(NONE)
+        elif who == "pays":
+            expect(heading).to_have_text("ইন্টারনেটের মেয়াদ শেষ")
+            box = page.locator("svg.qr").bounding_box()
+            assert box["width"] > 220 and abs(box["width"] - box["height"]) < 1, box
+            assert page.locator("body").inner_text().count("Kahaf") == 0
+            page.screenshot(path=f"{shots}/qr.png", full_page=True)
+            page.get_by_role("link", name="টাকা পাঠিয়েছি").click()
+            page.get_by_label("আপনার নাম").fill("রহিম")
+            page.get_by_label("কত টাকা পাঠিয়েছেন").fill("পাঁচশ")
+            page.get_by_label("যে নম্বর থেকে পাঠিয়েছেন, তার শেষ ৪টি সংখ্যা").fill("০১৭১১-২৩৪৮২১")
+            page.set_viewport_size({"width": 320, "height": 568})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.set_viewport_size({"width": 360, "height": 740})
+            page.get_by_role("button", name="জমা দিন").click()
+            expect(page.get_by_role("alert")).to_contain_text("শুধু সংখ্যায় লিখুন")
+            expect(page.get_by_label("আপনার নাম")).to_have_value("রহিম")
+            page.screenshot(path=f"{shots}/tell.png", full_page=True)
+            page.get_by_label("কত টাকা পাঠিয়েছেন").fill("৫০২")
+            page.get_by_role("button", name="জমা দিন").click()
+            expect(heading).to_have_text("ধন্যবাদ, আমরা জেনেছি")
+            assert page.url == ORIGIN + "/sent"
+            expect(page.locator("main")).to_contain_text("4821")
+            page.screenshot(path=f"{shots}/sent.png", full_page=True)
+            print("shown", flush=True)
+            expect(heading).to_have_text("বিল পেয়েছি, ইন্টারনেট চালু")  # The owner confirms, nobody touches the page.
+            page.screenshot(path=f"{shots}/found.png", full_page=True)
         else:
             status, text = {"unknown": (403, STRANGER), "free": (200, NONE), "later": (503, LATER)}[who]
             assert reply.status == status
@@ -133,7 +159,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         expect(page.get_by_role("link", name="devtanvirul.com")).to_have_attribute("href", "https://devtanvirul.com/")
         assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
-        assert {u.split("#")[0] for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/guest", "/welcome", "/favicon.ico")}, asked
+        assert {u.split("#")[0] for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/guest", "/welcome", "/paid", "/sent", "/favicon.ico")}, asked
         assert not broken, broken
         chrome.close()
     sys.exit()
@@ -347,6 +373,11 @@ class Station:
         return self.raw((f"POST /guest HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
                          f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {len(body)}\r\n\r\n{body}").encode())
 
+    def tell(self, name="রহিম", amount="৫০২", last="4821", origin=ORIGIN, body=None):
+        body = body or f"name={quote(name)}&amount={quote(amount)}&last={quote(last)}"
+        return self.raw((f"POST /paid HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
+                         f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {len(body)}\r\n\r\n{body}").encode())
+
     def went(self, reply, path):
         return reply == (303, "") and f"\r\nLocation: {path}\r\n" in self.head + "\r\n"
 
@@ -412,7 +443,7 @@ def stop(p):
 
 def ask(frame, size):
     code = ("import socket,sys\ns=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)\ns.settimeout(15)\n"
-            "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.stdin.read()))\nprint(s.recv(512).hex())")
+            "s.connect(sys.argv[1])\ns.sendall(bytes.fromhex(sys.stdin.read()))\nprint(s.recv(4096).hex())")
     out = subprocess.run([sys.executable, "-c", code, runtime / "control.sock"], input=frame.hex().encode(),
                          capture_output=True, timeout=25, **user)
     data = bytes.fromhex(out.stdout.decode()) if not out.returncode else b"\xff"
@@ -470,6 +501,45 @@ class Admin:
         assert not rc and not data[1]
         rows = [data[2+14*i:16+14*i] for i in range(data[0])]
         return {int.from_bytes(row[:8], "big"): row[8:].rstrip(b"\0").decode() for row in rows}
+
+    def qr(self, shown=7, opened=0, pace=128, side=25, name="Tanvir Net", hosts=""):
+        """Saves the payment QR in parts, as the panel does."""
+        bits = bytearray((side * side + 7) // 8)
+        for i in range(side * side):
+            bits[i // 8] |= (i * i % 7 < 3) << 7 - i % 8
+        data = bytes([shown, opened]) + pace.to_bytes(2, "big") + bytes([side]) + name.encode().ljust(120, b"\0") + \
+            bytes(bits).ljust(1177, b"\0") + hosts.encode().ljust(300, b"\0")
+        for i in range(0, len(data), 110):
+            rc, _ = self.op(83, i.to_bytes(2, "big") + bytes([i + 110 >= len(data)]) + data[i:i + 110], 1)
+            if rc:
+                return rc
+        got = self.op(82, b"\1", 2000)
+        assert got == (0, data.ljust(1610, b"\0")), got
+        return 0
+
+    def claims(self, after=0):
+        rc, data = self.op(84, after.to_bytes(8, "big"), 2000)
+        assert not rc and len(data) == 1476, rc
+        out = []
+        for i in range(data[0]):
+            r = data[6 + 294 * i:300 + 294 * i]
+            number = lambda a, b: int.from_bytes(r[a:b], "big")
+            out.append(dict(owner=number(0, 8), revision=number(8, 16), at=number(16, 24), day=number(24, 28), amount=number(28, 32),
+                            due=number(32, 40), grace=r[40], refusals=r[41], customer=r[42:170].rstrip(b"\0").decode(),
+                            name=r[170:290].rstrip(b"\0").decode(), last=r[290:294].decode()))
+        return out
+
+    def refuse(self, claim):
+        rc, data = self.op(85, b"".join(claim[k].to_bytes(8, "big") for k in ("owner", "revision", "at")), 1)
+        return -rc if rc else data[0]
+
+    def receive(self, claim, amount=None):
+        """Received, turn on: the usual review and its confirmation."""
+        reference = f"Bangla QR {claim['last']}".encode()
+        rc, data = self.op(9, claim["owner"].to_bytes(8, "big") + claim["revision"].to_bytes(8, "big") +
+                           (amount or claim["amount"]).to_bytes(8, "big") + b"\1\2\5" + reference, 96)
+        assert not rc, rc
+        assert not self.op(10, claim["owner"].to_bytes(8, "big") + data[80:96], 81)[0]
 
     def restore(self):
         handle = self.review()
@@ -780,6 +850,70 @@ try:
     assert changed == [0, 0]
     print("PASS Bengali pages, acknowledgment, a payment and a registration that show by themselves in Chrome at 360px, "
           "one origin, no script or cookie")
+
+    # The payment QR. A customer says that they paid, and only the owner opens the internet.
+    paid = lambda owner: sql(db, f"SELECT until_day,credit,months,amount FROM ledger WHERE id={owner} ORDER BY rev DESC LIMIT 1")[0]
+    assert admin.op(25, b"\x01")[0] == 0 and command(db, "expire", "2", program="store") == 0
+    assert "class=qr" not in two.get()[1] and two.went(two.get(path="/paid"), "/") and two.went(two.get(path="/sent"), "/")
+    assert two.went(two.tell(), "/sent") and admin.claims() == []  # Without a code there is nothing to tell.
+    assert admin.op(83, b"\0\1\1" + bytes(9))[0] == 4 and admin.qr(shown=9) == 4 and admin.qr(hosts="10.0.0.1") == 4
+    assert admin.qr(opened=11) == 0 and (state / "payqr").stat().st_mode & 0o777 == 0o600
+    status, body = two.get()
+    assert status == 200 and "class=qr" in body and "Kahaf" not in body and "<i>বিকাশ</i>" in body and two.again == "4; url=/"
+    assert "QR দিয়ে বিল দিন" in one.get()[1] and "class=qr" not in one.get()[1] and "class=qr" in one.get(path="/bill")[1]
+    for station in (free, unknown):
+        assert "class=qr" not in station.get()[1] and station.went(station.get(path="/paid"), "/")
+        assert station.went(station.tell(), "/sent") and station.went(station.get(path="/sent"), "/")
+    assert two.get(path="/paid")[0] == 200 and two.again is None  # Nothing moves while somebody types.
+    for origin in (None, "null", "http://evil.example"):
+        assert two.tell(origin=origin)[0] == 403
+    for wrong in (dict(name=""), dict(name="ক" * 41), dict(name="a\nb"), dict(amount="0"), dict(amount="12.5"), dict(amount="99999999"),
+                  dict(last="123"), dict(last="abcd"), dict(body="name=%zz&amount=1&last=1234"), dict(body="name=a&last=1234"), dict(body="x")):
+        status, body = two.tell(**wrong)
+        assert status == 200 and "role=alert" in body and "<form" in body, (wrong, status)
+    assert "&lt;script&gt;" in two.tell("<script>", "0")[1] and admin.claims() == []
+    assert two.went(two.tell("  রহিম উদ্দিন ", "৳ ১,০০০", "+880 1711-234821"), "/sent")
+    assert two.went(two.tell("অন্য", "1", "9999"), "/sent")  # The first one stays.
+    claim, = admin.claims()
+    assert {k: claim[k] for k in ("owner", "amount", "due", "grace", "refusals", "customer", "name", "last")} == dict(
+        owner=2, amount=1000, due=502, grace=0, refusals=0, customer="গ্রাহক দুই", name="রহিম উদ্দিন", last="4821"), claim
+    assert "ধন্যবাদ, আমরা জেনেছি" in two.get()[1] and two.again == "3; url=/sent" and two.went(two.get(path="/bill"), "/sent")
+    assert "৳" not in unknown.get()[1] and "রহিম" not in one.get()[1]
+    before = paid(2)
+    assert two.get(path="/done") == (303, "") and paid(2) == before  # Nothing is open yet.
+    for i in range(3):
+        assert admin.refuse(claim) == 1 and admin.refuse(claim) == 2 and admin.claims() == []
+        assert "টাকা পাওয়া যায়নি" in two.get()[1] and "class=qr" in two.get(path="/bill")[1]
+        assert two.went(two.tell("রহিম", "502", "4821"), "/sent")
+        if i < 2:
+            claim, = admin.claims()
+            assert claim["refusals"] == i + 1
+    assert admin.claims() == [] and "href=/paid" not in two.get(path="/bill")[1] and two.went(two.get(path="/paid"), "/bill")
+    (state / "payclaims").unlink()
+    two.browse("pays", lambda: admin.receive(admin.claims()[0]))
+    assert admin.claims() == [] and paid(2)[1:] == [0, 1, 502] and "টাকা" not in two.get()[1]
+    # In the grace period the bill grows at midnight. What was the whole bill yesterday still is.
+    assert one.went(one.tell("করিম", "501", "0007"), "/sent") and "ইন্টারনেট চালুই আছে" in one.get(path="/sent")[1]
+    assert "বিল পরিশোধের সময় হয়েছে" in one.get()[1]
+    claim, = admin.claims()
+    assert claim["grace"] == 1 and claim["due"] == 518, claim
+    file = bytearray((state / "payclaims").read_bytes())
+    at = file.index(claim["day"].to_bytes(4, "big"), 4 + 32)
+    file[at:at + 4] = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 21600 - 86400))).to_bytes(4, "big")
+    (state / "payclaims").write_bytes(file)
+    claim, = admin.claims()
+    assert claim["due"] == 501
+    end = paid(1)[0]
+    admin.receive(claim, 500)  # Another amount than the customer wrote gets no old price, and too little opens nothing.
+    assert paid(1) == [end, 500, 0, 500] and admin.claims() == []
+    assert admin.restore() == 0
+    claim, = admin.claims()  # The records are as they were, and so is the question.
+    admin.receive(claim)
+    assert paid(1)[1:] == [0, 1, 501] and paid(1)[0] > end and admin.claims() == []
+    assert admin.restore() == 0 and one.notice() and rows() == [[4]]
+    (state / "payclaims").unlink()
+    (state / "payqr").unlink()
+    print("PASS payment QR: only with a bill, checked fields, one question, three refusals, the owner opens, the price of the day")
 
     # A guest code. New devices of a free customer register themselves with it.
     five, six, seven = [Station(20+n, f"02:ab:00:00:02:0{n}") for n in (5, 6, 7)]

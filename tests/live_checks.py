@@ -1,6 +1,7 @@
 """The checks of live_panel.sh: measured speeds against sent ones, the
 settings, many readers at once, and the panel in Chrome."""
 from concurrent.futures import ThreadPoolExecutor
+import base64
 import datetime
 import os
 import re
@@ -178,7 +179,171 @@ def answers(reader):
         return False
 
 
+SHOTS = os.environ.get("SHOTS")  # A folder for pictures of the payment pages.
 BENGALI = re.compile("[\u0980-\u09f1\u09f4-\u09ff]")  # Without the sign of the taka.
+
+
+# A payment QR with invented data: TANVIR ISLAM, no amount.
+QR = ("iVBORw0KGgoAAAANSUhEUgAAALQAAAC0AQAAAAAVtjufAAABe0lEQVR4nO2XMW7kMBAEi4vNmz/Y/z9LP2i+oC7Q4iLDBhYDOLEicoICVWyOqCVfPefxZRn+"
+      "6rP1JywIXLDLqyxIx/hoNCK0Jve0g+tnhe0ir2txT0f9AFzHfRFX92ecH/g557AD+ZDzg/+gWuiw/+U7P/+fA+nY+X2CABvgyr7yGec7PxGl0EJqBv2gaA0m"
+      "mnbWP2qSBmlDKh1eP9YGYqlxmG+KISkJTYb5bYq1VbGto/woxdhCWzLLp5YGKpZx/4kxpCUBGM5/eEt/nzSH/aiBW1H0Duokvxa81Uvr8P4C0jYQqpPrf0KB"
+      "xesKuMKGDvdPUku5T/B0/2lS05rapg77b6VNoe/wDOezsTSJlvsFxvgPWFwb4Vxn72xYe3R/TUrt3arvwWj+I0WhBMhw/1ElofdAhr+/QGiakpgw7Ceagigm"
+      "jva3B7A2SU/PYvWsfMr5tr5fJHEF7Dh/1Yt9zhan8x9NNTa9r3Dj/T9pivddd/T+s/7+r3+1/g8hm5J6JNFX4QAAAABJRU5ErkJggg==")
+
+
+def payments(page, expect, state, nav):
+    """The owner stores a payment QR, sees it in the previews and settles what customers say."""
+    records = lambda text: sqlite3.connect(f"file:{state}/billing.db?mode=ro", uri=True).execute(text).fetchall()
+    newest = lambda owner: records(f"SELECT rev,until_day,credit,months,amount,fee FROM ledger WHERE id={owner} ORDER BY rev DESC LIMIT 1")[0]
+    dhaka = datetime.timezone(datetime.timedelta(hours=6))
+    now = datetime.datetime.now(dhaka)
+    today = int(now.strftime("%Y%m%d"))
+
+    def tell(*rows):
+        """The file that the portal writes, see policy/claims.c."""
+        data = b"KPC\1"
+        for owner, amount, name, last, refusals in sorted(rows):
+            data += b"".join(n.to_bytes(8, "big") for n in (owner, newest(owner)[0], amount, int(now.timestamp()))) + today.to_bytes(4, "big")
+            data += bytes([1, refusals]) + (today if refusals else 0).to_bytes(4, "big") + name.encode().ljust(120, b"\0") + last.encode()
+        draft = state / "payclaims.draft"
+        draft.write_bytes(data)
+        draft.chmod(0o600)
+        draft.rename(state / "payclaims")
+
+    nav("Bangla QR")
+    view = page.locator("#payqr")
+    code, opened = view.locator(".panel").nth(0), view.locator(".panel").nth(1)
+    info = code.get_by_role("status")
+    expect(code.locator(".qr-picture")).to_have_text("No QR yet")
+    code.get_by_role("switch").click()
+    expect(info).to_have_text("Choose the QR image first.")
+    expect(code.get_by_role("switch")).not_to_be_checked()
+    image = code.get_by_label("QR image", exact=True)
+    image.set_input_files({"name": "note.png", "mimeType": "image/png", "buffer": b"no picture"})
+    expect(info).to_have_text("This is no PNG or JPG picture.")
+    image.set_input_files({"name": "empty.png", "mimeType": "image/png", "buffer": page.locator("header").first.screenshot()})
+    expect(info).to_have_text("No QR code was found. Use a sharp picture that shows the whole code.")
+    image.set_input_files({"name": "qr.png", "mimeType": "image/png", "buffer": base64.b64decode(QR)})
+    expect(info).to_have_text("Bangla QR read: TANVIR ISLAM. Press Save.")
+    expect(code.get_by_label("Name shown under the QR")).to_have_value("TANVIR ISLAM")
+    expect(code.get_by_role("switch")).to_be_checked()
+    code.get_by_label("Name shown under the QR").fill("")
+    code.get_by_role("button", name="Save").click()
+    expect(info).to_contain_text("Write the name of the QR account.")
+    code.get_by_label("Name shown under the QR").fill("Tanvir <Net>")
+    code.get_by_role("button", name="Save").click()
+    expect(info).to_have_text("Saved. Customers see it at once.")
+    assert (state / "payqr").stat().st_mode & 0o777 == 0o600
+
+    expect(opened.get_by_role("switch", name="bKash")).to_be_disabled()
+    opened.get_by_role("switch", name="Open after expiry").click()
+    opened.get_by_role("switch", name="Nagad").click()
+    opened.get_by_label("Speed for each device").select_option("256 kbps")
+    more = opened.get_by_label("Extra addresses")
+    for wrong in ("10.0.0.1", "bank", "bank..example", "-a.example", "b_c.example"):
+        more.fill(wrong)
+        opened.get_by_role("button", name="Save").click()
+        expect(opened.get_by_role("status")).to_contain_text(f'"{wrong}" is no website name')
+    more.fill("https://Bank.example.com/app, api.bank.example.com\nbank.example.com")
+    opened.get_by_role("button", name="Save").click()
+    expect(opened.get_by_role("status")).to_have_text("Saved. It works within a minute, while Access by plan is on.")
+    expect(more).to_have_value("bank.example.com\napi.bank.example.com")
+    nav("Overview")
+    nav("Bangla QR")
+    expect(more).to_have_value("bank.example.com\napi.bank.example.com")
+    expect(opened.get_by_role("switch", name="Nagad")).not_to_be_checked()
+    expect(opened.get_by_role("switch", name="WhatsApp")).to_be_checked()
+    expect(opened.get_by_label("Speed for each device")).to_have_value("256")
+    expect(code.get_by_label("Name shown under the QR")).to_have_value("Tanvir <Net>")
+    drawn = code.locator("svg.qr path").get_attribute("d")
+    if SHOTS:
+        view.screenshot(path=f"{SHOTS}/payqr.png")
+
+    # The samples, then the page of the router for an expired customer.
+    code.get_by_role("button", name="Preview").click()
+    paper = page.locator("#portal .portal-page")
+    expect(paper.locator("svg.qr path")).to_have_attribute("d", drawn)
+    expect(paper).to_contain_text("৳617 লিখে টাকা পাঠান")
+    expect(paper).to_contain_text("Tanvir <Net>")
+    expect(paper.locator(".open i")).to_have_text(["বিকাশ", "WhatsApp লেখা"])
+    assert "Kahaf" not in paper.inner_text()
+    if SHOTS:
+        paper.screenshot(path=f"{SHOTS}/sample.png")
+    page.locator("#portal .tabs").get_by_role("button", name="Grace").click()
+    expect(paper).to_contain_text("QR দিয়ে বিল দিন")
+    expect(paper.locator("svg.qr")).to_have_count(0)
+    nav("Overview")
+    due = page.locator("#overview .due").filter(has_text="KH-009")
+    due.get_by_role("button", name="Portal of").click()
+    paper = page.locator("#portalPreview .portal-page")
+    expect(paper.locator("svg.qr path")).to_be_attached()
+    count = lambda path: sum(int(n) for n in re.findall(r"h(\d+)", path))
+    assert count(paper.locator("svg.qr path").get_attribute("d")) == count(drawn)
+    expect(paper.locator("ol li")).to_have_count(3)
+    if SHOTS:
+        paper.screenshot(path=f"{SHOTS}/real.png")
+    page.locator("#portalPreview").get_by_role("button", name="Close").click()
+
+    # Nobody waits, then seven: more than one answer of the router holds.
+    box = page.locator(".claims")
+    expect(box).to_be_hidden()
+    fees = {owner: fee for owner, fee in records("SELECT id,fee FROM ledger l WHERE rev=(SELECT max(rev) FROM ledger WHERE id=l.id)")}
+    tell((9, fees[9], "রহিম <b>", "4821", 0), (25, fees[25] - 100, "করিম", "9035", 2), *((n, 100, "X", "0000", 0) for n in (26, 27, 41, 42, 57)))
+    page.get_by_role("button", name="Refresh").first.click()
+    expect(box).to_be_visible()
+    expect(box.locator(".chip").first).to_have_text("7 waiting")
+    whole, short = (box.locator(".claim").filter(has_text=f"KH-{n:03}") for n in (9, 25))
+    expect(whole.locator("dd")).to_have_text([re.compile(r"^\d+:\d\d [AP]M$"), f"৳{fees[9]}", f"৳{fees[9]}", "রহিম <b>", "•••• 4821"])
+    expect(whole.locator(".chip")).to_have_text("Waiting")
+    expect(short.locator(".chip")).to_have_text("৳100 short")
+    expect(short).to_contain_text("Not found today2 times")
+    if SHOTS:
+        box.screenshot(path=f"{SHOTS}/claims.png")
+        page.set_viewport_size({"width": 390, "height": 900})
+        box.screenshot(path=f"{SHOTS}/claims-phone.png")
+    for width in (320, 1440):
+        page.set_viewport_size({"width": width, "height": 1000})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    before = newest(9)
+    whole.get_by_role("button", name="Received, turn on").click()
+    expect(page.locator("#message")).to_contain_text(f"৳{fees[9]} · Paid through")
+    expect(box.locator(".claim")).to_have_count(6)
+    after = newest(9)
+    assert after[0] == before[0] + 1 and after[1] > today and after[2:5] == (0, 1, fees[9]), after
+    assert records(f"SELECT method,reference FROM payment_note WHERE id=9 AND rev={after[0]}") == [(5, "Bangla QR 4821")]
+    before = newest(25)
+    short.get_by_role("button", name=f"Received ৳{fees[25] - 100}").click()
+    expect(page.locator("#message")).to_contain_text(f"Credit ৳{fees[25] - 100}")
+    after = newest(25)
+    assert after[1] == before[1] and after[2:5] == (fees[25] - 100, 0, fees[25] - 100), after
+    lost = box.locator(".claim").filter(has_text="KH-041")
+    before = newest(41)
+    lost.get_by_role("button", name="Not found").click()
+    expect(page.locator("#message")).to_contain_text("now sees that the money was not found.")
+    expect(box.locator(".claim")).to_have_count(4)
+    assert newest(41) == before
+    # Settled somewhere else in the meantime: nothing is booked.
+    before = newest(57)
+    tell((57, 100, "X", "0000", 0))
+    data = bytearray((state / "payclaims").read_bytes())
+    page.get_by_role("button", name="Refresh").first.click()
+    expect(box.locator(".claim")).to_have_count(1)
+    page.route("**/api/review", lambda route: route.fulfill(status=404, json={"error": "changed"}))
+    box.get_by_role("button", name="Received ৳100").click()
+    expect(page.locator("#message")).to_contain_text("Not saved. The account changed")
+    page.unroute("**/api/review")
+    assert newest(57) == before and (state / "payclaims").read_bytes() == data
+    tell()
+    page.get_by_role("button", name="Refresh").first.click()
+    expect(box).to_be_hidden()
+
+    nav("Bangla QR")
+    code.get_by_role("button", name="Remove").click()
+    expect(info).to_have_text("Press Save to remove the QR from the portal.")
+    code.get_by_role("button", name="Save").click()
+    expect(info).to_have_text("Saved. The portal shows no QR.")
+    expect(more).to_have_value("bank.example.com\napi.bank.example.com")  # The other card is as it was.
+    print("PASS payment QR in the panel: picture read, saved, shown in the previews, payments confirmed, short, refused and refused by the router", flush=True)
 
 
 def browse(origin, secret):
@@ -452,7 +617,9 @@ def browse(origin, secret):
         expect(card).to_contain_text("Active")
         print("PASS overdue days: on the Overview, the customer page, in the payment and its history", flush=True)
 
-        # The panel is English. Only names of customers and the customer's own page are not.
+        payments(page, expect, build / "lab/state", nav)
+
+        # The panel is English. Only names of customers, their initials and the customer's own page are not.
         names = set(page.evaluate("[...liveNames.values()]"))
         pages = page.locator("#views .nav-group button").all_inner_texts()
         for width in (1440, 1024, 768, 390, 320):
@@ -467,7 +634,7 @@ def browse(origin, secret):
                 if width == 1440:
                     page.wait_for_timeout(700)
                     text = page.evaluate("""() => { const copy = document.body.cloneNode(true);
-                        copy.querySelectorAll('.portal-page, script').forEach(e => e.remove()); return copy.textContent; }""")
+                        copy.querySelectorAll('.portal-page, .badge, script').forEach(e => e.remove()); return copy.textContent; }""")
                     for one in names:
                         text = text.replace(one, "")
                     assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
@@ -485,7 +652,7 @@ def run(g):
     cadence(g, reader)
     restarted(g, reader, saved)
     subprocess.run(["nsenter", "-t", str(g["admin"].pid), "-n", "setpriv", f"--reuid={g['uid']}", f"--regid={g['gid']}", "--clear-groups",
-                    sys.executable, __file__, "https://192.168.1.1:8443", g["home"] / "password"], check=True, timeout=200, env=g["env"])
+                    sys.executable, __file__, "https://192.168.1.1:8443", g["home"] / "password"], check=True, timeout=320, env=g["env"])
 
 
 if __name__ == "__main__":

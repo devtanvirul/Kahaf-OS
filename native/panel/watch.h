@@ -4,7 +4,7 @@
  * the app never takes the session from another device. See policy/watch.h. */
 static int watch_request(FILE *out,bool ask,const char *cookie,const char *csrf,const char *body,size_t len)
 {
-    enum { KEY=56, HEAD=16, MARKS=32, WHOLE=HEAD+4*MARKS };
+    enum { KEY=56, HEAD=22, MARKS=32, WHOLE=HEAD+4*MARKS };
     uint8_t packet[67]={1,ask ? 81 : 80},reply[WHOLE+1];
     size_t bytes=2+KEY;
     if (ask) {
@@ -34,7 +34,7 @@ static int watch_request(FILE *out,bool ask,const char *cookie,const char *csrf,
     const char *names[]={"expired","grace","expiredNew","graceNew"};
     fprintf(out,"{\"day\":%u",small(reply+1,4));
     for (int i=0;i<4;i++) fprintf(out,",\"%s\":%u",names[i],small(reply+5+2*i,2));
-    fprintf(out,",\"line\":%u,\"marks\":",reply[13]);
+    fprintf(out,",\"line\":%u,\"told\":%u,\"toldAt\":%u,\"marks\":",reply[13],small(reply+16,2),small(reply+18,4));
     if (!reply[14]) fprintf(out,"null}");
     else {
         fputc('[',out);

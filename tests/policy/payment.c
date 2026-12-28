@@ -43,6 +43,22 @@ static void overdue(sqlite3 *db,Admin *a,const Ticket *t)
     assert(!store_apply(db,3,5,6,20260310,PAY,1017,DAILY,&out) && out.months==1 && !out.account.plan.credit);
 }
 
+/* The customer sent the whole bill of yesterday, and the owner confirms today. */
+static void yesterday(sqlite3 *db,Admin *a,const Ticket *t)
+{
+    ChangeSet c={ENROLL,4,0,1,0,20260101,"Evening","",NULL,2,{20260131,31,40,500,0,false,false}};
+    assert(!registry_change(db,&c));
+    PaymentReview r={0};
+    Entry out;
+    bool duplicate=true;
+    assert(!payment_prepare(&r,a,t,db,80,day,4,0,PAY,950,DAILY));
+    assert(!r.entry.months && r.entry.account.plan.credit==950);
+    assert(!payment_prepare_of(&r,a,t,db,80,day,20260227,4,0,PAY,950,DAILY));
+    assert(r.entry.account.last_day==day && r.entry.months==1 && !r.entry.account.plan.credit && r.entry.account.plan.end==20260327);
+    assert(!payment_confirm(&r,a,t,db,80,day,4,r.token,&out,&duplicate) && !duplicate);
+    assert(out.amount==950 && out.months==1 && !out.account.cut && !store_latest(db,4,&out) && out.account.plan.end==20260327);
+}
+
 static void race(const char *path,const Entry *pending)
 {
     int writers=0;
@@ -145,6 +161,7 @@ int main(int argc,char **argv)
     assert(payment_confirm(&r,&a,&t,db,80,day,2,r.token,&out,&duplicate)==MISSING);
     payment_clear(&r);
     overdue(db,&a,&t);
+    yesterday(db,&a,&t);
     assert(!note_init(db) && !note_init(db));
     PaymentNote note={2,"বাংলা, #1"},loaded;
     assert(note_valid(&note));

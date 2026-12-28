@@ -1,8 +1,7 @@
 // Writable panels only. The parts that every portal page has, drawn like policy/portal_page.c.
 function portalHead(brand, chipText, extra) {
-  const head = block("preview-head", landscape(), node("i", ""), node("b", brand));
-  head.children[1].className = "logo";
-  head.children[1].append(icon("logo"));
+  // The name of this system says nothing to a customer. An own name is shown.
+  const head = block("preview-head", landscape(), node("b", brand === "Kahaf OS" ? "" : brand));
   if (chipText) head.append(node("em", chipText));
   if (extra) head.append(extra);
   return head;

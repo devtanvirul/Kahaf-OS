@@ -8,6 +8,7 @@ cp -R emulator/v7.3/. "$tmp/"
 cp emulator/Kahaf-OS-v7.3.html "$tmp/"
 node "$tmp/test.cjs"
 node tests/policy/report_chart.cjs
+node tests/scan.cjs
 node tests/luci_customer.cjs
 node tests/luci_setup.cjs
 node tests/luci_remote.cjs

@@ -3,6 +3,8 @@
 #include "../backend/registry.h"
 #include <stdio.h>
 #include "leases.h"
+#include "payqr.h"
+#include "claims.h"
 
 /* Resolve this binding on the trusted customer interface. Never take a
  * device ID, MAC, account or calendar date from a browser request. */
@@ -17,6 +19,7 @@ typedef struct {
     bool show_phone;
     const char *start_title,*start_message; /* For a device that is not registered. */
     int seconds; /* The reminder in the grace period goes away after this time. */
+    const PayQr *qr; /* The payment QR and what stays open, or NULL. */
 } PortalPrefs;
 
 typedef struct {
@@ -31,6 +34,7 @@ typedef struct {
     int extra_days;     /* Days with internet since the bill was due, and their price. */
     int64_t extra,bill; /* bill is what buys the next month today: fee and extra without the credit. */
     char name[129],phone[33];
+    bool spent; /* Too many payments of today were not found, so no further claim. */
 } Notice;
 
 int portal_resolve(sqlite3 *db,LeaseTable *leases,uint64_t now,uint32_t peer,
@@ -56,6 +60,16 @@ int portal_render_on(FILE *out,const Notice *notice,const PortalPrefs *prefs,boo
  * a guest code, the field itself, or the field with the reason why not. */
 enum GuestView { GUEST_NONE, GUEST_LINK, GUEST_FIELD, GUEST_WRONG, GUEST_FULL, GUEST_WAIT };
 int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,const uint8_t mac[6],enum GuestView guest);
+/* Three fields about a payment that the customer sent: name, amount and the last
+ * digits of the number. typed holds what was entered before, why what is wrong
+ * with it. Both NULL for an empty form. */
+typedef struct { char name[CLAIM_NAME+1],amount[64],last[64]; } Typed;
+int portal_render_tell(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Typed *typed,const char *why);
+/* What became of it: the owner has to look, has found it, or has not. */
+enum ClaimView { CLAIM_LOOKING, CLAIM_FOUND, CLAIM_MISSED };
+int portal_render_claim(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Claim *claim,enum ClaimView view);
+/* Whether this customer gets the payment QR. */
+bool portal_pays(const PortalPrefs *prefs,enum Access access);
 /* A page without a customer: unknown, busy or nothing to show. */
 int portal_render_note(FILE *out,const char *title,const char *words);
 #endif

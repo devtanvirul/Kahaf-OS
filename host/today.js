@@ -137,6 +137,7 @@ async function loadToday(now) {
     put(todayNew, row => row.owner === "0");
     // Without a usage store there is nothing to show, and nothing is invented.
     await readToday(session).catch(() => { if (session === generation) hideToday(); });
+    if (session === generation && typeof loadClaims === "function") await loadClaims(session);
     if (session === generation && typeof loadAttention === "function") await loadAttention(session);
   } finally {
     if (session === generation) {

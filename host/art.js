@@ -91,6 +91,7 @@ const iconPaths = {
   left:"M15 5l-7 7 7 7",
   check:"M4 12l5 5L20 6",
   clock:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
+  qr:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3M21 14v7h-7v-1M17 21v-1",
   lock:"M4 11h16v10H4zM7 11V8a5 5 0 0 1 10 0v3",
   bell:"M6 17V10a6 6 0 0 1 12 0v7l2 1H4zM10 21h4",
   ram:"M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
