@@ -14,11 +14,16 @@
 
 পুরো নিয়ম আর ফেরার উপায়: [docs/IMAGE.md](https://github.com/devtanvirul/kahaf-os/blob/main/docs/IMAGE.md)
 
+### ফোনের অ্যাপ
+`@APP@` মালিকের জন্য Android অ্যাপ (Android 10 বা পরের)। এটা রাউটারে দেবেন না, ফোনে বসান। ভেতরে কোনো ঠিকানা বা পাসওয়ার্ড নেই, প্রথমবার নিজের রাউটারের ঠিকানা লিখে কোড মিলিয়ে নিতে হয়। নোটিফিকেশনের জন্য রাউটারে 0.58.0 বা পরের ভার্সন লাগে। নিয়ম: [mobile/README.md](https://github.com/devtanvirul/kahaf-os/blob/main/mobile/README.md)
+
 ## In English
 
 Kahaf OS @VERSION@ with OpenWrt 25.12.6 in one sysupgrade file. **Only for a Cudy WR3000S V1 that already runs OpenWrt 25.12 with the stock flash layout.** For no other model, not for the "OpenWrt U-Boot layout" (ubootmod), and not for a router with Cudy's own software.
 
 Tested in an emulator only. There was no report of this file on a real router when the release was made. Flash memory, radios and bootloader cannot be tested there. No warranty. A fresh start has every Kahaf OS switch off, and the file holds no password, key or customer record.
+
+`@APP@` is the Android app @APPVERSION@ for the owner of the router, for Android 10 or later: [how to use it](https://github.com/devtanvirul/kahaf-os/blob/main/mobile/README.md). It holds no address, code or password. The owner of this project uses it on one phone; other phones were not tried.
 
 What changed: [CHANGELOG](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/CHANGELOG.md). The whole project in one file: [START-HERE](https://github.com/devtanvirul/kahaf-os/blob/main/START-HERE.md).
 
@@ -26,6 +31,8 @@ What changed: [CHANGELOG](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/
 | --- | --- |
 | File | `@FILE@` |
 | SHA-256 | `@SHA256@` |
+| App | `@APP@` |
+| SHA-256 of the app | `@APPSHA@` |
 | Built from | commit `@COMMIT@` |
 | Built by | [run @RUN@](https://github.com/devtanvirul/kahaf-os/actions/runs/@RUN@), which is deleted after some time |
 
