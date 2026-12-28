@@ -1,5 +1,6 @@
 #include "watch.h"
 #include "nearby.h"
+#include "told.h"
 #include <openssl/hmac.h>
 #include <stdio.h>
 #include <string.h>
@@ -52,7 +53,7 @@ static bool strangers(const char *interface,const Verifier *verifier,sqlite3 *db
         memcpy(text,use,sizeof use);
         memcpy(text+sizeof use,m,6);
         ok=step==SQLITE_DONE && HMAC(EVP_sha256(),verifier->digest,sizeof verifier->digest,text,sizeof text,mark,&size) && size==32;
-        if (ok) memcpy(out+2+WATCH_MARK*out[1]++,mark,WATCH_MARK);
+        if (ok) memcpy(out+WATCH_HEAD-14+WATCH_MARK*out[1]++,mark,WATCH_MARK);
     }
     return !sqlite3_finalize(q) && ok;
 }
@@ -63,6 +64,9 @@ size_t watch_reply(const char *interface,enum LinkState line,const Verifier *ver
     memset(out,0,WATCH_REPLY);
     put(out+1,4,(unsigned)today);
     out[13]=(unsigned char)line;
+    int64_t newest;
+    put(out+16,2,told_count(db,&newest));
+    put(out+18,4,(unsigned)newest);
     if (today && yesterday && customers(db,out+5,today,yesterday) && strangers(interface,verifier,db,out+14,wall))
         return WATCH_REPLY;
     memset(out,0,WATCH_REPLY);

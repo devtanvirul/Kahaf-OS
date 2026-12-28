@@ -30,6 +30,8 @@ int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
 /* Reviewed policy changes append an immutable revision. Never accept credit from the caller. */
 int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
                int day,Plan requested);
+/* current->cut and the cut of a preview: the last day that counts for the bill
+ * of this payment, or 0. */
 int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,
                   int64_t amount, enum Basis basis, Entry *out);
 typedef int (*ReceiptHook)(sqlite3 *,const Entry *,bool,const void *);

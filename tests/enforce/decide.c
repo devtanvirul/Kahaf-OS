@@ -19,14 +19,17 @@ static uint32_t sharing=1;
 static uint64_t mask; /* devices that may pass now */
 static Pass first; /* the row of device 1 */
 static uint64_t reminded; /* devices that get the reminder */
+static uint64_t ended; /* devices that only reach what stays open */
 
 static enum GateResult set(void *c,const Pass *rows,size_t n,bool *offload,uint32_t *share)
 {
     (void)c;
     sets++;
     if (set_result) return set_result;
-    mask=reminded=0;
+    mask=reminded=ended=0;
     for (size_t i=0;i<n;i++) {
+        if (rows[i].late) { ended|=1ULL<<rows[i].key; continue; }
+        assert(!ended); /* they come last */
         mask|=1ULL<<rows[i].key;
         if (rows[i].key==1) first=rows[i];
         if (rows[i].grace) reminded|=1ULL<<rows[i].key;
@@ -120,6 +123,17 @@ int main(int argc,char **argv)
     sharing=1; step(); assert(sets==before+2 && d.state.share==1);
     expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
     puts("PASS saved speed limits and priorities reach the rules");
+
+    /* What stays open after the end is for plans that ended, not for a block. */
+    assert(!ended && !d.late);
+    d.keep=true;
+    step(); expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
+    assert(ended==OVER && d.late==1 && d.state.allowed==4);
+    before=sets; step(); assert(sets==before);
+    d.keep=false;
+    step(); expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);
+    assert(!ended && !d.late && sets==before+1);
+    puts("PASS only devices whose plan has ended reach what stays open");
 
     /* Grace ends after 13 January, at Dhaka midnight. */
     wall=utc(20270113,23,59,59); step(); expect(ACCESS_ACTIVE,PAID|GRACE_|FREE_|FOREVER,2);

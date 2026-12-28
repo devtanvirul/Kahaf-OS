@@ -13,6 +13,9 @@ pub struct Counts {
     pub grace_new: u32,
     /// enum LinkState in native/status.h
     pub line: u32,
+    /// Customers who say that they paid, and when the newest of them said so.
+    pub told: u32,
+    pub told_at: u32,
     pub marks: Option<Vec<String>>,
 }
 
@@ -42,6 +45,9 @@ pub fn counts(body: &[u8]) -> Option<Counts> {
         expired_new: number(text, "expiredNew")?,
         grace_new: number(text, "graceNew")?,
         line: number(text, "line")?,
+        // A router before 0.59.0 does not say it.
+        told: number(text, "told").unwrap_or(0),
+        told_at: number(text, "toldAt").unwrap_or(0),
         marks,
     })
 }
@@ -63,6 +69,8 @@ pub struct Memory {
     pub day: u32,
     pub silent: u32,
     pub down: bool,
+    /// The newest customer who said that they paid.
+    pub told: u32,
     /// None before the first look: what is there then is not new.
     pub marks: Option<Vec<String>>,
     /// The last answer of the router, for the settings page.
@@ -77,6 +85,7 @@ impl Memory {
                 "day" => m.day = value.parse().unwrap_or(0),
                 "silent" => m.silent = value.parse().unwrap_or(0),
                 "down" => m.down = value == "1",
+                "told" => m.told = value.parse().unwrap_or(0),
                 "refused" => m.refused = value == "1",
                 "marks" => m.marks = Some(value.split_whitespace().map(str::to_owned).collect()),
                 _ => {}
@@ -86,7 +95,7 @@ impl Memory {
     }
 
     pub fn write(&self) -> String {
-        let mut out = format!("day={}\nsilent={}\ndown={}\nrefused={}\n", self.day, self.silent, u8::from(self.down), u8::from(self.refused));
+        let mut out = format!("day={}\nsilent={}\ndown={}\ntold={}\nrefused={}\n", self.day, self.silent, u8::from(self.down), self.told, u8::from(self.refused));
         if let Some(marks) = &self.marks {
             let _ = writeln!(out, "marks={}", marks.join(" "));
         }
@@ -133,6 +142,16 @@ pub fn notes(settings: &Settings, memory: &mut Memory, heard: &Heard, hour: u32)
                 out.push(Note { kind: "line", title: "Internet line is down".into(), text: "The router answers, but its internet line has no connection.".into() });
             }
             memory.down = down;
+            // They wait for their internet, so this is told at any hour.
+            if now.told == 0 {
+                if memory.told != 0 {
+                    out.push(Note { kind: "payments", title: String::new(), text: String::new() });
+                }
+            } else if now.told_at > memory.told && settings.customers {
+                let title = format!("{} say{} the bill is paid", people(now.told), if now.told == 1 { "s" } else { "" });
+                out.push(Note { kind: "payments", title, text: "Compare with your SMS, then turn the internet on.".into() });
+            }
+            memory.told = if now.told == 0 { 0 } else { memory.told.max(now.told_at) };
             // Plans end at midnight. Nobody wants to read that at night.
             if now.day > memory.day && hour >= 8 {
                 // Without a look yesterday the changes of that day would be lost.
@@ -186,7 +205,7 @@ mod tests {
     }
 
     fn seen(day: u32, news: (u32, u32), all: (u32, u32), marks: &[&str]) -> Heard {
-        Heard::Counts(Counts { day, expired: all.0, grace: all.1, expired_new: news.0, grace_new: news.1, line: 2, marks: Some(marks.iter().map(|m| m.to_string()).collect()) })
+        Heard::Counts(Counts { day, expired: all.0, grace: all.1, expired_new: news.0, grace_new: news.1, line: 2, told: 0, told_at: 0, marks: Some(marks.iter().map(|m| m.to_string()).collect()) })
     }
 
     #[test]
@@ -213,6 +232,28 @@ mod tests {
         assert_eq!(titles(&mut m, &seen(20261230, (0, 1), (7, 4), &[]), 9), ["1 customer to collect from today"]);
         // Two days without a look.
         assert_eq!(titles(&mut m, &seen(20270102, (0, 0), (7, 4), &[]), 9), ["11 customers to look at"]);
+    }
+
+    #[test]
+    fn customers_who_say_they_paid() {
+        let body = br#"{"day":20261228,"expired":7,"grace":3,"expiredNew":2,"graceNew":1,"line":2,"told":2,"toldAt":1798460000,"marks":[]}"#;
+        let c = counts(body).unwrap();
+        assert_eq!((c.told, c.told_at), (2, 1798460000));
+        let mut m = Memory { day: 20261228, ..Memory::default() };
+        let look = |told, told_at| Heard::Counts(Counts { day: 20261228, line: 2, told, told_at, ..Counts::default() });
+        assert!(titles(&mut m, &look(0, 0), 3).is_empty());
+        assert_eq!(titles(&mut m, &look(1, 100), 3), ["1 customer says the bill is paid"]);
+        assert!(titles(&mut m, &look(1, 100), 3).is_empty());
+        m = Memory::read(&m.write());
+        // One is settled and another one asks: the number is the same.
+        assert_eq!(titles(&mut m, &look(1, 200), 9), ["1 customer says the bill is paid"]);
+        assert_eq!(titles(&mut m, &look(2, 300), 9), ["2 customers say the bill is paid"]);
+        assert!(titles(&mut m, &look(1, 100), 9).is_empty());
+        // All settled: the notification goes away.
+        assert_eq!(titles(&mut m, &look(0, 0), 9), [""]);
+        assert!(titles(&mut m, &look(0, 0), 9).is_empty());
+        let off = Settings { customers: false, ..Settings::default() };
+        assert!(notes(&off, &mut m, &look(1, 400), 9).is_empty());
     }
 
     #[test]

@@ -18,14 +18,14 @@ units=()
 for unit in $(sed -n '/^PORTAL_UNITS:=/,/[^\\]$/p' openwrt/kahaf-admin/Makefile | tr -d '\\' | sed 's/^PORTAL_UNITS:=//'); do
     units+=("$src/$unit.c")
 done
-[[ ${#units[@]} == 10 ]]
+[[ ${#units[@]} == 12 ]]
 "${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -I"$src/policy" "$src"/portal/{http,identity,crowd,attempts}.c "${units[@]}" \
     tests/portal/{unit,clock}.c -DCLOCK_MARK='"/nonexistent/clock"' -Wl,--wrap=adjtimex "$sqlite" -o "$tmp/unit-test"
 ASAN_OPTIONS=detect_leaks=1 "$tmp/unit-test" "$tmp/unit"
 portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c
         -DAFTER_PAGE=4000 -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex)
 "${portal[@]}" -O2 "$sqlite" -o "$tmp/portal" &
-"${portal[@]}" "${sanitize[@]}" -DNOTICE_AGAIN=4 "$sqlite" -o "$tmp/portal-sanitized" &
+"${portal[@]}" "${sanitize[@]}" -DNOTICE_AGAIN=4 -DSENT_AGAIN=3 "$sqlite" -o "$tmp/portal-sanitized" &
 "${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -DBILLING_WRITER -DCLOCK_TEST_STATUS="\"$tmp/clock-test\"" "$src"/backend/*.c "$src"/policy/*.c \
     "$src"/native/{credentials,service,status}.c "$sqlite" -lcrypto -o "$tmp/billing" &
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "$sqlite" -lcrypto -o "$tmp/admin" &
@@ -33,7 +33,7 @@ portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}
 # The rules that lead the connection check of a phone to this page.
 "${CC:-cc}" "${flags[@]}" -O2 -DLOCK="\"$tmp/lock\"" -DCLOCK_FILE="\"$tmp/rules-clock\"" -Wl,--wrap=split_clock -DGATE_SILENCE=3 \
     -DGATE_ASKING=20 "$src"/enforce/*.c "$src"/traffic/{nft,split,follow}.c "$src"/backend/{billing,storage,registry}.c \
-    "$src"/policy/{clock,rates,traffic_state}.c tests/enforce/clock.c "$sqlite" -o "$tmp/policy" &
+    "$src"/policy/{clock,rates,traffic_state,payqr,payment_note}.c tests/enforce/clock.c "$sqlite" -o "$tmp/policy" &
 echo "0 1" >"$tmp/rules-clock"
 for job in $(jobs -p); do wait "$job"; done
 if grep -aqE '/api/|kahaf_session|Set-Cookie|admin\.verifier|control\.sock|server\.key' "$tmp/portal"; then exit 1; fi

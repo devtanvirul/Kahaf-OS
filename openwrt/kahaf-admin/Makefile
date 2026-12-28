@@ -28,7 +28,7 @@ endef
 
 # Everything the customer portal links besides its own directory.
 PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal policy/portal_page \
-	policy/portal_settings policy/payment_note policy/leases policy/guard policy/guest_code
+	policy/portal_settings policy/payment_note policy/leases policy/guard policy/guest_code policy/payqr policy/claims
 
 # A running LuCI offers the page after the next sign-in. OpenWrt enables the
 # start scripts of a new package only, not those that an update adds.
@@ -89,7 +89,7 @@ define Build/Compile
 		-ffunction-sections -fdata-sections -Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/enforce/*.c $(addprefix $(PKG_BUILD_DIR)/traffic/,nft.c split.c follow.c) \
 		$(addprefix $(PKG_BUILD_DIR)/backend/,billing.c storage.c registry.c) \
-		$(addprefix $(PKG_BUILD_DIR)/policy/,clock.c rates.c traffic_state.c) \
+		$(addprefix $(PKG_BUILD_DIR)/policy/,clock.c rates.c traffic_state.c payqr.c payment_note.c) \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lsqlite3 -o $(PKG_BUILD_DIR)/kahaf-policy
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \

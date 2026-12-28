@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "preview.h"
 #include "portal_settings.h"
+#include "payqr.h"
 #include <openssl/crypto.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,9 @@ static int page(sqlite3 *db,sqlite3_int64 owner,int today,enum PreviewKind *kind
     if (rc==CLOCK_BACK) return OK;
     if (rc || (*kind!=PREVIEW_PAGE && portal_settings_read(db,&settings))) return rc ? rc : DB_ERROR;
     if (!portal_decode(settings.data,scratch,&prefs)) return DB_ERROR;
+    PayQr qr;
+    (void)payqr_read(&qr);
+    prefs.qr=&qr;
     FILE *f=open_memstream(body,size);
     if (!f) return DB_ERROR;
     rc=*kind==PREVIEW_OPEN ? portal_render_on(f,&notice,&prefs,false) :

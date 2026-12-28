@@ -277,6 +277,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/monitor HTTP/1.1")) route="/api/monitor";
     if (!strcmp(r.line,"POST /api/guest-codes HTTP/1.1")) route="/api/guest-codes";
     if (!strcmp(r.line,"POST /api/guest-code HTTP/1.1")) route="/api/guest-code";
+    if (!strcmp(r.line,"POST /api/payqr HTTP/1.1")) route="/api/payqr";
+    if (!strcmp(r.line,"POST /api/payqr-save HTTP/1.1")) route="/api/payqr-save";
+    if (!strcmp(r.line,"POST /api/claims HTTP/1.1")) route="/api/claims";
+    if (!strcmp(r.line,"POST /api/claim-refuse HTTP/1.1")) route="/api/claim-refuse";
     if (!strcmp(r.line,"POST /api/stay HTTP/1.1")) route="/api/stay";
     if (!strcmp(r.line,"POST /api/resume HTTP/1.1")) route="/api/resume";
     if (!strcmp(r.line,"POST /api/watch HTTP/1.1")) route="/api/watch";
