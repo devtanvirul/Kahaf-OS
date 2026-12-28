@@ -344,15 +344,12 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/payqr-save")) op=83;
     if (op==5 && !strcmp(route,"/api/claims")) op=84;
     if (op==5 && !strcmp(route,"/api/claim-refuse")) op=85;
-<<<<<<< HEAD
+    if (op==5 && !strcmp(route,"/api/postpone")) op=86;
+    if (op==5 && !strcmp(route,"/api/postponed")) op=87;
     if (op==5 && !strcmp(route,"/api/bot")) op=88;
     if (op==5 && !strcmp(route,"/api/bot-save")) op=89;
     if (op==5 && !strcmp(route,"/api/bot-code")) op=90;
     if (op==5 && !strcmp(route,"/api/bot-drop")) op=91;
-=======
-    if (op==5 && !strcmp(route,"/api/postpone")) op=86;
-    if (op==5 && !strcmp(route,"/api/postponed")) op=87;
->>>>>>> origin/claude/project-thread-dbqlja
 #else
     if (op==5 && !strcmp(route,"/api/ledger-stage")) op=27;
 #endif
@@ -406,11 +403,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-<<<<<<< HEAD
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68 || op==72 || op==82 || op==88 || op==90 || op==91) && size!=1) || (op==89 && size!=80) || ((op==47 || op==62 || op==76 || op==77) && size!=6) || ((op==73 || op==78 || op==84) && size!=8) || (op==83 && (size<4 || size>113)) || (op==85 && size!=24) || (op==79 && size!=14) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || ((op==58 || op==71) && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
-=======
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68 || op==72 || op==82) && size!=1) || ((op==47 || op==62 || op==76 || op==77) && size!=6) || ((op==73 || op==78 || op==84 || op==87) && size!=8) || (op==86 && size!=20) || (op==83 && (size<4 || size>113)) || (op==85 && size!=24) || (op==79 && size!=14) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || ((op==58 || op==71) && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
->>>>>>> origin/claude/project-thread-dbqlja
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68 || op==72 || op==82 || op==88 || op==90 || op==91) && size!=1) || (op==89 && size!=80) || ((op==47 || op==62 || op==76 || op==77) && size!=6) || ((op==73 || op==78 || op==84 || op==87) && size!=8) || (op==86 && size!=20) || (op==83 && (size<4 || size>113)) || (op==85 && size!=24) || (op==79 && size!=14) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || ((op==58 || op==71) && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
@@ -446,11 +439,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-<<<<<<< HEAD
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 || op==73 || op==76 || op==82 ? 1611 : op==84 ? 1477 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 || op==77 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 || op==79 || op==83 || op==85 || (op>=89 && op<=91) ? 2 : op==88 ? 110 : op==78 ? 1403 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
-=======
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 || op==73 || op==76 || op==82 || op==87 ? 1611 : op==86 ? 46 : op==84 ? 1477 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 || op==77 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==70 || op==79 || op==83 || op==85 ? 2 : op==78 ? 1403 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
->>>>>>> origin/claude/project-thread-dbqlja
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==45 ? 23 : op==46 ? 16 : op==47 || op==73 || op==76 || op==82 || op==87 ? 1611 : op==86 ? 46 : op==84 ? 1477 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 || op==77 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==88 ? 110 : op==70 || op==79 || op==83 || op==85 || (op>=89 && op<=91) ? 2 : op==78 ? 1403 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_BILLING
     /* An automatic request, like the overview: an older tab must not delete
      * the cookie of a newer sign-in. */
