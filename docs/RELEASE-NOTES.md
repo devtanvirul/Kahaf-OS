@@ -1,3 +1,12 @@
+## নতুন কী (@VERSION@)
+
+- **Bangla QR দিয়ে বিল।** প্যানেলের নতুন **Bangla QR** পাতায় নিজের QR-এর ছবি দিন। গ্রেস আর মেয়াদ শেষের পাতায় গ্রাহক বিল, QR আর প্রাপকের নাম দেখবেন। বিকাশ, নগদ বা Bangla QR পড়ে এমন যেকোনো ব্যাংক অ্যাপে টাকা পাঠানো যায়।
+- **"টাকা পাঠিয়েছি"।** গ্রাহক নাম, কত টাকা আর যে নম্বর থেকে পাঠিয়েছেন তার শেষ ৪ সংখ্যা লেখেন। প্যানেলের Overview-তে **Payments to check**-এ মিলিয়ে **Received, turn on** চাপলে তবেই ইন্টারনেট চালু হয়। অনুরোধ একা কিছুই চালু করে না। কম টাকা জমা হিসেবে থাকে।
+- **মেয়াদ শেষেও খোলা।** চাইলে বিকাশ, নগদ আর WhatsApp-এর লেখা মেয়াদ শেষ গ্রাহকের জন্য কম গতিতে খোলা রাখা যায়। শুরুতে বন্ধ থাকে। আসল অ্যাপে এখনও পরীক্ষা হয়নি, কোনো অ্যাপ না খুললে মোবাইল ডেটা লাগবে বা তার ঠিকানা **Extra addresses**-এ যোগ করতে হবে।
+- গ্রাহকের পাতায় আর "Kahaf OS" লেখা নেই, উপরের ছবিটা পুরো মাথা জুড়ে।
+- **অ্যাপ @APPVERSION@**: কোনো গ্রাহক টাকা পাঠিয়েছেন বললে নোটিফিকেশন দেয়।
+- হিসাবের রেকর্ড বদলায়নি, 0.58.0-তে ফেরা যায়। QR আর অপেক্ষায় থাকা অনুরোধ প্যানেলের Backups-এ থাকে না।
+
 ## ডাউনলোড
 
 নিচে **Assets** থেকে `@FILE@` নামান। এই ফাইলের মেয়াদ শেষ হয় না। কেউ রিলিজটা মুছে না দিলে থাকবে।
@@ -18,6 +27,8 @@
 `@APP@` মালিকের জন্য Android অ্যাপ (Android 10 বা পরের)। এটা রাউটারে দেবেন না, ফোনে বসান। ভেতরে কোনো ঠিকানা বা পাসওয়ার্ড নেই, প্রথমবার নিজের রাউটারের ঠিকানা লিখে কোড মিলিয়ে নিতে হয়। নোটিফিকেশনের জন্য রাউটারে 0.58.0 বা পরের ভার্সন লাগে। নিয়ম: [mobile/README.md](https://github.com/devtanvirul/kahaf-os/blob/main/mobile/README.md)
 
 ## In English
+
+**New in @VERSION@.** Customers pay by the owner's Bangla QR on the billing portal, then write their name, the amount and the last four digits of the sending number. The owner compares this with the SMS and confirms in the panel. Only that turns the internet on. bKash, Nagad and WhatsApp text can stay open after expiry (off by default, not yet tried with the real apps). The app notifies about such requests. Details: [PAYMENT-QR.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAYMENT-QR.md).
 
 Kahaf OS @VERSION@ with OpenWrt 25.12.6 in one sysupgrade file. **Only for a Cudy WR3000S V1 that already runs OpenWrt 25.12 with the stock flash layout.** For no other model, not for the "OpenWrt U-Boot layout" (ubootmod), and not for a router with Cudy's own software.
 

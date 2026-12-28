@@ -619,7 +619,7 @@ def browse(origin, secret):
 
         payments(page, expect, build / "lab/state", nav)
 
-        # The panel is English. Only names of customers and the customer's own page are not.
+        # The panel is English. Only names of customers, their initials and the customer's own page are not.
         names = set(page.evaluate("[...liveNames.values()]"))
         pages = page.locator("#views .nav-group button").all_inner_texts()
         for width in (1440, 1024, 768, 390, 320):
@@ -634,7 +634,7 @@ def browse(origin, secret):
                 if width == 1440:
                     page.wait_for_timeout(700)
                     text = page.evaluate("""() => { const copy = document.body.cloneNode(true);
-                        copy.querySelectorAll('.portal-page, script').forEach(e => e.remove()); return copy.textContent; }""")
+                        copy.querySelectorAll('.portal-page, .badge, script').forEach(e => e.remove()); return copy.textContent; }""")
                     for one in names:
                         text = text.replace(one, "")
                     assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
