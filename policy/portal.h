@@ -63,7 +63,7 @@ int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,c
 /* Three fields about a payment that the customer sent: name, amount and the last
  * digits of the number. typed holds what was entered before, why what is wrong
  * with it. Both NULL for an empty form. */
-typedef struct { char name[CLAIM_NAME+1],amount[32],last[32]; } Typed;
+typedef struct { char name[CLAIM_NAME+1],amount[64],last[64]; } Typed;
 int portal_render_tell(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Typed *typed,const char *why);
 /* What became of it: the owner has to look, has found it, or has not. */
 enum ClaimView { CLAIM_LOOKING, CLAIM_FOUND, CLAIM_MISSED };

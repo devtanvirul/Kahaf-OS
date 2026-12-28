@@ -53,6 +53,7 @@ async function showPortal() {
   try {
     let page, text;
     if (portalKind) {
+      if (portalKind < 3) await readPayQr();
       page = portalSamples((await readPortal(editing)).values)[portalKind - 1];
       text = "A sample with invented details. Nothing is saved, and no access changes.";
     } else if (portalRow) {

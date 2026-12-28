@@ -554,7 +554,7 @@ static void digits(const char *in,char *out,size_t most)
 static int tell(Client *c,const char *body,size_t size)
 {
     Typed typed;
-    char amount[16],last[32];
+    char amount[32],last[32];
     Claim claim={.state=CLAIM_WAITS};
     entry(body,size,"name",typed.name,sizeof typed.name);
     entry(body,size,"amount",typed.amount,sizeof typed.amount);
