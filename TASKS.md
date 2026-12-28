@@ -1,6 +1,7 @@
 # Roadmap and acceptance gates
 - [ ] 12 An Android app for the owner, asked for on 2026-12-28 (0.58.0).
-  - [x] The panel, routers behind this one, the lock and notifications, tested on an emulated Android 14.
+  - [x] The panel, routers behind this one and notifications, tried by hand on an emulated Android 14.
+  - [ ] The lock, and saving and choosing a backup file: written, not tried yet.
   - [ ] On the owner's phone: install, compare the code, sign in, open a customer router and an access point, at home and with ZeroTier.
   - [ ] On the owner's router: 0.58.0, then a notification that arrives by itself.
 - [ ] 12 The bill grows with the days of grace, asked for by the owner on 2026-12-27 (0.57.0).

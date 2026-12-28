@@ -323,5 +323,5 @@ finally:
             p.kill()
             p.wait(timeout=5)
     if sys.argv[5] != "serve":
-        for name in ("values", "init", "uci-root", "keep", "control", "root"):
+        for name in ("values", "init", "uci-root", "keep", "control", "root", "fake"):
             shutil.rmtree(build / name, ignore_errors=True)
