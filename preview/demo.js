@@ -21,7 +21,9 @@
     via:1,port:"",changing:true}));
   const row = id => clients.find(c=>c.id===id);
   const next = after=>clients.find(c=>+c.id>+after)||null;
-  readNearby = async()=>[...phones,{...phones[0],owner:"0",address:"10.66.0.40",name:"New phone",mac:"02:CA:11:00:00:31"}];
+  const others = [[],[["Arman-Laptop",1,"lan4"],["Galaxy S24",2,"phy0-ap1"],["Smart-TV",2,"phy1-ap1"]],[["Visitor phone",2,"phy1-ap2"]]].map((list,n)=>
+    list.map(([name,via,port],i)=>({mac:"02:CA:22:00:0"+n+":0"+i,state:i===2?2:1,address:(n===1?"192.168.1.":"10.77.0.")+(120+i),owner:"0",name,via,port,changing:via===2})));
+  readNearby = async(network=0)=>network?others[network]:[...phones,{...phones[0],owner:"0",address:"10.66.0.40",name:"New phone",mac:"02:CA:11:00:00:31"}];
   readSeen = async()=>new Map();
   readNames = async()=>new Map(clients.map(c=>[c.id,c.name]));
   readForeign = async()=>({mode:1,rows:[]});

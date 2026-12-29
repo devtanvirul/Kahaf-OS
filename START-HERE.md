@@ -28,12 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.64.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
+| Package | `kahaf-admin` 0.65.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2026-12-29
 
+- 0.65.0 lists the devices of the own network and of the guest Wi-Fi on the Devices page. Not released yet. Tested with made-up data only.
 - 0.64.0 lets the owner change every text and button of the customer pages and adds a WhatsApp button, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Public release [v0.64.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.64.0) on 2026-12-29. Tested with made-up data only.
 - 0.63.0 brings the river design for the panel and the customer pages, see [docs/RIVER.md](docs/RIVER.md), and app 1.4.0 in the same colours. Public release [v0.63.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.63.0) on 2026-12-29. 0.62.0 was merged but never published. Tested with made-up data only.
 - 0.61.0 adds a Telegram bot for the owner, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Tested against an imitated Telegram only.
@@ -78,7 +79,7 @@ Every feature is off after a fresh installation until the owner turns it on, exc
 | --- | --- |
 | Overview | State of the router and lines, live speeds of the line and of customers, counts, devices online, usage by day to year, customers that need attention, warnings |
 | Customers | Name, phone, monthly fee, several devices each, plan dates, grace period, free plan, block, speed limits, priority, search in all accounts, portal preview |
-| Devices | Who is connected with which address, names of customers, "Approve" for a new device, "Check connection", link to the page of a customer's router |
+| Devices | Who is connected with which address, on the customer network, the own network and the guest Wi-Fi, names of customers, "Approve" for a new device, "Check connection", link to the page of a customer's router |
 | Billing | Payments in taka or months, credit, correction, reversal, receipts, collections of a month, "Collect bill", texts of the customer pages |
 | Backups | Three rotating copies on the router, encrypted download, import, restore after a review of what changes |
 | Usage | Upload and download per device and customer by day, week, month and year, in two-hour parts for the last eight days |
