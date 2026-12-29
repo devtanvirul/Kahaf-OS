@@ -27,7 +27,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told bot_link; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told bot_link words samples wording; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -54,7 +54,7 @@ cp bot/{main,screens,page,desk,telegram,json}.c bot/{screens,page,desk,telegram,
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,words,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # A style needs no comments either. The second line refuses one that is left.

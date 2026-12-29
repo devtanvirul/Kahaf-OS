@@ -58,6 +58,7 @@ static int calendar(int target)
 }
 
 static int shift(int date,int by) { return calendar(ordinal(date)+by); }
+int billing_shift(int date,int days) { return shift(date,days); }
 
 bool billing_promised(const Plan *p) { return p->grace>=PROMISE && p->grace<PROMISE*10002; }
 

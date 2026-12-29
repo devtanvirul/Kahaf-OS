@@ -26,10 +26,10 @@ const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(t
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
 const heroSun = (width, height) => width > 700 ? [width * .68, height * .25, 54] : [width * .9, height * .445, 24];
 const heroPicture = scenery((width, height) => riverScene(width, height, {far:height * .56, sun:heroSun(width, height), town:width * .5,
-  clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : [], boat:[width * .5, .3, .9], friends:width > 1000 ? [1.25, 26] : width > 700 ? [.92, 26] : [Math.min(.72, width / 540), 0]}));
+  clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : [], friends:width > 1000 ? [1.25, 26] : width > 700 ? [.92, 26] : [Math.min(.72, width / 540), 0]}));
 const hero = block("hero", heroPicture, block("hero-text", block("hub-state", heroState, heroName, heroNote)));
 const overviewBar = block("bar", heroLinks, overviewRefresh), quay = block("quay");
-// Accounts by state as one long bar, then the counts beside it.
+// One box for each count: accounts by state, then devices.
 const overviewAccounts = block("accounts"), overviewFacts = block("facts");
 const overviewTilesBox = block("tiles"), overviewNote = node("p",
   "Accounts are counted for today in Dhaka. Registered devices are saved MAC addresses, not devices online.");
@@ -191,10 +191,7 @@ function renderOverview({router, links, ports = [], customers}) {
   for (const [key, count] of overviewTiles) {
     count.textContent = customers[key] === null ? "Unavailable" : customers[key];
     count.classList.toggle("missing", customers[key] === null);
-    // The width of its part of the bar, and on phones of its own line.
-    count.closest(".tile").style.setProperty("--n", Number(customers[key]) || 0);
   }
-  overviewAccounts.style.setProperty("--most", Math.max(1, ...["active","grace","expired","free","blocked"].map(key => Number(customers[key]) || 0)));
   overviewPut("model", router.model);
   overviewPut("release", router.release);
   overviewPut("version", kahafVersion);

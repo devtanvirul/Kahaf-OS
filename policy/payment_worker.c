@@ -38,6 +38,7 @@
 #include "foreign.h"
 #include "guest_code.h"
 #include "told.h"
+#include "wording.h"
 #include "watch.h"
 #include "live.h"
 #include "switches.h"
@@ -93,6 +94,7 @@ typedef struct {
     SeenList seen;
     LiveView live;
     QrDraft qr;
+    WordsDraft words;
     const char *runtime;
     struct stat usage;
     Desk bot;
@@ -1222,6 +1224,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return postponing(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)
         return told_request(&w->qr,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
+    if (n>=2 && in[0]==1 && in[1]>=WORDS_READ && in[1]<=WORDS_PAGE)
+        return wording_request(&w->words,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec,report_day(wall.tv_sec),!narrow());
     if (n>=2 && in[0]==1 && in[1]>=BOT_READ && in[1]<=BOT_TAKE)
         return bot_request(&s->admin,&w->bot.admin,&s->verifier,w->runtime,in,n,out,now.tv_sec,wall.tv_sec,!narrow());
     if (n>=2 && in[0]==1 && in[1]==46) return enforcement(w,in,n,out,now.tv_sec);
@@ -1261,6 +1265,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
 #endif
 #ifdef BILLING_WRITER
             w->qr=(QrDraft){0};
+            w->words.used=0;
 #endif
             OPENSSL_cleanse(&w->portal,sizeof w->portal);
             payment_clear(&w->review);

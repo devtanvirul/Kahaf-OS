@@ -4,6 +4,9 @@ import z from "node:zlib";
 import vm from "node:vm";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
+import path from "node:path";
+import { drawPages } from "./draw.mjs";
 const __dirname = fileURLToPath(new URL(".",import.meta.url));
 const read = file => fs.readFileSync(__dirname + "/../" + file,"utf8");
 const stage = read("openwrt/stage.sh").split("\n").find(line=>line.startsWith("{ cat native/panel/") && line.endsWith('/billing/app.js"'));
@@ -16,7 +19,20 @@ const main = read("host/index.html").split("defer></script>")[1].split("</html>"
 const lean = code => code.split("\n").map(row=>row.trimStart()).filter(row=>row && !row.startsWith("//")).join("\n");
 const production = lean('const kahafVersion="'+version+'";\n'+source.map(read).join("\n"));
 const css = read("host/style.css")+read("host/reports.css");
-const preview = lean(read("host/theme.js")+"\n"+production+"\n"+read("preview/demo.js"))
+// What the router would send for the page of texts. The picture is drawn by the panel.
+const work = fs.mkdtempSync(path.join(os.tmpdir(),"kahaf-demo-"));
+drawPages(work,"words");
+const file = name => fs.readFileSync(path.join(work,name),"utf8");
+const samples = [];
+for (let i=0;fs.existsSync(path.join(work,"sample-"+i+".html"));i++)
+  samples.push(file("sample-"+i+".html").replace(/^[^]*?<main/,"<main").replace(/<svg class=sky[^]*?<\/svg>(?=<span>)/,""));
+const words = [null,...file("words.tsv").trimEnd().split("\n").map(line => {
+  const [,group,sample,hides,letters,label,standard=""] = line.split("\t");
+  return {group:+group,sample:+sample,hides:hides==="1",letters:+letters,label,standard,own:null};
+})];
+fs.rmSync(work,{recursive:true,force:true});
+if (samples.length!==31 || words.length!==115) throw Error("Check preview/pages.c");
+const preview = lean(read("host/theme.js")+"\n"+production+"\nconst demoPages="+JSON.stringify({samples,words})+";\n"+read("preview/demo.js"))
   .replaceAll('"DOMContentLoaded"', '"preview-ready"').replaceAll('"kahaf.', '"demo.kahaf.');
 new vm.Script(preview);
 const gzip = bytes => z.gzipSync(bytes,{level:9});

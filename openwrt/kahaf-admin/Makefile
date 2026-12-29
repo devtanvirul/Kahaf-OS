@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.63.0
+PKG_VERSION:=0.64.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -28,7 +28,7 @@ endef
 
 # Everything the customer portal links besides its own directory.
 PORTAL_UNITS:=backend/billing backend/storage backend/registry policy/portal policy/portal_page \
-	policy/portal_settings policy/payment_note policy/leases policy/guard policy/guest_code policy/payqr policy/claims
+	policy/portal_settings policy/payment_note policy/leases policy/guard policy/guest_code policy/payqr policy/claims policy/words
 
 # A running LuCI offers the page after the next sign-in. OpenWrt enables the
 # start scripts of a new package only, not those that an update adds.

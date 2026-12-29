@@ -27,7 +27,7 @@ telegram=(-DBOT_HOST='"localhost"' -DBOT_PORT='"8444"' -DBOT_ROOTS="\"$tmp/roots
 "${cc[@]}" "${check[@]}" -I"$src" tests/bot_units.c "$src"/bot/{page,json}.c -o "$tmp/units" &
 "${cc[@]}" -O2 "$src"/backend/{billing,storage,registry}.c \
     "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state}.c tests/traffic/fill.c "$sql" -o "$tmp/fill" &
-"${cc[@]}" -O2 tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases,payqr,claims}.c \
+"${cc[@]}" -O2 tests/customers.c backend/{billing,storage,registry}.c policy/{payment_note,portal_settings,portal_page,portal,rates,guard,leases,payqr,claims,words}.c \
     "$sql" -o "$tmp/customers" &
 for job in $(jobs -p); do wait "$job"; done
 "$tmp/units"

@@ -18,10 +18,13 @@ units=()
 for unit in $(sed -n '/^PORTAL_UNITS:=/,/[^\\]$/p' openwrt/kahaf-admin/Makefile | tr -d '\\' | sed 's/^PORTAL_UNITS:=//'); do
     units+=("$src/$unit.c")
 done
-[[ ${#units[@]} == 12 ]]
+[[ ${#units[@]} == 13 ]]
 "${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -I"$src/policy" "$src"/portal/{http,identity,crowd,attempts}.c "${units[@]}" \
     tests/portal/{unit,clock}.c -DCLOCK_MARK='"/nonexistent/clock"' -Wl,--wrap=adjtimex "$sqlite" -o "$tmp/unit-test"
 ASAN_OPTIONS=detect_leaks=1 "$tmp/unit-test" "$tmp/unit"
+"${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -I"$src/policy" "${units[@]}" "$src/policy/samples.c" tests/portal/words.c "$sqlite" -o "$tmp/words-test"
+mkdir -m 700 "$tmp/words"
+ASAN_OPTIONS=detect_leaks=1 "$tmp/words-test" "$tmp/words"
 portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c
         -DAFTER_PAGE=4000 -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex)
 "${portal[@]}" -O2 "$sqlite" -o "$tmp/portal" &

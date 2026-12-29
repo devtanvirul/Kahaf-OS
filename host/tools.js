@@ -17,7 +17,7 @@ let portalRow = null, portalKind = 0, portalSerial = 0;
   portalChoice.className = "chooser";
   portalPay.classList.add("primary");
   portalKinds.forEach((text, i) => portalTabs.append(overviewButton(text, () => { portalKind = i; showPortal(); })));
-  const full = iconButton("phone", "Full view", () => fullPortal()), text = iconButton("edit", "Edit text & phone", () => portalButton.click());
+  const full = iconButton("phone", "Full view", () => fullPortal()), text = iconButton("edit", "Edit text & phone", () => views.find(view => view.section === wordsView).tabs[0].click());
   full.className = text.className = "link";
   portalView.append(pageHead(portalView, "Portal preview", node("p", "What customers see on their phone. The page itself is in Bengali.")),
     block("portal-columns", block("panel", node("h2", "Preview a customer"), portalChoice, portalTabs, block("panel-head", full, text), portalStatus, portalFacts,
@@ -53,12 +53,12 @@ async function showPortal() {
   try {
     let page, text;
     if (portalKind) {
-      if (portalKind < 3) await readPayQr();
-      page = portalSamples((await readPortal(editing)).values)[portalKind - 1];
+      const {values} = await readPortal(editing), words = wordOf(await readWords());
+      page = sampleCopy(await readSample(portalPages[portalKinds[portalKind]], true), values, words);
       text = "A sample with invented details. Nothing is saved, and no access changes.";
     } else if (portalRow) {
       const {kind, html} = await readPreview(portalRow.id);
-      page = html ? portalCopy(html) : null;
+      page = html ? portalCopy(portalMain(html)) : null;
       text = previewKinds[kind] || "The page of today, with the saved portal text.";
     } else text = "No customers yet. The samples show the pages.";
     if (!live()) return;

@@ -50,6 +50,8 @@ enum Result billing_postpone(const Account *a, int today, int until, Plan *next)
 int billing_grace_end(const Plan *plan);
 /* Full days from one valid date to another. */
 int billing_days(int from,int to);
+/* The valid date so many days later, or earlier. */
+int billing_shift(int date,int days);
 enum State billing_state(const Plan *plan, int today);
 enum Result billing_amount(const Plan *plan, int months, int64_t *amount);
 enum Result billing_quote(const Plan *plan, int today, int64_t amount,

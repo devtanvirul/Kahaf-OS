@@ -52,9 +52,10 @@ function customerTrip(row) {
   const end = row.end.replace(/(....)(..)(..)/, "$1-$2-$3"), today = new Date(Date.now() + 21600000).toISOString().slice(0, 10);
   const left = Math.round((Date.parse(end) - Date.parse(today)) / 86400000), late = row.state === "Grace" || row.state === "Expired";
   if (row.fee === "0" || !Number.isFinite(left)) return block("trip free", node("span", "Free, no end date"));
-  const days = n => n + (n === 1 ? " day" : " days"), way = block("way", boatIcon(), block("track", node("i", "")));
-  way.style.setProperty("--p", (late || left < 0 ? 100 : Math.max(0, 100 - left / 30 * 100)).toFixed(1) + "%");
-  return block("trip " + (stateColors[row.state] || "plain"), way, block("trip-text",
+  const days = n => n + (n === 1 ? " day" : " days"), over = late || left < 0;
+  // As on the customer page: orange in the last three days, red on the last one.
+  const look = !over && row.state === "Active" && left < 4 ? left ? "warn" : "bad" : stateColors[row.state] || "plain";
+  return block("trip " + look, daysRing(over ? 100 : Math.min(100, left / 30 * 100)), block("trip-text",
     node("b", left < 0 ? days(-left) + (late ? " late" : " ago") : left ? days(left) + " left" : "Last day"), node("span", (left < 0 ? "Ended " : "Until ") + recordDate(row.end))));
 }
 

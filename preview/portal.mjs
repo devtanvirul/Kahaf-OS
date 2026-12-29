@@ -3,18 +3,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {execFileSync} from "node:child_process";
+import {drawPages} from "./draw.mjs";
 const root = path.join(import.meta.dirname, ".."), work = fs.mkdtempSync(path.join(os.tmpdir(), "kahaf-pages-"));
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 const version = read("openwrt/kahaf-admin/Makefile").match(/^PKG_VERSION:=(.*)/m)[1];
-const c = (folder, names) => names.split(" ").map(name => folder + "/" + name + ".c");
 try {
-  execFileSync(process.env.CC || "cc", ["-std=c11", "-D_DEFAULT_SOURCE", "-O1", ...c("backend", "billing storage registry"),
-    ...c("policy", "leases portal portal_page portal_settings payment_note payqr claims"), "preview/pages.c",
-    process.env.SQLITE_LIB || "-lsqlite3", "-o", path.join(work, "pages")], {cwd:root, stdio:"inherit"});
-  execFileSync(path.join(work, "pages"), [work]);
+  drawPages(work);
   const states = [["grace", "বিল বাকি"], ["soon", "বিল বাকি, নিজে বন্ধ হয়"], ["expired", "মেয়াদ শেষ, QR সহ"], ["form", "টাকা পাঠানোর পর"], ["wait", "যাচাই চলছে"],
-    ["missed", "টাকা পাওয়া যায়নি"], ["paid", "বিল পাওয়া গেছে"], ["on", "ইন্টারনেট চালু"], ["blocked", "সংযোগ বন্ধ"], ["new", "নতুন ডিভাইস"],
+    ["missed", "টাকা পাওয়া যায়নি"], ["paid", "বিল পাওয়া গেছে"], ["on", "ইন্টারনেট চালু"], ["last", "শেষ দিন"], ["blocked", "সংযোগ বন্ধ"], ["new", "নতুন ডিভাইস"],
     ["guest", "ভুল গেস্ট কোড"], ["done", "সেটিংস বদলেছে"], ["note", "অনেক অনুরোধ"]];
   // The page takes the colours of the hour from the router. Here they are chosen.
   const palettes = [...read("policy/landscape.h").split("river_palette")[1].split("landscape")[0].matchAll(/"(:root\{.*?\})"/g)].map(one => one[1]);
@@ -44,7 +40,7 @@ ${clock}
 const el = id => document.getElementById(id), page = el("page");
 let shown = "";
 // Links of the page lead to the state that follows, as on the router.
-const next = {"/bill":3, "/done":11, "/guest#guest":10};
+const next = {"/bill":3, "/done":12, "/guest#guest":11};
 function show() {
   const hour = el("time").value || riverTime(), text = pages[el("pick").selectedIndex].replace("PALETTE", palettes[["morning", "afternoon", "night"].indexOf(hour)]);
   if (text === shown) return;

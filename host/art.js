@@ -101,10 +101,10 @@ const riverFriends = (width, foot, size, right) => riverPart("friends", width - 
 const riverBoat = (x, y, size) => drawing("g", {class:"boat"}, riverPart("boat", x - 250 * size, y - 131 * size, size));
 
 // The quiet river behind the headings and the sign-in page.
-function riverScene(width, height, {far, boat, friends, ...sky}) {
+function riverScene(width, height, {far, friends, ...sky}) {
   const deep = height - far, bank = friends && width - friends[1] - 713 * friends[0], [size] = friends || [];
   return [...riverSky(width, height, far, sky), riverWave("var(--wave)", width, far + deep * .5, 14, height),
-    riverBoat(boat[0], far + deep * boat[1], boat[2]), riverWave("var(--deep)", width, far + deep * .82, -10, height),
+    riverWave("var(--deep)", width, far + deep * .82, -10, height),
     ...(friends ? [riverShape("var(--bank)", "M" + (bank + 430 * size) + " " + height + "Q" + (bank + 520 * size) + " " + (height - 34 * size) + " " + (bank + 610 * size) + " " + (height - 36 * size) +
       "L" + width + " " + (height - 44 * size) + "V" + height + "Z"), riverFriends(width, height, ...friends)] : [])];
 }
@@ -131,8 +131,9 @@ function scenery(draw) {
   return svg;
 }
 
-// The small boat on the way from one bill to the next, and the mark of Kahaf OS.
-const boatIcon = () => drawing("svg", {viewBox:"196 62 108 80", "aria-hidden":"true"}, ...riverArt.boat.map(([fill, d]) => drawing("path", {fill, d})));
+// The days left as a ring that empties, and the mark of Kahaf OS.
+const daysRing = share => drawing("svg", {class:"ring", viewBox:"0 0 120 120", "aria-hidden":"true"}, drawing("circle", {cx:60, cy:60, r:50}),
+  ...(share === null ? [] : [drawing("circle", {cx:60, cy:60, r:50, pathLength:100, "stroke-dasharray":Math.max(.1, share) + " 100", transform:"rotate(-90 60 60)"})]));
 const brandMark = () => drawing("svg", {class:"logo", viewBox:"0 0 38 38", "aria-hidden":"true"},
   riverShape("#0b2239", "M10 0h18a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H10A10 10 0 0 1 0 28V10A10 10 0 0 1 10 0z"), riverShape("#ff9347", "M18 7v17H8z"), riverShape("#fff", "M21 11q8 4 9 13h-9z"),
   drawing("path", {fill:"none", stroke:"#7fe0ea", "stroke-width":3, "stroke-linecap":"round", d:"M7 29q4-3 8 0t8 0 8 0"}));

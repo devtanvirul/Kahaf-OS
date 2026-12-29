@@ -209,6 +209,92 @@ def unfold(page, number):
     return card
 
 
+def wording(page, expect, state, nav):
+    """Every text of the customer pages can be changed, and the WhatsApp button leads where the owner says."""
+    nav("Portal texts")
+    view = page.locator("#words")
+    panel, paper, info = view.locator(".words"), view.locator(".portal-page"), view.locator(".words > [role=status]")
+    pill = lambda name: view.get_by_role("group", name="Page", exact=True).get_by_role("button", name=name, exact=True).click()
+    save = lambda: panel.get_by_role("button", name="Save", exact=True).click()
+    expect(paper.locator("h3")).to_be_visible()
+    save()
+    expect(info).to_have_text("Nothing was changed.")
+    # Each place opens its fields, and every field has its own page beside it.
+    wide = "document.documentElement.scrollWidth - innerWidth"
+    for name in ("Bill due", "Expired", "Internet on", "Money sent", "New device", "Blocked", "Pay next month", "All buttons", "WhatsApp", "Messages", "Name & phone"):
+        pill(name)
+        expect(paper).to_be_visible()
+        assert panel.locator(".word").count() and page.evaluate(wide) <= 0, name
+    pill("Internet on")
+    panel.get_by_label("Title", exact=True).fill("নেট <b>চালু</b>")
+    expect(paper.locator("h3")).to_have_text("নেট <b>চালু</b>")
+    expect(paper.locator("h3")).to_have_class(re.compile("lit"))
+    panel.get_by_role("switch", name="Show: Message").click()
+    expect(paper.locator("h3 + p")).to_have_count(0)
+    panel.get_by_label("Under the number of days").fill("")
+    pill("Bill due")
+    save()
+    expect(info).to_have_text('Write a text for "Under the number of days".')
+    expect(panel.get_by_label("Under the number of days")).to_be_focused()
+    assert not (state / "words").exists()
+    panel.get_by_label("Under the number of days").fill("দিন")
+    pill("Bill due")
+    expect(panel.get_by_label("Title", exact=True)).not_to_have_value("")
+    pill("WhatsApp")
+    to = panel.get_by_label("WhatsApp number or link")
+    to.fill("not a number")
+    save()
+    expect(info).to_contain_text("WhatsApp: write a number")
+    to.fill("wa.me/8801812345678")
+    for name in ("Bill due", "Expired", "Money sent", "New device", "Blocked"):
+        panel.get_by_label(name, exact=True).set_checked(False)
+    panel.get_by_label("Internet on", exact=True).set_checked(True)
+    panel.get_by_label("Button to WhatsApp").fill("আমাকে লিখুন")
+    pill("Name & phone")
+    panel.get_by_label("Network name").fill("আলোর নেট")
+    expect(paper.locator(".preview-head b")).to_have_text("আলোর নেট")
+    save()
+    expect(info).to_have_text("Saved. Customers see it at once.")
+    stored = (state / "words").read_bytes()
+    assert (state / "words").stat().st_mode & 0o777 == 0o600 and stored.startswith(b"KPW\1")
+    assert "আমাকে লিখুন".encode() in stored and b"https://wa.me/8801812345678" in stored and stored.endswith(b"\x72\0\1o")
+    if SHOTS:
+        view.screenshot(path=f"{SHOTS}/words.png")
+    # Read again, and drawn by the router for a real customer too.
+    nav("Overview")
+    nav("Portal texts")
+    pill("Internet on")
+    expect(panel.get_by_label("Title", exact=True)).to_have_value("নেট <b>চালু</b>")
+    expect(panel.get_by_role("switch", name="Show: Message")).not_to_be_checked()
+    expect(paper.locator(".preview-link")).to_have_text("আমাকে লিখুন")
+    nav("Portal preview")
+    page.locator("#portal .tabs").get_by_role("button", name="Active").click()
+    drawn = page.locator("#portal .portal-page")
+    expect(drawn.locator("h3")).to_have_text("নেট <b>চালু</b>")
+    expect(drawn.locator(".trip .ring")).to_be_visible()
+    # The standard texts are a press away.
+    nav("Portal texts")
+    pill("Internet on")
+    panel.get_by_role("button", name="Standard texts").click()
+    expect(panel.get_by_label("Title", exact=True)).to_have_value("ইন্টারনেট চালু আছে")
+    save()
+    expect(info).to_have_text("Saved. Customers see it at once.")
+    assert "নেট <b>".encode() not in (state / "words").read_bytes()
+    print("PASS portal texts: every place, live sample, hidden text, refused ones, WhatsApp link and pages, standard texts", flush=True)
+
+
+def modules(path):
+    """The dark modules of a QR, whether its lines start absolute or relative."""
+    dark, x, y = set(), 0, 0.0
+    for step, a, b in re.findall(r"([MmhH])(-?[\d.]+)(?: (-?[\d.]+))?", path):
+        if step == "h":
+            dark.update((x + i, int(y)) for i in range(int(a)))
+            x += int(a)
+        else:
+            x, y = (int(a), float(b)) if step == "M" else (x + int(a), y + float(b))
+    return dark
+
+
 def payments(page, expect, state, nav):
     """The owner stores a payment QR, sees it in the previews and settles what customers say."""
     records = lambda text: sqlite3.connect(f"file:{state}/billing.db?mode=ro", uri=True).execute(text).fetchall()
@@ -280,7 +366,8 @@ def payments(page, expect, state, nav):
     # The samples, then the page of the router for an expired customer.
     code.get_by_role("button", name="Preview").click()
     paper = page.locator("#portal .portal-page")
-    expect(paper.locator("svg.qr path")).to_have_attribute("d", drawn)
+    expect(paper.locator("svg.qr path")).to_be_attached()
+    assert len(modules(drawn)) > 200 and modules(paper.locator("svg.qr path").get_attribute("d")) == modules(drawn)
     expect(paper).to_contain_text("৳617 লিখে টাকা পাঠান")
     expect(paper).to_contain_text("Tanvir <Net>")
     expect(paper.locator(".open i")).to_have_text(["বিকাশ", "WhatsApp লেখা"])
@@ -295,8 +382,7 @@ def payments(page, expect, state, nav):
     due.get_by_role("button", name="Portal of").click()
     paper = page.locator("#portalPreview .portal-page")
     expect(paper.locator("svg.qr path")).to_be_attached()
-    count = lambda path: sum(int(n) for n in re.findall(r"h(\d+)", path))
-    assert count(paper.locator("svg.qr path").get_attribute("d")) == count(drawn)
+    assert modules(paper.locator("svg.qr path").get_attribute("d")) == modules(drawn)
     expect(paper.locator("ol li")).to_have_count(3)
     if SHOTS:
         paper.screenshot(path=f"{SHOTS}/real.png")
@@ -848,6 +934,7 @@ def browse(origin, secret):
         print("PASS overdue days: on the Overview, the customer page, in the payment and its history", flush=True)
 
         payments(page, expect, build / "lab/state", nav)
+        wording(page, expect, build / "lab/state", nav)
 
         # The panel is English. Only names of customers, their initials and the customer's own page are not.
         names = set(page.evaluate("[...liveNames.values()]"))
@@ -864,6 +951,10 @@ def browse(origin, secret):
                 cut = page.evaluate("""[...document.querySelectorAll('.tile, .tile > span, #exit, #theme button')]
                     .filter(e => e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)""")
                 assert not cut, (width, name, cut)
+                if name == "Customers":  # The ring stands beside the days left, not above them.
+                    beside = page.evaluate("""[...document.querySelectorAll('.customer .trip:has(>.ring)')].filter(e => e.offsetParent)
+                        .map(e => e.children[0].getBoundingClientRect().right <= e.children[1].getBoundingClientRect().left)""")
+                    assert beside and all(beside), (width, beside)
                 if width == 1440:
                     page.wait_for_timeout(700)
                     text = page.evaluate("""() => { const copy = document.body.cloneNode(true);

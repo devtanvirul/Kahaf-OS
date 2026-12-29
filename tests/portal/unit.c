@@ -307,7 +307,7 @@ static void guards(void)
 static void page(void)
 {
     Notice n={.access=ALLOW_GRACE,.pending=true,.fee=500,.bill=500,.name="<রিমা>"};
-    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10,NULL};
+    PortalPrefs p={"Kahaf OS","","","ক","খ","গ","ঘ",false,"<b>নতুন","{name}\n&",10,NULL,NULL};
     char *text[2]={0};
     size_t size;
     const char *token="0123456789abcdef0123456789abcdef";
@@ -389,8 +389,8 @@ static void page(void)
     assert(f && !portal_render_off(f,&p,NULL,NULL,GUEST_NONE) && !fclose(f) && !strstr(text[0],"<code>") && !strstr(text[0],"MAC<"));
     free(text[0]);
     f=open_memstream(text,&size);
-    assert(f && !portal_render_note(f,"ক<","খ&") && !fclose(f) && strstr(text[0],"<title>ক&lt;</title>") &&
-           strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p></article><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
+    assert(f && !portal_render_note(f,NULL,W_NOWHERE,W_NOWHERE_TEXT) && !fclose(f) && strstr(text[0],"<title>পাতাটি পাওয়া যায়নি</title>") &&
+           strstr(text[0],"<h1>পাতাটি পাওয়া যায়নি</h1><p>ঠিকানাটি সঠিক নয়।</p></article><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
     free(text[0]);
     /* The way for guests, only on the page of a new device. */
     n.access=DENY;
@@ -448,7 +448,7 @@ static void payments(void)
     assert(!chmod("payqr",0644) && !payqr_read(&back) && !back.shown && !unlink("payqr"));
 
     Notice n={.access=NOTICE_ONLY,.fee=500,.bill=617,.extra=117,.extra_days=7,.name="রিমা",.revision=3,.end=20270115};
-    PortalPrefs p={"Kahaf OS","01700000000","{bill}","ক","খ","গ","ঘ",false,"নতুন","খ",10,&q};
+    PortalPrefs p={"Kahaf OS","01700000000","{bill}","ক","খ","গ","ঘ",false,"নতুন","খ",10,&q,NULL};
     char *text;
     size_t size;
     FILE *f=open_memstream(&text,&size);
@@ -485,8 +485,8 @@ static void payments(void)
     /* The fields keep what was typed, as text only. */
     Typed typed={"<b>\"x\"","5<","12"};
     f=open_memstream(&text,&size);
-    drawn(portal_render_tell(f,&n,&p,&typed,"ভুল"),f,&text);
-    assert(strstr(text,"action=/paid") && strstr(text,"value=\"&lt;b&gt;&quot;x&quot;\"") && strstr(text,"role=alert>ভুল<") && strstr(text,"৳617"));
+    drawn(portal_render_tell(f,&n,&p,&typed,W_NO_LAST),f,&text);
+    assert(strstr(text,"action=/paid") && strstr(text,"value=\"&lt;b&gt;&quot;x&quot;\"") && strstr(text,"role=alert>নম্বরের শেষ ৪টি সংখ্যা লিখুন।<") && strstr(text,"৳617"));
     free(text);
     Claim c={.owner=7,.revision=3,.amount=500,.at=1798460040,.day=20261228,.state=CLAIM_WAITS,.name="করিম <x>",.last="4821"};
     for (enum ClaimView v=CLAIM_LOOKING;v<=CLAIM_MISSED;v++) {
@@ -497,7 +497,7 @@ static void payments(void)
         free(text);
     }
     n.access=ALLOW;
-    assert(portal_render_claim(stdout,&n,&p,&c,CLAIM_LOOKING)==BAD_INPUT && portal_render_tell(stdout,&n,&p,NULL,NULL)==BAD_INPUT);
+    assert(portal_render_claim(stdout,&n,&p,&c,CLAIM_LOOKING)==BAD_INPUT && portal_render_tell(stdout,&n,&p,NULL,W_NONE)==BAD_INPUT);
 
     /* One question for each customer, settled by any change of the account. */
     Claim got;

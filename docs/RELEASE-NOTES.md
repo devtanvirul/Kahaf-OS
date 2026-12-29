@@ -1,13 +1,12 @@
 ## What is new in @VERSION@
 
-- **A new design** for the whole panel, the sign-in page and every page that a customer sees. Two friends use the Wi-Fi beside a river, and the picture follows the time in Dhaka: morning from 06:00, afternoon from 16:00, night from 19:00. Light and Dark stay your choice.
-- **The live speed is the river.** On the Overview the water stands as high as the measured download, and a boat sails at the newest reading.
-- **Customers in clear lines.** Each line shows the state, the days left, the speed now, **Pay** and **Open**. Open brings a sheet with devices, plan, history and every other action.
-- **The bill is a ticket.** Customers see what is due, their QR and how much of the month is left, on phones from 320 pixels on.
-- **Lighter pages.** The packed pages of the panel take 139 KB, 13 KB less than in 0.61.0.
-- **Everything else is as in 0.61.0:** every feature, billing rule, record and setting. Details: [RIVER.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/RIVER.md).
-- **App @APPVERSION@** has the same colours and the boat as its icon. Install it over the app you have, your settings stay. The older app also works with this version.
-- **Going back to 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
+- **Your own words on the customer pages.** The new page **Portal texts** in the panel changes every text and every button that a customer sees: bill due, expired, internet on, money sent, new device, blocked, pay next month and all messages. A phone beside it shows each change as you type. **Standard texts** brings the old ones back.
+- **A WhatsApp button.** Enter your WhatsApp number or link, choose the pages, and customers reach you with one tap. Change or remove it at any time. On an expired line WhatsApp only works if the customer uses mobile data or you have switched on **Open after expiry**.
+- **A ring for the days left** in place of the small boat: green, orange in the last three days, red on the last day.
+- **A calmer panel.** The boats are gone from the panel, and the counts of customers and devices stand in a clear grid of boxes. Each box still filters the list.
+- **Everything else is as in 0.63.0:** every feature, billing rule, record and setting. Details: [PORTAL-WORDS.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PORTAL-WORDS.md).
+- **App @APPVERSION@** is the same as in 0.63.0. There is nothing to install if you have it.
+- **Going back to 0.63.0 or 0.61.0** needs nothing, the customer pages then show the standard words. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
 
 ## Download
 

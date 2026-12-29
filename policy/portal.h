@@ -5,6 +5,7 @@
 #include "leases.h"
 #include "payqr.h"
 #include "claims.h"
+#include "words.h"
 
 /* Resolve this binding on the trusted customer interface. Never take a
  * device ID, MAC, account or calendar date from a browser request. */
@@ -20,6 +21,7 @@ typedef struct {
     const char *start_title,*start_message; /* For a device that is not registered. */
     int seconds; /* The reminder in the grace period goes away after this time. */
     const PayQr *qr; /* The payment QR and what stays open, or NULL. */
+    const Words *words; /* The own words of the owner, or NULL for the standard ones. */
 } PortalPrefs;
 
 typedef struct {
@@ -67,14 +69,14 @@ enum GuestView { GUEST_NONE, GUEST_LINK, GUEST_FIELD, GUEST_WRONG, GUEST_FULL, G
 int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,const uint8_t mac[6],enum GuestView guest);
 /* Three fields about a payment that the customer sent: name, amount and the last
  * digits of the number. typed holds what was entered before, why what is wrong
- * with it. Both NULL for an empty form. */
+ * with it. NULL and W_NONE for an empty form. */
 typedef struct { char name[CLAIM_NAME+1],amount[64],last[64]; } Typed;
-int portal_render_tell(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Typed *typed,const char *why);
+int portal_render_tell(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Typed *typed,enum Word why);
 /* What became of it: the owner has to look, has found it, or has not. */
 enum ClaimView { CLAIM_LOOKING, CLAIM_FOUND, CLAIM_MISSED };
 int portal_render_claim(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Claim *claim,enum ClaimView view);
 /* Whether this customer gets the payment QR. */
 bool portal_pays(const PortalPrefs *prefs,enum Access access);
-/* A page without a customer: unknown, busy or nothing to show. */
-int portal_render_note(FILE *out,const char *title,const char *words);
+/* A page without a customer: unknown, busy or nothing to show. prefs may be NULL. */
+int portal_render_note(FILE *out,const PortalPrefs *prefs,enum Word title,enum Word words);
 #endif
