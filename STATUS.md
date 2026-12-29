@@ -1,10 +1,11 @@
 # Phase 12 · Package 0.65.0, devices at home and of guests
-Asked for by the owner on 2026-12-29: the Devices page showed the customer network only. The devices on the owner's own Wi-Fi and on the guest Wi-Fi are listed too, and it goes to GitHub if everything passes. No image or release was asked for.
+Asked for by the owner on 2026-12-29: the Devices page showed the customer network only. The devices on the owner's own Wi-Fi and on the guest Wi-Fi are listed too, and it goes to GitHub if everything passes. The owner asked for the public release after the merge.
 
 - Request 97 (policy/nearby.c) reads the same kernel table, bridge and leases as request 47, for the management interface or for br-kguest. host/nearby.js shows them. The Telegram bot may not ask for them.
 - Tested here: tests/billing_panel.sh with made-up devices on three separate networks, wrong requests, a slow and a broken answer, 320 to 1280 px.
 - Limits: a guest Wi-Fi that was made by hand in LuCI with another bridge is not listed. Devices behind another router do not appear, and those on an access point count as cable. A phone that left stays "seen recently" for up to five minutes.
 - Rollback: install 0.64.0, or revert the commit. Nothing is stored.
+- Public release [v0.65.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.65.0) on 2026-12-30 (Dhaka) with the .bin and app 1.4.0.
 - Not tested: the real router, a real phone.
 
 # Phase 12 · Package 0.64.0, the owner's words on the customer pages

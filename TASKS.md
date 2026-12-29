@@ -1,6 +1,7 @@
 # Roadmap and acceptance gates
 - [ ] 12 Devices of the own network and of guests on the Devices page, asked for by the owner on 2026-12-29 (0.65.0).
   - [x] Router and panel, tested with made-up devices.
+  - [x] One image and one public release, asked for by the owner.
   - [ ] On the owner's router: Devices, Home shows the own phone, Guest shows a phone on the guest Wi-Fi.
 - [ ] 12 Every text and button of the customer pages changeable, a WhatsApp button, a ring for the days left and boxes for the counts, asked for by the owner on 2026-12-29 (0.64.0).
   - [x] Panel, router and customer pages, tested with made-up data.
