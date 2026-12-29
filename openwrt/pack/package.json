@@ -1,0 +1,6 @@
+{
+  "name": "kahaf-pack",
+  "private": true,
+  "description": "Build host only: shortens the script of the panel. Nothing of it goes on the router.",
+  "dependencies": { "terser": "5.31.0" }
+}

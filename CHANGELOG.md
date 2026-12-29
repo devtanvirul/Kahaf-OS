@@ -1,3 +1,12 @@
+## Phase 12 · The waterfront look 0.62.0-r1
+- New look for the panel, the sign-in page and all customer pages, after the design that the owner supplied on 2026-12-29: navy, blue and mint in place of the greens, and two friends on their phones beside a river. See [docs/WATERFRONT.md](docs/WATERFRONT.md).
+- The picture follows the time in Dhaka: morning from 06:00, afternoon from 16:00, night from 19:00. It is drawn from paths in the page, so it needs no file, no font and no internet.
+- On phones: larger touch targets, one search field in full width on Devices, and no page wider than the screen from 320 px on.
+- The scripts of the panel are shortened when the package is built (openwrt/pack). The packed pages of the panel take 134 KB instead of 152 KB, a customer page 1.5 KB less.
+- App 1.3.0: the same navy, blue and mint for its bar, icon, first pages and App settings, in light and dark. App 1.2.0 keeps working.
+- Fixed: LuCI from outside counts as off only when it does not answer any more. Before, the page could say so a moment too early.
+- No feature, rule, request or record changed. Going back to 0.61.0 needs nothing.
+
 ## Phase 12 · A Telegram bot for the owner 0.61.0-r1
 - New: customers in Telegram, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Lists, search, payments with correction and reversal, Pay next month, payments to check, plan, speed, devices, guest codes, data usage, delete, and Add customer. English, one message that changes in place, one Confirm before every change.
 - The bot answers one linked Telegram account and nobody else. The token is entered on the System page. No port is opened, and ZeroTier is not needed.

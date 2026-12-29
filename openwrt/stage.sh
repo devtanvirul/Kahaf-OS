@@ -57,7 +57,32 @@ cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
 { cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
+# A style needs no comments either. The second line refuses one that is left.
+for style in "$target"/src/{panel,billing}/style.css; do
+    sed -i -E 's#/\*([^*]|\*[^/])*\*/##g; s/^[ \t]+//; /^$/d' "$style"
+    if grep -nF '/*' "$style"; then echo "A comment over several lines" >&2; exit 1; fi
+done
+# With the tools of openwrt/pack/install.sh the scripts get shorter and the gzip
+# streams tighter. The image is always built with them (KAHAF_PACK=1).
+if [[ -d openwrt/pack/node_modules/terser ]]; then
+    node openwrt/pack/pack.mjs "$target"/src/{panel,billing}/app.js
+elif [[ ${KAHAF_PACK:-0} == 1 ]]; then echo "Run openwrt/pack/install.sh first" >&2; exit 1; fi
 # Packed copies. The package installs only these.
 for asset in "$target"/src/panel/{index.html,app.js,style.css,theme.js,enroll.html,enroll.js} "$target"/src/billing/{app.js,style.css,theme.js}; do
     gzip -9nc "$asset" > "$asset.gz"
 done
+if python3 -c 'import zopfli.gzip' 2>/dev/null; then
+    python3 - "$target"/src/{panel,billing}/{app.js,style.css} <<'PY'
+import gzip
+import sys
+from pathlib import Path
+import zopfli.gzip
+
+for name in sys.argv[1:]:
+    packed, plain = Path(name + ".gz"), Path(name).read_bytes()
+    small = zopfli.gzip.compress(plain, numiterations=15)
+    assert gzip.decompress(small) == plain
+    if len(small) < packed.stat().st_size:
+        packed.write_bytes(small)
+PY
+elif [[ ${KAHAF_PACK:-0} == 1 ]]; then echo "Run openwrt/pack/install.sh first" >&2; exit 1; fi

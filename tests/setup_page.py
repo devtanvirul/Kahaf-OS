@@ -404,7 +404,10 @@ with socket.create_server((host, int(port))) as door:
 (tmp / "uhttpd").chmod(0o755)
 (tmp / "services/kahaf-luci").write_text(f"""#!/bin/sh
 echo kahaf-luci "$*" >> {calls}
-[ ! -s {tmp}/luci.pid ] || kill "$(cat {tmp}/luci.pid)" 2>/dev/null
+old=$(cat {tmp}/luci.pid 2>/dev/null)
+if [ -z "$old" ]; then :
+elif [ -e {tmp}/slow ]; then (sleep 1; kill "$old" 2>/dev/null) >/dev/null 2>&1 &
+else kill "$old" 2>/dev/null; fi
 : > {tmp}/luci.pid
 [ "$1" = stop ] || {{ {helper} luci 2>> {tmp}/luci.log & echo $! > {tmp}/luci.pid; }}
 """)
@@ -484,6 +487,16 @@ assert subprocess.run([helper, "luci"], capture_output=True, timeout=10).returnc
 error("luci_on", "luci")
 assert option("kahaf.main.remote_luci") == "0" and "8444" not in firewall.read_text()
 (tmp / "uhttpd").chmod(0o755)
+assert call("luci_on")["luci"]["on"]
+# procd does not wait for the server to end. Nobody hears "off" before it has.
+(tmp / "slow").touch()
+closing = subprocess.Popen([helper, "call", "luci_off"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+waits(lambda: option("kahaf.main.remote_luci") == "0", "luci_off began")
+state = call("status")["luci"]
+assert state["on"] and state["serving"], state
+assert json.loads(closing.communicate("{}", timeout=20)[0])["luci"] == {"on": False, "serving": False, "password": True}
+assert not answers(FAR)
+(tmp / "slow").unlink()
 assert call("luci_on")["luci"]["on"]
 # After a restart of the router the tunnel comes later. No password, no LuCI.
 subprocess.run([tmp / "services/kahaf-luci", "stop"], check=True)

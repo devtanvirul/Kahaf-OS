@@ -50,6 +50,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install playwright==1.56.0
+      - name: Scripts as short as in the image
+        run: bash openwrt/pack/install.sh
       - name: Packaged billing writer on isolated management and customer links
         run: bash tests/billing_panel.sh
   live-speeds:
@@ -66,6 +68,8 @@ jobs:
           python3 -m pip install playwright==1.56.0
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends nftables iproute2 libsqlite3-dev
+      - name: Scripts as short as in the image
+        run: bash openwrt/pack/install.sh
       - name: Shown speeds against sent traffic, 62 made-up customers
         run: bash tests/live_panel.sh
   android-app:

@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.62.0, the waterfront look
+Asked for by the owner on 2026-12-29 with a patch and two samples: a new look for every page, with a picture that follows the time in Dhaka, for phones from 320 px on, without a larger image and without losing a feature. Merge, image and release were asked for the same day, once everything passes.
+
+- What changed, sizes, tests and rollback: docs/WATERFRONT.md.
+- App 1.3.0 with the same colours, asked for by the owner the same day for the same release. Signed with the owner's key, in release/.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.61.0, a Telegram bot
 Asked for by the owner on 2026-12-29 and approved after two layouts: every control over a customer that the panel has, in Telegram, and adding customers. The owner wants it in one image and one public release together with 0.60.0 and app 1.2.0, and the image smaller if nothing is lost.
 

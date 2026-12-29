@@ -93,3 +93,5 @@ Percent of one processor, over 9 to 31 seconds each. The collector's share comes
 `tests/live_panel.sh` speeds, settings, cadence, restart, the panel in Chrome. `tests/upgrade.sh` records from 0.54.0 and back. `tests/landscape.py` one picture for both. `tests/billing_panel.sh`, `tests/portal_service.sh` and the others as before, with the changed texts and colours.
 
 Not tested by any of them: the real router and real phones.
+
+Since 0.62.0 colours and picture are those of [WATERFRONT.md](WATERFRONT.md). The features and the live speeds described here are unchanged.

@@ -28,12 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.61.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
+| Package | `kahaf-admin` 0.62.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2026-12-29
 
+- 0.62.0 brings the waterfront look for the panel and the customer pages, see [docs/WATERFRONT.md](docs/WATERFRONT.md), and app 1.3.0 in the same colours. Tested with made-up data only.
 - 0.61.0 adds a Telegram bot for the owner, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Tested against an imitated Telegram only.
 - 0.60.0 lets the owner agree with a customer to pay next month, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). App 1.2.0 has a light mode. Tested with made-up data only.
 - 0.59.0 lets customers pay by the owner's Bangla QR on the customer page, see [docs/PAYMENT-QR.md](docs/PAYMENT-QR.md). Tested with made-up data only.
@@ -59,7 +60,7 @@ These come from the owner and hold until the owner changes them. [AGENTS.md](AGE
 
 - Everything written on GitHub is in English: release notes, install steps, documents, pull requests. Asked for by the owner on 2026-12-29. Only quoted texts of the customer page are Bengali.
 - Write to the owner in Bengali, short, one step at a time with the exact names of the buttons. The owner uses a browser only: no terminal, no SSH.
-- The admin panel stays English, the customer pages stay Bengali. The design follows the Ridge file that the owner approved on 2026-12-26: flat colours, no gradients. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
+- The admin panel stays English, the customer pages stay Bengali. The design follows the waterfront patch that the owner supplied on 2026-12-29 (docs/WATERFRONT.md): flat colours, no gradients. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
 - **The router: ask before every single step** that touches it or its network: installing, flashing, restart, reset, bootloader, partitions, LAN4. A yes for one step is none for the next. Find and repair faults here first, no trial and error on the router. Never suggest deleting records.
 - Never use or build a file with `ubootmod` in its name, and never tick "Force upgrade". Cudy's recovery cannot bring back a changed bootloader.
 - Never ask for passwords, keys, tokens, serial numbers, raw backups or customer data, and never put them in this public repository.
