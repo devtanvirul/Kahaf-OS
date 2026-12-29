@@ -445,8 +445,10 @@ static int status(void)
     show_authority();
     show_renewal();
     show_tunnel();
-    printf(",\"luci\":{\"on\":%s,\"serving\":%s,\"password\":%s}",chosen("kahaf.main.remote_luci") ? "true" : "false",
-           luci_serving() ? "true" : "false",root_password() ? "true" : "false");
+    /* Not off before nothing answers there any more. */
+    bool answering=luci_serving();
+    printf(",\"luci\":{\"on\":%s,\"serving\":%s,\"password\":%s}",answering || chosen("kahaf.main.remote_luci") ? "true" : "false",
+           answering ? "true" : "false",root_password() ? "true" : "false");
     fputs(",\"addresses\":[",stdout);
     struct ifaddrs *all=NULL;
     const char *comma="";
@@ -573,6 +575,8 @@ static bool luci_close(void)
     char name[64];
     bool ok=batch("set kahaf.main.remote_luci='0'\ncommit kahaf\n");
     service("kahaf-luci","stop");
+    /* procd asks the server to end and does not wait for it. */
+    for (int i=0;i<50 && luci_serving();i++) usleep(100000);
     get("firewall.kahaf_remote_luci.name",name);
     if (name[0]) {
         ok=batch("delete firewall.kahaf_remote_luci\ncommit firewall\n") && ok;
