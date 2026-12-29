@@ -83,7 +83,8 @@ cmp feeds.buildinfo openwrt/feeds.conf.default || grep -F "packages.git^$package
 checkout packages "$packages"
 cd sdk
 printf 'src-link base %s/openwrt/package\nsrc-link packages %s/packages\n' "$work" "$work" >feeds.conf
-bash "$repo/openwrt/stage.sh" "$PWD/package/kahaf-admin"
+bash "$repo/openwrt/pack/install.sh"
+KAHAF_PACK=1 bash "$repo/openwrt/stage.sh" "$PWD/package/kahaf-admin"
 run() {
   echo "Running $*"
   if ! "$@" >"$work/log" 2>&1; then

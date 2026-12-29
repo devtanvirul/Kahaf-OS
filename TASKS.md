@@ -1,4 +1,7 @@
 # Roadmap and acceptance gates
+- [ ] 12 The waterfront look, supplied and asked for by the owner on 2026-12-29 (0.62.0).
+  - [x] Panel, sign-in page, customer pages and a smaller package, tested with made-up data.
+  - [ ] On the owner's router: sign in on a phone, look at a customer page in the morning, afternoon and night.
 - [ ] 12 A Telegram bot with every control over a customer, asked for and approved by the owner on 2026-12-29 (0.61.0).
   - [x] Bot, card on the System page and a smaller package, tested with made-up data.
   - [x] One image and one public release with 0.60.0 and app 1.2.0, asked for by the owner.

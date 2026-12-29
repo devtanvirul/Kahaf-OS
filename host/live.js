@@ -266,8 +266,8 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   const link = overviewButton("", () => views.find(view => view.section === wifi).tabs[0].click());
   link.className = "hardware";
   link.setAttribute("aria-label", "Network settings");
-  link.append(routerArt());
-  overview.querySelector(".hero").append(link);
+  link.append(icon("router"), node("span", "Network"));
+  heroLinks.append(link);
 }
 
 function liveOnline(owner) {

@@ -1,0 +1,8 @@
+#demo{display:flex;align-items:center;justify-content:center;gap:12px;padding:5px 10px;background:#102742;color:#d7eafe;font-size:12px}
+#demo b{color:#69e7d1}
+#demo select{background:#21406a;color:white;border:1px solid #426089;padding:4px 10px;min-height:36px;font-size:14px;border-radius:10px}
+@media(min-width:801px){.signed-in #demo{margin-left:228px}}
+@media(max-width:359px){#demo{gap:7px;font-size:11px}#demo select{padding:4px}}
+#demo button{padding:5px 10px;min-height:36px;color:#09283c;background:#69e7d1;border:none}
+body:not(.signed-in) #demo button{display:none}
+@media(max-width:400px){#demo span{display:none}#demo select{font-size:13px}}

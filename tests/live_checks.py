@@ -827,7 +827,7 @@ def browse(origin, secret):
         # The panel is English. Only names of customers, their initials and the customer's own page are not.
         names = set(page.evaluate("[...liveNames.values()]"))
         pages = page.locator("#views .nav-group button").all_inner_texts()
-        for width in (1440, 1024, 768, 390, 320):
+        for width in (1440, 1200, 1024, 801, 768, 390, 360, 320):
             page.set_viewport_size({"width": width, "height": 900})
             for name in pages:
                 if name == "Backups":
@@ -836,6 +836,9 @@ def browse(origin, secret):
                 page.wait_for_timeout(350)
                 wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
                 assert wide <= 0, (width, name, wide)
+                cut = page.evaluate("""[...document.querySelectorAll('.tile, .tile > span, #exit, #theme button')]
+                    .filter(e => e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)""")
+                assert not cut, (width, name, cut)
                 if width == 1440:
                     page.wait_for_timeout(700)
                     text = page.evaluate("""() => { const copy = document.body.cloneNode(true);
@@ -845,6 +848,13 @@ def browse(origin, secret):
                     assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
                     assert not page.evaluate("""[...document.querySelectorAll('*')].filter(e =>
                         /gradient/.test(getComputedStyle(e).backgroundImage) || /Gradient$/.test(e.tagName)).length"""), name
+        # The counters before the first answer: a longer word than any number.
+        nav_js = "n => [...document.querySelectorAll('#views .nav-group button')].find(b => b.textContent.startsWith(n)).click()"
+        page.evaluate(nav_js, "Overview")
+        page.wait_for_timeout(500)
+        wide = page.evaluate("""() => { for (const b of document.querySelectorAll('.tile b')) { b.textContent = 'Checking…'; b.className = 'missing'; }
+            return document.documentElement.scrollWidth - innerWidth; }""")
+        assert wide <= 0, wide
         print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, no gradient", flush=True)
         assert not broken, broken
 

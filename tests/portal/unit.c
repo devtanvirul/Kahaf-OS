@@ -8,6 +8,7 @@
 #include "../../policy/portal_settings.h"
 #include "../../policy/claims.h"
 #include "../../policy/payqr.h"
+#include "../../policy/landscape.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -315,6 +316,7 @@ static void page(void)
         assert(f && !portal_render_page(f,&n,&p,i ? PAGE_OPEN : PAGE_PREVIEW,i ? token : NULL) && !fclose(f));
         /* The panel previews this page, so only the portal may ask for a refresh. */
         assert(!strcasestr(text[i],"refresh"));
+        assert(strstr(text[i],":root{--sky:") && strstr(text[i],landscape[0]) && strstr(text[i],"var(--bridge)"));
     }
     assert(!strstr(text[0],"<form") && strstr(text[0],"form-action 'none'") && strstr(text[0],"no-referrer"));
     assert(strstr(text[1],"action=/ack") && strstr(text[1],token) && strstr(text[1],"form-action 'self'") &&
@@ -400,7 +402,7 @@ static void page(void)
         assert(strstr(text[0],"href=/guest#guest>") && strstr(text[0],"আপনি কি গেস্ট?") && !strstr(text[0],"<script"));
         assert(!strstr(text[0],"action=/guest")==(v==GUEST_LINK) && !strstr(text[0],"role=alert")==(v<=GUEST_FIELD) &&
                strstr(text[0],why[v]) && !strcasestr(text[0],"refresh"));
-        assert(v==GUEST_LINK || strstr(text[0],"line-height:1.5}button{border-color:#075d4d;background:#096857;color:#fff}</style>"));
+        assert(v==GUEST_LINK || strstr(text[0],"line-height:1.5}button{border-color:#184abe;background:#2258ce;color:#fff}</style>"));
         free(text[0]);
     }
     n.access=ALLOW;
@@ -534,6 +536,9 @@ static void payments(void)
 
 int main(int argc,char **argv)
 {
+    assert(!strcmp(river_palette(0),river_palette(5)) && !strcmp(river_palette(5),river_palette(19)));
+    assert(!strcmp(river_palette(6),river_palette(15)) && !strcmp(river_palette(16),river_palette(18)));
+    assert(strcmp(river_palette(5),river_palette(6)) && strcmp(river_palette(15),river_palette(16)) && strcmp(river_palette(18),river_palette(19)));
     assert(argc==2 && !chdir(argv[1]));
     umask(022);
     requests();

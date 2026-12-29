@@ -3,6 +3,7 @@
 #include "landscape.h"
 #include <inttypes.h>
 #include <string.h>
+#include <time.h>
 
 #define WAVES "<path d='M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01'/>"
 #define SIGN(shape) "<svg class=state viewBox='0 0 24 24' aria-hidden=true>" shape "</svg>"
@@ -10,9 +11,9 @@
 #define LOCK "<path d='M4 11h16v10H4zM7 11V8a5 5 0 0 1 10 0v3'/>"
 #define WALLET "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M20 8V5H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h16V9H5M22 12h-7v5h7z'/></svg>"
 /* The colours of a state: the round sign, the word in the corner and the bill. */
-#define GOOD ".state,em{background:#def3eb;color:#006756}"
-#define WARN ".state,em{background:#fff2d3;color:#895400}"
-#define BAD ".state,em{background:#ffe9eb;color:#b52942}"
+#define GOOD ".state,em{background:#dcfaf1;color:#006454}"
+#define WARN ".state,em{background:#fff1d6;color:#824709}"
+#define BAD ".state,em{background:#ffe9ef;color:#b12149}"
 #define PHONE "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2.5" \
     "A14 14 0 0 1 7.500 10L10 8z'/></svg>"
 
@@ -156,36 +157,39 @@ static void open_page(FILE *f,const char *title,const char *brand,const char *he
           "<meta name=viewport content='width=device-width, initial-scale=1'>%s<title>",head);
     text(f,title);
     fputs("</title><style>*{box-sizing:border-box}"
-          "body{margin:0;padding:max(12px,3vh) 12px 20px;background:#f4f6f3;color:#132d29;"
+          "body{margin:0;padding:max(12px,3vh) 12px 20px;background:#f4f7fc;color:#122442;"
           "font:14px/1.65 Inter,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
-          "main{max-width:362px;margin:0 auto;padding:0 15px 18px;overflow:hidden;background:#fff;border:1px solid #dce6df;"
-          "border-radius:30px;box-shadow:0 12px 34px #0b352914;overflow-wrap:anywhere;text-align:center}"
-          "header{position:relative;display:flex;align-items:flex-start;gap:9px;min-height:146px;margin:0 -15px;padding:19px 15px 40px;"
-          "background:#103e37;color:#fff;font-size:16px;font-weight:700;line-height:1.35;text-align:left}"
+          "main{max-width:362px;margin:0 auto;padding:0 15px 18px;overflow:hidden;background:#fff;border:1px solid #dce4f0;"
+          "border-radius:24px;box-shadow:0 12px 34px #153c7914;overflow-wrap:anywhere;text-align:center}"
+          "header{position:relative;display:flex;align-items:flex-start;gap:9px;min-height:146px;margin:0 -15px;padding:11px 13px 108px;"
+          "background:#152d54;color:#fff;font-size:16px;font-weight:700;line-height:1.35;text-align:left}"
           "header>*{position:relative}"
-          "header>.sky{position:absolute;inset:0;width:100%;height:100%;stroke:none}header>span{flex:1;min-width:0;padding-top:3px;text-shadow:0 0 5px #103e37,0 0 2px #103e37}"
-          "em{flex:none;margin-top:2px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-style:normal;font-weight:600;line-height:1.6}"
+          "header>.sky{position:absolute;inset:auto 0 0;width:100%;height:106px;stroke:none}header>span{flex:1;min-width:0;padding-top:3px}"
+          "em{flex:none;margin-top:2px;padding:3px 10px;border-radius:20px;font-size:12px;font-style:normal;font-weight:600;line-height:1.6}"
           "em:before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;"
           "vertical-align:middle}"
           "svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
-          ".state{position:relative;display:block;width:62px;height:62px;margin:-31px auto 14px;padding:14px;border:4px solid #fff;"
-          "border-radius:50%;box-shadow:0 5px 14px #0c324b18;stroke-width:1.65}"
+          ".state{position:relative;display:block;width:54px;height:54px;margin:-27px auto 8px;padding:11px;border:4px solid #fff;"
+          "border-radius:50%;box-shadow:0 5px 14px #153c791a;stroke-width:1.65}"
           "h1{margin:0 0 6px;font-size:21px;font-weight:700;line-height:1.45;text-wrap:balance}"
-          "main>p{margin:0;color:#3d5552;white-space:pre-wrap;text-wrap:pretty}"
+          "main>p{margin:0;color:#41536f;white-space:pre-wrap;text-wrap:pretty}"
           "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:47px;"
-          "margin-top:10px;padding:8px 14px;border:1px solid #cbd9d2;border-radius:13px;background:#fff;color:#132d29;font:inherit;"
+          "margin-top:10px;padding:8px 14px;border:1px solid #c8d5e8;border-radius:13px;background:#fff;color:#122442;font:inherit;"
           "font-weight:600;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}"
           "main>a:active,button:active,summary:active{filter:brightness(.95)}"
-          ":focus-visible{outline:2px solid #008473;outline-offset:2px}"
+          ":focus-visible{outline:2px solid #205adc;outline-offset:2px}"
           "main>a>svg,summary>svg{flex:none;width:17px;height:17px}"
           "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:10px 0 0;padding:7px 15px;border-radius:13px;"
-          "background:#eff4f1;font-size:13px;text-align:left}dt,dd{margin:0;padding:6px 0;color:#3d5552}"
+          "background:#edf3fc;font-size:14px;text-align:left}dt,dd{margin:0;padding:6px 0;color:#41536f}"
           "dd{padding-left:12px;text-align:right;font-size:14px;font-weight:650}"
-          "dt:first-child,dt:first-child+dd{padding-bottom:10px;border-bottom:1px dashed #cbd9d2}"
-          "footer{max-width:330px;margin:0 auto;padding-top:14px;border-top:1px solid #dce6df;text-align:center;font-size:12px;"
-          "line-height:1.6;color:#5a726f}main footer{margin-top:16px}footer b{color:#3d5552}"
-          "footer a{color:#006756;font-weight:600;text-decoration:none}",f);
-    fprintf(f,"%s</style><main>",style);
+          "dt:first-child:not(:nth-last-child(2)),dt:first-child+dd:not(:last-child){padding-bottom:10px;border-bottom:1px dashed #c8d5e8}"
+          "footer{max-width:330px;margin:0 auto;padding-top:14px;border-top:1px solid #dce4f0;text-align:center;font-size:12px;"
+          "line-height:1.6;color:#53657e}main footer{margin-top:16px}footer b{color:#41536f}"
+          "footer a{color:#1849ad;font-weight:600;text-decoration:none}",f);
+    /* One colour set per response. No client script or extra request. */
+    time_t now=time(NULL);
+    int hour=now<0 ? 0 : (int)((now/3600+6)%24);
+    fprintf(f,"%s%s</style><main>",river_palette(hour),style);
     if (!brand) return;
     fputs("<header>",f);
     for (size_t i=0;i<sizeof landscape/sizeof *landscape;i++) fputs(landscape[i],f);
@@ -326,17 +330,17 @@ static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
     if (link) fputs("<a class=info href=/paid>" TICK "টাকা পাঠিয়েছি</a>",f);
 }
 
-#define PAY_STYLE ".pay{margin-top:14px;padding:10px 12px 12px;border:2px solid #096857;border-radius:18px}" \
-    ".amt{display:flex;align-items:center;justify-content:space-between;color:#006756;font-weight:600}.amt strong{font-size:28px;color:#132d29}" \
+#define PAY_STYLE ".pay{margin-top:14px;padding:10px 12px 12px;border:2px solid #2258ce;border-radius:18px}" \
+    ".amt{display:flex;align-items:center;justify-content:space-between;color:#1849ad;font-weight:600}.amt strong{font-size:28px;color:#122442}" \
     ".qr{display:block;width:100%%;max-width:%dpx;margin:4px auto 6px;background:#fff;stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
-    ".to{font-size:13px;color:#3d5552}.to b{color:#132d29}" \
-    "ol{margin:12px 0 0;padding:4px 14px;border-radius:13px;background:#eff4f1;font-size:12.5px;line-height:1.5;text-align:left;color:#3d5552;" \
-    "list-style:none;counter-reset:n}li{position:relative;padding:9px 0 9px 36px;counter-increment:n}li+li{border-top:1px dashed #cbd9d2}" \
-    "li:before{content:counter(n,bengali);position:absolute;left:0;top:11px;width:25px;height:25px;border-radius:50%%;background:#103e37;color:#d4f779;" \
-    "font-weight:700;line-height:25px;text-align:center}li b{font-size:13.5px;color:#132d29}" \
-    "summary{border-color:#cbd9d2!important;background:#fff!important;color:#132d29!important}" \
-    ".open{margin-top:10px;padding:10px;border-radius:13px;background:#def3eb;font-size:12.5px;font-weight:600;color:#006756}" \
-    ".open i{display:inline-block;margin:5px 3px 0;padding:1px 11px;border:1px solid #9cd6c8;border-radius:99px;background:#fff;font-style:normal}"
+    ".to{font-size:13px;color:#41536f}.to b{color:#122442}" \
+    "ol{margin:12px 0 0;padding:4px 14px;border-radius:13px;background:#edf3fc;font-size:12.5px;line-height:1.5;text-align:left;color:#41536f;" \
+    "list-style:none;counter-reset:n}li{position:relative;padding:9px 0 9px 36px;counter-increment:n}li+li{border-top:1px dashed #c8d5e8}" \
+    "li:before{content:counter(n,bengali);position:absolute;left:0;top:11px;width:25px;height:25px;border-radius:50%%;background:#152d54;color:#69e7d1;" \
+    "font-weight:700;line-height:25px;text-align:center}li b{font-size:13.5px;color:#122442}" \
+    "summary{border-color:#c8d5e8!important;background:#fff!important;color:#122442!important}" \
+    ".open{margin-top:10px;padding:10px;border-radius:13px;background:#e8efff;font-size:12.5px;font-weight:600;color:#1849ad}" \
+    ".open i{display:inline-block;margin:5px 3px 0;padding:1px 11px;border:1px solid #adc5ff;border-radius:99px;background:#fff;font-style:normal}"
 
 /* A same-origin referrer lets browsers send a usable Origin with the form.
  * With no-referrer they send "Origin: null" instead. */
@@ -360,11 +364,11 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
              token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     /* The line under the header runs out with the seconds. */
     if (view==PAGE_TIMED) snprintf(timer,sizeof timer,
-        "div{flex:none;margin-top:1px;padding:3px 9px;border-radius:20px;background:#fff2d3;font-size:11.5px;font-weight:500;color:#895400}"
+        "div{flex:none;margin-top:1px;padding:3px 9px;border-radius:20px;background:#fff1d6;font-size:11.5px;font-weight:500;color:#824709}"
         "u{display:inline-block;height:1.35em;overflow:hidden;"
         "vertical-align:bottom;text-decoration:none;font-weight:700}"
         "i{display:block;font-style:normal;text-align:right;animation:n %ds steps(%d) forwards}"
-        "s{position:absolute;left:0;right:0;bottom:-3px;height:3px;background:#d4f779;transform-origin:left;"
+        "s{position:absolute;left:0;right:0;bottom:-3px;height:3px;background:#69e7d1;transform-origin:left;"
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
@@ -373,16 +377,16 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     /* A code with many modules needs more room for the camera. */
     if (pays) snprintf(code,sizeof code,PAY_STYLE,p->qr->side>45 ? 290 : 236);
     snprintf(style,sizeof style,"%s"
-          "section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 15px;"
-          "border-radius:13px;%s}"
-          "strong{font-size:24px;line-height:1.5;font-weight:700;font-variant-numeric:tabular-nums}"
-          "summary,.info{border-color:#075d4d!important;background:#096857!important;color:#fff!important}"
+          "section{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 15px;"
+          "border-radius:13px;background:#163669;color:#fff}section strong{color:#71f7da}"
+          "strong{font-size:26px;line-height:1.4;font-weight:700;font-variant-numeric:tabular-nums}"
+          "summary,.info{border-color:#184abe!important;background:#2258ce!important;color:#fff!important}"
           "summary{list-style:none}summary::-webkit-details-marker{display:none}"
-          "details[open]{margin-top:10px;border:1px solid #dce6df;border-radius:13px;text-align:left}"
+          "details[open]{margin-top:10px;border:1px solid #dce4f0;border-radius:13px;text-align:left}"
           "[open] summary{justify-content:flex-start;min-height:0;margin:0;padding:11px 14px 0;border:0;"
           "background:none!important;color:inherit!important}"
-          "details p{margin:0;padding:4px 14px 12px;color:#3d5552;white-space:pre-wrap}form{margin:0}%s%s",
-          grace ? WARN : BAD,grace ? "background:#fff2d3;color:#895400" : "background:#def3eb;color:#006756",timer,code);
+          "details p{margin:0;padding:4px 14px 12px;color:#41536f;white-space:pre-wrap}form{margin:0}%s%s",
+          grace ? WARN : BAD,timer,code);
     open_page(f,p->brand,p->brand,head,style,view==PAGE_TIMED ? NULL : chip(n,corner));
     if (view==PAGE_TIMED) countdown(f,p->seconds);
     fprintf(f,"</header>%s<h1>",grace ? SIGN(CLOCK) : SIGN(LOCK));
@@ -471,13 +475,13 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
     char corner[48];
     if (!typed) typed=&none;
     open_page(f,p->brand,p->brand,"",BAD "section{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:10px 15px;"
-          "border-radius:13px;background:#def3eb;color:#006756}strong{font-size:24px;line-height:1.5}"
-          "form{margin-top:10px;padding:14px 15px 15px;border-radius:13px;background:#eff4f1}label{display:block;font-size:13px;color:#3d5552}"
-          "input{display:block;width:100%;height:54px;margin:6px 0 13px;padding:0 10px;border:1.5px solid #7d968d;border-radius:13px;"
-          "background:#fff;color:#132d29;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif;text-align:center}"
+          "border-radius:13px;background:#163669;color:#fff}section strong{color:#71f7da}strong{font-size:26px;line-height:1.4}"
+          "form{margin-top:10px;padding:14px 15px 15px;border-radius:13px;background:#edf3fc}label{display:block;font-size:13px;color:#41536f}"
+          "input{display:block;width:100%;height:54px;margin:6px 0 13px;padding:0 10px;border:1.5px solid #7589a7;border-radius:13px;"
+          "background:#fff;color:#122442;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif;text-align:center}"
           "#last{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3em}"
-          "form b{display:block;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:#ffe9eb;color:#b52942;font-size:13px;line-height:1.5}"
-          "button{margin:0;border-color:#075d4d;background:#096857;color:#fff}",chip(n,corner));
+          "form b{display:block;margin-bottom:12px;padding:8px 10px;border-radius:10px;background:#ffe9ef;color:#b12149;font-size:13px;line-height:1.5}"
+          "button{margin:0;border-color:#184abe;background:#2258ce;color:#fff}",chip(n,corner));
     fprintf(f,"</header>" SIGN(LOCK) "<h1>টাকা পাঠিয়েছেন?</h1><p>নিচের তিনটি ঘর পূরণ করে জমা দিন।</p>"
           "<section>মোট বিল<strong>৳%" PRId64 "</strong></section><form method=post action=/paid>",n->bill);
     if (why) fprintf(f,"<b role=alert>%s</b>",why);
@@ -507,7 +511,7 @@ int portal_render_claim(FILE *f,const Notice *n,const PortalPrefs *p,const Claim
     static const char *const looks[]={WARN,GOOD,BAD},*const chips[]={"যাচাই চলছে","সক্রিয়","টাকা মেলেনি"},
         *const signs[]={SIGN(CLOCK),SIGN(WAVES),SIGN(LOCK)};
     char style[512];
-    snprintf(style,sizeof style,"%smain>.info{border-color:#075d4d;background:#096857;color:#fff}",looks[view]);
+    snprintf(style,sizeof style,"%smain>.info{border-color:#184abe;background:#2258ce;color:#fff}",looks[view]);
     open_page(f,p->brand,p->brand,"",style,chips[view]);
     fprintf(f,"</header>%s",signs[view]);
     if (view==CLAIM_FOUND) {
@@ -588,23 +592,23 @@ int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const u
     char style[2560];
     snprintf(style,sizeof style,"%s%s",
           BAD "div,section{margin-top:10px;padding:11px 15px;border-radius:13px;"
-          "background:#eff4f1;font-size:12.5px;color:#3d5552}"
-          "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#132d29;white-space:nowrap}"
+          "background:#edf3fc;font-size:12.5px;color:#41536f}"
+          "code,strong{display:block;font-size:17px;line-height:1.6;font-weight:700;color:#122442;white-space:nowrap}"
           "code{font-family:ui-monospace,Menlo,monospace;font-size:16px}"
-          "div b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#def3eb;color:#006756;"
-          "font-size:11.5px;font-weight:600}.private b{background:#fff2d3;color:#895400}"
-          "section+a{border-color:#075d4d;background:#096857;color:#fff}",guest==GUEST_NONE ? "" :
-          "hr{margin:16px 0 0;border:0;border-top:1px dashed #cbd9d2}main>.guest{margin-top:14px;border-color:#9cd6c8;background:#def3eb;color:#006756}"
-          "form{margin-top:10px;padding:14px 15px 15px;border-radius:13px;background:#eff4f1}"
-          "label{display:block;font-size:13px;color:#3d5552}"
-          "input{display:block;width:100%;height:54px;margin-top:8px;padding:0 10px;border:1.5px solid #7d968d;border-radius:13px;"
-          "background:#fff;color:#132d29;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
-          "text-transform:uppercase}[aria-invalid]{border-color:#b52942}"
-          "form b{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#ffe9eb;color:#b52942;font-size:13px;"
-          "line-height:1.5}button{border-color:#075d4d;background:#096857;color:#fff}");
+          "div b{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;background:#e8efff;color:#1849ad;"
+          "font-size:11.5px;font-weight:600}.private b{background:#fff1d6;color:#824709}"
+          "section+a{border-color:#184abe;background:#2258ce;color:#fff}",guest==GUEST_NONE ? "" :
+          "hr{margin:16px 0 0;border:0;border-top:1px dashed #c8d5e8}main>.guest{margin-top:14px;border-color:#adc5ff;background:#e8efff;color:#1849ad}"
+          "form{margin-top:10px;padding:14px 15px 15px;border-radius:13px;background:#edf3fc}"
+          "label{display:block;font-size:13px;color:#41536f}"
+          "input{display:block;width:100%;height:54px;margin-top:8px;padding:0 10px;border:1.5px solid #7589a7;border-radius:13px;"
+          "background:#fff;color:#122442;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
+          "text-transform:uppercase}[aria-invalid]{border-color:#b12149}"
+          "form b{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#ffe9ef;color:#b12149;font-size:13px;"
+          "line-height:1.5}button{border-color:#184abe;background:#2258ce;color:#fff}");
     open_page(f,p->brand,p->brand,"",style,blocked ? "বন্ধ" : "অনিবন্ধিত");
     fputs("</header>",f);
-    fputs(blocked ? SIGN(LOCK) : SIGN(WAVES "<path stroke=#ffe9eb stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"),f);
+    fputs(blocked ? SIGN(LOCK) : SIGN(WAVES "<path stroke=#ffe9ef stroke-width=6 d='M4 4l16 16'/><path d='M3 3l18 18'/>"),f);
     fputs("<h1>",f);
     text(f,blocked ? "সংযোগ বন্ধ আছে" : p->start_title);
     fputs("</h1><p>",f);
