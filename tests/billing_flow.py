@@ -1173,7 +1173,7 @@ CONTRAST = """() => {
 def theme(page, origin, password):
     """System, light and dark on every screen. The choice stays in the browser."""
     back = "getComputedStyle(document.body).backgroundColor"
-    light, dark = "rgb(244, 246, 243)", "rgb(10, 23, 21)"
+    light, dark = "rgb(244, 247, 252)", "rgb(9, 19, 35)"
     page.emulate_media(color_scheme="light")
     page.goto(origin)
     choice = lambda name: page.get_by_role("group", name="Theme").get_by_role("button", name=name + " theme")

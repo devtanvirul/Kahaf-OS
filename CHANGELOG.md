@@ -3,6 +3,7 @@
 - The picture follows the time in Dhaka: morning from 06:00, afternoon from 16:00, night from 19:00. It is drawn from paths in the page, so it needs no file, no font and no internet.
 - On phones: larger touch targets, one search field in full width on Devices, and no page wider than the screen from 320 px on.
 - The scripts of the panel are shortened when the package is built (openwrt/pack). The packed pages of the panel take 134 KB instead of 152 KB, a customer page 1.5 KB less.
+- App 1.3.0: the same navy, blue and mint for its bar, icon, first pages and App settings, in light and dark. App 1.2.0 keeps working.
 - No feature, rule, request or record changed. Going back to 0.61.0 needs nothing.
 
 ## Phase 12 · A Telegram bot for the owner 0.61.0-r1

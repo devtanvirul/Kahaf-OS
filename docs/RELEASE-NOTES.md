@@ -4,7 +4,7 @@
 - **A picture that follows the time in Dhaka.** Two friends use the Wi-Fi beside a river, with a bridge and a boat: morning from 06:00, afternoon from 16:00, night from 19:00. It is part of the page, so it also shows without internet.
 - **Lighter pages.** The packed pages of the panel take 134 KB instead of 152 KB, and each customer page is about 1.5 KB smaller. Nothing was removed for this.
 - **Everything else is as in 0.61.0:** every feature, billing rule, record and setting. Details, and what differs from before: [WATERFRONT.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/WATERFRONT.md).
-- **App @APPVERSION@** is the same file as in 0.61.0. It works with this version. Its own screens keep their colours.
+- **App @APPVERSION@** has the same colours: its bar, its icon, the first pages and App settings, in light and dark. Install it over the app you have, your settings stay. The older app also works with this version.
 - **Going back to 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
 
 ## Download

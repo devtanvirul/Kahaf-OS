@@ -33,6 +33,10 @@ Two friends use the Wi-Fi on a bench beside a river, with a cable bridge, a sail
 
 "Kahaf OS" is still not written on the customer page, the panel is English and the customer page Bengali, and there is no gradient.
 
+## The app
+
+App 1.3.0 takes the colours over: mobile/app/res (bar, icon, start) and mobile/core/src/style.css (its own pages). Nothing else in it changed. The pages were looked at in a browser, the APK was not started on a phone.
+
 ## Measured
 
 | | 0.61.0 | 0.62.0 |
