@@ -1190,7 +1190,8 @@ CONTRAST = """() => {
         while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
         // Over the picture there is no background of its own: the colour that is drawn there counts.
         const drawn = el.matches('.river-plot .level') ? '--far' : el.matches('.river-plot .ago') ? '--bed' :
-            el.closest('body:has(.entry)>header,.preview-head') && (!back || !el.closest('header,.preview-head').contains(back)) ? '--sky' : '';
+            el.closest('body:has(.entry)>header,.preview-head') && (!back || !el.closest('header,.preview-head').contains(back)) ? '--sky' :
+            el.closest('main:has(>.entry #login:not([hidden]))+footer') ? '--deep' : '';
         const style = getComputedStyle(el);
         const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
         const hex = getComputedStyle(el).getPropertyValue(drawn || '--none').trim();
