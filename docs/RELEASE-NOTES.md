@@ -1,12 +1,12 @@
 ## What is new in @VERSION@
 
-- **Your own words on the customer pages.** The new page **Portal texts** in the panel changes every text and every button that a customer sees: bill due, expired, internet on, money sent, new device, blocked, pay next month and all messages. A phone beside it shows each change as you type. **Standard texts** brings the old ones back.
-- **A WhatsApp button.** Enter your WhatsApp number or link, choose the pages, and customers reach you with one tap. Change or remove it at any time. On an expired line WhatsApp only works if the customer uses mobile data or you have switched on **Open after expiry**.
-- **A ring for the days left** in place of the small boat: green, orange in the last three days, red on the last day.
-- **A calmer panel.** The boats are gone from the panel, and the counts of customers and devices stand in a clear grid of boxes. Each box still filters the list.
-- **Everything else is as in 0.63.0:** every feature, billing rule, record and setting. Details: [PORTAL-WORDS.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PORTAL-WORDS.md).
-- **App @APPVERSION@** is the same as in 0.63.0. There is nothing to install if you have it.
-- **Going back to 0.63.0 or 0.61.0** needs nothing, the customer pages then show the standard words. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
+- **See who is on your own Wi-Fi and on the guest Wi-Fi.** The page **Devices** has three buttons now: **Customers**, **Home** and **Guest**. Home shows every device on your own network, by Wi-Fi or cable. Guest shows every device on the guest Wi-Fi.
+- **For each device:** its name, MAC address, IP address, Wi-Fi or cable, and whether it is online now. Search and the filters "Online now", "On Wi-Fi" and "On cable" work there too.
+- **To look at only.** Devices on Home and Guest need no plan and are not billed, counted, limited or blocked. The counts on the Overview stay those of your customers.
+- **Limits.** Guest lists the guest Wi-Fi that was set up on the **Network** page of the panel, not one made by hand in LuCI. Devices behind another router do not appear, and devices on a separate access point count as cable.
+- **Everything else is as in 0.64.0:** every feature, billing rule, record and setting.
+- **App @APPVERSION@** is the same as in 0.64.0. There is nothing to install if you have it.
+- **Going back to 0.64.0, 0.63.0 or 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
 
 ## Download
 
