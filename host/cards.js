@@ -1,8 +1,62 @@
-// Packaged billing only. The card of one customer in the approved layout: the
-// speed now, what was used today, the plan, the devices and the daily actions.
+// Packaged billing only. One customer: a line in the list with the days left,
+// the speed now, Pay and Open. Open shows the sheet with everything else: what
+// was used today, the plan, the devices and all actions.
 // Totals and presence are read once for all cards when the page opens.
 let cardsUsed = null, cardsUsedAt = 0, cardsBusy = false;
 const cardPaints = new WeakMap();
+let sheetOwner = "", sheetInert = [], sheetWanted = "";
+
+const sheetOf = owner => records.find(item => item.row.id === owner)?.el.querySelector(".sheet");
+
+// The page behind an open sheet takes no key and no click. Messages stay.
+function openSheet(owner) {
+  if (sheetOwner && sheetOwner !== owner) closeSheet();
+  const sheet = sheetOf(owner);
+  if (!sheet || !csrf) return;
+  releaseSheet();
+  sheetOwner = owner;
+  sheet.hidden = false;
+  document.body.classList.add("sheet-open");
+  for (let el = sheet; el !== document.body; el = el.parentElement)
+    for (const other of el.parentElement.children)
+      if (other !== el && other !== message && !other.inert && !/^(DIALOG|SCRIPT)$/.test(other.tagName)) {
+        other.inert = true;
+        sheetInert.push(other);
+      }
+  if (!sheet.contains(document.activeElement)) sheet.querySelector(".sheet-close").focus({preventScroll:true});
+}
+
+function releaseSheet() {
+  for (const el of sheetInert) el.inert = false;
+  sheetInert = [];
+  document.body.classList.remove("sheet-open");
+}
+
+function closeSheet() {
+  if (!sheetOwner) return;
+  const sheet = sheetOf(sheetOwner);
+  sheetOwner = "";
+  releaseSheet();
+  if (!sheet) return;
+  sheet.hidden = true;
+  if (typeof discardPayment === "function" && !confirming) discardPayment();
+  sheet.parentElement.querySelector(".open")?.focus({preventScroll:true});
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sheetOwner && !document.querySelector("dialog[open]")) closeSheet();
+});
+
+// How long the paid month still runs, or how long the bill is due.
+function customerTrip(row) {
+  const end = row.end.replace(/(....)(..)(..)/, "$1-$2-$3"), today = new Date(Date.now() + 21600000).toISOString().slice(0, 10);
+  const left = Math.round((Date.parse(end) - Date.parse(today)) / 86400000), late = row.state === "Grace" || row.state === "Expired";
+  if (row.fee === "0" || !Number.isFinite(left)) return block("trip free", node("span", "Free, no end date"));
+  const days = n => n + (n === 1 ? " day" : " days"), way = block("way", boatIcon(), block("track", node("i", "")));
+  way.style.setProperty("--p", (late || left < 0 ? 100 : Math.max(0, 100 - left / 30 * 100)).toFixed(1) + "%");
+  return block("trip " + (stateColors[row.state] || "plain"), way, block("trip-text",
+    node("b", left < 0 ? days(-left) + (late ? " late" : " ago") : left ? days(left) + " left" : "Last day"), node("span", (left < 0 ? "Ended " : "Until ") + recordDate(row.end))));
+}
 
 {
   const arranged = card;
@@ -25,7 +79,8 @@ const cardPaints = new WeakMap();
       top.after(usage);
     }
     usage?.after(plan);
-    if (Number(row.devices)) top.after(liveStrip("owner", row.id, row.name || customerId(row.id)));
+    const title = row.name || customerId(row.id), strip = () => liveStrip("owner", row.id, title);
+    if (Number(row.devices)) top.after(strip());
     state.className = "live-state presence";
     if (devices) {
       plan.after(state, devices);
@@ -39,6 +94,29 @@ const cardPaints = new WeakMap();
       article.append(daily, history, open, article.querySelector(".manage"));
       if (actions.length === 2) daily.classList.add("two");
     }
+
+    // Everything but the line itself goes into the sheet.
+    const close = iconButton("close", "Close", closeSheet), choose = article.querySelector(":scope>.choose"), box = block("folio sheet-box");
+    const heading = node("strong", title), sheet = block("sheet", box);
+    heading.id = "sheet" + row.id;
+    close.className = "sheet-close";
+    box.append(block("sheet-head", block("", heading, node("small", top.querySelector("small").textContent), chip(row.state, stateColors[row.state] || "plain")), close), customerTrip(row));
+    box.append(...[...article.children].filter(el => el !== top && el !== choose));
+    sheet.hidden = true;
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    sheet.setAttribute("aria-labelledby", heading.id);
+    sheet.onclick = event => { if (event.target === sheet) closeSheet(); };
+    const pay = box.querySelector(".pay") ? iconButton("wallet", "Pay", () => { openSheet(row.id); box.querySelector(".pay").click(); }) : node("span", "");
+    pay.className = row.state === "Grace" || row.state === "Expired" ? "quick primary" : "quick";
+    if (pay.tagName === "BUTTON") pay.setAttribute("aria-label", "Pay bill of " + title);
+    const show = iconButton("users", "Open", () => openSheet(row.id));
+    show.className = "open";
+    show.setAttribute("aria-label", "Open " + title);
+    article.classList.remove("folio");
+    article.append(customerTrip(row), Number(row.devices) ? strip() : block("live-none", "No device"), pay, show, sheet);
+    // Saved from its own sheet: the new record stays open.
+    if (sheetOwner === row.id) queueMicrotask(() => { if (article.isConnected && sheetOwner === row.id) openSheet(row.id); });
 
     cardPaints.set(article, () => {
       const used = cardsUsed?.get(row.id), online = liveOnline(row.id);
@@ -83,12 +161,25 @@ async function readCards(now) {
 }
 
 {
-  const show = showView, close = closeLive;
+  const show = showView, close = closeLive, sift = filterCards;
+  filterCards = () => {
+    const pending = sift(), wanted = records.find(item => item.row.id === sheetWanted);
+    if (sheetOwner && (sheetOf(sheetOwner)?.parentElement.hidden ?? true)) closeSheet();
+    if (wanted && !wanted.el.hidden) {
+      sheetWanted = "";
+      openSheet(wanted.row.id);
+    }
+    return pending;
+  };
   showView = function showCards(section) {
+    closeSheet();
+    sheetWanted = "";
     show(section);
     if (section === directory) readCards();
   };
   closeLive = function closeCards() {
+    sheetWanted = "";
+    closeSheet();
     close();
     cardsUsed = null;
     cardsUsedAt = 0;

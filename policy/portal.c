@@ -54,6 +54,7 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     if (state==ACTIVE || state==FREE) {
         n->access=ALLOW;
         n->end=plan.end;
+        n->left=plan.fee ? billing_days(today,plan.end) : -1;
         n->revision=e.account.revision;
         if (e.op==PAY || e.op==CORRECT) n->paid=e.amount;
         return OK;

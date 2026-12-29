@@ -4,7 +4,7 @@ const attention = document.createElement("section"), attentionList = block("near
 attention.className = "attention";
 attention.hidden = true;
 attention.append(block("panel-head", node("h2", "Needs attention"), attentionAll), attentionList);
-overview.querySelector(".overview-columns:last-child").before(attention);
+liveBoard.before(attention);
 
 function dueCard(row, later) {
   const el = document.createElement("div"), name = row.name || "Unnamed customer", date = recordDate(row.end);

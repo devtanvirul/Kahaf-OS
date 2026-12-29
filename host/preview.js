@@ -5,7 +5,7 @@ const previewKinds = ["Everything is in order. The portal opens only when this c
   "This customer is blocked. The portal shows no bill, only that access is not available.",
   "The router clock is behind the saved records, so the portal shows no page."];
 const previewTags = {H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary",
-  BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span", DIV:"div", OL:"ol", LI:"li", B:"b", I:"i"};
+  BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span", DIV:"div", ARTICLE:"div", HR:"hr", OL:"ol", LI:"li", B:"b", I:"i"};
 const previewParts = ["pay", "amt", "to", "open"];
 const portalStates = {"অতিরিক্ত সময়":"warn", "মেয়াদ শেষ":"bad", "বন্ধ":"bad", "অনিবন্ধিত":"bad"};
 
@@ -31,27 +31,31 @@ async function readPreview(customer) {
 function previewCopy(from, to) {
   for (const child of from.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) to.append(child.data);
-    else if (previewTags[child.nodeName]) {
+    else if (child.nodeName === "DIV" && child.classList.contains("trip")) {
+      const gone = Math.min(100, parseInt(child.querySelector("i").style.width) || 0);
+      to.append(portalTrip(gone, child.querySelector("b").textContent, child.querySelector("span").textContent));
+    } else if (previewTags[child.nodeName]) {
       const el = document.createElement(previewTags[child.nodeName]);
       if (child.nodeName === "A") el.className = child.classList.contains("info") ? "preview-info" : "preview-link";
       if (child.nodeName === "DIV") el.className = previewParts.find(name => child.classList.contains(name)) || "";
+      if (child.nodeName === "ARTICLE") el.className = "ticket";
       previewCopy(child, el);
       to.append(el);
     } else if (child.nodeName === "svg" && child.classList.contains("qr")) {
       const box = child.getAttribute("viewBox"), d = child.firstElementChild?.getAttribute("d") || "";
       if (/^-4 -4 \d+ \d+$/.test(box) && /^[\dMmh. ]+$/.test(d))
         to.append(drawing("svg", {class:"qr", viewBox:box, role:"img", "aria-label":"Payment QR"}, drawing("path", {d})));
-    } else if (child.nodeName === "svg" && child.classList.contains("state"))
-      to.append(portalSign([...child.children].map(path => path.getAttribute("d") || "").filter(d => /^[\da-zA-Z .,-]+$/.test(d))));
+    } else if (child.nodeName === "svg") to.append(portalSign(previewLines(child)));
   }
 }
+const previewLines = svg => [...svg.children].map(path => path.getAttribute("d") || "").filter(d => /^[\da-zA-Z .,-]+$/.test(d));
 
 function portalCopy(html) {
   const main = new DOMParser().parseFromString(html, "text/html").querySelector("main"), header = main.querySelector("header");
-  const state = header.querySelector("em")?.textContent || "", page = block("");
+  const state = header.querySelector("em")?.textContent || "", sign = header.querySelector("em svg"), page = block("");
   header.remove();
   previewCopy(main, page);
-  return portalPaper(portalStates[state] || "good", portalHead(header.querySelector("span").textContent, state), ...page.childNodes);
+  return portalPaper(portalStates[state] || "good", portalHead(header.querySelector("span").textContent, state, sign && previewLines(sign)), ...page.childNodes);
 }
 
 async function openPreview(customer) {

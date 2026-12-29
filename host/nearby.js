@@ -130,9 +130,10 @@ function showCustomer(owner) {
   showView(byId("directory"));
   find.value = customerId(owner);
   accountState.value = "";
+  sheetWanted = owner;
   changeFilters();
   if (!scan.hidden) scan.click();
-  find.focus();
+  if (!sheetOwner) find.focus();
 }
 
 // Part of the device name, the customer's name or number, the IP or the MAC.
@@ -166,27 +167,27 @@ function renderNearby() {
   nearbyMore.hidden = rows.length <= nearbyMost;
   nearbyList.replaceChildren(...rows.slice(0, nearbyMost).map(row => {
     const title = deviceTitle(row), label = row.owner === "0" ? row.name || row.mac : title + ", " + row.mac;
-    const card = document.createElement("article"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
+    const card = document.createElement("article"), info = block("device-info"), act = block("device-act"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
         node("h2", title),
-        row.owner === "0" ? chip("Unassigned", "warn") : null, node("code", row.mac)),
-      node("p", state[row.state] + (row.address ? " · " + row.address : "")));
-    if (row.owner !== "0") card.append(liveStrip("mac", row.mac, title));
-    if (row.name && title !== row.name) card.append(node("p", "Device name · " + row.name));
-    if (row.via) card.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
-    if (row.seen && row.state > 1) card.append(node("p", seenText(row.seen)));
+        row.owner === "0" ? chip("Unassigned", "warn") : null, node("code", row.mac)), info);
+    info.append(node("p", state[row.state] + (row.address ? " · " + row.address : "")));
+    card.append(row.owner !== "0" ? liveStrip("mac", row.mac, title) : block("live-none"), act);
+    if (row.name && title !== row.name) info.append(node("p", "Device name · " + row.name));
+    if (row.via) info.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
+    if (row.seen && row.state > 1) info.append(node("p", seenText(row.seen)));
     if (row.owner !== "0") {
       const open = overviewButton(customerId(row.owner), () => showCustomer(row.owner));
       open.setAttribute("aria-label", "Show customer " + customerId(row.owner));
       open.prepend(icon("users"));
-      card.append(open);
+      act.append(open);
     } else {
-      if (row.changing) card.append(node("p", "This is a private address and may change. Turn off the private or random " +
+      if (row.changing) info.append(node("p", "This is a private address and may change. Turn off the private or random " +
         "MAC address for this Wi-Fi on the device first."));
       const approve = iconButton("check", "Approve", () => approveDevice(row));
       approve.setAttribute("aria-label", "Approve " + (row.name || row.mac));
       approve.className = "primary";
-      card.append(approve);
+      act.append(approve);
     }
     // Its own page, for routers. Phones have none. The panel sends nothing along.
     if (row.address && row.state < 3) {
@@ -197,13 +198,13 @@ function renderNearby() {
       page.className = "button";
       page.textContent = "Open router page";
       page.setAttribute("aria-label", "Open router page of " + label);
-      card.append(" ", page);
+      act.append(" ", page);
     }
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, title));
       check.setAttribute("aria-label", "Check connection of " + label);
       check.prepend(icon("pulse"));
-      card.append(" ", check);
+      act.append(" ", check);
     }
     return card;
   }));

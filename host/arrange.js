@@ -1,5 +1,5 @@
 // Packaged panels only, last in the bundle. Puts the parts that the earlier
-// files made into the pages of the approved layout. It adds no requests.
+// files made into the pages of the present layout. It adds no requests.
 const stateColors = {Active:"good", Grace:"warn", Expired:"bad", Free:"blue"};
 const directory = byId("directory");
 {
@@ -47,7 +47,7 @@ card = function arrangedCard(...given) {
   small.textContent = customerId(row.id) + (phone ? " · " + phone.textContent : "");
   phone?.remove();
   plan.className = "plan";
-  article.classList.add("customer");
+  article.classList.add("customer", "folio");
   article.prepend(cardTop([...(row.name.trim() || "?")][0].toUpperCase(), stateColors[row.state] || "plain", title,
     chip(row.state, stateColors[row.state] || "plain"), small));
   if (choose) article.prepend(choose);
