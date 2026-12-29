@@ -3,6 +3,7 @@ Asked for by the owner on 2026-12-29: a better looking panel and portal with the
 
 - What changed, features kept, sizes, tests and rollback: docs/RIVER.md.
 - App 1.4.0 in the same colours, signed with the owner's key, in release/.
+- Public release [v0.63.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.63.0) on 2026-12-29 with the .bin and the app.
 - Not tested: the real router, a real phone.
 
 # Phase 12 · Package 0.62.0, the waterfront look
