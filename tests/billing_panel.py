@@ -623,7 +623,20 @@ def others(add):
     ok, guests = rows(2)
     assert ok == 1 and guests == {"00:11:22:33:44:70": (1, "10.77.0.20", 0, "Visitor", 2, "phy0-ap2"),
                                   "00:11:22:33:44:71": (2, "10.77.0.21", 0, "", 0, "")}, guests
-    browse("others")
+    # Nothing answers for these devices, so the kernel would call them stale after about 30 seconds.
+    done = threading.Event()
+
+    def awake():
+        while not done.wait(5):
+            add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
+            add("10.77.0.20", "00:11:22:33:44:70", "reachable", "br-kguest")
+    keeper = threading.Thread(target=awake, daemon=True)
+    keeper.start()
+    try:
+        browse("others")
+    finally:
+        done.set()
+        keeper.join()
     ip("link", "del", "phy0-ap2")
     ip("link", "del", "br-kguest")
     ip("neigh", "del", "10.23.1.61", "dev", "management")

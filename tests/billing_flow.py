@@ -1609,6 +1609,8 @@ def others(page, origin, password):
     go(page, "Overview")
     page.locator("#overview .tile").filter(has_text="Online devices").click()
     expect(tab("Customers")).to_have_attribute("aria-pressed", "true")
+    # The kernel may call the phone stale by now, so look at all devices.
+    choice.select_option("")
     expect(section).to_contain_text("Rahim-Phone")
     sign_out(page)
     expect(cards).to_have_count(0)
