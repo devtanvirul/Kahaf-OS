@@ -1543,6 +1543,78 @@ def nearby(page, origin, password):
     print("PASS nearby devices: filter, search, approval, colons, customer link and address picker")
 
 
+def no_guests(page, origin, password):
+    sign_in(page, origin, password, 1)
+    go(page, "Devices")
+    section = page.locator("#nearby")
+    section.get_by_role("button", name="Guest", exact=True).click()
+    expect(section.get_by_role("status")).to_have_text("The guest Wi-Fi is not set up or is off. It is on the Network page.")
+    expect(section.locator("article")).to_have_count(0)
+    sign_out(page)
+
+
+def others(page, origin, password):
+    """The own network and the guest Wi-Fi on the Devices page: look only, no plan and no approval."""
+    sign_in(page, origin, password, 1)
+    go(page, "Devices")
+    section = page.locator("#nearby")
+    status, cards, choice = section.get_by_role("status"), section.locator("article"), section.locator("select")
+    tab = lambda name: section.get_by_role("button", name=name, exact=True)
+    expect(tab("Customers")).to_have_attribute("aria-pressed", "true")
+    choice.select_option("new")
+    tab("Home").click()
+    expect(status).to_contain_text("online now.")
+    expect(choice).to_have_value("")
+    laptop = cards.filter(has_text="Home-Laptop")
+    expect(laptop).to_contain_text("Online · 10.23.1.60")
+    expect(laptop).to_contain_text("00:11:22:33:44:60")
+    expect(laptop.get_by_role("link", name="Open router page of Home-Laptop")).to_have_attribute("href", "http://10.23.1.60/")
+    expect(cards.filter(has_text="02:AB:00:00:00:21")).to_contain_text("Registered for " + NAME)
+    expect(section).not_to_contain_text("Rahim-Phone")
+    for name in ("Approve", "Check connection"):
+        expect(section.get_by_role("button", name=name)).to_have_count(0)
+    section.get_by_label("Search devices").fill("laptop")
+    expect(cards).to_have_count(1)
+    section.get_by_label("Search devices").fill("")
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        if os.environ.get("KAHAF_SHOTS"):
+            page.screenshot(path=f"{os.environ['KAHAF_SHOTS']}-home-{width}.png", full_page=True)
+    tab("Guest").click()
+    expect(status).to_have_text("2 devices, 1 online now.")
+    expect(cards.filter(has_text="Visitor")).to_contain_text("Wi-Fi · phy0-ap2")
+    expect(cards.filter(has_text="00:11:22:33:44:71")).to_contain_text("Not seen for some minutes · 10.77.0.21")
+    expect(section.get_by_role("link")).to_have_count(0)
+    choice.select_option("here")
+    expect(cards).to_have_count(1)
+    # A slow answer for one network never lands under another one.
+    held = []
+    page.route("**/api/nearby-other", lambda route: held.append(route))
+    tab("Home").click()
+    expect(status).to_have_text("Checking…")
+    tab("Customers").click()
+    page.wait_for_function("() => nearbyNet === 0")
+    held[0].continue_()
+    page.unroute("**/api/nearby-other")
+    expect(status).to_contain_text("not registered.")
+    choice.select_option("")
+    expect(section).to_contain_text("Rahim-Phone")
+    expect(section).not_to_contain_text("Home-Laptop")
+    # A broken answer is said, and the counts of the Overview lead back to the customers.
+    page.route("**/api/nearby-other", lambda route: route.fulfill(content_type="application/json", body='{"frame":"00ff"}'))
+    tab("Home").click()
+    expect(status).to_have_text("Could not read the devices.")
+    page.unroute("**/api/nearby-other")
+    go(page, "Overview")
+    page.locator("#overview .tile").filter(has_text="Online devices").click()
+    expect(tab("Customers")).to_have_attribute("aria-pressed", "true")
+    expect(section).to_contain_text("Rahim-Phone")
+    sign_out(page)
+    expect(cards).to_have_count(0)
+    print("PASS devices of the own network and of guests in the panel, at 320, 390 and 1280 px")
+
+
 def names(page, origin, password):
     """Many customers with a device. Their names stand on the Devices page, also when an answer is broken."""
     page.goto(origin)

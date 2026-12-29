@@ -25,6 +25,7 @@ function linkButton(text, action) {
 
 function openDevices(which) {
   showView(nearby);
+  if (nearbyNet) pickNetwork(0);
   nearbyShow.value = which;
   nearbyFind.value = "";
   loadNearby();

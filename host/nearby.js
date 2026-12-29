@@ -1,5 +1,5 @@
-// Packaged billing only. Devices that the router sees on the customer network
-// now. A registered device carries the name of its customer. Other names come
+// Packaged billing only. Devices that the router sees now on the customer
+// network, on the owner's own one and on the guest Wi-Fi. A registered device carries the name of its customer. Other names come
 // from the devices. All of them are shown as plain text only.
 const nearby = document.createElement("section");
 nearby.id = "nearby";
@@ -9,6 +9,9 @@ const nearbyShow = document.createElement("select");
 const nearbyRefresh = iconButton("refresh", "Refresh", () => loadNearby());
 const nearbyFind = document.createElement("input");
 let nearbyRows = [], nearbyBusy = false, nearbyMost = 60;
+let nearbyNet = 0; // 0 customers, 1 the owner's own network, 2 guests.
+const nearbyTabs = block("tabs"), nearbyIntro = node("p", ""), nearbyHelp = block(""), nearbyOther = node("p", "");
+const nearbyIntros = ["Seen by the router on the customer network.", "Seen by the router on your own network.", "Seen by the router on the guest Wi-Fi."];
 let nearbyNames = new Map(); // Customer number to name, "" for a customer without one.
 const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60; renderNearby(); });
 
@@ -26,21 +29,52 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
   nearbyFind.autocomplete = "off";
   nearbyFind.placeholder = "Name, KH number, MAC or IP";
   nearbyFind.setAttribute("aria-label", "Search devices");
-  nearby.append(pageHead(nearby, "Devices", node("p", "Seen by the router on the customer network."), nearbyFind, label, nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
-    node("p", "Online means that the router reached the device within about the last minute. A registered device shows the name of its customer. Names " +
+  nearbyTabs.setAttribute("role", "group");
+  nearbyTabs.setAttribute("aria-label", "Network");
+  ["Customers", "Home", "Guest"].forEach((text, i) => nearbyTabs.append(overviewButton(text, () => {
+    if (i === nearbyNet) return;
+    pickNetwork(i);
+    loadNearby();
+  })));
+  nearbyHelp.append(node("p", "Online means that the router reached the device within about the last minute. A registered device shows the name of its customer. Names " +
       "of other devices come from the devices and can be wrong. Devices behind another router do not appear, and devices on a separate access point count as cable. When a device was last seen is kept only until the router or " +
       "the billing service restarts."),
     node("p", "Open router page works for a customer router that allows Remote Management from the address of this router there, usually 10.66.0.1, or for an access point. " +
       "Use your own network, or ZeroTier with \"Customer routers from outside\" on the Network page."));
+  nearby.append(pageHead(nearby, "Devices", nearbyIntro, nearbyTabs, nearbyFind, label, nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
+    nearbyHelp, nearbyOther);
+  pickNetwork(0);
   overview.after(nearby);
   addView("Devices", nearby, () => loadNearby(), "devices", "Workspace", true);
 }
 
+// Another network starts with an empty list, so no row stands under the wrong one.
+function pickNetwork(network) {
+  nearbyNet = network;
+  nearbyRows = [];
+  nearbyMost = 60;
+  nearbyList.replaceChildren();
+  nearbyMore.hidden = true;
+  nearbyStatus.textContent = "";
+  nearbyIntro.textContent = nearbyIntros[network];
+  [...nearbyTabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === network)));
+  // Plans and customers belong to the customer network only.
+  for (const option of nearbyShow.options)
+    option.hidden = option.disabled = network > 0 && ["new", "known", "away"].includes(option.value);
+  if (nearbyShow.selectedOptions[0]?.disabled) nearbyShow.value = "";
+  nearbyHelp.hidden = network > 0;
+  nearbyOther.hidden = !network;
+  nearbyOther.textContent = (network === 1 ? "Every device on your own network, by Wi-Fi or cable. " : "Every device on the guest Wi-Fi that was set up on the Network page. ") +
+    "They need no plan and are never billed or counted here. Online means that the router reached the device within about the last minute. " +
+    "A phone that sleeps can show as seen recently. Names come from the devices and can be wrong. " +
+    "Devices behind another router do not appear, and devices on a separate access point count as cable.";
+}
+
 // Pages of 24 rows, continued after the last MAC.
-async function readNearby() {
+async function readNearby(network = 0) {
   const rows = [];
   for (let after = "000000000000", page = 0; page < 24; page++) {
-    const {frame} = await post("nearby", {frame:after});
+    const {frame} = await (network ? post("nearby-other", {frame:"0" + network + after}) : post("nearby", {frame:after}));
     if (typeof frame !== "string" || !/^[0-9a-f]{3220}$/.test(frame)) throw new Error("Invalid devices");
     const count = parseInt(frame.slice(2, 4), 16);
     if (frame.slice(0, 2) !== "01") return null;
@@ -159,6 +193,42 @@ function approveDevice(row) {
     chosen:customer => editCustomer(customer.id, {device:{id:"0", mac:""}, address:row.mac})});
 }
 
+// A device on the own network or the guest Wi-Fi: no plan, no approval. The
+// bridge forgets a device after five minutes, an address stays known longer.
+function otherCard(row) {
+  const name = row.name || "Unnamed device", card = document.createElement("article"), info = block("device-info"), act = block("device-act");
+  const quiet = row.state === 2 && !row.via && nearbyRows.some(one => one.via);
+  card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", quiet ? "plain" : ["", "good", "warn", "plain"][row.state],
+    node("h2", name), null, node("code", row.mac)), info);
+  info.append(node("p", (quiet ? "Not seen for some minutes" : ["", "Online", "Seen recently", "Address reserved, not seen now"][row.state]) +
+    (row.address ? " · " + row.address : "")));
+  if (row.via) info.append(node("p", (row.via === 2 ? "Wi-Fi" : "Cable") + " · " + row.port));
+  if (row.changing) info.append(node("p", "Private address, may change"));
+  if (row.owner !== "0") {
+    info.append(node("p", "Registered for " + (nearbyNames.get(row.owner) || customerId(row.owner))));
+    const open = overviewButton(customerId(row.owner), () => showCustomer(row.owner));
+    open.setAttribute("aria-label", "Show customer " + customerId(row.owner));
+    open.prepend(icon("users"));
+    act.append(open);
+  }
+  // Guests are kept apart, also from the own network, so only this one has a link.
+  if (nearbyNet === 1 && row.address && row.state < 3) act.append(devicePage(row, row.name || row.mac));
+  card.append(block("live-none"), act);
+  return card;
+}
+
+// Its own page, for routers. Phones have none. The panel sends nothing along.
+function devicePage(row, label) {
+  const page = document.createElement("a");
+  page.href = "http://" + row.address + "/";
+  page.target = "_blank";
+  page.rel = "noopener noreferrer";
+  page.className = "button";
+  page.textContent = "Open router page";
+  page.setAttribute("aria-label", "Open router page of " + label);
+  return page;
+}
+
 function renderNearby() {
   const wanted = nearbyShow.value, match = nearbyMatch();
   const fits = {here:row => row.state === 1, away:row => row.state > 2 && row.owner !== "0", new:row => row.owner === "0", known:row => row.owner !== "0",
@@ -166,6 +236,7 @@ function renderNearby() {
   const rows = nearbyRows.filter(fits[wanted] || (() => true)).filter(match);
   nearbyMore.hidden = rows.length <= nearbyMost;
   nearbyList.replaceChildren(...rows.slice(0, nearbyMost).map(row => {
+    if (nearbyNet) return otherCard(row);
     const title = deviceTitle(row), label = row.owner === "0" ? row.name || row.mac : title + ", " + row.mac;
     const card = document.createElement("article"), info = block("device-info"), act = block("device-act"), state = ["", "Online", "Seen recently", "Address reserved, not seen now", "Not here now"];
     card.append(cardTop(row.via === 2 ? "wifi" : row.via ? "port" : "devices", ["", "good", "warn", "plain", "plain"][row.state],
@@ -189,17 +260,7 @@ function renderNearby() {
       approve.className = "primary";
       act.append(approve);
     }
-    // Its own page, for routers. Phones have none. The panel sends nothing along.
-    if (row.address && row.state < 3) {
-      const page = document.createElement("a");
-      page.href = "http://" + row.address + "/";
-      page.target = "_blank";
-      page.rel = "noopener noreferrer";
-      page.className = "button";
-      page.textContent = "Open router page";
-      page.setAttribute("aria-label", "Open router page of " + label);
-      act.append(" ", page);
-    }
+    if (row.address && row.state < 3) act.append(" ", devicePage(row, label));
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, title));
       check.setAttribute("aria-label", "Check connection of " + label);
@@ -213,14 +274,15 @@ function renderNearby() {
 
 async function loadNearby() {
   if (nearbyBusy || !csrf) return;
-  const session = generation;
+  const session = generation, network = nearbyNet;
   nearbyBusy = nearbyRefresh.ariaDisabled = true;
   nearbyStatus.textContent = "Checking…";
   try {
+    if (network) return await loadOther(network, session);
     const rows = await readPresence(true), known = await readSeen();
     // Without the names the list still helps. It then shows the customer numbers.
     const names = known.size ? await readNames().catch(() => nearbyNames) : new Map();
-    if (session !== generation) return;
+    if (session !== generation || network !== nearbyNet) return;
     loadForeign();
     nearbyNames = names;
     nearbyRows = rows || [];
@@ -237,23 +299,36 @@ async function loadNearby() {
         (away.length ? " " + away.length + " registered but not here now." : "");
     renderNearby();
   } catch {
-    if (session === generation) nearbyStatus.textContent = "Could not read the devices." +
+    if (session === generation && network === nearbyNet) nearbyStatus.textContent = "Could not read the devices." +
       (nearbyRows.length ? " The list below is from the last check." : "");
   } finally {
-    if (session === generation) nearbyBusy = nearbyRefresh.ariaDisabled = false;
+    if (session === generation) {
+      nearbyBusy = nearbyRefresh.ariaDisabled = false;
+      // Another network was chosen meanwhile.
+      if (network !== nearbyNet) loadNearby();
+    }
   }
+}
+
+async function loadOther(network, session) {
+  const rows = await readNearby(network);
+  const names = rows?.some(row => row.owner !== "0") ? await readNames().catch(() => nearbyNames) : nearbyNames;
+  if (session !== generation || network !== nearbyNet) return;
+  nearbyNames = names;
+  nearbyRows = rows || [];
+  const count = nearbyRows.length, here = nearbyRows.filter(row => row.state === 1).length;
+  nearbyStatus.textContent = rows ? count + (count === 1 ? " device, " : " devices, ") + here + " online now." :
+    network === 1 ? "Your own network is not available." : "The guest Wi-Fi is not set up or is off. It is on the Network page.";
+  renderNearby();
 }
 
 function closeNearby() {
   presence = null;
-  nearbyRows = [];
+  pickNetwork(0);
   nearbyNames = new Map();
-  nearbyMost = 60;
-  nearbyMore.hidden = true;
   nearbyBusy = nearbyRefresh.ariaDisabled = false;
   byId("check")?.close();
-  nearbyFind.value = nearbyShow.value = nearbyStatus.textContent = "";
-  nearbyList.replaceChildren();
+  nearbyFind.value = nearbyShow.value = "";
 }
 
 // Lets the owner pick an unregistered device instead of typing its address.

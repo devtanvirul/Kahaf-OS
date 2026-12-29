@@ -1,3 +1,12 @@
+# Phase 12 · Package 0.65.0, devices at home and of guests
+Asked for by the owner on 2026-12-29: the Devices page showed the customer network only. The devices on the owner's own Wi-Fi and on the guest Wi-Fi are listed too, and it goes to GitHub if everything passes. No image or release was asked for.
+
+- Request 97 (policy/nearby.c) reads the same kernel table, bridge and leases as request 47, for the management interface or for br-kguest. host/nearby.js shows them. The Telegram bot may not ask for them.
+- Tested here: tests/billing_panel.sh with made-up devices on three separate networks, wrong requests, a slow and a broken answer, 320 to 1280 px.
+- Limits: a guest Wi-Fi that was made by hand in LuCI with another bridge is not listed. Devices behind another router do not appear, and those on an access point count as cable. A phone that left stays "seen recently" for up to five minutes.
+- Rollback: install 0.64.0, or revert the commit. Nothing is stored.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.64.0, the owner's words on the customer pages
 Asked for by the owner on 2026-12-29: every text and button of the customer pages changeable in the panel, a WhatsApp button with the owner's own link, something else than a boat for the days left (the ring was chosen from samples), no boat in the dashboard, its counts as a grid of boxes. Merge, image and public release were asked for the same day, once everything passes.
 

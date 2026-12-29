@@ -1194,8 +1194,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return switches_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PREVIEW)
         return preview_request(&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
-    if (n>=2 && in[0]==1 && in[1]==NEARBY)
-        return nearby_request(w->links.role[1].name,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==NEARBY || in[1]==NEARBY_OTHER))
+        return nearby_request(w->links.role[1].name,w->links.role[0].name,&s->admin,s->billing,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PROBE)
         return probe_request(&s->admin,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==FIND)

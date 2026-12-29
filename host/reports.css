@@ -127,6 +127,7 @@
 #nearby .device-act :is(button,.button){width:100%;margin:0;padding-inline:8px;font-size:14px;white-space:nowrap}
 #nearby .device-act>:last-child{grid-column:3}
 #nearby .device-act>:first-child{grid-column:1}
+#nearby .device-act>:only-child{grid-column:1/-1;width:170px;justify-self:end}
 #nearby>button{display:block;margin:20px auto 0}
 
 /* Dialogs. */
@@ -489,6 +490,7 @@ h2+.guest-line{margin-top:14px}
 @media(max-width:1320px){
 #nearby .nearby-list>article{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 124px}
 #nearby .device-act{grid-column:1/-1;justify-content:start}
+#nearby .device-act>:only-child{justify-self:start}
 }
 @media(max-width:1180px){
 .customer{grid-template-columns:minmax(0,1.1fr) 88px minmax(0,1.2fr) 90px 98px;gap:8px 14px}
@@ -519,6 +521,7 @@ h2+.guest-line{margin-top:14px}
 #nearby .device-act{grid-template-columns:repeat(2,minmax(0,1fr))}
 #nearby .device-act>*{grid-column:auto!important}
 #nearby .device-act>:last-child:nth-child(odd){grid-column:1/-1!important}
+#nearby .device-act>:only-child{width:100%}
 #nearby .live-none:empty{display:none}
 .hero .live-duo{gap:18px;flex-wrap:nowrap}
 .hero .live-duo em{font-size:13px;margin-left:3px}

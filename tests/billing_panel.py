@@ -585,6 +585,49 @@ nonsense
     add("10.23.2.50", "02:ab:00:00:00:21", "reachable")
     print("PASS nearby devices: pages, states, owners, untrusted names, other networks excluded")
     browse("nearby")
+    others(add)
+
+
+def others(add):
+    """The owner's own network and the guest Wi-Fi, each by itself."""
+    def rows(network):
+        r = ask(b"\x01\x61" + login() + bytes([network]) + bytes(6))
+        assert len(r) == 1611 and r[0] == 0 and not any(r[3 + 67 * r[2]:]), r
+        return r[1], {r[i:i+6].hex(":"): (r[i+6], socket.inet_ntoa(r[i+7:i+11]), int.from_bytes(r[i+11:i+19], "big"),
+                                          r[i+19:i+51].rstrip(b"\0").decode(), r[i+51], r[i+52:i+67].rstrip(b"\0").decode())
+                      for i in range(3, 3 + 67 * r[2], 67)}
+    assert rows(2) == (0, {})
+    assert ask(b"\x01\x61" + bytes(71)) == b"\2"
+    ticket = login()
+    for bad in (b"", b"\1", bytes(7), b"\3" + bytes(6), b"\1" + bytes(7)):
+        assert ask(b"\x01\x61" + ticket + bad) == b"\4", bad
+    browse("no_guests")
+    for args in (("br-kguest", "type", "bridge"), ("phy0-ap2", "type", "veth", "peer", "name", "air2")):
+        ip("link", "add", *args)
+    ip("link", "set", "phy0-ap2", "master", "br-kguest")
+    for name in ("phy0-ap2", "br-kguest"):
+        ip("link", "set", name, "up")
+    ip("addr", "add", "10.77.0.1/24", "dev", "br-kguest")
+    (build / "radio/phy0-ap2").touch()
+    # A phone of a customer that is on the own network right now, and one device that left a while ago.
+    add("10.23.1.61", "02:ab:00:00:00:21", "stale", "management")
+    add("10.77.0.20", "00:11:22:33:44:70", "reachable", "br-kguest")
+    add("10.77.0.21", "00:11:22:33:44:71", "stale", "br-kguest")
+    subprocess.run(["bridge", "fdb", "replace", "00:11:22:33:44:70", "dev", "phy0-ap2", "master", "static"], check=True, timeout=10)
+    now = int(time.time())
+    with (build / "leases").open("a") as f:
+        f.write(f"{now + 900} 00:11:22:33:44:60 10.23.1.60 Home-Laptop *\n{now + 900} 00:11:22:33:44:70 10.77.0.20 Visitor *\n")
+    ok, home = rows(1)
+    assert ok == 1 and home["00:11:22:33:44:60"][:4] == (1, "10.23.1.60", 0, "Home-Laptop"), home
+    assert home["02:ab:00:00:00:21"][:3] == (2, "10.23.1.61", 1) and not any(v[1].startswith(("10.23.2.", "10.77.")) for v in home.values()), home
+    ok, guests = rows(2)
+    assert ok == 1 and guests == {"00:11:22:33:44:70": (1, "10.77.0.20", 0, "Visitor", 2, "phy0-ap2"),
+                                  "00:11:22:33:44:71": (2, "10.77.0.21", 0, "", 0, "")}, guests
+    browse("others")
+    ip("link", "del", "phy0-ap2")
+    ip("link", "del", "br-kguest")
+    ip("neigh", "del", "10.23.1.61", "dev", "management")
+    print("PASS devices of the own network and of guests: apart from each other and from customers, refused requests")
 
 
 class Resolver(threading.Thread):

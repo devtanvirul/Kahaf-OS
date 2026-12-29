@@ -25,6 +25,9 @@
 #define NEARBY_RADIO "/sys/class/net/%s/phy80211"
 #endif
 
+/* The bridge of the guest Wi-Fi, as control/guest.c names it. */
+#define GUEST_BRIDGE "br-kguest"
+
 typedef struct { unsigned index; NearbyRow *rows; size_t *count; } Table;
 typedef void Reader(const struct nlmsghdr *head,const Table *table);
 
@@ -183,7 +186,7 @@ static bool bridged(const char *name)
     return !access(path,F_OK);
 }
 
-/* The bridge of a customer network that is a bridge or a VLAN on one. */
+/* The bridge of a network that is a bridge or a VLAN on one. */
 static unsigned bridge_of(const char *interface)
 {
     char path[64];
@@ -230,23 +233,27 @@ static int owner_of(sqlite3 *db,const unsigned char *mac,uint64_t *owner)
     return sqlite3_finalize(q) || (rc!=SQLITE_ROW && rc!=SQLITE_DONE) ? DB_ERROR : OK;
 }
 
-size_t nearby_request(const char *interface,Admin *admin,sqlite3 *db,const unsigned char *in,
-                      size_t n,unsigned char *out,int64_t now,int64_t wall)
+size_t nearby_request(const char *customer,const char *home,Admin *admin,sqlite3 *db,
+                      const unsigned char *in,size_t n,unsigned char *out,int64_t now,int64_t wall)
 {
     static NearbyRow rows[NEARBY_MAX];
     out[0]=4;
-    if (n!=72) return 1;
+    bool other=in[1]==NEARBY_OTHER;
+    if (n!=(other ? 73u : 72u)) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     bool allowed=admin_authorized(admin,&t,now);
     OPENSSL_cleanse(&t,sizeof t);
     if (!allowed) { out[0]=2; return 1; }
+    if (other && in[66]!=NEARBY_HOME && in[66]!=NEARBY_GUEST) return 1;
+    const char *interface=!other ? customer : in[66]==NEARBY_HOME ? home : GUEST_BRIDGE;
+    const unsigned char *after=in+66+other;
     size_t count,used=0;
     memset(out,0,NEARBY_REPLY);
     out[1]=nearby_list(interface,wall,rows,&count);
     if (!out[1]) return NEARBY_REPLY;
     for (size_t i=0;i<count && used<NEARBY_PAGE;i++) {
-        if (memcmp(rows[i].mac,in+66,6)<=0) continue;
+        if (memcmp(rows[i].mac,after,6)<=0) continue;
         unsigned char *p=out+3+NEARBY_ROW*used++;
         uint64_t owner;
         if (owner_of(db,rows[i].mac,&owner)) { out[0]=4; return 1; }

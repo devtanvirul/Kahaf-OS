@@ -1,3 +1,9 @@
+## Phase 12 · Devices at home and of guests 0.65.0-r1
+- Devices has three networks now: Customers, Home and Guest. Home is every device on the owner's own network, by Wi-Fi or cable, Guest every device on the guest Wi-Fi. Asked for by the owner on 2026-12-29.
+- Each shows the name that the device gives, MAC address, IP address, Wi-Fi or cable, and whether it is online. Search, "Online now", "On Wi-Fi" and "On cable" work there too. A phone of a customer that is on one of them carries the name of its customer.
+- To look at only. These devices need no plan, are not counted, limited or blocked, and the counts on the Overview stay those of the customer network.
+- Records and settings do not change. Going back to 0.64.0 needs nothing.
+
 ## Phase 12 · Your own words on the customer pages 0.64.0-r1
 - New page "Portal texts": every text and button that a customer sees can be changed, with a live phone beside it, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Asked for by the owner on 2026-12-29.
 - New: a WhatsApp button on the customer pages. It opens the number or link that the owner sets, on the pages that the owner chooses, and can be changed at any time.
