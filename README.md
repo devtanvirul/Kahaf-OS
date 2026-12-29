@@ -14,11 +14,11 @@ What the package contains today:
 
 **Tested mainly in namespaces and virtual machines.** Some functions were also tried on one real router, by [the owner's reports](docs/PHASE11.md#results-on-the-owners-router). See the [delivery matrix](docs/REQUIREMENTS.md#delivery-matrix) for every feature and its limits, and [the evidence needed first](docs/TARGET-EVIDENCE.md).
 
-## ব্রাউজার থেকে শুরু
+## Start in the browser
 
-১. GitHub-এর **Code → Download ZIP** দিয়ে এই ব্রাঞ্চের কপি নিন। ZIP খুলে `emulator/Kahaf-OS-v7.3.html` ব্রাউজারে খুলুন। **Try demo** চাপুন।
-২. **Actions → Kahaf checks**-এ সর্বশেষ commit-এর ফল দেখুন। সবুজ চিহ্ন শুধু সফটওয়্যার পরীক্ষার ফল, আসল রাউটারের নয়।
-৩. Codex বা Claude Code-এ একই ব্রাঞ্চ বেছে [START-HERE.md](START-HERE.md) থেকে নির্দেশনা দিন। অন্য AI-এ যাওয়ার আগে কাজ GitHub-এ push হয়েছে কি না দেখুন। একই ব্রাঞ্চে দুজনকে একসঙ্গে কাজ করতে দেবেন না।
-৪. বাস্তব রাউটারে পরীক্ষার পরিকল্পনা ও আপনার অনুমতি ছাড়া এই ফাইলগুলো রাউটারে আপলোড করবেন না। ব্যক্তিগত ফাইল, আসল গ্রাহকের তথ্য বা পাসওয়ার্ড এই পাবলিক রিপোতে রাখবেন না।
+1. Take a copy of the branch with **Code → Download ZIP** on GitHub. Unpack it, open `emulator/Kahaf-OS-v7.3.html` in a browser and press **Try demo**.
+2. Look at the result of the latest commit under **Actions → Kahaf checks**. A green mark is about the software tests only, not about a real router.
+3. In Codex or Claude Code choose the same branch and start from [START-HERE.md](START-HERE.md). Before changing to another AI, see that the work is pushed to GitHub. Never let two work on one branch at the same time.
+4. Put no file from here on a real router without a test plan and the owner's yes. Keep personal files, real customer data and passwords out of this public repository.
 
 See [status](STATUS.md), [plan for the first device test](docs/BENCH.md), [roadmap](TASKS.md), [requirements](docs/REQUIREMENTS.md), [device gates](firmware/README.md), [test plan](docs/TESTING.md) and [source guide](emulator/v7.3/README.md).
