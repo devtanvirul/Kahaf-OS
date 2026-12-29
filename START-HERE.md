@@ -34,7 +34,7 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 
 ## 2. State on 2026-12-29
 
-- 0.64.0 lets the owner change every text and button of the customer pages and adds a WhatsApp button, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Tested with made-up data only.
+- 0.64.0 lets the owner change every text and button of the customer pages and adds a WhatsApp button, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Public release [v0.64.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.64.0) on 2026-12-29. Tested with made-up data only.
 - 0.63.0 brings the river design for the panel and the customer pages, see [docs/RIVER.md](docs/RIVER.md), and app 1.4.0 in the same colours. Public release [v0.63.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.63.0) on 2026-12-29. 0.62.0 was merged but never published. Tested with made-up data only.
 - 0.61.0 adds a Telegram bot for the owner, see [docs/TELEGRAM.md](docs/TELEGRAM.md). Tested against an imitated Telegram only.
 - 0.60.0 lets the owner agree with a customer to pay next month, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). App 1.2.0 has a light mode. Tested with made-up data only.
