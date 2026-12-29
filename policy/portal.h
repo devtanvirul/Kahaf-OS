@@ -27,7 +27,7 @@ typedef struct {
     Station station;
     bool pending;
     int due,end;   /* The day the internet ends or ended, and the last paid day. */
-    int days,left; /* Full days since the bill was due, and until due. -1 without an end. */
+    int days,left; /* Full days since the bill was due, and until due, or until the end of an active plan. -1 without an end. */
     sqlite3_int64 version,settings_revision;
     uint64_t revision;
     int64_t fee,credit;

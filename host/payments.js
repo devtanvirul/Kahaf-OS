@@ -1039,10 +1039,10 @@ function portalPayPart(bill, one, phone) {
   const link = (look,text) => { const el = node("p",text); el.className = look; return el; };
   const info = document.createElement("details"), apps = ["বিকাশ","নগদ","WhatsApp লেখা"].filter((app,i) => open & 2 << i);
   info.append(node("summary","বিলের হিসাব দেখুন"),...bill);
-  return [block("pay",block("amt",node("span","মোট বিল"),node("strong","৳" + one.bill)),payQrArt(modules),...(name ? [to] : [])),list,
+  return [block("pay",block("amt",node("span","মোট বিল"),node("strong","৳" + one.bill)),payQrArt(modules),...(name ? [to] : [])),node("hr",""),list,[
     link("preview-info","টাকা পাঠিয়েছি"),info,
     ...(open & 1 && apps.length ? [block("open","মেয়াদ শেষেও এগুলো খোলা",document.createElement("br"),...apps.map(app => node("i",app)))] : []),
-    ...(phone && open & 1 && open & 8 ? [link("preview-link","WhatsApp-এ লিখুন")] : [])];
+    ...(phone && open & 1 && open & 8 ? [link("preview-link","WhatsApp-এ লিখুন")] : [])]];
 }
 
 // The pages with sample data, drawn like the ones of the router.
@@ -1070,29 +1070,32 @@ function portalSamples(data) {
     fee.append(node("strong","৳" + one.bill));
     const head = [node("h3",portalFill(title,one)),el("p","",portalFill(text,one))];
     const list = who(["মাসিক বিল","৳500"],["বাড়তি " + bengaliDigits(one.used) + " দিনের বিল","৳" + one.extra],["জমা আছে","৳0"],[end,one.date]);
-    return [...head,...(one===over && qr(4) ? portalPayPart([list,...(data[2] ? [node("p",portalFill(data[2],one))] : [])],one,Boolean(data[1])) :
-        [fee,list,one===sample && qr(2) ? el("p","preview-info","QR দিয়ে বিল দিন") : info]),
+    // The payment part brings its own buttons, which stand below the ticket.
+    const pays = one === over && qr(4) && portalPayPart([list,...(data[2] ? [node("p",portalFill(data[2],one))] : [])],one,Boolean(data[1]));
+    const trip = one === sample ? [portalTrip(57,"আর ৩ দিন বাকি",end + " " + one.date)] : [];
+    return [block("ticket",...head,...trip,cut(),...(pays ? pays.slice(0,-1) : [fee,cut(),list])),
+      ...(pays ? pays.at(-1) : [one===sample && qr(2) ? button("qr","QR দিয়ে বিল দিন") : info]),
       ...(data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [])];
   };
-  const call = () => {
-    if (!data[1]) return [];
-    const number = node("section","যোগাযোগের নম্বর");
-    number.className = "preview-number";
-    number.append(node("strong",data[1]));
-    return [number,el("p","preview-info","কল করুন")];
+  const cut = () => node("hr",""), button = (look,text) => { const line = el("p","preview-info",text); line.prepend(icon(look)); return line; };
+  const number = () => {
+    const box = el("section","preview-number","যোগাযোগের নম্বর");
+    box.append(node("strong",data[1]));
+    return data[1] ? [box] : [];
   };
+  const call = () => data[1] ? [el("p","preview-info","কল করুন")] : [];
   const mac = el("section","preview-mac","আপনার ডিভাইসের MAC");
   mac.append(node("strong","A6:3F:12:9B:44:E0"),el("span","","Private MAC"));
-  const sign = (...names) => portalSign(names.map(name => iconPaths[name] || name));
+  const top = (state,...names) => portalHead(data[0],state,names.map(name => iconPaths[name] || name));
   return [
-    portalPaper("warn",portalHead(data[0],"",el("small","preview-timer",bengaliDigits(data[10]) + " সেকেন্ড পরে বন্ধ হবে")),sign("clock"),
+    portalPaper("warn",portalHead(data[0],"",null,el("small","preview-timer",bengaliDigits(data[10]) + " সেকেন্ড পরে বন্ধ হবে")),
       ...bill(data[3],data[4],sample,"শেষ সময়"),el("p","preview-link","বুঝেছি")),
-    portalPaper("bad",portalHead(data[0],"মেয়াদ শেষ"),sign("lock"),...bill(data[5],data[6],over,"মেয়াদ শেষ")),
-    portalPaper("good",portalHead(data[0],"সক্রিয়"),sign("wifi"),node("h3","ইন্টারনেট চালু আছে"),
-      node("p","অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।"),who()),
-    portalPaper("bad",portalHead(data[0],"বন্ধ"),sign("lock"),node("h3","সংযোগ বন্ধ আছে"),
-      node("p","সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),who(),...call()),
-    portalPaper("bad",portalHead(data[0],"অনিবন্ধিত"),sign("wifi","M3 3l18 18"),node("h3",data[8]),el("p","",data[9]),mac,...call(),
+    portalPaper("bad",top("মেয়াদ শেষ","lock"),...bill(data[5],data[6],over,"মেয়াদ শেষ")),
+    portalPaper("good",top("সক্রিয়","check"),block("ticket",node("h3","ইন্টারনেট চালু আছে"),
+      node("p","অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।"),portalTrip(47,"আর ১৬ দিন বাকি","মেয়াদ " + day(16)),cut(),who())),
+    portalPaper("bad",top("বন্ধ","ban"),block("ticket",node("h3","সংযোগ বন্ধ আছে"),
+      node("p","সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),cut(),who(),...number()),...call()),
+    portalPaper("bad",top("অনিবন্ধিত","wifi","M3 3l18 18"),block("ticket",node("h3",data[8]),el("p","",data[9]),cut(),mac,...number()),...call(),
       ...(typeof guestCodes !== "undefined" && guestCodes?.size ? [el("p","preview-link","আপনি কি গেস্ট?")] : []))];
 }
 

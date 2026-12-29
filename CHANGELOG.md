@@ -1,3 +1,11 @@
+## Phase 12 · The river 0.63.0-r1
+- New design for the whole panel, the sign-in page and every customer page, asked for and approved by the owner on 2026-12-29, see [docs/RIVER.md](docs/RIVER.md). It is released in place of 0.62.0, which was never published and is contained here.
+- Overview: the live download is the water of the river, with the boat at the newest reading.
+- Customers: one line each with the days left, the speed, Pay and Open. Open shows a sheet with all actions, on a phone from below.
+- Customer pages: the bill is a ticket, a small boat shows what is left of the month.
+- App 1.4.0 in the same colours, with the boat as its icon. Older versions of the app keep working.
+- No feature, rule, request or record changed. Going back to 0.61.0 needs nothing.
+
 ## Phase 12 · The waterfront look 0.62.0-r1
 - New look for the panel, the sign-in page and all customer pages, after the design that the owner supplied on 2026-12-29: navy, blue and mint in place of the greens, and two friends on their phones beside a river. See [docs/WATERFRONT.md](docs/WATERFRONT.md).
 - The picture follows the time in Dhaka: morning from 06:00, afternoon from 16:00, night from 19:00. It is drawn from paths in the page, so it needs no file, no font and no internet.

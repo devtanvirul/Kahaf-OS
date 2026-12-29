@@ -146,7 +146,8 @@ function liveWindows() {
 }
 
 // One graph with its numbers. scope is wan, owner or mac.
-function liveGraph(scope, key, title) {
+// river draws the line of the router as the water of the picture on Overview.
+function liveGraph(scope, key, title, river) {
   const ranges = block("tabs"), duo = {}, stats = {}, scale = block("live-scale"), axis = block("live-axis");
   const area = drawing("path", {class:"area"}), down = drawing("path", {class:"rx"}), up = drawing("path", {class:"tx"});
   const plot = drawing("svg", {viewBox:"0 0 600 180", preserveAspectRatio:"none", role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."},
@@ -183,18 +184,21 @@ function liveGraph(scope, key, title) {
     const now = last && clock - last.at < 2500 * (live?.interval || 3) + 2000 ? last.at : clock;
     const shown = points.filter(point => now - point.at <= span);
     const most = Math.max(0, ...shown.map(point => Math.max(point.down, point.up))), top = liveTops.find(n => n >= most) || most;
-    scale.replaceChildren(...[4, 3, 2, 1, 0].map(n => node("span", String(+(top * n / 4).toFixed(2)))));
-    axis.replaceChildren(...[4, 3, 2, 1, 0].map(n => node("span", n ? "−" + (liveWindow < 180 ? liveWindow * n / 4 + "s" : +(liveWindow * n / 240).toFixed(1) + "m") : "Now")));
-    const path = livePath(shown, now, span, top, "down", 600, 180);
-    down.setAttribute("d", path);
-    area.setAttribute("d", liveArea(path, 180));
-    up.setAttribute("d", livePath(shown, now, span, top, "up", 600, 180));
+    if (river) river(shown, now, span, top, !item.reason && now === last?.at);
+    else {
+      scale.replaceChildren(...[4, 3, 2, 1, 0].map(n => node("span", String(+(top * n / 4).toFixed(2)))));
+      axis.replaceChildren(...[4, 3, 2, 1, 0].map(n => node("span", n ? "−" + (liveWindow < 180 ? liveWindow * n / 4 + "s" : +(liveWindow * n / 240).toFixed(1) + "m") : "Now")));
+      const path = livePath(shown, now, span, top, "down", 600, 180);
+      down.setAttribute("d", path);
+      area.setAttribute("d", liveArea(path, 180));
+      up.setAttribute("d", livePath(shown, now, span, top, "up", 600, 180));
+    }
     // An average over time, so a long reading weighs more than a short one.
     const total = shown.reduce((sum, point) => sum + point.span, 0);
     for (const way of ["down", "up"]) {
       duo[way].textContent = item.reason ? "—" : liveNumber(item[way]);
       stats[way].textContent = !total ? "" : "Average " + liveNumber(shown.reduce((sum, point) => sum + point[way] * point.span, 0) / total) +
-        " · peak " + liveNumber(Math.max(...shown.map(point => point[way])));
+        " · peak\u00a0" + liveNumber(Math.max(...shown.map(point => point[way])));
     }
     state.textContent = item.reason || "Live · every " + liveSpan(live.interval);
     state.classList.toggle("on", !item.reason);
@@ -203,7 +207,97 @@ function liveGraph(scope, key, title) {
     pause.lastChild.textContent = livePaused ? "Resume" : "Pause";
     pause.hidden = Boolean(live && !(live.flags & 1));
   };
-  return {box, paint};
+  return {box, paint, ranges, numbers, foot:[state, time, pause, settings]};
+}
+
+// ---- The river ----
+
+// The water stands as high as the measured download, its deep part as high as
+// the upload. The boat sails at the newest reading. The far water shows where
+// a reading is missing. The curve goes through every reading and never above
+// or below its neighbours.
+function liveRiver() {
+  const layer = name => drawing("g", {class:name}), path = name => drawing("path", {class:name});
+  const area = path("area"), down = path("rx"), deep = path("deep"), up = path("tx"), water = drawing("g", {}, area, down, deep, up);
+  const bed = path("bed"), grid = layer("grid"), boat = drawing("g", {class:"sail"}, riverBoat(0, 0, 1)), bank = layer("bank"), cross = layer("cross"), tip = block("tip");
+  const svg = drawing("svg", {role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."}, water, bed, grid, boat, bank, cross);
+  const box = block("live-plot river-plot", svg, tip), calm = matchMedia("(prefers-reduced-motion:reduce)");
+  let state = null, pointer = null, seen = 0;
+  tip.hidden = true;
+  const n = value => +value.toFixed(1);
+
+  function draw() {
+    const {width, height} = svg.getBoundingClientRect();
+    if (!width || !height || !state) return;
+    const {points, now, span, top, on} = state, wide = width > 700, far = height * .56, floor = height - 34, high = far + 26;
+    const left = wide ? 64 : 42, right = Math.round(width * (width > 1000 ? .72 : wide ? .64 : .6));
+    const x = at => n(left + (right - left) * (1 - (now - at) / span)), y = value => n(floor - (floor - high) * Math.min(1, value / (top || 1)));
+    const parts = [];
+    for (const point of points) {
+      if (!parts.length || point.broken) parts.push([]);
+      parts.at(-1).push(point);
+    }
+    const line = key => parts.map(part => part.map((point, i) => {
+      const at = x(point.at), level = y(point[key]);
+      if (!i) return "M" + at + " " + level + (part.length > 1 ? "" : "h.1");
+      const before = part[i - 1], middle = n((x(before.at) + at) / 2);
+      return "C" + middle + " " + y(before[key]) + " " + middle + " " + level + " " + at + " " + level;
+    }).join("")).filter(Boolean);
+    // After the newest reading the river only flows on to the bank.
+    const fill = key => line(key).map((one, i) => {
+      const part = parts[i], end = part.at(-1), flows = on && i === parts.length - 1;
+      return one.replace("h.1", "") + (flows ? "Q" + n(right + width * .08) + " " + n(y(end[key]) - 6) + " " + (width + 90) + " " + n(y(end[key]) + 6) + "V" + height : "V" + height) + "H" + x(part[0].at) + "Z";
+    }).join("");
+    down.setAttribute("d", line("down").join(""));
+    up.setAttribute("d", line("up").join(""));
+    area.setAttribute("d", fill("down"));
+    deep.setAttribute("d", fill("up"));
+    bed.setAttribute("d", "M0 " + floor + "H" + width + "V" + height + "H0Z");
+    const label = (text, at, level, anchor) => { const el = drawing("text", {class:anchor === "end" ? "level" : "ago", x:n(at), y:n(level), "text-anchor":anchor}); el.textContent = text; return el; };
+    const ago = part => part ? "−" + (span < 180000 ? span * part / 1000 + " s" : +(span * part / 60000).toFixed(1) + " min") : "Now";
+    grid.replaceChildren(...[0, 1, 2, 3, 4].flatMap(i => [drawing("path", {d:"M" + left + " " + n(floor - (floor - high) * i / 4) + "H" + right}),
+      label(String(+((top || 1) * i / 4).toFixed(2)), left - 8, floor - (floor - high) * i / 4 + (i ? 4 : -4), "end")]),
+      ...[1, .5, 0].map(part => label(ago(part), right - (right - left) * part, height - 12, part === 1 ? "start" : "middle")));
+    const last = points.at(-1), before = parts.at(-1)?.at(-2), level = on ? y(last.down) : n(far + (floor - far) * .45);
+    const turn = on && before ? Math.max(-7, Math.min(7, (y(last.down) - y(before.down)) * .2)) : 0;
+    boat.style.transform = "translate(" + right + "px," + (level + 4) + "px) rotate(" + n(turn) + "deg) scale(" + (wide ? .95 : .62) + ")";
+    const size = width > 1000 ? 1.25 : wide ? .92 : Math.min(.72, width / 540), side = wide ? 26 : 0, start = width - side - 713 * size;
+    if (bank.dataset.size !== width + "," + height) {
+      bank.dataset.size = width + "," + height;
+      bank.replaceChildren(riverShape("var(--bank)", "M" + n(start + 470 * size) + " " + height + "Q" + n(start + 530 * size) + " " + n(height - 32 * size) + " " + n(start + 610 * size) + " " + n(height - 34 * size) +
+        "L" + width + " " + n(height - 42 * size) + "V" + height + "Z"), riverFriends(width, height, size, side));
+    }
+    if (on && seen && last.at > seen && !calm.matches && last.at - seen < span / 4)
+      water.animate([{transform:"translateX(" + n((right - left) * (last.at - seen) / span) + "px)"}, {transform:"none"}], {duration:600, easing:"ease-out"});
+    seen = last?.at || 0;
+    point();
+  }
+
+  // The reading under the pointer.
+  function point() {
+    const {width, height} = svg.getBoundingClientRect(), wide = width > 700, left = wide ? 64 : 42, right = Math.round(width * (width > 1000 ? .72 : wide ? .64 : .6));
+    const far = height * .56, floor = height - 34, high = far + 26;
+    tip.hidden = true;
+    cross.replaceChildren();
+    if (!pointer || !state?.points.length || pointer.x < left - 8 || pointer.x > right + 12 || pointer.y < far) return;
+    const at = state.now - state.span * (1 - (pointer.x - left) / (right - left));
+    const near = state.points.reduce((best, one) => Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best);
+    const x = n(left + (right - left) * (1 - (state.now - near.at) / state.span)), y = value => n(floor - (floor - high) * Math.min(1, value / (state.top || 1)));
+    cross.replaceChildren(drawing("path", {d:"M" + x + " " + (high - 8) + "V" + floor}), drawing("circle", {cx:x, cy:y(near.down), r:6}), drawing("circle", {cx:x, cy:y(near.up), r:5, class:"up"}));
+    tip.replaceChildren(node("small", liveTime(near.at)), node("span", "Download " + liveNumber(near.down) + " Mbps"), node("span", "Upload " + liveNumber(near.up) + " Mbps"));
+    tip.hidden = false;
+    tip.style.left = Math.max(8, Math.min(width - 190, x + 12)) + "px";
+    tip.style.top = high - 74 + "px";
+  }
+  box.onpointermove = box.onpointerdown = event => {
+    const {left, top} = svg.getBoundingClientRect();
+    pointer = {x:event.clientX - left, y:event.clientY - top};
+    point();
+  };
+  box.onpointerleave = () => { pointer = null; point(); };
+  svg.paintScene = () => { seen = 0; draw(); };
+  sceneSizes.observe(svg);
+  return {box, paint:(points, now, span, top, on) => { state = {points, now, span, top, on}; draw(); }};
 }
 
 function liveMini() {
@@ -247,7 +341,7 @@ function liveStrip(scope, key, title) {
 
 // ---- The Overview ----
 
-const liveRouter = liveGraph("wan", "", "Live bandwidth"), liveBoard = document.createElement("section"), liveList = block("speed-list");
+const liveWater = liveRiver(), liveRouter = liveGraph("wan", "", "Live bandwidth", liveWater.paint), liveBoard = document.createElement("section"), liveList = block("speed-list");
 const liveSort = document.createElement("select"), liveMore = overviewButton("", () => { liveAll = !liveAll; paintBoard(true); }), liveNote = node("small", "");
 const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], ["name","Name"], ["online","Online first"]];
 {
@@ -262,7 +356,14 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   // Rows do not move away from under a finger or a pointer.
   for (const name of ["pointermove", "pointerdown", "wheel", "touchstart", "focusin"])
     liveList.addEventListener(name, () => { liveTouched = performance.now(); }, {passive:true});
-  overviewTilesBox.before(block("pulse", liveRouter.box, liveBoard));
+  // The picture gives its own water, boat and bank to the graph.
+  const [state, time, pause, settings] = liveRouter.foot, sky = scenery((width, height) => riverSky(width, height, height * .56, {sun:heroSun(width, height), town:width * (width > 700 ? .5 : .34),
+    clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : []}));
+  heroPicture.replaceWith(sky, liveWater.box);
+  hero.classList.add("live");
+  hero.lastElementChild.append(liveRouter.numbers);
+  overviewBar.firstElementChild.after(liveRouter.ranges, pause, settings, block("bar-text", state, time, overviewUpdated));
+  todayPanels.before(block("overview-columns wide", liveBoard));
   const link = overviewButton("", () => views.find(view => view.section === wifi).tabs[0].click());
   link.className = "hardware";
   link.setAttribute("aria-label", "Network settings");

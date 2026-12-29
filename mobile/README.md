@@ -8,7 +8,7 @@ The panel of the router in an app of its own, for the owner's phone. Asked for b
 - **Other routers.** "Open router page" on the Devices page opens an access point or a customer's router (also one in DHCP mode) in a second window. What such a router needs does not change, see [Customer routers from outside](../openwrt/SERVICE.md#customer-routers-from-outside).
 - **Notifications.** Customers whose plan ended or who came into grace (once a day, from 8 in the morning), a new device that belongs to nobody, a router that does not answer twice in a row, and a lost internet line. Since 1.1.0 also customers who say on their page that the bill is paid, at any hour, see [PAYMENT-QR.md](../docs/PAYMENT-QR.md). Needs Kahaf OS 0.58.0 on the router, and 0.59.0 for the last one.
 - **Light or dark.** App settings, Appearance: like the phone, light or dark, for the app and the panel in it. Since 1.2.0. A change makes the window again, so the panel asks for the password once if the device does not stay signed in. The pages of other routers keep their own colours.
-- **Colours.** Since 1.3.0 the same as the panel of Kahaf OS 0.62.0, see [WATERFRONT.md](../docs/WATERFRONT.md).
+- **Colours.** Since 1.4.0 the same as the panel of Kahaf OS 0.63.0, with the boat as its icon, see [RIVER.md](../docs/RIVER.md).
 - **Lock.** Fingerprint, face or PIN of the phone, after a minute away.
 
 The panel has one session at a time. Signing in with the app signs a computer out, and the other way round. Notifications do not need the session.

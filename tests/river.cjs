@@ -2,7 +2,7 @@
 const fs=require("node:fs"), vm=require("node:vm"), assert=require("node:assert/strict");
 const art=fs.readFileSync(__dirname+"/../host/art.js","utf8");
 const root={dataset:{}};
-const code=art.slice(art.indexOf("function riverTime"),art.indexOf("const waterfront"));
+const code=art.slice(art.indexOf("function riverTime"),art.indexOf("// Only paths and solid fills"));
 let callback;
 const hour=vm.runInNewContext(code+"\nriverTime",{
   document:{documentElement:root,addEventListener(){}},

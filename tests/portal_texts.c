@@ -24,8 +24,8 @@ int main(void)
         assert(portal_decode(raw,scratch,&p));
         FILE *f=open_memstream(&body,&size);
         assert(f && !portal_render(f,&n,&p) && !fclose(f));
-        char *from=strstr(body,"<h1>"),*to=strstr(body,"</p><section>");
-        assert(from && to);
+        char *from=strstr(body,"<h1>"),*to=from ? strstr(from,"</p>") : NULL;
+        assert(to && strstr(to,"<section>"));
         printf("%d %.*s\n",p.seconds,(int)(to-from),from);
         free(body);
     }

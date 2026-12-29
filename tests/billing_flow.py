@@ -86,20 +86,40 @@ def sign_out_beside(page):
 def go(page, name):
     """Open a page as an owner would. On a phone some pages are behind More."""
     expect(page.locator("#exit")).to_be_visible()
+    fold(page)
     tab = page.get_by_role("button", name=name, exact=True)
     if not tab.count():
         page.get_by_role("button", name="More", exact=True).click()
     tab.click()
 
 
+def fold(page):
+    """The sheet of a customer lies over the page. Whoever wants the page closes it first."""
+    sheet = page.locator(".sheet:not([hidden])")
+    if sheet.count():
+        sheet.locator(".sheet-close").click()
+        expect(sheet).to_have_count(0)
+
+
+def unfold(card):
+    """Everything of a customer but the line in the list is in its sheet. The read-only panel has no sheet."""
+    expect(card).to_have_count(1)
+    if card.locator(".sheet[hidden]").count():
+        card.locator(".open").click()
+        expect(card.locator(".sheet")).to_be_visible()
+    return card
+
+
 def manage(card, name):
-    """The rare actions of a customer are behind Manage."""
+    """The rare actions of a customer are in its sheet, behind Manage."""
+    unfold(card)
     if card.get_by_role("button", name="Manage").get_attribute("aria-expanded") == "false":
         card.get_by_role("button", name="Manage").click()
     card.get_by_role("button", name=name).click()
 
 
 def sign_out(page):
+    fold(page)
     page.locator("#exit").click()
     expect(page.locator("#login")).to_be_visible()
     assert not page.context.cookies() and not page.locator("article").count()
@@ -120,6 +140,7 @@ def clock(page, origin, password):
     warning.get_by_role("button", name="Check again").click()
     expect(warning.get_by_role("button", name="Check again")).to_be_enabled()
     expect(warning).to_contain_text("New payments and changes are paused")
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     dialog = page.locator("dialog")
     dialog.get_by_label("Full name").fill(NAME)
@@ -157,6 +178,7 @@ def write(page, origin, password):
         headers:{'Content-Type':'application/octet-stream'}})).status"""
     for route in ("ledger-stage", "pair-review", "change", "setup"):
         assert page.evaluate(status, route) == 400, route
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     dialog = page.locator("dialog")
     dialog.get_by_label("Full name").fill(NAME)
@@ -170,14 +192,14 @@ def write(page, origin, password):
     manage(card, "Add device")
     dialog.get_by_label("New MAC address").fill(MAC)
     confirm(page)
-    card.get_by_role("button", name="Devices · 1 / 2").click()
+    unfold(card).get_by_role("button", name="Devices · 1 / 2").click()
     expect(card.locator("code")).to_have_text(MAC)
     expect(card.get_by_text("View usage")).to_have_count(0)
     manage(card, "Speed limits")
     expect(dialog).to_contain_text("Limits take effect while access enforcement is on")
     dialog.get_by_label("Download", exact=True).select_option("20")
     confirm(page)
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     card.get_by_label("Amount", exact=True).fill("1000")
     card.get_by_label("Payment method").select_option("bKash")
     card.get_by_label("Reference").fill("TEST-1")
@@ -242,7 +264,7 @@ def signed_out(page, origin, password):
     page.unroute("**/api/customer-confirm")
     sign_in(page, origin, password, 1)
     page.route("**/api/billing", answer(503))
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     expect(message).to_have_text("You were signed out. Admin service unavailable. Please sign in when it returns.")
     page.unroute("**/api/billing")
     sign_in(page, origin, password, 1)
@@ -395,6 +417,7 @@ def typed(page, origin, password):
     card, box = page.locator("article"), page.locator("dialog")
     review, status = box.get_by_role("button", name="Review details"), box.get_by_role("status")
     confirmed = box.get_by_role("button", name="Confirm", exact=True)
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     good = {"Full name":" " + NAME + " ", "Phone (optional)":"০১৭১১\u00a0১২৩৪৫৬", "Device limit":" ২", "Monthly fee":"১,০০০ ",
             "Paid through":"2030-01-31", "Grace days":"\u00a0৭"}
@@ -463,7 +486,7 @@ def typed(page, origin, password):
     review.click()
     expect(status).to_contain_text("Upload 1200 Mbps")
     box.get_by_role("button", name="Close").click()
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     amount, note = card.get_by_label("Amount", exact=True), card.locator(".quote [role=status]")
     for value, text in (("1,00", "Amount: enter whole taka"), ("60500", "more than 120 months"), ("১,০০,০০০", "120 months are ৳"),
                         (" ১,৫০০\u00a0", "Payment · ৳1,500")):
@@ -501,6 +524,7 @@ def menu(page, origin, password):
     size = page.viewport_size
     more.click()
     page.set_viewport_size({"width": 1280, "height": 800})
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     box.get_by_role("button", name="Close").click()
     page.set_viewport_size(size)
@@ -522,6 +546,7 @@ def crowd(page, origin, password):
     assert not any("(" in text for text in page.locator("#accountState option").all_text_contents())
     page.locator("#accountState").select_option("Blocked")
     expect(page.locator("#matches")).to_have_text("1 customer found")
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     box = page.locator("dialog")
     box.get_by_label("Full name").fill("Crowd Lab")
@@ -591,6 +616,7 @@ def collect(page):
     expect(card.locator(".billing")).to_contain_text("৳500")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # A free plan has nothing to collect.
+    fold(page)
     page.locator("#find").fill("KH-1261")
     expect(card.locator("h2")).to_have_count(1)
     expect(card).to_contain_text("Free")
@@ -614,6 +640,7 @@ def approve_new(page):
     expect(page.locator("#message")).to_contain_text("Saved")
     expect(page.locator("article", has_text="Rahim Lab")).to_contain_text("Devices · 1 / ")
     # The same from the form itself, as in the approved design.
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     box.get_by_label("Full name").fill("Karim Lab")
     first = box.get_by_label("Device MAC address (optional)")
@@ -705,7 +732,7 @@ def restore(page, origin, password, label, ledger, status):
     expect(page.locator("#login")).to_be_visible()
     sign_in(page, origin, password, 1)
     card = page.locator("article")
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     expect(card.locator(".billing")).to_contain_text(ledger)
     go(page, "Billing")
     expect(page.locator(".receipt small")).to_contain_text(status)
@@ -719,7 +746,7 @@ def reverse(page, origin, password):
     manage(card, "Speed limits")
     expect(page.locator("dialog").get_by_label("Download", exact=True)).to_have_value("20")
     page.locator("dialog").get_by_role("button", name="Close").click()
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     expect(card.locator(".billing")).to_contain_text("Payment · #1")
     card.get_by_label("Transactions").select_option("undo")
     card.get_by_role("button", name="Review payment", exact=True).click()
@@ -806,7 +833,7 @@ def transfer(page, origin, password):
     # Until the restore is confirmed the live records keep the reversal.
     go(page, "Customers")
     card = page.locator("article")
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     expect(card.locator(".billing")).to_contain_text("Reversal · #2")
     restore(page, origin, password, "imported file", "Payment · #1", "Recorded")
     restore(page, origin, password, "before last restore", "Reversal · #2", "Reversed")
@@ -829,6 +856,7 @@ def undo_deletion(page, origin, password, count=1):
 
 def several(page, origin, password):
     """Close two selected customers in one step, then restore both."""
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     box = page.locator("dialog")
     box.get_by_label("Full name").fill("Second Lab")
@@ -894,7 +922,7 @@ def cleanup(page, origin, password):
     expect(remove).to_be_disabled()
     go(page, "Customers")
     card = page.locator("article")
-    card.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(card).get_by_role("button", name="Billing history", exact=True).click()
     billing = card.locator(".billing")
     expect(billing).to_contain_text("Reversal · #2")
     billing.get_by_role("button", name="Older entry").click()
@@ -1021,7 +1049,7 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     note = page.locator("#traffic")
     expect(note).to_contain_text("Collecting data usage for 1 device.")
     expect(note).to_contain_text("Last saved")
-    page.get_by_role("button", name="Data usage", exact=True).click()
+    unfold(page.locator("article")).get_by_role("button", name="Data usage", exact=True).click()
     report = page.locator(".usage [aria-live]")
     whole = f"{up + down} bytes"
     expect(report).to_contain_text(whole)
@@ -1062,7 +1090,7 @@ def hours(page, origin, password):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     go(page, "Customers")
     card = page.locator("#cards > article").first
-    card.get_by_role("button", name="Data usage").click()
+    unfold(card).get_by_role("button", name="Data usage").click()
     report = card.locator(".usage")
     report.get_by_label("Breakdown").select_option("Timeline")
     expect(report.locator("svg > g").nth(11).locator("title")).to_have_text("10 PM – 12 AM · ↓ 5 · ↑ 1234000000 bytes")
@@ -1160,9 +1188,14 @@ CONTRAST = """() => {
         if (!text.data.trim() || !el.checkVisibility() || el.closest('button:disabled,option,.logo')) continue;
         let back = el;
         while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
+        // Over the picture there is no background of its own: the colour that is drawn there counts.
+        const drawn = el.matches('.river-plot .level') ? '--far' : el.matches('.river-plot .ago') ? '--bed' :
+            el.closest('body:has(.entry)>header,.preview-head') && (!back || !el.closest('header,.preview-head').contains(back)) ? '--sky' :
+            el.closest('main:has(>.entry #login:not([hidden]))+footer') ? '--deep' : '';
         const style = getComputedStyle(el);
         const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
-        const b = light(parse(getComputedStyle(back || document.body).backgroundColor));
+        const hex = getComputedStyle(el).getPropertyValue(drawn || '--none').trim();
+        const b = light(drawn ? hex.match(/[0-9a-f]{2}/gi).map(one => parseInt(one, 16)) : parse(getComputedStyle(back || document.body).backgroundColor));
         const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + text.data.trim().slice(0, 30));
     }
@@ -1173,7 +1206,7 @@ CONTRAST = """() => {
 def theme(page, origin, password):
     """System, light and dark on every screen. The choice stays in the browser."""
     back = "getComputedStyle(document.body).backgroundColor"
-    light, dark = "rgb(244, 247, 252)", "rgb(9, 19, 35)"
+    light, dark = "rgb(255, 255, 255)", "rgb(7, 23, 42)"
     page.emulate_media(color_scheme="light")
     page.goto(origin)
     choice = lambda name: page.get_by_role("group", name="Theme").get_by_role("button", name=name + " theme")
@@ -1217,12 +1250,12 @@ def theme(page, origin, password):
             go(page, "Billing")
             expect(page.locator(".receipt")).to_have_count(1)
             go(page, "Customers")
-            page.get_by_role("button", name="Data usage", exact=True).click()
+            unfold(page.locator("article")).get_by_role("button", name="Data usage", exact=True).click()
             report = page.locator(".usage [aria-live]")
             report.get_by_role("button", name="View timeline for device #1").click()
             expect(report.locator("svg")).to_be_visible()
             check("reports")
-            page.get_by_role("button", name="Billing history", exact=True).click()
+            unfold(page.locator("article")).get_by_role("button", name="Billing history", exact=True).click()
             expect(page.locator(".billing")).to_contain_text("Reversal")
             check("billing")
             box = open_backups(page)
@@ -1246,9 +1279,9 @@ def usage_replaced(page, origin, password):
 def usage_busy(page, origin, password):
     """A locked store delays a report. It never ends the session or billing."""
     sign_in(page, origin, password, 1)
-    page.get_by_role("button", name="Data usage", exact=True).click()
+    unfold(page.locator("article")).get_by_role("button", name="Data usage", exact=True).click()
     expect(page.locator(".usage [aria-live]")).to_contain_text("Report unavailable. Reopen to refresh.")
-    page.get_by_role("button", name="Billing history", exact=True).click()
+    unfold(page.locator("article")).get_by_role("button", name="Billing history", exact=True).click()
     expect(page.locator(".billing")).to_contain_text("Reversal")
     sign_out(page)
     print("PASS busy usage records leave billing available")
@@ -1260,7 +1293,9 @@ def usage_absent(page, origin, password):
     note = page.locator("#traffic")
     expect(note).to_contain_text("Flow offloading is on")
     expect(note).to_contain_text("No usage records available yet.")
+    unfold(page.locator("article"))
     expect(page.get_by_role("button", name="Data usage", exact=True)).to_have_count(0)
+    fold(page)
     note.get_by_role("button").click()
     expect(note.get_by_role("button")).to_be_enabled()
     sign_out(page)
@@ -1474,6 +1509,7 @@ def nearby(page, origin, password):
     # The speed limits of a new customer follow when asked for. No customer is made here.
     for route in ("review", "confirm"):
         page.route("**/api/customer-" + route, lambda route: route.fulfill(content_type="application/json", body='{"owner":"1"}'))
+    fold(page)
     page.get_by_role("button", name="Add customer").click()
     dialog.get_by_label("Full name").fill("New")
     dialog.get_by_label("Set speed limits and priority next").check()
@@ -2323,7 +2359,7 @@ def readonly(page, origin, password):
     sign_in(page, origin, password, 1)
     card = page.locator("article")
     expect(card.locator("h2")).to_have_text(NAME)
-    card.get_by_role("button", name="Devices · 1 / 2").click()
+    unfold(card).get_by_role("button", name="Devices · 1 / 2").click()
     expect(card.locator("code")).to_have_text(MAC)
     expect(page.locator("#directory")).to_contain_text("Read only.")
     expect(page.get_by_role("button", name="Add customer")).to_have_count(0)

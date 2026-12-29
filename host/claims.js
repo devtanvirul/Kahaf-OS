@@ -11,7 +11,7 @@ claims.setAttribute("aria-label", "Payments to check");
   hint.className = "hint";
   claims.append(block("panel-head", node("h2", "Payments to check"), claimCount), node("p", "Compare the amount, time and last 4 digits with the message on your phone."),
     claimList, claimMore, hint);
-  attention.before(claims);
+  overviewTilesBox.before(claims);
 }
 
 async function readClaims() {

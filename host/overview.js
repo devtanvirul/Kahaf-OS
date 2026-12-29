@@ -21,8 +21,16 @@ const overviewWarning = node("p", "");
 overviewWarning.className = "overview-warning";
 overviewWarning.hidden = true;
 const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(true));
-// The landscape at the top. Other files add their links to it.
+// The river at the top and the bar below it. Other files add their links to
+// the bar, and live.js makes the water from the measured speed.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
+const heroSun = (width, height) => width > 700 ? [width * .68, height * .25, 54] : [width * .9, height * .445, 24];
+const heroPicture = scenery((width, height) => riverScene(width, height, {far:height * .56, sun:heroSun(width, height), town:width * .5,
+  clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : [], boat:[width * .5, .3, .9], friends:width > 1000 ? [1.25, 26] : width > 700 ? [.92, 26] : [Math.min(.72, width / 540), 0]}));
+const hero = block("hero", heroPicture, block("hero-text", block("hub-state", heroState, heroName, heroNote)));
+const overviewBar = block("bar", heroLinks, overviewRefresh), quay = block("quay");
+// Accounts by state as one long bar, then the counts beside it.
+const overviewAccounts = block("accounts"), overviewFacts = block("facts");
 const overviewTilesBox = block("tiles"), overviewNote = node("p",
   "Accounts are counted for today in Dhaka. Registered devices are saved MAC addresses, not devices online.");
 
@@ -72,14 +80,16 @@ function overviewPanel(title, note, ...rows) {
   tiles.setAttribute("role", "group");
   tiles.setAttribute("aria-label", "Customers");
   for (const [key, label, look, color, state, small] of [["total","All customers","users","blue",""],
-      ["active","Active","check","good","Active"], ["expired","Expired","wallet","bad","Expired"],
-      ["grace","Grace","clock","warn","Grace",true], ["free","Free","users","blue","Free",true],
-      ["blocked","Blocked","lock","plain","Blocked",true], ["attention","Needs attention","bell","warn","Needs attention",true],
-      ["devices","Registered","devices","plain",undefined,true]]) {
+      ["active","Active","check","good","Active"], ["grace","Grace","clock","warn","Grace"],
+      ["expired","Expired","lock","bad","Expired"], ["free","Free","gift","blue","Free"], ["blocked","Blocked","ban","plain","Blocked"],
+      ["devices","Registered","devices","plain",undefined,true], ["attention","Needs attention","bell","warn","Needs attention",true]]) {
     const {tile, count} = overviewTile(label, look, color, state === undefined ? null : () => showState(state), small);
     overviewTiles.set(key, count);
-    tiles.append(tile);
+    tile.dataset.count = key;
+    (key === "total" ? tiles : key === "attention" || key === "devices" ? overviewFacts : overviewAccounts).append(tile);
   }
+
+  tiles.append(overviewAccounts, overviewFacts);
 
   const links = [["management","Management"], ["customer","Customer network"], ["wan","Internet (WAN)"]];
   const columns = document.createElement("div");
@@ -94,9 +104,14 @@ function overviewPanel(title, note, ...rows) {
       "They are not customer usage. Link state does not test internet access.",
       ...links.flatMap(([key, label]) => [[key,label], [key + "Bytes","Received / sent"]])));
   heroLinks.hidden = true;
-  overview.append(pageHead(overview, "Overview", overviewUpdated, overviewRefresh), overviewStatus, overviewWarning,
-    block("hero", landscape(), block("hero-text", block("hub-state", heroState, heroNote), heroName, heroLinks)), tiles, overviewNote,
-    healthPanel, portPanel, columns);
+  const title = node("h1", "Overview");
+  title.id = "overviewTitle";
+  overview.setAttribute("aria-labelledby", title.id);
+  overviewUpdated.className = "updated";
+  overviewBar.prepend(title);
+  overviewBar.append(overviewUpdated);
+  quay.append(portPanel, healthPanel, columns);
+  overview.append(hero, overviewBar, overviewStatus, overviewWarning, tiles, overviewNote, quay);
   byId("directory").before(overview);
 }
 // The customers in one state, as every number on the Overview opens them.
@@ -176,7 +191,10 @@ function renderOverview({router, links, ports = [], customers}) {
   for (const [key, count] of overviewTiles) {
     count.textContent = customers[key] === null ? "Unavailable" : customers[key];
     count.classList.toggle("missing", customers[key] === null);
+    // The width of its part of the bar, and on phones of its own line.
+    count.closest(".tile").style.setProperty("--n", Number(customers[key]) || 0);
   }
+  overviewAccounts.style.setProperty("--most", Math.max(1, ...["active","grace","expired","free","blocked"].map(key => Number(customers[key]) || 0)));
   overviewPut("model", router.model);
   overviewPut("release", router.release);
   overviewPut("version", kahafVersion);

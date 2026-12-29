@@ -89,8 +89,10 @@ static void page(const Notice *n,const char *title,const char *message,const cha
     size_t size;
     FILE *f=open_memstream(&body,&size);
     assert(f && !portal_render(f,n,&p) && !fclose(f));
-    snprintf(all,sizeof all,"</svg><h1>%s</p><section>",wanted);
-    if (!strstr(body,all) || !strstr(body,"</header><svg class=state")) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
+    snprintf(all,sizeof all,"</header><article><h1>%s</p>",wanted);
+    /* A bill with a last day shows how far it is, then the amount. */
+    bool way=n->access==ALLOW_GRACE && n->left>=0 && n->days+n->left>0;
+    if (!strstr(body,all) || !strstr(body,"<em><svg class=state") || !strstr(body,"<hr><section>") || way!=(strstr(body,"<div class=trip>")!=NULL)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
     free(body);
 }
 
@@ -107,7 +109,7 @@ static void words(void)
     FILE *f=open_memstream(&body,&size);
     assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
     assert(strstr(body,"রিমা · ৳1250 · 05/01/2027") &&
-        strstr(body,"<section>মোট বিল<strong>৳1250</strong></section><dl><dt>গ্রাহক</dt><dd>রিমা</dd><dt>মাসিক বিল</dt><dd>৳500</dd>"
+        strstr(body,"<section>মোট বিল<strong>৳1250</strong></section><hr><dl><dt>গ্রাহক</dt><dd>রিমা</dd><dt>মাসিক বিল</dt><dd>৳500</dd>"
         "<dt>বাড়তি ৫৭ দিনের বিল</dt><dd>৳950</dd><dt>জমা আছে</dt><dd>৳200</dd>"));
     free(body);
     n=(Notice){.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.bill=500,.end=20240228,.due=20240311,.days=1,.left=11};
@@ -138,12 +140,12 @@ static void later(sqlite3 *db)
     Plan q;
     assert(!billing_postpone(&e.account,20261228,20270205,&q) && !store_plan(db,2,2,0,20261228,q));
     static const struct { int day; enum PortalView view; const char *want[5],*no; } at[]={
-        {20270120,PAGE_OPEN,{"<em>১ মাস বাকি</em>","<h1>আপনার ১ মাসের বিল বাকি</h1><p>05/02/2027 তারিখের মধ্যে বিল পরিশোধ করুন।</p>",
+        {20270120,PAGE_OPEN,{"</svg>১ মাস বাকি</em>","<h1>আপনার ১ মাসের বিল বাকি</h1><p>05/02/2027 তারিখের মধ্যে বিল পরিশোধ করুন।</p>",
             "মোট বিল<strong>৳500</strong>","<dt>26/12 থেকে 25/01</dt><dd>৳500</dd><dt>বিল দেওয়ার শেষ তারিখ</dt><dd>05/02/2027</dd></dl>","বুঝেছি"},"26/01"},
         {20270202,PAGE_TIMED,{"সেকেন্ড পরে বন্ধ হবে","<h1>আপনার ২ মাসের বিল বাকি</h1><p>আগামী ৩ দিনের মধ্যে বিল দিলে সংযোগ চালু থাকবে।</p>",
             "মোট বিল<strong>৳1000</strong>","<dt>26/12 থেকে 25/01</dt><dd>৳500</dd><dt>26/01 থেকে 25/02</dt><dd>৳500</dd><dt>বিল দেওয়ার","/bill"},"জমা আছে"},
         {20270205,PAGE_OPEN,{"২ মাস বাকি","আজকের মধ্যে বিল দিলে সংযোগ চালু থাকবে।","৳1000","05/02/2027","বুঝেছি"},"বাড়তি"},
-        {20270208,PAGE_BRIEF,{"<em>মেয়াদ শেষ</em>","<h1>ইন্টারনেটের মেয়াদ শেষ</h1><p>২ মাসের বিল দিলে সংযোগ আবার চালু হবে।</p>",
+        {20270208,PAGE_BRIEF,{"</svg>মেয়াদ শেষ</em>","<h1>ইন্টারনেটের মেয়াদ শেষ</h1><p>২ মাসের বিল দিলে সংযোগ আবার চালু হবে।</p>",
             "মোট বিল<strong>৳1000</strong>","<dt>মেয়াদ ছিল</dt><dd>05/02/2027</dd></dl>","/bill"},"বুঝেছি"}};
     Notice n;
     for (size_t i=0;i<sizeof at/sizeof *at;i++) {
@@ -171,11 +173,11 @@ static void later(sqlite3 *db)
     assert(!store_apply(db,2,1,2,20270202,PAY,600,DAILY,&e));
     assert(!portal_read(db,&s,20270202,&n) && n.access==ALLOW_GRACE && n.months==1 && n.bill==400 && n.credit==100 && n.due==20270205);
     assert(!store_apply(db,2,2,3,20270208,PAY,400,DAILY,&e));
-    assert(!portal_read(db,&s,20270208,&n) && n.access==ALLOW && n.end==20270227 && n.paid==400 && !n.months);
+    assert(!portal_read(db,&s,20270208,&n) && n.access==ALLOW && n.end==20270227 && n.left==19 && n.paid==400 && !n.months);
     Claim claim={.owner=2,.revision=2,.day=20270208,.at=1,.amount=400,.state=CLAIM_WAITS,.name="রহিম",.last="1234"};
     f=open_memstream(&body,&size);
     assert(f && !portal_render_claim(f,&n,&prefs,&claim,CLAIM_FOUND) && !fclose(f));
-    assert(strstr(body,"<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><dl><dt>জমা হয়েছে</dt><dd>৳400</dd>"
+    assert(strstr(body,"<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><div class=trip>") && strstr(body,"<b>আর ১৯ দিন বাকি</b><span>মেয়াদ 27/02/2027</span></div><hr><dl><dt>জমা হয়েছে</dt><dd>৳400</dd>"
         "<dt>বাকি</dt><dd>নেই</dd><dt>মেয়াদ</dt><dd>27/02/2027</dd></dl>"));
     free(body);
     puts("PASS pay next month: months, last day, expired page, partial payment and the paid page");

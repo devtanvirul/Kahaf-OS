@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.63.0, the river
+Asked for by the owner on 2026-12-29: a better looking panel and portal with the backend unchanged. A sample was approved the same day, to be built in full and released in place of 0.62.0, with even margins and with Pay and Open in every line of a customer.
+
+- What changed, features kept, sizes, tests and rollback: docs/RIVER.md.
+- App 1.4.0 in the same colours, signed with the owner's key, in release/.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.62.0, the waterfront look
 Asked for by the owner on 2026-12-29 with a patch and two samples: a new look for every page, with a picture that follows the time in Dhaka, for phones from 320 px on, without a larger image and without losing a feature. Merge, image and release were asked for the same day, once everything passes.
 

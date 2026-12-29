@@ -94,4 +94,4 @@ Percent of one processor, over 9 to 31 seconds each. The collector's share comes
 
 Not tested by any of them: the real router and real phones.
 
-Since 0.62.0 colours and picture are those of [WATERFRONT.md](WATERFRONT.md). The features and the live speeds described here are unchanged.
+Since 0.62.0 the picture is that of [WATERFRONT.md](WATERFRONT.md), and since 0.63.0 the layout and the colours are those of [RIVER.md](RIVER.md). The features and the live speeds described here are unchanged.

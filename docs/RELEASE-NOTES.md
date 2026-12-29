@@ -1,10 +1,12 @@
 ## What is new in @VERSION@
 
-- **A new look** for the whole panel, the sign-in page and every page that a customer sees: navy, blue and mint, larger touch targets, and no page wider than a phone from 320 pixels on. Light and Dark stay your choice.
-- **A picture that follows the time in Dhaka.** Two friends use the Wi-Fi beside a river, with a bridge and a boat: morning from 06:00, afternoon from 16:00, night from 19:00. It is part of the page, so it also shows without internet.
-- **Lighter pages.** The packed pages of the panel take 134 KB instead of 152 KB, and each customer page is about 1.5 KB smaller. Nothing was removed for this.
-- **Everything else is as in 0.61.0:** every feature, billing rule, record and setting. Details, and what differs from before: [WATERFRONT.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/WATERFRONT.md).
-- **App @APPVERSION@** has the same colours: its bar, its icon, the first pages and App settings, in light and dark. Install it over the app you have, your settings stay. The older app also works with this version.
+- **A new design** for the whole panel, the sign-in page and every page that a customer sees. Two friends use the Wi-Fi beside a river, and the picture follows the time in Dhaka: morning from 06:00, afternoon from 16:00, night from 19:00. Light and Dark stay your choice.
+- **The live speed is the river.** On the Overview the water stands as high as the measured download, and a boat sails at the newest reading.
+- **Customers in clear lines.** Each line shows the state, the days left, the speed now, **Pay** and **Open**. Open brings a sheet with devices, plan, history and every other action.
+- **The bill is a ticket.** Customers see what is due, their QR and how much of the month is left, on phones from 320 pixels on.
+- **Lighter pages.** The packed pages of the panel take 139 KB, 13 KB less than in 0.61.0.
+- **Everything else is as in 0.61.0:** every feature, billing rule, record and setting. Details: [RIVER.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/RIVER.md).
+- **App @APPVERSION@** has the same colours and the boat as its icon. Install it over the app you have, your settings stay. The older app also works with this version.
 - **Going back to 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
 
 ## Download

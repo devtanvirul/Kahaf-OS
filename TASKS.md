@@ -1,8 +1,9 @@
 # Roadmap and acceptance gates
-- [ ] 12 The waterfront look, supplied and asked for by the owner on 2026-12-29 (0.62.0).
-  - [x] Panel, sign-in page, customer pages and a smaller package, tested with made-up data.
-  - [x] App 1.3.0 with the same colours, signed.
-  - [ ] On the owner's router: sign in on a phone, look at a customer page in the morning, afternoon and night.
+- [ ] 12 The river, a new design asked for and approved by the owner on 2026-12-29 (0.63.0). It takes the place of the waterfront look of 0.62.0, which was never published.
+  - [x] Panel, sign-in page and customer pages, tested with made-up data.
+  - [x] App 1.4.0 with the same colours, signed.
+  - [ ] One image and one public release, asked for by the owner.
+  - [ ] On the owner's router: sign in on a phone, open a customer, pay, look at a customer page in the morning, afternoon and night.
 - [ ] 12 A Telegram bot with every control over a customer, asked for and approved by the owner on 2026-12-29 (0.61.0).
   - [x] Bot, card on the System page and a smaller package, tested with made-up data.
   - [x] One image and one public release with 0.60.0 and app 1.2.0, asked for by the owner.

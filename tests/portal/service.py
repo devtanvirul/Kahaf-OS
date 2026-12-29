@@ -49,10 +49,10 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(heading).to_have_text("বিল পরিশোধের সময় হয়েছে")
             expect(page.locator("main")).to_contain_text("গ্রাহক চার")
             expect(page.locator("strong")).to_have_text("৳521")
-            expect(page.locator("main > p").first).to_contain_text("প্রিয় গ্রাহক চার, আপনার বিল পরিশোধের তারিখ ছিল ")
-            expect(page.locator("main > p").first).to_contain_text("। ১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ৪ দিনের মধ্যে ৳521 পরিশোধ করুন।")
-            assert page.locator("i").evaluate("e => e.getAnimations()[0].effect.getTiming().duration") == 9000
-            assert page.locator("u").evaluate("e => e.getBoundingClientRect().height") < 30  # One number at a time.
+            expect(page.locator("h1 + p")).to_contain_text("প্রিয় গ্রাহক চার, আপনার বিল পরিশোধের তারিখ ছিল ")
+            expect(page.locator("h1 + p")).to_contain_text("। ১ দিন পার হয়ে গেছে। সংযোগ চালু রাখতে আগামী ৪ দিনের মধ্যে ৳521 পরিশোধ করুন।")
+            assert page.locator("[role=timer] i").evaluate("e => e.getAnimations()[0].effect.getTiming().duration") == 9000
+            assert page.locator("[role=timer] u").evaluate("e => e.getBoundingClientRect().height") < 30  # One number at a time.
             page.set_viewport_size({"width": 320, "height": 568})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.set_viewport_size({"width": 360, "height": 740})
@@ -86,8 +86,8 @@ if sys.argv[1] == "browse":  # Child in a customer station.
             expect(box.locator("code")).to_have_text(sys.argv[4])
             expect(box.locator("b")).to_have_text("Private MAC")
             # Order, one line and a narrow phone.
-            assert page.evaluate("[...document.querySelector('main').children].map(e => e.tagName).join()") == \
-                "HEADER,svg,H1,P,DIV,SECTION,A,A,FOOTER"
+            assert page.evaluate("[...document.querySelectorAll('main > *, article > *')].map(e => e.tagName).join()") == \
+                "HEADER,ARTICLE,H1,P,HR,DIV,SECTION,A,A,FOOTER"
             page.set_viewport_size({"width": 320, "height": 568})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert box.locator("code").evaluate("e => e.scrollWidth<=e.clientWidth && e.getClientRects()[0].height<32")

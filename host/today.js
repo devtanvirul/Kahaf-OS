@@ -3,7 +3,7 @@
 // Refresh, never by the timer, so an open page still ends its session.
 const todayEvery = 60000;
 let todayBusy = false, todayAgain = false, todayAt = 0, todayPeriod = 0, todayBack = 0;
-const todayOnline = overviewTile("Online devices", "wifi", "good", () => openDevices("here"));
+const todayOnline = overviewTile("Online devices", "wifi", "good", () => openDevices("here"), true);
 const todayNew = overviewTile("Unassigned", "devices", "warn", () => openDevices("new"), true);
 const todayUsed = iconButton("chart", "", () => openUsage()), todayUsedText = todayUsed.lastElementChild;
 const todayTotal = node("b", ""), todayChart = block("usage"), todayTop = block("top-list"), todayDate = node("span", "");
@@ -39,13 +39,13 @@ function openUsage(period = 0, back = 0) {
 
 {
   overviewTilesBox.setAttribute("aria-label", "Customers and devices");
-  overviewTilesBox.firstElementChild.after(todayOnline.tile);
-  overviewTilesBox.lastElementChild.before(todayNew.tile);
+  overviewFacts.prepend(todayOnline.tile);
+  overviewFacts.lastElementChild.before(todayNew.tile);
   overviewNote.append(" Online devices and Unassigned are read when this page opens and on Refresh.");
   todayUsed.classList.add("first");
   heroLinks.append(todayUsed);
   heroLinks.hidden = false;
-  healthPanel.before(todayPanels);
+  quay.before(todayPanels);
   todayTabs.setAttribute("role", "group");
   todayTabs.setAttribute("aria-label", "Period of the traffic");
   ["Day", "Week", "Month", "Year"].forEach((text, i) => todayTabs.append(overviewButton(text, () => {
