@@ -16,16 +16,6 @@ function portalSign(paths) {
     ...paths.map(d => drawing("path", {d})));
 }
 
-// The boat on its way to the last day.
-function portalTrip(gone, left, end) {
-  const boat = node("p", ""), way = node("u", ""), done = node("i", "");
-  boat.style.paddingLeft = gone * .89 + "%";
-  done.style.width = gone + "%";
-  boat.append(boatIcon());
-  way.append(done);
-  return block("preview-trip", boat, way, node("b", left), node("span", end));
-}
-
 function portalAuthor() {
   const author = node("p", "Developed by ");
   author.className = "preview-author";

@@ -706,6 +706,20 @@ try:
     assert admin.texts(lambda s: "\x1f".join(s.split("\x1f")[:8])) == 0
     assert sql(db, "SELECT payload FROM portal_settings")[0][0] == saved.replace("\x1f", "\x1f"+phone, 1)
     neutral(unknown.get(), 403, START)
+    # The words of Portal texts: at once, as text only. A file that was damaged counts as none.
+    own = lambda *words: b"KPW\1" + b"".join(bytes([n]) + len(t.encode()).to_bytes(2, "big") + t.encode() for n, t in words)
+    file = state/"words"
+    file.write_bytes(own((69, "অচেনা <i>"), (99, "লিখুন"), (113, "https://wa.me/8801812345678"), (114, "n")))
+    file.chmod(0o600)
+    os.chown(file, uid, gid)
+    answer = unknown.get()
+    neutral(answer, 403, START)
+    assert "অচেনা &lt;i&gt;" in answer[1] and "whatsapp://send?phone=8801812345678" in answer[1] and "লিখুন</a>" in answer[1], answer
+    assert "whatsapp" not in four.get()[1]
+    file.write_bytes(own((69, "অচেনা"))[:-1])
+    neutral(unknown.get(), 403, START)
+    assert "অনিবন্ধিত" in unknown.get()[1] and "অচেনা" not in unknown.get()[1]
+    file.unlink()
     token = one.notice()
     print("PASS own words and phone for a device that is not registered, fixed ones for a blocked customer")
 

@@ -79,6 +79,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data += b"\n" + (ROOT / "reports.js").read_bytes()
             if self.server.payments:
                 data += b"\n" + b"\n".join((ROOT / f"{name}.js").read_bytes() for name in ("payments", "art", "phone"))
+                # Its sample pages, without the button in the customer card.
+                data += b"\n" + (ROOT / "preview.js").read_bytes().split(b"\nasync function openPreview")[0]
             else:
                 data += b"\n" + (ROOT / "paired.js").read_bytes()
         if self.server.reports and path == "style.css":

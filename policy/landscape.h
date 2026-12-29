@@ -7,7 +7,6 @@ static inline const char *river_palette(int hour)
     if (hour>=16 && hour<19) return ":root{--sky:#ffb27d;--haze:#ffc58f;--mist:#ffdcab;--sun:#ff6b3d;--halo:#ffa36b;--cloud:#ffe6c4;--city:#a2557a;--lit:#ffd27a;--far:#ee8a6c;--glint:#ffc39b;--wave:#a8416f;--deep:#642a68;--bridge:#fff0cb;--on:#2c0f33;--star:#0000;--moon:#0000}";
     return ":root{--sky:#0d1f45;--haze:#13305f;--mist:#1b4176;--sun:#ffe6a8;--halo:#17386b;--cloud:#24497f;--city:#071634;--lit:#ffc765;--far:#1d4d80;--glint:#5f93c4;--wave:#2873a6;--deep:#0f4170;--bridge:#ffcf7a;--on:#ffffff;--star:#dcebff;--moon:#13305f}";
 }
-#define BOAT "<svg viewBox='196 62 108 80' aria-hidden=true><path fill='#122742' d='M200 126q47 6 100-2l-15 12h-70ZM249 68h2v61h-2Z'/><path fill='#ffaf61' d='M208 122l37-50v50Z'/><path fill='#fff1d9' d='M254 84q28 10 34 36l-34 3Z'/></svg>"
 static const char *const landscape[]={
     "<svg class=sky viewBox='0 0 1600 350' preserveAspectRatio='xMidYMin slice' aria-hidden=true><path fill='var(--sky)' d='M0 0H1600V167H0Z'/><path ",
     "stroke='var(--star)' stroke-width='2.4' stroke-linecap='round' d='M0 8h0M137.5 69.8h0M275 24.2h0M412.5 86h0M550 40.3h0M687.5 102.1h0M825 56.5h0M",

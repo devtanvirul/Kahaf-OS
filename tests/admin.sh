@@ -38,11 +38,11 @@ for mode in release sanitized; do
     tests/policy/customer_review.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/customer"
   "$tmp/customer" "$tmp/$mode-customer.db"
   "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic "${flags[@]}" \
-    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims}.c \
+    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims,words}.c \
     tests/policy/portal.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal"
   "$tmp/portal" "$tmp/$mode-portal.db" "$tmp/$mode-grace.html" "$tmp/$mode-expired.html"
 done
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -D_POSIX_C_SOURCE=200809L "${flags[@]}" \
-  backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims}.c \
+  backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims,words}.c \
   tests/portal_texts.c "${SQLITE_LIB:--lsqlite3}" -o "$tmp/texts"
 node tests/portal_texts.cjs "$tmp/texts"

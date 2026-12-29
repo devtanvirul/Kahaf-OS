@@ -24,11 +24,6 @@ for i, (x, y, size, paths) in enumerate(towns):
 assert not re.search(r"=[^'\s>]+/>", svg) and "NaN" not in svg and "undefined" not in svg and "radient" not in svg
 used = set(re.findall(r"var\((--[a-z]+)\)", svg)) | {"--on", "--deep"}
 assert svg.count("<path") >= 30
-# The small boat on the way to the last day.
-boat = subprocess.run(["node", "-e", draw + art[art.index("const riverArt"):art.index("// A picture that is drawn again")] +
-                       re.search(r"const boatIcon.*?\n", art)[0] + "process.stdout.write(boatIcon())"], check=True, capture_output=True, text=True).stdout
-boat = re.sub(r" class='[^']*'", "", boat).replace("aria-hidden='true'", "aria-hidden=true")
-assert boat.startswith("<svg") and "NaN" not in boat and '"' not in boat
 colors = []
 for phase in ("morning", "afternoon", "night"):
     value = re.search(r":root\[data-sky=" + phase + r"\]\{([^}]+)\}", css)[1]
@@ -49,7 +44,7 @@ static inline const char *river_palette(int hour)
 """ + f'    if (hour>=6 && hour<16) return "{colors[0]}";\n'
     + f'    if (hour>=16 && hour<19) return "{colors[1]}";\n'
     + f'    return "{colors[2]}";\n' +
-    "}\n#define BOAT \"" + boat.replace("%", "%%") + "\"\nstatic const char *const landscape[]={\n" +
+    "}\nstatic const char *const landscape[]={\n" +
     ",\n".join(f'    "{part}"' for part in parts) + "\n};\n#endif\n")
 target = root / "policy/landscape.h"
 if "--write" in sys.argv:

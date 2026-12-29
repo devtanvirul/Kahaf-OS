@@ -93,9 +93,17 @@
     if(values[4]===portalFirst)values[4]=portalStandard[4];
     if(!portalView.hidden)await showPortal();
   };
+  // The words and sample pages that the router would send, from preview/pages.c.
+  const words=demoPages.words.map(line=>line&&{...line});
+  readWords = async()=>words.map(line=>line&&{...line});
+  writeWords = async own=>{words.forEach((line,i)=>{if(line)line.own=own.get(i)??null;});};
+  readSample = async(page,actual)=>demoPages.samples[page===2&&actual&&!qr.shown?1:page];
   readPreview = async id=>({kind:1,html:id});
-  portalCopy = id=>{
-    const c=row(id), page=portalSamples(values)[({Grace:0,Expired:1,Blocked:3})[c.state]??2];
+  const drawPage=portalCopy,parsePage=portalMain;
+  portalMain = html=>/^\d+$/.test(html)?html:parsePage(html);
+  portalCopy = main=>{
+    if(typeof main!=="string")return drawPage(main);
+    const c=row(main), page=sampleCopy(demoPages.samples[({Grace:1,Expired:2,Blocked:19})[c.state]??11],values,wordOf(words));
     for(const s of page.querySelectorAll("dd,p")) if(s.textContent.includes(clients[0].name))
       s.textContent=s.textContent.replace(clients[0].name,c.name);
     return page;

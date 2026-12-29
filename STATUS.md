@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.64.0, the owner's words on the customer pages
+Asked for by the owner on 2026-12-29: every text and button of the customer pages changeable in the panel, a WhatsApp button with the owner's own link, something else than a boat for the days left (the ring was chosen from samples), no boat in the dashboard, its counts as a grid of boxes. Merge, image and public release were asked for the same day, once everything passes.
+
+- How it works, limits, tests and rollback: docs/PORTAL-WORDS.md.
+- App 1.4.0 is unchanged.
+- Not tested: the real router, a real phone, the real WhatsApp.
+
 # Phase 12 · Package 0.63.0, the river
 Asked for by the owner on 2026-12-29: a better looking panel and portal with the backend unchanged. A sample was approved the same day, to be built in full and released in place of 0.62.0, with even margins and with Pay and Open in every line of a customer.
 

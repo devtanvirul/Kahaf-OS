@@ -1,6 +1,7 @@
 """Drive both payment lab listeners with a real writer and disposable ledger."""
 import http.client
 import json
+import re
 import shutil
 import sqlite3
 import ssl
@@ -11,6 +12,33 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright, expect
 from worker import Service
+
+
+def sample_routes(page, samples):
+    """The isolated writer has no portal texts. Answer with what the router's C code
+    draws, in the frames of policy/wording.c, which tests/live_checks.py reads for real."""
+    def field(text):
+        data = text.encode()
+        return len(data).to_bytes(2, "big")+data
+    lines = [line.split("\t") for line in (samples/"words.tsv").read_text().splitlines()]
+    words = bytes([len(lines)])+b"".join(
+        bytes([int(group), int(place), int(hides)])+int(letters).to_bytes(2, "big")+field(label)+field(standard)+field("")
+        for _, group, place, hides, letters, label, standard in lines)
+
+    def answer(route):
+        frame = bytes.fromhex(re.findall(r"[0-9a-f]{4,}", route.request.post_data)[0])
+        if route.request.url.endswith("/api/words"):
+            body = words
+        else:
+            html = (samples/f"sample-{frame[0] & 127}.html").read_text()
+            body = html[html.index("<main"):].encode()
+        at = int.from_bytes(frame[-2:], "big")
+        mark = 2166136261
+        for byte in body:
+            mark = (mark ^ byte)*16777619 & 0xffffffff
+        part = body[at:at+1604].ljust(1604, b"\0")
+        route.fulfill(json={"frame":(len(body).to_bytes(2, "big")+mark.to_bytes(4, "big")+part).hex()})
+    page.route(re.compile("/api/words(-page)?$"), answer)
 
 
 def verify(folder, secret, native):
@@ -116,6 +144,7 @@ def verify(folder, secret, native):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
             page = browser.new_page(ignore_https_errors=True, viewport={"width":360,"height":780})
+            sample_routes(page, folder/"samples")
             urls, errors = [], []
             page.on("request", lambda r: urls.append(r.url))
             page.on("pageerror", lambda e: errors.append(str(e)))

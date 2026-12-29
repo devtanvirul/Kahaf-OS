@@ -10,7 +10,7 @@ static const char standard[]="প্রিয় {name}, আপনার বিল 
 static PortalPrefs prefs={"Kahaf OS","+৮৮০ ১৭০০ ০০০০০০","{name} · {bill} · {date}",
     "বিল পরিশোধের সময় হয়েছে","আপনার মাসিক বিল বাকি আছে। সংযোগ চালু রাখতে নিচের তারিখের মধ্যে বিল পরিশোধ করুন।",
     "ইন্টারনেটের মেয়াদ শেষ","আপনার ইন্টারনেট ব্যবহারের মেয়াদ শেষ হয়েছে। সংযোগ আবার চালু করতে অনুগ্রহ করে বিল পরিশোধ করুন।",false,
-    "আপনার ইন্টারনেট এখনও সচল হয়নি","আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।",10,NULL};
+    "আপনার ইন্টারনেট এখনও সচল হয়নি","আপনার ইন্টারনেট সক্রিয় করতে যোগাযোগ করুন।",10,NULL,NULL};
 
 static void settings_checks(sqlite3 *db)
 {
@@ -92,7 +92,7 @@ static void page(const Notice *n,const char *title,const char *message,const cha
     snprintf(all,sizeof all,"</header><article><h1>%s</p>",wanted);
     /* A bill with a last day shows how far it is, then the amount. */
     bool way=n->access==ALLOW_GRACE && n->left>=0 && n->days+n->left>0;
-    if (!strstr(body,all) || !strstr(body,"<em><svg class=state") || !strstr(body,"<hr><section>") || way!=(strstr(body,"<div class=trip>")!=NULL)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
+    if (!strstr(body,all) || !strstr(body,"<em><svg class=state") || !strstr(body,"<hr><section>") || way!=(strstr(body,!n->left ? "<div class=\"trip last\">" : n->left<=3 ? "<div class=\"trip soon\">" : "<div class=trip>")!=NULL)) { fprintf(stderr,"%s\nin %s\n",all,body); abort(); }
     free(body);
 }
 
@@ -177,7 +177,7 @@ static void later(sqlite3 *db)
     Claim claim={.owner=2,.revision=2,.day=20270208,.at=1,.amount=400,.state=CLAIM_WAITS,.name="রহিম",.last="1234"};
     f=open_memstream(&body,&size);
     assert(f && !portal_render_claim(f,&n,&prefs,&claim,CLAIM_FOUND) && !fclose(f));
-    assert(strstr(body,"<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><div class=trip>") && strstr(body,"<b>আর ১৯ দিন বাকি</b><span>মেয়াদ 27/02/2027</span></div><hr><dl><dt>জমা হয়েছে</dt><dd>৳400</dd>"
+    assert(strstr(body,"<h1>বিল পরিশোধ হয়েছে</h1><p>ধন্যবাদ। আপনার ইন্টারনেট সংযোগ চালু আছে।</p><div class=trip>") && strstr(body,"<p><b>১৯</b>দিন</p><div><b>বাকি আছে</b><span>মেয়াদ শেষ</span><b>27/02/2027</b></div></div><hr><dl><dt>জমা হয়েছে</dt><dd>৳400</dd>"
         "<dt>বাকি</dt><dd>নেই</dd><dt>মেয়াদ</dt><dd>27/02/2027</dd></dl>"));
     free(body);
     puts("PASS pay next month: months, last day, expired page, partial payment and the paid page");

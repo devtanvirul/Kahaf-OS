@@ -1,3 +1,12 @@
+## Phase 12 · Your own words on the customer pages 0.64.0-r1
+- New page "Portal texts": every text and button that a customer sees can be changed, with a live phone beside it, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Asked for by the owner on 2026-12-29.
+- New: a WhatsApp button on the customer pages. It opens the number or link that the owner sets, on the pages that the owner chooses, and can be changed at any time.
+- The days left are a ring in place of the small boat: green, orange in the last three days, red on the last day. The same ring stands in the lines of the customers.
+- No boat in the panel any more, neither in the live graph nor in the pictures. The logo and the picture on the customer pages keep theirs.
+- The counts above the customers and on the Overview are boxes in a grid, two beside each other on a phone. Each still filters the list.
+- The previews of the panel are now drawn by the router with the same code as the real page, so they cannot differ from it.
+- No billing rule or record changed. Going back to 0.63.0 needs nothing, it shows the standard words.
+
 ## Phase 12 · The river 0.63.0-r1
 - New design for the whole panel, the sign-in page and every customer page, asked for and approved by the owner on 2026-12-29, see [docs/RIVER.md](docs/RIVER.md). It is released in place of 0.62.0, which was never published and is contained here.
 - Overview: the live download is the water of the river, with the boat at the newest reading.

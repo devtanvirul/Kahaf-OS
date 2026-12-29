@@ -31,7 +31,7 @@ echo "PASS mode transitions retained billing, usage and reopened registry decisi
 mkdir -m 700 "$tmp/portal"
 for source in policy/portal_worker.c policy/portal_publish.c tests/policy/portal_fixture.c; do
   "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
-    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims}.c \
+    backend/{billing,storage,registry}.c policy/{leases,portal,portal_page,portal_settings,payment_note,payqr,claims,words}.c \
     "$source" "${SQLITE_LIB:--lsqlite3}" -o "$tmp/portal/$(basename "$source" .c)"
 done
 (cd "$tmp/portal" && ./portal_fixture)
@@ -42,7 +42,7 @@ common=(-std=c11 -O2 -Wall -Wextra -Werror -pedantic
         backend/{billing,storage,registry,admin}.c native/credentials.c)
 "${CC:-cc}" "${common[@]}" tests/policy/portal_admin.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/portal_admin_init"
 "${CC:-cc}" "${common[@]}" -DPAYMENT_WRITER_LAB native/service.c backend/{snapshot,impact}.c \
-    policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service,payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings,payqr,claims}.c \
+    policy/{usage,rollup,collector,scheduler,usage_store,report,pages,report_service,payment,payment_worker,collection,payment_note,customer_review,rates,portal_page,portal_settings,payqr,claims,words}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/portal_admin_writer"
 "${CC:-cc}" "${common[@]}" native/service.c policy/{mode_service,mode_control}.c tests/policy/mode_driver.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/mode-driver"

@@ -1,5 +1,7 @@
 # The river · 0.63.0
 
+Since 0.64.0 the panel has no boat any more and the days left are a ring, see [PORTAL-WORDS.md](PORTAL-WORDS.md). The water, the sheet, the tickets and the picture of the customer pages stay.
+
 On 2026-12-29 the owner asked for a better looking panel and portal with the backend unchanged, saw a sample, and approved it to be built in full and released in place of 0.62.0, which was never published. It replaces the layout of [WATERFRONT.md](WATERFRONT.md). The picture with the two friends, the bridge and the boat stays, and so do the three times of day in Dhaka. No feature, request, billing rule or record changed. The frozen emulator v7.3 is untouched.
 
 ## The panel

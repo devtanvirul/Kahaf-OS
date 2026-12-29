@@ -81,18 +81,19 @@ static int64_t ticks(void)
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
 
-/* Fixed wording. It makes no statement about an account or the internet. The
+/* It makes no statement about an account or the internet. The
  * 403 is for a device whose address belongs to another one, see show(). */
-static const struct { int status; const char *reason,*title,*text; } plain[]={
-    {200,"OK","কোনো নোটিশ নেই","এই মুহূর্তে আপনার জন্য কোনো নোটিশ নেই।"},
-    {400,"Bad Request","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
-    {403,"Forbidden","দেখানোর মতো তথ্য নেই","এই ডিভাইসের জন্য এখানে কোনো তথ্য নেই। ফোনের ওয়াই-ফাই একবার বন্ধ করে আবার চালু করুন। প্রয়োজনে নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"},
-    {404,"Not Found","পাতাটি পাওয়া যায়নি","ঠিকানাটি সঠিক নয়।"},
-    {405,"Method Not Allowed","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
-    {409,"Conflict","পাতাটি পুরোনো হয়ে গেছে","বর্তমান তথ্য দেখতে পাতাটি আবার খুলুন।"},
-    {431,"Request Header Fields Too Large","অনুরোধটি নেওয়া যায়নি","পাতাটি আবার খুলে চেষ্টা করুন।"},
-    {503,"Service Unavailable","একটু পরে আবার চেষ্টা করুন","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।"}
+static const struct { int status; const char *reason; enum Word title,text; } plain[]={
+    {200,"OK",W_NO_NOTICE,W_NO_NOTICE_TEXT},
+    {400,"Bad Request",W_REFUSED,W_REFUSED_TEXT},
+    {403,"Forbidden",W_STRANGE,W_STRANGE_TEXT},
+    {404,"Not Found",W_NOWHERE,W_NOWHERE_TEXT},
+    {405,"Method Not Allowed",W_REFUSED,W_REFUSED_TEXT},
+    {409,"Conflict",W_OLD,W_OLD_TEXT},
+    {431,"Request Header Fields Too Large",W_REFUSED,W_REFUSED_TEXT},
+    {503,"Service Unavailable",W_BUSY,W_BUSY_TEXT}
 };
+static Words words; /* read for every page, so a change shows at once */
 
 /* Tells the rules in enforce/gate.c what to do with the reminder of this device. */
 static void sign(Client *c,enum GateSign value)
@@ -134,7 +135,11 @@ static void neutral(Client *c,int status)
     char *body=NULL;
     size_t size=0;
     FILE *f=open_memstream(&body,&size);
-    int rc=f ? portal_render_note(f,plain[i].title,plain[i].text) : DB_ERROR;
+    /* Also without its folder this page has its standard words. */
+    (void)!chdir(portal.state);
+    (void)words_read(&words);
+    PortalPrefs prefs={.words=&words};
+    int rc=f ? portal_render_note(f,&prefs,plain[i].title,plain[i].text) : DB_ERROR;
     if (f && fclose(f)) rc=DB_ERROR;
     finish(c,status,plain[i].reason,body,rc ? 0 : size,
         status==503 ? BUSY_AGAIN : 0,"/");
@@ -276,7 +281,7 @@ static enum Route paying(sqlite3_int64 owner,int day,enum Route route,Notice *n,
 
 /* guest is what the field for the code says, or GUEST_NONE for a plain visit.
  * typed and why belong to a form about a payment that was not accepted. */
-static int show(Client *c,enum Route route,enum GuestView guest,const Typed *typed,const char *why)
+static int show(Client *c,enum Route route,enum GuestView guest,const Typed *typed,enum Word why)
 {
     Witness w,again;
     struct stat id;
@@ -306,6 +311,8 @@ static int show(Client *c,enum Route route,enum GuestView guest,const Typed *typ
     /* A damaged file must not hide the bill. */
     PayQr qr;
     if (payqr_read(&qr)) prefs.qr=&qr;
+    (void)words_read(&words);
+    prefs.words=&words;
     Claim claim;
     enum ClaimView view=CLAIM_LOOKING;
     enum Route about=off || ended ? HOME : paying(station.owner,w.day,route,&notice,&prefs,&claim,&view);
@@ -505,7 +512,7 @@ static int join(Client *c,const char *body,size_t size)
         if (sqlite3_close(db)) abort();
     }
     close(guard);
-    return view ? show(c,GUEST,view,NULL,NULL) : result;
+    return view ? show(c,GUEST,view,NULL,W_NONE) : result;
 }
 
 /* One field of a form as text. Empty when it is missing, broken or too long. */
@@ -566,8 +573,8 @@ static int tell(Client *c,const char *body,size_t size)
     if (!panel_text(typed.amount,sizeof typed.amount,31)) *typed.amount=0;
     if (!panel_text(typed.last,sizeof typed.last,31)) *typed.last=0;
     claim.amount=strtoll(amount,NULL,10);
-    const char *why=!named ? "আপনার নাম লিখুন।" : claim.amount<1 || claim.amount>CLAIM_MOST ? "কত টাকা পাঠিয়েছেন, শুধু সংখ্যায় লিখুন।" :
-        strlen(last)<4 ? "নম্বরের শেষ ৪টি সংখ্যা লিখুন।" : NULL;
+    enum Word why=!named ? W_NO_NAME : claim.amount<1 || claim.amount>CLAIM_MOST ? W_NO_AMOUNT :
+        strlen(last)<4 ? W_NO_LAST : W_NONE;
     if (why) return show(c,PAID,GUEST_NONE,&typed,why);
     memcpy(claim.name,typed.name,sizeof claim.name);
     memcpy(claim.last,last+strlen(last)-4,5);
@@ -615,7 +622,7 @@ static void answer(Client *c,int status,const Ask *ask)
     if (status==200) {
         const char *body=c->in+c->used-ask->body;
         status=ask->route==ACK ? acknowledge(c,body) : ask->route==JOIN ? join(c,body,ask->body) :
-            ask->route==TELL ? tell(c,body,ask->body) : show(c,ask->route,GUEST_NONE,NULL,NULL);
+            ask->route==TELL ? tell(c,body,ask->body) : show(c,ask->route,GUEST_NONE,NULL,W_NONE);
     }
     if (status==303) finish(c,303,"See Other","",0,0,ask->route==JOIN ? "/welcome" : ask->route==TELL ? "/sent" : "/done");
     else if (ask->check && settled(c,ask)) return;

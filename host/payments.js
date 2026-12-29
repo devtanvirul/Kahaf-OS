@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "claims", "claim-refuse", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -862,6 +862,17 @@ function portalFill(text, sample) {
     return all.replace("{left}",own.left).replace("{days}",own.days);
   });
 }
+// The reason why these values cannot be used, or nothing.
+function portalProblem(data) {
+  if (data.some(s=>s.includes("\x1f"))) return "Text contains invalid characters.";
+  if (/\{(name|bill|date|due|days|left)\}/.test(data[8]+data[9]))
+    return "New device texts cannot include placeholders such as {name}. The router does not know this customer yet.";
+  if (/\{left\}/.test(data[5]+data[6])) return "Expiry texts cannot include {left}. No days are left then.";
+  if (!/^([5-9]|[1-5]\d|60)$/.test(data[10])) return "Close after must be a whole number from 5 to 60.";
+  if (new TextEncoder().encode(portalPayload(data)).length>5150)
+    return "All texts together are too long. Shorten one of the messages.";
+  return "";
+}
 async function reviewPortal(current,revision,payload) {
   const bytes = new TextEncoder().encode(payload);
   let token = "0".repeat(32);
@@ -880,7 +891,6 @@ portalButton.onclick = async () => {
   let settings;
   try {
     settings = await readPortal(current);
-    if (typeof readPayQr === "function") await readPayQr(); // for the sample pages
   }
   catch {
     if (current===editing) message.textContent = "Settings unavailable. Reopen to retry.";
@@ -957,8 +967,9 @@ portalButton.onclick = async () => {
     group("New device","Shown to a device that is not registered yet, with a red icon and the support phone.",at(8),at(9)));
   const show = node("button","Preview"), save = node("button","Save"), reset = node("button","Reset to default");
   const cancel = node("button","Close"), yes = node("button","Reset and save"), no = node("button","Keep my texts");
-  let busy=false;
+  let busy=false, drawn=0;
   function invalidate() {
+    drawn++;
     preview.replaceChildren();
     ask.hidden = true;
     info.textContent = "";
@@ -971,28 +982,23 @@ portalButton.onclick = async () => {
   modal.oninput = invalidate;
   modal.oncancel = e => { e.preventDefault(); if (!busy) closeEditor(); };
   cancel.onclick = closeEditor;
-  // The reason why these values cannot be used, or nothing.
-  function problem(data) {
-    if (data.some(s=>s.includes("\x1f"))) return "Text contains invalid characters.";
-    if (/\{(name|bill|date|due|days|left)\}/.test(data[8]+data[9]))
-      return "New device texts cannot include placeholders such as {name}. The router does not know this customer yet.";
-    if (/\{left\}/.test(data[5]+data[6])) return "Expiry texts cannot include {left}. No days are left then.";
-    if (!/^([5-9]|[1-5]\d|60)$/.test(data[10])) return "Close after must be a whole number from 5 to 60.";
-    if (new TextEncoder().encode(portalPayload(data)).length>5150)
-      return "All texts together are too long. Shorten one of the messages.";
-    return "";
-  }
-  show.onclick = () => {
+  show.onclick = async () => {
     invalidate();
-    const data = values();
-    if ((info.textContent = problem(data))) return;
-    preview.append(...portalPhones(data));
+    const data = values(), attempt = drawn;
+    if ((info.textContent = portalProblem(data))) return;
+    info.textContent = "Reading…";
+    let pages;
+    try { pages = await portalPhones(data); } catch { /* shown below */ }
+    if (attempt !== drawn || !modal.isConnected) return;
+    info.textContent = pages ? "" : "The sample pages could not be read. Try again.";
+    if (!pages) return;
+    preview.append(...pages);
     preview.scrollIntoView({block:"start"});
   };
   save.onclick = async () => {
     invalidate();
     const data = values();
-    if ((info.textContent = problem(data))) return;
+    if ((info.textContent = portalProblem(data))) return;
     lock(true);
     let approval;
     try {
@@ -1026,87 +1032,15 @@ portalButton.onclick = async () => {
   modal.showModal();
 };
 
-// The payment part of an expired customer, for the samples.
-function portalPayPart(bill, one, phone) {
-  const {name, modules, open} = payQr, list = document.createElement("ol"), to = block("to", "প্রাপক: ", node("b", name));
-  for (const [step, more] of [["এই পাতার স্ক্রিনশট নিন","অন্য ফোন থাকলে সরাসরি স্ক্যান করুন।"],
-      ["বিকাশ, নগদ বা যেকোনো ব্যাংকের অ্যাপে QR স্ক্যান খুলুন","গ্যালারি থেকে স্ক্রিনশটটি বেছে নিন।"],
-      ["৳" + one.bill + " লিখে টাকা পাঠান","আগে প্রাপকের নাম মিলিয়ে নিন।"]]) {
-    const item = node("li","");
-    item.append(node("b",step),document.createElement("br"),more);
-    list.append(item);
-  }
-  const link = (look,text) => { const el = node("p",text); el.className = look; return el; };
-  const info = document.createElement("details"), apps = ["বিকাশ","নগদ","WhatsApp লেখা"].filter((app,i) => open & 2 << i);
-  info.append(node("summary","বিলের হিসাব দেখুন"),...bill);
-  return [block("pay",block("amt",node("span","মোট বিল"),node("strong","৳" + one.bill)),payQrArt(modules),...(name ? [to] : [])),node("hr",""),list,[
-    link("preview-info","টাকা পাঠিয়েছি"),info,
-    ...(open & 1 && apps.length ? [block("open","মেয়াদ শেষেও এগুলো খোলা",document.createElement("br"),...apps.map(app => node("i",app)))] : []),
-    ...(phone && open & 1 && open & 8 ? [link("preview-link","WhatsApp-এ লিখুন")] : [])]];
-}
-
-// The pages with sample data, drawn like the ones of the router.
-function portalSamples(data) {
-  const day = n => new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"2-digit",year:"numeric"})
-    .format(Date.now() + n*86400000);
-  const el = (tag,name,text) => {
-    const item = node(tag,text);
-    if (name) item.className = name;
-    return item;
-  };
-  const sample = {name:"রহিম উদ্দিন",bill:567,extra:67,used:4,due:day(-4),date:day(3),days:4,left:3};
-  const over = {...sample,bill:617,extra:117,used:7,due:day(-8),date:day(-8),days:8,left:0};
-  const who = (...rows) => {
-    const list = document.createElement("dl");
-    for (const [name,value] of [["গ্রাহক",sample.name],...(data[7]==="1" ? [["মোবাইল","01700000000"]] : []),...rows])
-      list.append(node("dt",name),node("dd",value));
-    return list;
-  };
-  const qr = bit => typeof payQr !== "undefined" && payQr?.modules.length && payQr.shown & 1 && payQr.shown & bit;
-  const bill = (title,text,one,end) => {
-    const fee = node("section","মোট বিল"), info = document.createElement("details"), open = node("summary","বিল পরিশোধের তথ্য");
-    open.prepend(icon("wallet"));
-    info.append(open,node("p",portalFill(data[2] || "বিল পরিশোধের জন্য নেটওয়ার্ক অ্যাডমিনের সঙ্গে যোগাযোগ করুন।",one)));
-    fee.append(node("strong","৳" + one.bill));
-    const head = [node("h3",portalFill(title,one)),el("p","",portalFill(text,one))];
-    const list = who(["মাসিক বিল","৳500"],["বাড়তি " + bengaliDigits(one.used) + " দিনের বিল","৳" + one.extra],["জমা আছে","৳0"],[end,one.date]);
-    // The payment part brings its own buttons, which stand below the ticket.
-    const pays = one === over && qr(4) && portalPayPart([list,...(data[2] ? [node("p",portalFill(data[2],one))] : [])],one,Boolean(data[1]));
-    const trip = one === sample ? [portalTrip(57,"আর ৩ দিন বাকি",end + " " + one.date)] : [];
-    return [block("ticket",...head,...trip,cut(),...(pays ? pays.slice(0,-1) : [fee,cut(),list])),
-      ...(pays ? pays.at(-1) : [one===sample && qr(2) ? button("qr","QR দিয়ে বিল দিন") : info]),
-      ...(data[1] ? [el("p","preview-link","যোগাযোগ করুন · " + data[1])] : [])];
-  };
-  const cut = () => node("hr",""), button = (look,text) => { const line = el("p","preview-info",text); line.prepend(icon(look)); return line; };
-  const number = () => {
-    const box = el("section","preview-number","যোগাযোগের নম্বর");
-    box.append(node("strong",data[1]));
-    return data[1] ? [box] : [];
-  };
-  const call = () => data[1] ? [el("p","preview-info","কল করুন")] : [];
-  const mac = el("section","preview-mac","আপনার ডিভাইসের MAC");
-  mac.append(node("strong","A6:3F:12:9B:44:E0"),el("span","","Private MAC"));
-  const top = (state,...names) => portalHead(data[0],state,names.map(name => iconPaths[name] || name));
-  return [
-    portalPaper("warn",portalHead(data[0],"",null,el("small","preview-timer",bengaliDigits(data[10]) + " সেকেন্ড পরে বন্ধ হবে")),
-      ...bill(data[3],data[4],sample,"শেষ সময়"),el("p","preview-link","বুঝেছি")),
-    portalPaper("bad",top("মেয়াদ শেষ","lock"),...bill(data[5],data[6],over,"মেয়াদ শেষ")),
-    portalPaper("good",top("সক্রিয়","check"),block("ticket",node("h3","ইন্টারনেট চালু আছে"),
-      node("p","অনুমোদিত ডিভাইসে কোনো পোর্টাল দেখানো হবে না।"),portalTrip(47,"আর ১৬ দিন বাকি","মেয়াদ " + day(16)),cut(),who())),
-    portalPaper("bad",top("বন্ধ","ban"),block("ticket",node("h3","সংযোগ বন্ধ আছে"),
-      node("p","সংযোগ চালু করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।"),cut(),who(),...number()),...call()),
-    portalPaper("bad",top("অনিবন্ধিত","wifi","M3 3l18 18"),block("ticket",node("h3",data[8]),el("p","",data[9]),cut(),mac,...number()),...call(),
-      ...(typeof guestCodes !== "undefined" && guestCodes?.size ? [el("p","preview-link","আপনি কি গেস্ট?")] : []))];
-}
-
 // Beside the editor: the three pages whose words can be changed.
-function portalPhones(data) {
-  const pages = portalSamples(data);
-  return [["Grace period · sample customer",0],["Expired · sample customer",1],["New device",4]].map(([title,i]) => {
+async function portalPhones(data) {
+  const words = wordOf(await readWords()), figures = [];
+  for (const [title,page] of [["Grace period · sample customer","Grace"],["Expired · sample customer","Expired"],["New device","New device"]]) {
     const box = node("figure","");
-    box.append(node("figcaption",title),pages[i]);
-    return box;
-  });
+    box.append(node("figcaption",title),sampleCopy(await readSample(portalPages[page],true),data,words));
+    figures.push(box);
+  }
+  return figures;
 }
 
 // Show what replacing the live records with a copy would change.

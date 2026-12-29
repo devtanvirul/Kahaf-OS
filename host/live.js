@@ -213,14 +213,14 @@ function liveGraph(scope, key, title, river) {
 // ---- The river ----
 
 // The water stands as high as the measured download, its deep part as high as
-// the upload. The boat sails at the newest reading. The far water shows where
+// the upload. A ring marks the newest reading. The far water shows where
 // a reading is missing. The curve goes through every reading and never above
 // or below its neighbours.
 function liveRiver() {
   const layer = name => drawing("g", {class:name}), path = name => drawing("path", {class:name});
   const area = path("area"), down = path("rx"), deep = path("deep"), up = path("tx"), water = drawing("g", {}, area, down, deep, up);
-  const bed = path("bed"), grid = layer("grid"), boat = drawing("g", {class:"sail"}, riverBoat(0, 0, 1)), bank = layer("bank"), cross = layer("cross"), tip = block("tip");
-  const svg = drawing("svg", {role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."}, water, bed, grid, boat, bank, cross);
+  const bed = path("bed"), grid = layer("grid"), mark = drawing("g", {class:"now"}, drawing("circle", {r:15}), drawing("circle", {r:7})), bank = layer("bank"), cross = layer("cross"), tip = block("tip");
+  const svg = drawing("svg", {role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."}, water, bed, grid, mark, bank, cross);
   const box = block("live-plot river-plot", svg, tip), calm = matchMedia("(prefers-reduced-motion:reduce)");
   let state = null, pointer = null, seen = 0;
   tip.hidden = true;
@@ -258,9 +258,9 @@ function liveRiver() {
     grid.replaceChildren(...[0, 1, 2, 3, 4].flatMap(i => [drawing("path", {d:"M" + left + " " + n(floor - (floor - high) * i / 4) + "H" + right}),
       label(String(+((top || 1) * i / 4).toFixed(2)), left - 8, floor - (floor - high) * i / 4 + (i ? 4 : -4), "end")]),
       ...[1, .5, 0].map(part => label(ago(part), right - (right - left) * part, height - 12, part === 1 ? "start" : "middle")));
-    const last = points.at(-1), before = parts.at(-1)?.at(-2), level = on ? y(last.down) : n(far + (floor - far) * .45);
-    const turn = on && before ? Math.max(-7, Math.min(7, (y(last.down) - y(before.down)) * .2)) : 0;
-    boat.style.transform = "translate(" + right + "px," + (level + 4) + "px) rotate(" + n(turn) + "deg) scale(" + (wide ? .95 : .62) + ")";
+    const last = points.at(-1);
+    mark.style.display = on ? "" : "none";
+    if (on) mark.style.transform = "translate(" + right + "px," + y(last.down) + "px)";
     const size = width > 1000 ? 1.25 : wide ? .92 : Math.min(.72, width / 540), side = wide ? 26 : 0, start = width - side - 713 * size;
     if (bank.dataset.size !== width + "," + height) {
       bank.dataset.size = width + "," + height;
@@ -356,7 +356,7 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   // Rows do not move away from under a finger or a pointer.
   for (const name of ["pointermove", "pointerdown", "wheel", "touchstart", "focusin"])
     liveList.addEventListener(name, () => { liveTouched = performance.now(); }, {passive:true});
-  // The picture gives its own water, boat and bank to the graph.
+  // The picture gives its own water and bank to the graph.
   const [state, time, pause, settings] = liveRouter.foot, sky = scenery((width, height) => riverSky(width, height, height * .56, {sun:heroSun(width, height), town:width * (width > 700 ? .5 : .34),
     clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : []}));
   heroPicture.replaceWith(sky, liveWater.box);

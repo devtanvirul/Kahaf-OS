@@ -33,6 +33,9 @@ static int page(sqlite3 *db,sqlite3_int64 owner,int today,enum PreviewKind *kind
     PayQr qr;
     (void)payqr_read(&qr);
     prefs.qr=&qr;
+    static Words words;
+    (void)words_read(&words);
+    prefs.words=&words;
     FILE *f=open_memstream(body,size);
     if (!f) return DB_ERROR;
     rc=*kind==PREVIEW_OPEN ? portal_render_on(f,&notice,&prefs,false) :
