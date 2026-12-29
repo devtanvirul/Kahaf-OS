@@ -1188,9 +1188,13 @@ CONTRAST = """() => {
         if (!text.data.trim() || !el.checkVisibility() || el.closest('button:disabled,option,.logo')) continue;
         let back = el;
         while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
+        // Over the picture there is no background of its own: the colour that is drawn there counts.
+        const drawn = el.matches('.river-plot .level') ? '--far' : el.matches('.river-plot .ago') ? '--bed' :
+            el.closest('body:has(.entry)>header,.preview-head') && (!back || !el.closest('header,.preview-head').contains(back)) ? '--sky' : '';
         const style = getComputedStyle(el);
         const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
-        const b = light(parse(getComputedStyle(back || document.body).backgroundColor));
+        const hex = getComputedStyle(el).getPropertyValue(drawn || '--none').trim();
+        const b = light(drawn ? hex.match(/[0-9a-f]{2}/gi).map(one => parseInt(one, 16)) : parse(getComputedStyle(back || document.body).backgroundColor));
         const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + text.data.trim().slice(0, 30));
     }

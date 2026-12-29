@@ -279,7 +279,8 @@ button.chooser{display:flex;align-items:center;justify-content:space-between;wid
 .river-plot :is(.rx,.tx){stroke:#fff;stroke-width:2.5}
 .river-plot .tx{stroke-width:2;stroke-opacity:.75}
 .river-plot .grid path{stroke:#fff;stroke-width:1;stroke-opacity:.32}
-.river-plot text{font-size:13px;font-weight:600;fill:#fff;font-variant-numeric:tabular-nums}
+.river-plot text{font-size:13px;font-weight:650;fill:#fff;font-variant-numeric:tabular-nums}
+.river-plot .level{fill:var(--on)}
 .river-plot .sail{transition:transform .6s ease-out}
 .river-plot :is(.sail,.bank) path{fill:revert-layer;stroke:revert-layer}
 .river-plot .cross path{stroke:#fff;stroke-width:2}

@@ -253,10 +253,10 @@ function liveRiver() {
     area.setAttribute("d", fill("down"));
     deep.setAttribute("d", fill("up"));
     bed.setAttribute("d", "M0 " + floor + "H" + width + "V" + height + "H0Z");
-    const label = (text, at, level, anchor) => { const el = drawing("text", {x:n(at), y:n(level), "text-anchor":anchor}); el.textContent = text; return el; };
+    const label = (text, at, level, anchor) => { const el = drawing("text", {class:anchor === "end" ? "level" : "ago", x:n(at), y:n(level), "text-anchor":anchor}); el.textContent = text; return el; };
     const ago = part => part ? "−" + (span < 180000 ? span * part / 1000 + " s" : +(span * part / 60000).toFixed(1) + " min") : "Now";
     grid.replaceChildren(...[0, 1, 2, 3, 4].flatMap(i => [drawing("path", {d:"M" + left + " " + n(floor - (floor - high) * i / 4) + "H" + right}),
-      label(String(+((top || 1) * i / 4).toFixed(2)), left - 8, floor - (floor - high) * i / 4 + 4, "end")]),
+      label(String(+((top || 1) * i / 4).toFixed(2)), left - 8, floor - (floor - high) * i / 4 + (i ? 4 : -4), "end")]),
       ...[1, .5, 0].map(part => label(ago(part), right - (right - left) * part, height - 12, part === 1 ? "start" : "middle")));
     const last = points.at(-1), before = parts.at(-1)?.at(-2), level = on ? y(last.down) : n(far + (floor - far) * .45);
     const turn = on && before ? Math.max(-7, Math.min(7, (y(last.down) - y(before.down)) * .2)) : 0;

@@ -30,16 +30,16 @@ Checked by the tests named below, on the new design: sign in, stay signed in, si
 
 | | 0.61.0 | 0.62.0 | 0.63.0 |
 | --- | --- | --- | --- |
-| Packed pages in the package, all nine files | 151,557 bytes | 134,332 bytes | 138,752 bytes |
-| Script of the panel, packed | 111,676 bytes | 95,269 bytes | 99,256 bytes |
-| Style of the panel, packed | 12,021 bytes | 12,247 bytes | 12,625 bytes |
+| Packed pages in the package, all nine files | 151,557 bytes | 134,332 bytes | 138,797 bytes |
+| Script of the panel, packed | 111,676 bytes | 95,269 bytes | 99,279 bytes |
+| Style of the panel, packed | 12,021 bytes | 12,247 bytes | 12,642 bytes |
 | Customer page, grace period, one answer | 11,859 bytes | 10,416 bytes | 11,374 bytes |
 
 4 KB more than 0.62.0 for the river, the sheet and the boats, and 13 KB less than 0.61.0, the last published version. The .bin is compressed in blocks, its size stands in the release and in [HANDOFF.md](../HANDOFF.md).
 
 ## Tests
 
-tests/live_checks.py looks at every page at eight widths from 320 to 1440 px, compares the shown speeds with sent traffic and goes through payments. tests/billing_panel.sh does every action and measures the contrast in light and dark. tests/portal_service.sh and tests/https.sh read the customer pages. tests/river.cjs checks the three times, tests/landscape.py the one picture. Their steps follow the new places of the buttons, and no check was dropped. One was added: the read-only panel after billing is switched off.
+tests/live_checks.py looks at every page at eight widths from 320 to 1440 px, compares the shown speeds with sent traffic and goes through payments. tests/billing_panel.sh does every action and measures the contrast in light and dark, now also of the numbers in the river and the names over the picture. tests/portal_service.sh and tests/https.sh read the customer pages. tests/river.cjs checks the three times, tests/landscape.py the one picture. Their steps follow the new places of the buttons, and no check was dropped. One was added: the read-only panel after billing is switched off.
 
 Not tested: the real router and real phones.
 
