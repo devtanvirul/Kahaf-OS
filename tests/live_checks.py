@@ -951,6 +951,10 @@ def browse(origin, secret):
                 cut = page.evaluate("""[...document.querySelectorAll('.tile, .tile > span, #exit, #theme button')]
                     .filter(e => e.offsetParent && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)""")
                 assert not cut, (width, name, cut)
+                if name == "Customers":  # The ring stands beside the days left, not above them.
+                    beside = page.evaluate("""[...document.querySelectorAll('.customer .trip:has(>.ring)')].filter(e => e.offsetParent)
+                        .map(e => e.children[0].getBoundingClientRect().right <= e.children[1].getBoundingClientRect().left)""")
+                    assert beside and all(beside), (width, beside)
                 if width == 1440:
                     page.wait_for_timeout(700)
                     text = page.evaluate("""() => { const copy = document.body.cloneNode(true);

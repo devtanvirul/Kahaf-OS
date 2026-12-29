@@ -512,6 +512,7 @@ h2+.guest-line{margin-top:14px}
 .customer>.card-top{display:flex;grid-column:1/-1;justify-content:space-between}
 .customer>.card-top>div{min-width:0}
 .customer>.trip,#cards .customer>:is(.live-strip,.live-none){display:block;grid-column:1/-1;min-height:0}
+.customer>.trip:has(>.ring){display:flex}
 .customer>.quick:empty{display:none}
 .customer>.quick:empty+.open{grid-column:1/-1}
 #nearby .nearby-list>article{grid-template-columns:minmax(0,1fr)}
