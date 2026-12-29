@@ -390,7 +390,7 @@ static void page(void)
     free(text[0]);
     f=open_memstream(text,&size);
     assert(f && !portal_render_note(f,"ক<","খ&") && !fclose(f) && strstr(text[0],"<title>ক&lt;</title>") &&
-           strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
+           strstr(text[0],"<h1>ক&lt;</h1><p>খ&amp;</p></article><a href=/>") && strstr(text[0],AUTHOR) && !strcasestr(text[0],"refresh"));
     free(text[0]);
     /* The way for guests, only on the page of a new device. */
     n.access=DENY;
@@ -402,7 +402,7 @@ static void page(void)
         assert(strstr(text[0],"href=/guest#guest>") && strstr(text[0],"আপনি কি গেস্ট?") && !strstr(text[0],"<script"));
         assert(!strstr(text[0],"action=/guest")==(v==GUEST_LINK) && !strstr(text[0],"role=alert")==(v<=GUEST_FIELD) &&
                strstr(text[0],why[v]) && !strcasestr(text[0],"refresh"));
-        assert(v==GUEST_LINK || strstr(text[0],"line-height:1.5}button{border-color:#184abe;background:#2258ce;color:#fff}</style>"));
+        assert(v==GUEST_LINK || strstr(text[0],"line-height:1.5}button{margin-top:14px}</style>"));
         free(text[0]);
     }
     n.access=ALLOW;

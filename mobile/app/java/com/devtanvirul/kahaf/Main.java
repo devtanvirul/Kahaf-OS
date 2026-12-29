@@ -82,7 +82,7 @@ public final class Main extends Screen {
         unlock = new Button(this);
         unlock.setText("Unlock Kahaf OS");
         unlock.setAllCaps(false);
-        unlock.setTextColor(getColor(R.color.lime));
+        unlock.setTextColor(getColor(R.color.foam));
         unlock.setBackgroundColor(getColor(R.color.menu));
         unlock.setOnClickListener(view -> ask());
         content.addView(unlock);

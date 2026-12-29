@@ -9,7 +9,7 @@ use std::net::Ipv4Addr;
 pub const BASE: &str = "https://app.invalid/";
 
 const STYLE: &str = include_str!("style.css");
-const LOGO: &str = r#"<span class="logo"><svg viewBox="0 0 24 24"><path d="M5 4v16M19 4 6 14m4-3 9 9"/></svg></span>"#;
+const LOGO: &str = r##"<span class="logo"><svg viewBox="0 0 38 38"><rect width="38" height="38" rx="10" fill="#0b2239"/><path fill="#ff9347" d="M18 7v17H8z"/><path fill="#fff" d="M21 11q8 4 9 13h-9z"/><path fill="none" stroke="#7fe0ea" stroke-width="3" stroke-linecap="round" d="M7 29q4-3 8 0t8 0 8 0"/></svg></span>"##;
 
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

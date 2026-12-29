@@ -324,6 +324,8 @@ button.chooser{display:flex;align-items:center;justify-content:space-between;wid
 .speed-part{display:flex;flex-wrap:wrap;gap:4px 14px;padding:11px 0;border-top:1.5px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
 .speed-part code{flex:1}
 .live-dialog :is(.live-foot,.actions) button{margin:0}
+.live-dialog .actions>button{flex:1}
+.live-dialog>button:last-child{width:100%;margin:10px 0 0}
 
 /* Who needs a call. */
 .attention .nearby-list{display:block;margin:12px 0 0;border-bottom:1.5px solid var(--line)}
@@ -432,6 +434,16 @@ input.toggle:disabled{opacity:.45;cursor:default}
 .later-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;margin:0;padding:12px 0;text-align:left;background:none;border:0;border-top:1.5px solid var(--line);border-radius:0}
 .later-list b{font-variant-numeric:tabular-nums}
 .later-list small:last-child{text-align:right}
+.guest-code{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:10px 10px 10px 14px;background:var(--inset);border-radius:14px}
+.guest-code small,.later-strip strong{display:block}
+.guest-code code{padding:0;font-size:17px;font-weight:700;letter-spacing:.08em}
+.guest-box{margin:12px 0;padding:10px 14px 14px;background:var(--inset);border-radius:14px}
+.guest-box p{margin:6px 0 0;font-size:13px}
+.guest-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.customer-editor .guest-line label{margin:0}
+h2+.guest-line{margin-top:14px}
+.guest-line input{font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}
+.customer-editor .guest-line button:last-child{margin:0;color:var(--ink);background:var(--surface);border-color:var(--line)}
 .folio .later-strip{grid-template-columns:minmax(0,1fr) auto}
 .later-strip strong{font-size:14px}
 
@@ -464,7 +476,8 @@ input.toggle:disabled{opacity:.45;cursor:default}
 .hero .live-duo em{font-size:13px;margin-left:3px}
 .hero .live-duo strong{font-size:min(64px,17vw)}
 .hero .live-duo>div+div strong{font-size:min(36px,9.6vw)}
-.hero .live-duo small{font-size:12px}
+.hero .live-duo small{width:102px;font-size:12px}
+.month-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 .speed-head,.speed-list>button{grid-template-columns:38px minmax(0,1fr) 56px 54px;gap:10px}
 .speeds :is(.trend,.speed-head span:nth-child(2)){display:none}
 .due-actions{grid-template-columns:repeat(2,minmax(0,1fr))}

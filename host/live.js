@@ -198,7 +198,7 @@ function liveGraph(scope, key, title, river) {
     for (const way of ["down", "up"]) {
       duo[way].textContent = item.reason ? "—" : liveNumber(item[way]);
       stats[way].textContent = !total ? "" : "Average " + liveNumber(shown.reduce((sum, point) => sum + point[way] * point.span, 0) / total) +
-        " · peak " + liveNumber(Math.max(...shown.map(point => point[way])));
+        " · peak\u00a0" + liveNumber(Math.max(...shown.map(point => point[way])));
     }
     state.textContent = item.reason || "Live · every " + liveSpan(live.interval);
     state.classList.toggle("on", !item.reason);

@@ -37,7 +37,8 @@ input::placeholder,textarea::placeholder{color:var(--gray);opacity:1}
 header strong,.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
 
 /* The buttons over the picture. */
-header{position:absolute;inset:0 0 auto;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px var(--pad);color:var(--on)}
+header{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px var(--pad)}
+body:has(.entry)>header{position:absolute;inset:0 0 auto;z-index:3;color:var(--on)}
 header strong{margin-right:auto}
 body:has(.entry #login:not([hidden]))>header strong{visibility:hidden}
 #theme{display:inline-flex;gap:0;padding:2px;background:#fff;border-radius:12px}

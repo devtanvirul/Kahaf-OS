@@ -192,6 +192,23 @@ QR = ("iVBORw0KGgoAAAANSUhEUgAAALQAAAC0AQAAAAAVtjufAAABe0lEQVR4nO2XMW7kMBAEi4vNm
       "jva3B7A2SU/PYvWsfMr5tr5fJHEF7Dh/1Yt9zhan8x9NNTa9r3Dj/T9pivddd/T+s/7+r3+1/g8hm5J6JNFX4QAAAABJRU5ErkJggg==")
 
 
+def shut(page):
+    """The sheet of a customer lies over the page: it is closed first."""
+    sheet = page.locator(".sheet:not([hidden])")
+    if sheet.count():
+        sheet.locator(".sheet-close").click()
+        assert not sheet.count()
+
+
+def unfold(page, number):
+    """The line of one customer in the list, with its sheet open."""
+    shut(page)
+    card = page.locator("article.customer").filter(has_text=number)
+    card.locator(".open").click()
+    card.locator(".sheet").wait_for()
+    return card
+
+
 def payments(page, expect, state, nav):
     """The owner stores a payment QR, sees it in the previews and settles what customers say."""
     records = lambda text: sqlite3.connect(f"file:{state}/billing.db?mode=ro", uri=True).execute(text).fetchall()
@@ -404,7 +421,7 @@ def next_month(page, expect, nav, tell, newest, records, today):
     # Forty days unpaid: the second month has begun.
     nav("Customers")
     page.locator("#find").fill("KH-010")
-    card = page.locator("article").filter(has_text="KH-010")
+    card = unfold(page, "KH-010")
     expect(card.locator(".later-strip")).to_contain_text("Not agreed")
     card.get_by_role("button", name="Manage").click()
     card.get_by_role("button", name="Plan and access").click()
@@ -565,7 +582,9 @@ def browse(origin, secret):
         overview = page.locator("#overview")
         rows = overview.locator(".speed-list button")
         expect(rows).to_have_count(5)
-        nav = lambda name: page.locator("#views .nav-group button").filter(has_text=re.compile(f"^{name}")).first.click()
+        def nav(name):
+            shut(page)
+            page.locator("#views .nav-group button").filter(has_text=re.compile(f"^{name}")).first.click()
         speeds = lambda i: [float(v) for v in rows.locator("b").all_inner_texts()[i::2]]
         # Nobody watched before: up to 1 s until the collector notices the page, two readings
         # 3 s apart, and the question of the page 3 s later at most. 5 s were too few at times.
@@ -573,7 +592,8 @@ def browse(origin, secret):
         assert speeds(0) == sorted(speeds(0), reverse=True) and speeds(0)[0] > 1.5
         shown = [float(v) for v in overview.locator(".live-duo strong").evaluate_all("e => e.map(e => parseFloat(e.textContent))")]
         assert 25 < shown[0] < 32 and 2 < shown[1] < 5, shown
-        expect(overview.locator(".live-plot .area")).to_have_attribute("d", re.compile("^M.+L"))
+        # The river is drawn from the readings: a curve, closed at the lower edge.
+        expect(overview.locator(".live-plot .area")).to_have_attribute("d", re.compile("^M.+C.+V.+H.+Z$"))
 
         # The line is found by its route, the sockets with their speeds.
         expect(overview.locator(".hero")).to_contain_text("WAN link up")
@@ -662,9 +682,12 @@ def browse(origin, secret):
         # Guest codes: on the card of a free customer, random or typed, never twice.
         nav("Customers")
         def customer(text):
+            shut(page)
             page.locator("#find").fill(text)
             found = page.locator("article.customer:visible").filter(has_text=text)
             expect(found).to_have_count(1)
+            found.locator(".open").click()
+            expect(found.locator(".sheet")).to_be_visible()
             return found
         def code(text, name):
             strip = customer(text).locator(".guest-code")
@@ -701,6 +724,7 @@ def browse(origin, secret):
         expect(strip.locator("code")).to_have_text("None")
 
         # With a new customer: only while the fee is 0.
+        shut(page)
         page.get_by_role("button", name="Add customer").click()
         box = page.get_by_role("dialog", name="Customer details")
         box.get_by_label("Full name").fill("Guest room")
@@ -777,6 +801,7 @@ def browse(origin, secret):
         nav("Overview")
         nav("Customers")
         expect(customer("Guest room").locator(".guest-code code")).to_have_text("K7M4PQ")
+        shut(page)
         page.locator("#find").fill("")
         print("PASS guest codes: typed and random ones, copied, refused twice, removed, and with a new free customer", flush=True)
 
