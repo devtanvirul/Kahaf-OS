@@ -1,11 +1,11 @@
 ## What is new in @VERSION@
 
-- **Telegram bot.** Everything that the panel can do with a customer, from Telegram: search, take, correct and reverse payments, Pay next month, plan, speed, devices, guest codes, data usage, add and delete customers. Every change is shown first and needs one **Confirm**.
-- **Turn the bot on:** in Telegram write `/newbot` to **@BotFather** and copy the token. In the panel open **System > Telegram bot**, paste it and press **Connect**, then send the code that appears to your bot. From then on it answers only you. Never give the token to anybody. Details: [TELEGRAM.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/TELEGRAM.md).
-- **Pay next month.** After a call with the customer press **Pay next month** on the card and choose the last day with internet. The payment page keeps coming until then, and the line goes off after it. The list **Paying next month** on Billing changes or ends an agreement. Details: [PAY-NEXT-MONTH.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/PAY-NEXT-MONTH.md).
-- **Unpaid months on the customer page:** each month with its dates and price, the total, and the last day to pay. A part payment clears the oldest month first. When everything is paid, the days that the line was off are added.
-- **App @APPVERSION@:** Light, Dark or like the phone, under App settings, **Appearance**.
-- **Before going back to an older version:** press **Disconnect bot** if you use the bot. Before 0.59.0 or older, also give everybody on "Paying next month" **Back to the usual grace days**, or the older version leaves those customers online.
+- **A new look** for the whole panel, the sign-in page and every page that a customer sees: navy, blue and mint, larger touch targets, and no page wider than a phone from 320 pixels on. Light and Dark stay your choice.
+- **A picture that follows the time in Dhaka.** Two friends use the Wi-Fi beside a river, with a bridge and a boat: morning from 06:00, afternoon from 16:00, night from 19:00. It is part of the page, so it also shows without internet.
+- **Lighter pages.** The packed pages of the panel take 134 KB instead of 152 KB, and each customer page is about 1.5 KB smaller. Nothing was removed for this.
+- **Everything else is as in 0.61.0:** every feature, billing rule, record and setting. Details, and what differs from before: [WATERFRONT.md](https://github.com/devtanvirul/kahaf-os/blob/@COMMIT@/docs/WATERFRONT.md).
+- **App @APPVERSION@** is the same file as in 0.61.0. It works with this version. Its own screens keep their colours.
+- **Going back to 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
 
 ## Download
 

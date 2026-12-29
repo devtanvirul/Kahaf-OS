@@ -385,7 +385,7 @@ button:not(:disabled):active{filter:brightness(.95)}
   #filters select,.actions select{font-size:16px}
   #nearby .actions>input{width:100%}
   .live-foot button{flex:1 1 40%}
-  .receipt-tools select{flex:1 1 150px;min-width:0}
+  #cardOrder{flex:1 1 150px;width:0;min-width:0;padding-inline:9px}
   #totals .page-head label{flex-basis:100%}
   #views.open{animation:slide .18s ease-out}
   .signed-in>header{padding-top:max(8px,env(safe-area-inset-top))}

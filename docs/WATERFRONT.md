@@ -40,7 +40,7 @@ Two friends use the Wi-Fi on a bench beside a river, with a cable bridge, a sail
 | Packed pages in the package, all nine files | 151,557 bytes | 134,332 bytes |
 | Script of the panel, packed | 111,676 bytes | 95,269 bytes |
 | Style of the panel, packed | 12,021 bytes | 12,247 bytes |
-| Customer page, grace period, one answer | 11,859 bytes | about 10,400 bytes |
+| Customer page, grace period, one answer | 11,859 bytes | 10,416 bytes |
 
 The size of the .bin stands in the release and in [HANDOFF.md](../HANDOFF.md).
 
