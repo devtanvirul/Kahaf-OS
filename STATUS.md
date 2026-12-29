@@ -3,6 +3,7 @@ Asked for by the owner on 2026-12-29: every text and button of the customer page
 
 - How it works, limits, tests and rollback: docs/PORTAL-WORDS.md.
 - App 1.4.0 is unchanged.
+- Public release [v0.64.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.64.0) on 2026-12-29 with the .bin and the app.
 - Not tested: the real router, a real phone, the real WhatsApp.
 
 # Phase 12 · Package 0.63.0, the river

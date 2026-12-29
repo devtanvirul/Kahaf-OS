@@ -1,7 +1,7 @@
 # Roadmap and acceptance gates
 - [ ] 12 Every text and button of the customer pages changeable, a WhatsApp button, a ring for the days left and boxes for the counts, asked for by the owner on 2026-12-29 (0.64.0).
   - [x] Panel, router and customer pages, tested with made-up data.
-  - [ ] One image and one public release, asked for by the owner.
+  - [x] One image and one public release, asked for by the owner.
   - [ ] On the owner's router: change one text, set the WhatsApp number, press the button on a phone with and without a paid plan.
 - [ ] 12 The river, a new design asked for and approved by the owner on 2026-12-29 (0.63.0). It takes the place of the waterfront look of 0.62.0, which was never published.
   - [x] Panel, sign-in page and customer pages, tested with made-up data.
