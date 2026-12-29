@@ -1,11 +1,11 @@
 # Roadmap and acceptance gates
 - [ ] 12 A Telegram bot with every control over a customer, asked for and approved by the owner on 2026-12-29 (0.61.0).
   - [x] Bot, card on the System page and a smaller package, tested with made-up data.
-  - [ ] One image and one public release with 0.60.0 and app 1.2.0, asked for by the owner.
+  - [x] One image and one public release with 0.60.0 and app 1.2.0, asked for by the owner.
   - [ ] On the owner's router: connect a real bot, look at one customer, one payment and its reversal with a made-up customer.
 - [ ] 12 Pay next month and a light mode in the app, asked for and approved by the owner on 2026-12-29 (0.60.0, app 1.2.0).
   - [x] Billing rules, panel, customer pages and app, tested with made-up data.
-  - [ ] One image of 0.60.0. A public release only if the owner says so.
+  - [x] One image and one public release, together with 0.61.0.
   - [ ] On the owner's router: one agreement with a made-up customer, the page on a phone, then a payment.
 - [ ] 12 Bangla QR on the customer page, asked for and approved by the owner on 2026-12-28 (0.59.0).
   - [x] Customer pages, panel, open names after expiry and app 1.1.0, tested with made-up data.

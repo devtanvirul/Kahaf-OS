@@ -1,14 +1,14 @@
 # Kahaf OS in one file
 
-## আরমানের জন্য
+## For the owner
 
-অন্য কোনো AI-কে কাজ দিতে হলে এই ফাইলটা দিন, সাথে নিচের লেখাটা কপি করে দিন:
+To give work to another AI, give it this file and copy this text with it:
 
-> এটা আমার Kahaf OS প্রজেক্ট: https://github.com/devtanvirul/kahaf-os । আগে START-HERE.md পুরোটা পড়ো, তারপর HANDOFF.md-এর প্রথম অংশ। GitHub-এ এখন কী অবস্থা দেখে আমাকে বাংলায় কয়েক লাইনে বলো কী বুঝলে আর এরপর কী করা উচিত। ফাইলে লেখা নিয়মগুলো মানবে। আমার অনুমতি ছাড়া রাউটারে কিছু করতে বলবে না।
+> This is my Kahaf OS project: https://github.com/devtanvirul/kahaf-os. First read all of START-HERE.md, then the first part of HANDOFF.md. Look at the present state on GitHub and tell me in a few lines, in Bengali, what you understood and what should come next. Keep the rules written in the file. Do not ask me to do anything on the router without my permission.
 
-- AI যদি GitHub খুলতে না পারে, এই ফাইলটা ডাউনলোড করে চ্যাটে দিন। শুধু এটা পড়েও প্রজেক্টটা বোঝা যাবে।
-- ফ্ল্যাশ করার ফাইল (.bin): [Releases](https://github.com/devtanvirul/kahaf-os/releases) পাতায়। এটার মেয়াদ শেষ হয় না। **শুধু Cudy WR3000S V1-এর জন্য, অন্য কোনো রাউটারে নয়।**
-- এই রিপো পাবলিক, সবাই দেখতে পারে। পাসওয়ার্ড, কী, ব্যাকআপ ফাইল বা গ্রাহকের তথ্য এখানে রাখবেন না, কোনো AI-কেও দেবেন না।
+- If the AI cannot open GitHub, download this file and put it in the chat. It explains the project by itself.
+- The file to flash (.bin) is on the [Releases](https://github.com/devtanvirul/kahaf-os/releases) page and does not expire. **Only for the Cudy WR3000S V1, for no other router.**
+- This repository is public. Put no password, key, backup or customer record here, and give none to an AI.
 
 ---
 
@@ -57,6 +57,7 @@ Not finished:
 
 These come from the owner and hold until the owner changes them. [AGENTS.md](AGENTS.md) has the short form.
 
+- Everything written on GitHub is in English: release notes, install steps, documents, pull requests. Asked for by the owner on 2026-12-29. Only quoted texts of the customer page are Bengali.
 - Write to the owner in Bengali, short, one step at a time with the exact names of the buttons. The owner uses a browser only: no terminal, no SSH.
 - The admin panel stays English, the customer pages stay Bengali. The design follows the Ridge file that the owner approved on 2026-12-26: flat colours, no gradients. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
 - **The router: ask before every single step** that touches it or its network: installing, flashing, restart, reset, bootloader, partitions, LAN4. A yes for one step is none for the next. Find and repair faults here first, no trial and error on the router. Never suggest deleting records.
