@@ -101,7 +101,7 @@ typedef struct {
     WordsDraft words;
     TextDraft text;
     ConflictLog conflicts;
-    int64_t saved; /* the last try of the daily backup */
+    int64_t saved; /* the last look at the daily backup */
     const char *runtime;
     struct stat usage;
     Desk bot;
@@ -513,12 +513,12 @@ static void idle(void *context)
     foreign_read(w->runtime,&others);
     if (others.count) conflicts_note(&w->conflicts,&others,now.tv_sec,wall.tv_sec);
     /* Once a day a copy of the records in a place of its own. Never while
-     * somebody reviews, restores or sends one. Again in an hour if it fails. */
+     * somebody reviews, restores or sends one. Looks again in an hour. */
     if (w->recovery || w->archive.open || (w->saved && now.tv_sec-w->saved<3600)) return;
     BackupInfo list[BACKUP_COUNT];
     backups_list(list);
-    if (list[BACKUP_DAILY-1].saved && report_day(list[BACKUP_DAILY-1].saved)==report_day(wall.tv_sec)) return;
     w->saved=now.tv_sec;
+    if (list[BACKUP_DAILY-1].saved && report_day(list[BACKUP_DAILY-1].saved)==report_day(wall.tv_sec)) return;
     if (verified(w)) (void)backup_daily(w->service.billing,FILE_NAME);
 }
 

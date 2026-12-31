@@ -209,7 +209,9 @@ def write(page, origin, password):
     expect(card.locator(".billing")).to_contain_text("৳1,000 · Months added 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box = open_backups(page)
-    expect(box).to_contain_text("No backups yet.")
+    # The automatic copy of the day may be there already.
+    expect(box).to_contain_text(re.compile("No backups yet\\.|Automatic, newer"))
+    expect(box.get_by_role("button", name="Review backup 1")).to_have_count(0)
     box.get_by_role("button", name="Create backup").click()
     expect(box).to_contain_text("Backup saved.")
     expect(box.get_by_role("button", name="Review backup 1")).to_be_visible()
