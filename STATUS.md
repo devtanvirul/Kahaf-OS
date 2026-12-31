@@ -3,6 +3,7 @@ Asked for by the owner on 2026-12-31: every point of an audit of the panel, the 
 
 - What changed: CHANGELOG. Billing, notes and corrections: docs/MONTHLY.md. Firmware: docs/IMAGE.md.
 - App 1.4.0 is unchanged.
+- Public release [v0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) on 2026-12-31 with the .bin and app 1.4.0.
 - The step from 0.65.0 to 0.66.0 still needs LuCI once, because 0.65.0 has no Firmware update page. The page needs the System page switched on.
 - Tested here: tests/upgrade.sh takes 62 made-up customers from 0.54.0 to this version and back without a changed record, tests/live_panel.sh uses every new part in a browser.
 - Rollback: install 0.65.0. It ignores notes, groups, corrections and device names and keeps them. Set the extra charge back to On first, 0.65.0 knows no monthly bills.
