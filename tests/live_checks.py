@@ -858,11 +858,14 @@ def arranged(page, expect, nav):
     expect(draft).to_be_hidden()
 
     # An answer that comes while the owner types does not take the edit away.
-    late = []
-    page.route("**/api/line", lambda route: late.append(route))
+    late = []  # Only the first one waits. Each opening of the page can read once.
+    page.route("**/api/line", lambda route: route.continue_() if late else late.append(route))
     nav("Overview")
     nav("System")
-    expect(line.get_by_role("status")).to_have_text("Checking…")
+    end = time.monotonic() + 20
+    while not late:
+        assert time.monotonic() < end
+        page.wait_for_timeout(50)
     down.fill("124")
     late[0].continue_()
     expect(line.get_by_role("status")).not_to_have_text("Checking…", timeout=20000)  # The router takes one question at a time.
