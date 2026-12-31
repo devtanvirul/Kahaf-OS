@@ -104,7 +104,7 @@ async function askMonitor(action, every = 0, keep = 0, flags = 0) {
     monitorFlags.forEach(({box}, i) => { box.checked = Boolean(seen.flags & 1 << i); });
     monitorBlock.hidden = false;
     fitMonitor();
-    monitorBlock.dispatchEvent(new Event("settled"));
+    monitorBlock.dispatchEvent(new CustomEvent("settled", {detail:action === 1}));
     showPause();
     monitorNow.textContent = seen.flags & 1 ? "Now: every " + liveSpan(seen.every) + ", graphs of the last " + liveSpan(seen.keep) + "." : "Now: live monitoring is off.";
     monitorStatus.textContent = action === 2 ? "Saved. The router uses it at once, and keeps it after a restart and an update." : "";

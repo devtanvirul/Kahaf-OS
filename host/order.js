@@ -248,16 +248,20 @@ function ageHealth(stale) {
 // ---- System: what was changed and is not saved yet ----
 
 // fields are [name, element]. host says "settled" when the router's own values
-// are in the fields, so this compares with what is really saved.
+// are in the fields, so this compares with what is really saved. Over a slow link
+// the answer to a mere reading can come while the owner types: those edits stay.
 function draftBar(host, save, fields) {
-  const bar = block("draft-bar"), text = node("p", ""), undo = overviewButton("Undo edits", () => {
-    fields.forEach(([, el], i) => { el[el.type === "checkbox" ? "checked" : "value"] = base[i]; });
+  const bar = block("draft-bar"), text = node("p", ""), undo = overviewButton("Undo edits", () => fill(base));
+  const fill = values => {
+    fields.forEach(([, el], i) => { el[el.type === "checkbox" ? "checked" : "value"] = values[i]; });
     for (const [, el] of fields) for (const type of ["input", "change"]) el.dispatchEvent(new Event(type, {bubbles:true}));
-  });
+  };
   const value = el => el.type === "checkbox" ? el.checked : el.value;
   const name = (el, one) => el.type === "checkbox" ? one ? "on" : "off" : el.options ? [...el.options].find(option => option.value === one)?.text ?? one : one || "empty";
-  let base = [];
+  let base = [], typed = [], session = 0;
   const look = () => {
+    typed = fields.map(([, el]) => value(el));
+    session = generation;
     const changed = fields.flatMap(([title, el], i) => base.length && value(el) !== base[i] && !el.closest("label")?.hidden ? [title + ": " + (/password/i.test(title) ? "changed" : name(el, base[i]) + " to " + name(el, value(el)))] : []);
     bar.hidden = !changed.length;
     text.textContent = "Not saved yet. " + changed.join(" · ");
@@ -265,7 +269,12 @@ function draftBar(host, save, fields) {
   bar.append(text, undo);
   bar.hidden = true;
   save.before(bar);
-  host.addEventListener("settled", () => { base = fields.map(([, el]) => value(el)); look(); });
+  host.addEventListener("settled", ({detail}) => {
+    const edits = detail && !bar.hidden && session === generation ? typed.map((one, i) => one === base[i] ? null : one) : [];
+    base = fields.map(([, el]) => value(el));
+    if (edits.some(one => one !== null)) fill(base.map((one, i) => edits[i] ?? one));
+    look();
+  });
   host.addEventListener("input", look);
   host.addEventListener("change", look);
 }

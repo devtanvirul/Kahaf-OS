@@ -57,7 +57,7 @@ async function askRestart(action, plan = "", done = "") {
     restartDay.value = day;
     restartTime.value = mode ? [hour, minute].map(n => String(n).padStart(2, "0")).join(":") : "04:30";
     showRestart();
-    restartBlock.dispatchEvent(new Event("settled"));
+    restartBlock.dispatchEvent(new CustomEvent("settled", {detail:action === 11}));
     restartBlock.hidden = result === 6;
     restartStatus.textContent = (action === 13 && result === 3 ? "A network change waits for an answer. Finish it first." :
       switchResults[result] || done) + (mode && !clock ? " The router clock is not set yet, so the plan waits." : "");

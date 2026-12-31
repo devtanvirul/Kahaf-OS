@@ -857,6 +857,21 @@ def arranged(page, expect, nav):
     expect(down).to_have_value(was)
     expect(draft).to_be_hidden()
 
+    # An answer that comes while the owner types does not take the edit away.
+    late = []
+    page.route("**/api/line", lambda route: late.append(route))
+    nav("Overview")
+    nav("System")
+    expect(line.get_by_role("status")).to_have_text("Checking…")
+    down.fill("124")
+    late[0].continue_()
+    expect(line.get_by_role("status")).not_to_have_text("Checking…")
+    page.unroute("**/api/line")
+    expect(down).to_have_value("124")
+    draft.get_by_role("button", name="Undo edits").click()
+    expect(down).to_have_value(was)
+    expect(draft).to_be_hidden()
+
     # Router test: the result with its time, and from a point that is not in order to its page.
     nav("Router test")
     result = page.locator(".test-result")
