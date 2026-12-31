@@ -43,6 +43,12 @@
 
 /* Unix time at which the certificate in use ends. 0 where there is none here. */
 extern int64_t panel_certificate;
+#ifdef PANEL_BILLING
+#define FIRMWARE_LIMIT (40*1024*1024)
+/* A place for the firmware file, or -1 if none may come now. */
+int panel_upload(const char *cookie, const char *csrf);
+void panel_upload_drop(void);
+#endif
 /* Caller validates TLS, authority, origin, method and framing. Body is
  * writable and has one extra byte for termination. One request per child. */
 int panel_request(FILE *out, const char *route, const char *cookie,

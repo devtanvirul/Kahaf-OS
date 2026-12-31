@@ -138,6 +138,8 @@ async function runTest() {
 // ---- Firmware update ----
 
 const updateView = document.createElement("section"), updateFacts = document.createElement("dl"), updateFile = document.createElement("input"), updateSum = document.createElement("input"), updateResult = document.createElement("dl"), updateStatus = node("p", "");
+const flashBox = block("flash");
+let updateGood = null;
 {
   updateView.id = "update";
   updateView.hidden = true;
@@ -153,15 +155,15 @@ const updateView = document.createElement("section"), updateFacts = document.cre
   luci.target = "_blank";
   luci.rel = "noopener noreferrer";
   luci.className = "button";
-  luci.textContent = "Open LuCI, Backup / Flash Firmware";
-  steps.append(...["Create a backup here and download it. Keep it off the router.", "In LuCI, download the archive of the router settings too.",
-    "Check the firmware file below. Go on only when every point is in order.", "In LuCI choose Flash image and the same file. \"Keep settings\" must stay ticked. Never use \"Force upgrade\".",
+  luci.textContent = "Use LuCI instead";
+  steps.append(...["Create a backup here and download it. Keep it off the router.", "Download the new .bin from the Releases page of Kahaf OS on GitHub.",
+    "Choose the file here. Go on only when every point is in order.", "Type the panel password. The router tests the file before it writes anything. Settings, customers and payments stay.",
     "Leave the power on. The router restarts by itself after a few minutes. Then sign in here and compare the number of customers."].map(text => node("li", text)));
   const backup = iconButton("db", "Backup", () => backupButton.click());
   backup.classList.add("primary");
-  updateView.append(pageHead(updateView, "Firmware update", node("p", "The router never updates by itself. LuCI writes the file, this page prepares it.")),
+  updateView.append(pageHead(updateView, "Firmware update", node("p", "The router never updates by itself. You choose the file, the router tests it, and you confirm. No sign-in to OpenWrt is needed.")),
     block("overview-columns", block("panel", node("h2", "Installed now"), updateFacts, node("h2", "Update in five steps"), steps, block("actions", backup, luci)),
-      block("panel", node("h2", "Check a firmware file"), node("p", "The file stays in this browser. Nothing is uploaded or installed here."), fileLabel, sumLabel, updateStatus, updateResult)));
+      block("panel", node("h2", "Check a firmware file"), node("p", "It is checked in this browser first. Nothing is written before you confirm."), fileLabel, sumLabel, updateStatus, updateResult, flashBox)));
   byId("directory").before(updateView);
   addView("Firmware update", updateView, () => loadUpdate(), "update", "Router");
 }
@@ -181,6 +183,8 @@ async function checkUpdate() {
   const file = updateFile.files[0], line = (name, state, text) => checkLine({name, state, text});
   updateResult.replaceChildren();
   updateStatus.textContent = "";
+  updateGood = null;
+  showFlash();
   if (!file) return;
   if (file.size > 64 * 1048576) { updateStatus.textContent = "This file is too large for a firmware file."; return; }
   updateStatus.textContent = "Reading the file…";
@@ -189,14 +193,16 @@ async function checkUpdate() {
     if (updateFile.files[0] !== file) return;
     const sum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
     const typed = updateSum.value.toLowerCase().match(/[0-9a-f]{64}/)?.[0], fits = /"supported_devices"\s*:\s*\[[^\]]*"cudy,wr3000s-v1"/.test(end);
-    const other = /ubootmod/i.test(file.name) || /"supported_devices"\s*:\s*\[[^\]]*ubootmod/.test(end), ours = /kahaf/i.test(file.name);
+    const other = /ubootmod/i.test(file.name) || /"supported_devices"\s*:\s*\[[^\]]*ubootmod/.test(end), ours = /^kahaf-os-(\d+\.\d+\.\d+)-r\d+-cudy_wr3000s-v1-sysupgrade.*\.bin$/i.exec(file.name);
     updateResult.append(line("Router model", fits && !other ? "good" : "bad", other ? "This file is for a changed bootloader. Do not use it." : fits ? "Made for the Cudy WR3000S v1." : "This file does not say that it fits the Cudy WR3000S v1. Do not use it."),
-      line("Kahaf OS", ours ? "good" : "unsure", ours ? "The name says that Kahaf OS is inside." : "The name does not say Kahaf OS. The official file of OpenWrt removes it."),
+      line("Kahaf OS", ours ? "good" : "bad", ours ? "The name says Kahaf OS " + ours[1] + "." : "The name is not that of a Kahaf OS release. Another file would remove this panel."),
       line("Checksum", !typed ? "unsure" : typed === sum ? "good" : "bad", !typed ? "Paste the published SHA-256 above to compare." : typed === sum ? "The same as the published one." : "Different from the published one. Download the file again."),
       line("SHA-256 of this file", "unsure", sum));
     updateResult.lastChild.className = "plain-line";
     updateResult.lastChild.firstChild.remove();
     updateStatus.textContent = file.name + " · " + overviewSize(file.size);
+    if (fits && !other && ours && (!typed || typed === sum)) updateGood = {file, sum, version:ours[1]};
+    showFlash();
   } catch { updateStatus.textContent = "This file could not be read."; }
 }
 
@@ -214,6 +220,8 @@ async function checkUpdate() {
     testList.replaceChildren();
     testDevices.replaceChildren();
     updateFile.value = updateSum.value = "";
+    updateGood = null;
+    closeFlash();
     updateResult.replaceChildren();
     updateFacts.replaceChildren();
     testStatus.textContent = updateStatus.textContent = portalStatus.textContent = "";

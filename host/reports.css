@@ -547,6 +547,9 @@ h2+.guest-line{margin-top:14px}
 .customer-editor{width:100%;max-width:560px;max-height:calc(100dvh - 24px);margin:auto auto 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
 .customer-editor.finder-box{margin:24px auto auto;width:calc(100vw - 20px);border-radius:24px}
 }
+.flash{display:grid;gap:12px;margin-top:16px}
+.flash[hidden]{display:none}
+.flash progress{width:100%}
 .dues-tools{display:flex;flex-wrap:wrap;gap:10px}
 .dues-tools>*{min-width:0;max-width:100%}
 .dues-row{display:grid;grid-template-columns:1.3fr 1.1fr 1fr auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}

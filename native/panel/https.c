@@ -20,6 +20,7 @@
 #include <strings.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -186,6 +187,37 @@ static int parse(char *s,struct request *r)
     return 1;
 }
 
+#ifdef PANEL_BILLING
+/* The only large body. It goes straight into a file, piece by piece, and only
+ * after the writer allowed it. A link that stands still ends it, a slow one
+ * does not. An incomplete file is removed. */
+static void upload(SSL *tls,const struct request *r,const char *first,size_t have)
+{
+    if (!r->length || strlen(r->length)>8 || !strlen(r->length) || strspn(r->length,"0123456789")!=strlen(r->length)) { reject(tls); return; }
+    size_t left=(size_t)atol(r->length);
+    int fd=left && left<=FIRMWARE_LIMIT && have<=left ? panel_upload(r->cookie,r->csrf) : -1;
+    if (fd<0) { reject(tls); return; }
+    char buf[16384];
+    /* An alarm would leave the file behind, so the socket itself gives up. */
+    struct timeval patience={.tv_sec=PATIENCE};
+    int ok=!setsockopt(SSL_get_fd(tls),SOL_SOCKET,SO_RCVTIMEO,&patience,sizeof patience) &&
+        write(fd,first,have)==(ssize_t)have;
+    alarm(0);
+    left-=have;
+    const int64_t end=ticks()+1500*1000;
+    while (ok && left) {
+        int got=SSL_read(tls,buf,left<sizeof buf ? (int)left : (int)sizeof buf);
+        if (got<=0 || ticks()>=end || write(fd,buf,(size_t)got)!=got) ok=0;
+        else left-=(size_t)got;
+    }
+    if (close(fd)) ok=0;
+    alarm(PATIENCE);
+    if (!ok) { panel_upload_drop(); reject(tls); return; }
+    const char msg[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
+    SSL_write(tls,msg,sizeof msg-1);
+}
+#endif
+
 static void serve(SSL *tls,const char *origin,Enrollment *gate)
 {
 #ifdef PANEL_BILLING
@@ -241,9 +273,17 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         reject(tls);
         return;
     }
+#ifdef PANEL_BILLING
+    if (!gate && !strcmp(r.line,"POST /api/firmware-file HTTP/1.1")) {
+        if (trusted && r.origin && r.type && !strcmp(r.type,"application/octet-stream")) upload(tls,&r,buf+head,n-head);
+        else reject(tls);
+        return;
+    }
+#endif
     size_t limit=BODY_LIMIT;
 #ifdef PANEL_BILLING
-    if (!strncmp(r.line,"POST /api/backup-",17) || !strncmp(r.line,"POST /api/record-",17)) limit=TRANSFER_LIMIT;
+    if (!strncmp(r.line,"POST /api/backup-",17) || !strncmp(r.line,"POST /api/record-",17) ||
+        !strcmp(r.line,"POST /api/firmware HTTP/1.1")) limit=TRANSFER_LIMIT;
 #endif
     if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>(limit>999 ? 4 : 3) ||
         strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
@@ -282,6 +322,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/backup-write HTTP/1.1")) route="/api/backup-write";
     if (!strcmp(r.line,"POST /api/backup-cancel HTTP/1.1")) route="/api/backup-cancel";
     if (!strcmp(r.line,"POST /api/clock HTTP/1.1")) route="/api/clock";
+    if (!strcmp(r.line,"POST /api/firmware HTTP/1.1")) route="/api/firmware";
     if (!strcmp(r.line,"POST /api/record-pick HTTP/1.1")) route="/api/record-pick";
     if (!strcmp(r.line,"POST /api/record-until HTTP/1.1")) route="/api/record-until";
     if (!strcmp(r.line,"POST /api/record-customer HTTP/1.1")) route="/api/record-customer";

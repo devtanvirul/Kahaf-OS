@@ -116,6 +116,8 @@ typedef struct {
         int64_t deadline;
         unsigned char token[16];
     } adjustment;
+    int64_t firmware; /* Until then one file may come. The password was right. */
+    Ticket sender;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -463,7 +465,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
+enum { FIRMWARE=105, JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
        DUES_ROW=192, DUES_PAGE=20, DUES_REPLY=15+DUES_ROW*DUES_PAGE };
 _Static_assert((int)DUES_REPLY<=(int)OUTPUT,"a collection page fits");
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
@@ -1021,6 +1023,52 @@ static size_t journal_request(Writer *w,const unsigned char *in,size_t n,unsigne
     }
     out[0]=0;
     return POSTPONED_REPLY;
+}
+
+/* 105, a new firmware: 0 how things stand, 1 and the password, 2 a file comes
+ * (native/panel/firmware.h), 3 test it, 4 and its SHA-256 write it, 5 drop it.
+ * The reply is that of the root helper. The password is asked for again,
+ * because whoever writes a firmware owns the router. Before the writing the
+ * records get a backup of their own, which stays with the settings. */
+static size_t firmware(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n<67) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    const unsigned char action=in[66];
+    unsigned char ask[FIRMWARE_REQUEST]={FIRMWARE_READ};
+    memset(out+1,0,FIRMWARE_REPLY-1);
+    if (action==1) {
+        char password[257]={0};
+        w->firmware=0;
+        if (n<68 || n>67+256 || memchr(in+67,0,n-67)) return 1;
+        memcpy(password,in+67,n-67);
+        int rc=admin_confirm(&w->service.admin,&w->service.verifier,password,now);
+        OPENSSL_cleanse(password,sizeof password);
+        if (rc) { out[0]=rc==THROTTLED ? 3 : rc==AUTH_ERROR ? 5 : 2; return 1; }
+        w->firmware=now+1800;
+        w->sender=t;
+        ask[0]=FIRMWARE_DROP;
+    } else if (action) {
+        if (now>=w->firmware || CRYPTO_memcmp(&w->sender,&t,sizeof t) || n!=(action==4 ? 99U : 67U) || action>5) return 1;
+        if (action==2) { out[0]=0; return FIRMWARE_REPLY; }
+        ask[0]=action==3 ? FIRMWARE_CHECK : action==4 ? FIRMWARE_WRITE : FIRMWARE_DROP;
+        if (action==4) {
+            memcpy(ask+1,in+67,32);
+            close_recovery(w);
+            close_transfer(w);
+            if (backup_create(w->service.billing,FILE_NAME)) { out[0]=STATUS_STORAGE; return 1; }
+        }
+    } else if (n!=67) return 1;
+    if (!switches_firmware(ask,out)) {
+        memset(out,0,FIRMWARE_REPLY);
+        out[1]=CONTROL_ABSENT;
+    }
+    if (action==4 || action==5) w->firmware=0;
+    out[0]=0;
+    return FIRMWARE_REPLY;
 }
 
 static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
@@ -1588,6 +1636,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==FIRMWARE) return firmware(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==JOURNAL || in[1]==STATEMENT))
         return journal_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==LAST_BATCH)

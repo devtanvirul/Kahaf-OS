@@ -1,6 +1,7 @@
 ## Unreleased
 
 - Optional monthly-only billing, a fixed billing and grace day, payment preview, reviewed changes of several plans with undo, adjustments with a reason, business report, a searchable collection list and CSV export. Began as #199, reviewed and corrected here.
+- Firmware update writes the .bin from the panel: password, test by the router's own sysupgrade, backup of the records, settings kept. Asked for by the owner on 2026-12-31, see docs/IMAGE.md.
 - The collection list reads twenty accounts per request instead of three.
 - The browser keeps the scripts and styles of the panel and asks only whether they changed, so a reload over a slow link sends almost nothing.
 - The SDK download of the checks goes on where a slow mirror stopped.

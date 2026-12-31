@@ -19,6 +19,8 @@ enum { PASSWORD_LEAST=6 };
 enum { FORBIDDEN=-5, THROTTLED=-6, AUTH_ERROR=-7 };
 
 int admin_provision(const char *password, Verifier *out);
+/* The password alone, with the same pauses after wrong ones. Opens no session. */
+int admin_confirm(Admin *admin, const Verifier *verifier, const char *password, int64_t now);
 int admin_login(Admin *admin, const Verifier *verifier, const char *password,
                 int64_t now, Ticket *out);
 /* The caller has checked the wall clock and, for admin_stay, the session. */

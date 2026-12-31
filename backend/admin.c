@@ -59,11 +59,8 @@ static int begin(Admin *a, int64_t now, Ticket *out)
     return OK;
 }
 
-int admin_login(Admin *a, const Verifier *v, const char *password,
-                int64_t now, Ticket *out)
+int admin_confirm(Admin *a, const Verifier *v, const char *password, int64_t now)
 {
-    if (!out) return BAD_INPUT;
-    *out=(Ticket){0};
     if (!a || !v || !tick(a,now)) return FORBIDDEN;
     if (now<a->retry) return THROTTLED;
     unsigned char key[32]={0};
@@ -79,12 +76,18 @@ int admin_login(Admin *a, const Verifier *v, const char *password,
         }
         return FORBIDDEN;
     }
-    rc=begin(a,now,out);
-    if (!rc) {
-        a->failures=a->pauses=0;
-        a->retry=0;
-    }
-    return rc;
+    a->failures=a->pauses=0;
+    a->retry=0;
+    return OK;
+}
+
+int admin_login(Admin *a, const Verifier *v, const char *password,
+                int64_t now, Ticket *out)
+{
+    if (!out) return BAD_INPUT;
+    *out=(Ticket){0};
+    int rc=admin_confirm(a,v,password,now);
+    return rc ? rc : begin(a,now,out);
 }
 
 /* All have the same length, and no seal of one use fits the other. */

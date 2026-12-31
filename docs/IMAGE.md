@@ -33,7 +33,18 @@ Not checked: the flash memory, the radios and the bootloader of the real router.
 | Cudy's own way back, prepared | See below. |
 | A night without customers | About five minutes without internet, more if something fails. |
 
-## Writing it
+## Writing it from the panel
+
+Since 0.66.0, without a sign-in to OpenWrt. The version that is installed must have this page already, so the first step to 0.66.0 still goes through LuCI as below. The switch "System page" of the LuCI page must be on.
+
+1. Firmware update → Firmware file, choose the .bin of the release. The page checks the model, the name and, if it is pasted, the published SHA-256.
+2. Type the panel password, "Send to the router and test". The router asks its own sysupgrade whether the file fits. A file that does not is deleted.
+3. "Write now". The router saves a backup of the records, closes them and writes the file with all settings kept.
+4. Leave the power on for five minutes. The page tells when the router answers again.
+
+There is no way to force a file, to drop the settings or to write another file than the tested one (control/firmware.c). A release has no signature of its own: compare the SHA-256 with the release page. If the system does not write, all services start again and the page says so. Tested with a stand-in for sysupgrade only, never on a real router.
+
+## Writing it from LuCI
 
 1. System → Backup / Flash Firmware → Flash image…, choose the file.
 2. LuCI shows a checksum. It must equal the line in SHA256SUMS. "Keep settings" stays ticked. If LuCI says that the image is not supported, stop. Never tick "Force upgrade".

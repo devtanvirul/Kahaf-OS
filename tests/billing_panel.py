@@ -4,6 +4,7 @@ Runs as root in an empty network namespace. Services and Chrome run as the
 unprivileged caller. All records are synthetic and removed afterwards.
 """
 from datetime import date, timedelta
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -622,6 +623,8 @@ def others(add):
     add("10.77.0.20", "00:11:22:33:44:70", "reachable", "br-kguest")
     add("10.77.0.21", "00:11:22:33:44:71", "stale", "br-kguest")
     subprocess.run(["bridge", "fdb", "replace", "00:11:22:33:44:70", "dev", "phy0-ap2", "master", "static"], check=True, timeout=10)
+    # Added long ago in nearby(). On a slow machine the kernel calls it stale by now.
+    add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
     now = int(time.time())
     with (build / "leases").open("a") as f:
         f.write(f"{now + 900} 00:11:22:33:44:60 10.23.1.60 Home-Laptop *\n{now + 900} 00:11:22:33:44:70 10.77.0.20 Visitor *\n")
@@ -635,9 +638,11 @@ def others(add):
     done = threading.Event()
 
     def awake():
-        while not done.wait(5):
+        while True:
             add("10.23.1.60", "00:11:22:33:44:60", "reachable", "management")
             add("10.77.0.20", "00:11:22:33:44:70", "reachable", "br-kguest")
+            if done.wait(5):
+                return
     keeper = threading.Thread(target=awake, daemon=True)
     keeper.start()
     try:
@@ -1692,6 +1697,99 @@ def restarts(option, log, helper):
     return helper
 
 
+def flashes(log):
+    """A firmware file: only after the password, only one the system takes, only the tested one."""
+    ticket, place = login(), build / "lab/run/firmware.bin"
+    verdict, tool = build / "sysupgrade-says", build / "sysupgrade"
+    kept = build / "firmware"
+    # A stand-in for the system's own program. It never gets a way to force.
+    tool.write_text(f"""#!/bin/sh
+echo "sysupgrade $*" >>{log}
+[ "$1" = -T ] && exit $(cat {verdict}.test)
+exit $(cat {verdict}.write)
+""")
+    tool.chmod(0o755)
+    for name in ("kahaf", "kahaf-bot"):
+        script = build / "init" / name
+        script.write_text(f"#!/bin/sh\necho {name} $* >>{log}\n")
+        script.chmod(0o755)
+    says = lambda test, write: [Path(f"{verdict}.{name}").write_text(str(code)) for name, code in (("test", test), ("write", write))]
+    says(0, 1)
+
+    def call(action, more=b"", who=ticket):
+        return ask(b"\x01\x69" + who + bytes([action]) + more)
+
+    def put(data, name=place, owner=uid):
+        name.write_bytes(data)
+        os.chown(name, owner, gid)
+    image = os.urandom(300000)
+    digest = hashlib.sha256(image).digest()
+    nothing = bytes(37)
+    assert call(0) == b"\0\0" + nothing and call(0, b"x") == b"\4" and call(0, who=bytes(64)) == b"\2"
+    # Without the password nothing goes on, whatever is there.
+    put(image)
+    for action, more in ((2, b""), (3, b""), (4, digest), (5, b""), (6, b"")):
+        assert call(action, more) == b"\4", action
+    assert call(1, b"wrong password") == b"\2" and call(3) == b"\4"
+    assert call(0) == b"\0\0" + nothing  # The session goes on after a wrong password.
+    assert call(1, password.encode()) == b"\0\0" + nothing and not place.exists()
+    assert call(3) == b"\0\5" + nothing  # No file.
+    for bad in (image[:1000], b""):
+        put(bad)
+        assert call(3) == b"\0\5" + nothing and not place.exists()
+    put(image, owner=0)
+    assert call(3) == b"\0\5" + nothing
+    (build / "elsewhere").write_bytes(image)
+    place.symlink_to(build / "elsewhere")
+    assert call(3) == b"\0\5" + nothing and (build / "elsewhere").exists()
+    place.unlink(missing_ok=True)
+    os.mkfifo(place)
+    assert call(3) == b"\0\5" + nothing
+    # A file that the system does not take is gone at once.
+    says(1, 1)
+    put(image)
+    assert call(3) == b"\0\1" + nothing and not kept.exists()
+    assert call(4, digest) == b"\0\4" + nothing and call(1, password.encode())[1] == 0
+    says(0, 1)
+    put(image)
+    ready = b"\1" + len(image).to_bytes(4, "big") + digest
+    assert call(3) == b"\0\0" + ready and not place.exists() and kept.stat().st_mode & 0o777 == 0o700
+    assert call(5) == b"\0\0" + nothing and not kept.exists() and call(3) == b"\4"
+    # Another checksum, or a file that changed after the test.
+    for change in (False, True):
+        assert call(1, password.encode())[1] == 0
+        put(image)
+        assert call(3)[1:] == b"\0" + ready
+        if change:
+            (kept / "image.bin").write_bytes(image[:-1] + b"x")
+        assert call(4, digest if change else bytes(32)) == b"\0\2" + ready
+        assert call(4, digest) == b"\4"  # Once for each password.
+    # The system does not write: everything runs again.
+    assert call(1, password.encode())[1] == 0
+    put(image)
+    assert call(3)[1:] == b"\0" + ready
+    log.unlink()
+    copies = len(list(state.glob("backup-*")))
+    assert call(4, digest) == b"\0\0\2" + ready[1:]
+    assert call(3) == b"\4" and len(list(state.glob("backup-*"))) >= max(1, copies)
+    until = time.monotonic() + 15
+    while call(0)[2] == 2:
+        assert time.monotonic() < until
+        time.sleep(.2)
+    assert call(0) == b"\0\0\3" + bytes(36) and not kept.exists()
+    calls = [line for line in log.read_text().splitlines() if line.startswith(("sysupgrade", "kahaf", "traffic"))]
+    assert calls == ["kahaf-bot stop", "traffic stop", "kahaf stop", f"sysupgrade {kept}/image.bin",
+                     "kahaf start", "traffic start", "kahaf-bot start"], calls
+    print("PASS firmware from the panel: password, foreign, changed and refused files, a failed start")
+    says(0, 0)
+    log.unlink()
+    browse("firmware")
+    calls = [line for line in log.read_text().splitlines() if line.startswith("sysupgrade")]
+    assert calls == [f"sysupgrade -T {kept}/image.bin", f"sysupgrade {kept}/image.bin"], calls
+    assert (kept / "image.bin").stat().st_size > 5 << 20
+    shutil.rmtree(kept)  # The file of root, where the test may not remove it later.
+
+
 def previews():
     """The page of one customer in every state, without touching a record."""
     ticket = login()
@@ -1956,6 +2054,7 @@ esac
     histories(option, log)
     lines(option, log)
     helper = restarts(option, log, helper)
+    flashes(log)
     stop(helper, 0)
     assert not socket_path.parent.exists()
     browse("system_absent")

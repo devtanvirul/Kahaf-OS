@@ -254,6 +254,10 @@ static int refused(FILE *out,unsigned status)
 
 #ifdef PANEL_BILLING
 #include "transfer.h"
+#ifndef PANEL_UPLOAD
+#define PANEL_UPLOAD RUNTIME "/firmware.bin"
+#endif
+#include "firmware.h"
 #include "stay.h"
 #include "watch.h"
 #endif
@@ -289,6 +293,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
 #ifdef PANEL_BILLING
     if (!strncmp(route,"/api/backup-",12) || !strncmp(route,"/api/record-",12) || !strcmp(route,"/api/clock"))
         return transfer_request(out,route,cookie,csrf,body,len);
+    if (!strcmp(route,"/api/firmware")) return firmware_request(out,cookie,csrf,body,len);
     if (!strcmp(route,"/api/stay") || !strcmp(route,"/api/resume"))
         return stay_request(out,!strcmp(route,"/api/resume"),cookie,csrf,body,len);
     if (!strcmp(route,"/api/watch") || !strcmp(route,"/api/alerts"))

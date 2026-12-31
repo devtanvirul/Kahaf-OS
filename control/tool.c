@@ -20,7 +20,9 @@
 
 enum { SECONDS=20 };
 
-bool run(char *const args[],const char *in,char *out,size_t size)
+bool run(char *const args[],const char *in,char *out,size_t size) { return run_for(args,in,out,size,SECONDS); }
+
+bool run_for(char *const args[],const char *in,char *out,size_t size,int seconds)
 {
     int result[2],feed[2]={-1,-1};
     size_t length=in ? strlen(in) : 0;
@@ -60,7 +62,7 @@ bool run(char *const args[],const char *in,char *out,size_t size)
         }
         done=waitpid(pid,&status,WNOHANG);
         clock_gettime(CLOCK_MONOTONIC,&now);
-        if (done<0 || now.tv_sec-start.tv_sec>=SECONDS) ok=false;
+        if (done<0 || now.tv_sec-start.tv_sec>=seconds) ok=false;
     }
     /* What a finished program wrote may still be in the pipe. */
     if (ok && out && open && !fcntl(result[0],F_SETFL,O_NONBLOCK)) {
