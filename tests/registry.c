@@ -159,11 +159,15 @@ int main(int argc,char **argv)
     assert(!apply(db,cmd(ENROLL,3,0,0,NULL)));
     assert(!apply(db,cmd(ENROLL,4,0,0,NULL)));
     Plan next={20261230,30,6,150,0,false,false};
-    PlanEdit batch[]={{3,1,0,next},{4,1,8,next}};
+    PlanEdit batch[]={{3,1,0,next,4,2},{4,1,8,next,4,1}};
     assert(store_batch(db,batch,2,today)==STALE);
     assert(!store_latest(db,3,&e) && !e.account.revision);
+    Tariff rule;
+    assert(!store_tariff(db,3,&rule) && !rule.mode && rule.seq==4);
     batch[1].revision=0;
     assert(!store_batch(db,batch,2,today));
+    assert(!store_tariff(db,3,&rule) && rule.mode==2 && rule.seq==6);
+    assert(!store_tariff(db,4,&rule) && rule.mode==1);
     assert(!store_latest(db,3,&e) && e.account.revision==1 && e.account.plan.end==20261230);
     assert(scalar(db,"SELECT count(*) FROM plan_batch WHERE batch=1")==2);
     assert(store_batch(db,batch,2,today)==STALE);
@@ -179,7 +183,7 @@ int main(int argc,char **argv)
     assert(store_journal(db,&j,false)==BAD_INPUT);
     j.amount=33;
     assert(!store_journal(db,&j,false) && !j.after.credit && !store_journal(db,&j,true));
-    assert(!store_schedule(db,4,4,j.day,2,30,5));
+    assert(!store_schedule(db,4,6,j.day,2,30,5));
     j.rev++; j.kind=5; j.amount=150;
     assert(!store_journal(db,&j,false) && j.after.end==20270130 && !store_journal(db,&j,true));
     assert(scalar(db,"SELECT count(*) FROM journal WHERE owner=4")==3);

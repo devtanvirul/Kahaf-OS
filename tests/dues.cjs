@@ -31,13 +31,14 @@ const {batchPlan,batchFrame}=vm.runInNewContext(batchSource+"\n;({batchPlan,batc
   recordHex:(v,n)=>BigInt(v).toString(16).padStart(n,"0"),
   laterPlain:s=>s.replaceAll("-",""),laterDashed:s=>s.replace(/(....)(..)(..)/,"$1-$2-$3")
 });
-const old={owner:"1",version:"2",revision:"3",fee:"150",end:"20261231",graceCode:"6",blocked:"0",forced:"0"};
+const old={rule:0,seq:"0000000000000004",owner:"1",version:"2",revision:"3",fee:"150",end:"20261231",graceCode:"6",blocked:"0",forced:"0"};
 const next=batchPlan(old,{end:"2026-12-30",last:"2027-01-05"});
 assert.equal(next.graceCode,"7");
 assert.equal(next.end,"20261230");
 assert.equal(old.end,"20261231");
 assert.throws(()=>batchPlan(old,{last:"2026-12-15"}));
 const frame=batchFrame(next,0,"0".repeat(32));
-assert.equal(frame.length,110);
+assert.equal(frame.length,130);
+assert.equal(batchFrame(batchPlan(old,{rule:"2"}),0,"0".repeat(32)).slice(-20),"00000000000000040002");
 assert.equal(Buffer.from(frame,"hex").readUInt32BE(45),20261230);
 console.log("PASS bulk plan review preserves fixed grace last day");

@@ -824,13 +824,13 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
 static size_t batch_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
 {
     out[0]=4;
-    if (n!=83 && n!=121) return 1;
+    if (n!=83 && n!=131) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
     sqlite3 *db=w->service.billing;
     int i=in[66];
-    if (i==0 && n==121) {
+    if (i==0 && n==131) {
         OPENSSL_cleanse(&w->batch,sizeof w->batch);
         w->batch.ticket=t;
         w->batch.day=today;
@@ -855,10 +855,25 @@ static size_t batch_request(Writer *w,const unsigned char *in,size_t n,unsigned 
     for (int j=0;j<i;j++) if (w->batch.rows[j].id==(uint64_t)owner) return 1;
     Entry latest;
     if (store_latest(db,owner,&latest) || billing_promised(&latest.account.plan)) return 1;
+    Tariff tariff;
+    int rule=(in[129]<<8)|in[130];
+    if (store_tariff(db,owner,&tariff) || number(in+121)!=tariff.seq || rule>4095 ||
+        (rule&3)==3 || ((rule&3)!=2 && rule>2)) return 1;
+    int old=tariff.mode | (tariff.bill_day<<2) | (tariff.grace_day<<7);
     CustomerReview review={0};
     int rc=plan_prepare(&review,&w->service.admin,&t,db,now,today,owner,number(in+91),number(in+99),next);
-    if (rc) return 1;
-    w->batch.rows[i]=(PlanEdit){owner,review.profile.version,review.revision,review.plan};
+    if (rc==BAD_INPUT && rule!=old) {
+        Plan p=latest.account.plan;
+        Profile profile;
+        if (p.end!=next.end || p.grace!=next.grace || p.fee!=next.fee || p.blocked!=next.blocked ||
+            p.forced!=next.forced || registry_profile(db,owner,&profile) ||
+            profile.version!=number(in+91) || latest.account.revision!=(uint64_t)number(in+99) ||
+            RAND_bytes(review.token,16)!=1) return 1;
+        review.profile=profile;
+        review.revision=latest.account.revision;
+        review.plan=p;
+    } else if (rc) return 1;
+    w->batch.rows[i]=(PlanEdit){owner,review.profile.version,review.revision,review.plan,tariff.seq,rule};
     w->batch.count++;
     memcpy(w->batch.token,review.token,16);
     customer_clear(&review);
@@ -878,12 +893,16 @@ static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned cha
     if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
     sqlite3 *db=w->service.billing;
     sqlite3_stmt *q=NULL;
-    const char *sql="SELECT owner,rev FROM plan_batch WHERE batch=(SELECT max(batch) FROM plan_batch) ORDER BY owner";
+    Tariff tariff;
+    if (store_tariff(db,0,&tariff)) return 1;
+    const char *sql="SELECT owner,rev,old_rule,(SELECT max(seq) FROM plan_batch) FROM plan_batch WHERE batch=(SELECT max(batch) FROM plan_batch) ORDER BY owner";
     if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
     memset(out,0,POSTPONED_REPLY);
     out[0]=4;
+    encode(out+2,8,tariff.seq);
     int step;
     while ((step=sqlite3_step(q))==SQLITE_ROW) {
+        if (sqlite3_column_int64(q,3)!=tariff.seq) break;
         int64_t owner=sqlite3_column_int64(q,0),rev=sqlite3_column_int64(q,1);
         Entry current,old;
         Profile profile;
@@ -893,7 +912,8 @@ static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned cha
         Plan p=old.account.plan;
         if (billing_promised(&p) || p.fee>999999 || p.grace>9999 ||
             (p.end!=current.account.plan.end && p.anchor!=p.end%100)) break;
-        unsigned char *r=out+2+30*out[1];
+        unsigned char *r=out+10+32*out[1];
+        encode(r+30,2,sqlite3_column_int(q,2));
         encode(r,8,owner);
         encode(r+8,8,rev);
         encode(r+16,4,p.fee);

@@ -177,25 +177,30 @@ int store_tariff_save(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode)
     return store_schedule(db,owner,seq,day,mode,0,0);
 }
 
-int store_schedule(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode,int bill_day,int grace_day)
+static int append_schedule(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode,int bill_day,int grace_day)
 {
     if (bill_day<0 || bill_day>31 || grace_day<0 || grace_day>31 || (mode!=2 && (bill_day || grace_day))) return BAD_INPUT;
     if (!db || owner<0 || seq<0 || mode<(!owner) || mode>2 || day<20000101 || day>21991231) return BAD_INPUT;
-    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
     Tariff t;
     int rc=store_tariff(db,owner,&t);
-    if (rc || t.seq!=seq || (t.mode==mode && t.bill_day==bill_day && t.grace_day==grace_day)) return finish(db,rc ? rc : STALE);
-    if (!seq && run(db,TARIFF_SCHEMA)) return finish(db,DB_ERROR);
+    if (rc || t.seq!=seq || (t.mode==mode && t.bill_day==bill_day && t.grace_day==grace_day)) return rc ? rc : STALE;
+    if (!seq && run(db,TARIFF_SCHEMA)) return DB_ERROR;
     sqlite3_stmt *s=NULL;
     const char *sql="INSERT INTO tariff(owner,day,mode,bill_day,grace_day) SELECT ?1,?2,?3,?4,?5 WHERE ?1=0 OR EXISTS("
         "SELECT 1 FROM customer WHERE id=?1 AND retired=0)";
-    if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return finish(db,DB_ERROR);
+    if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return DB_ERROR;
     if (sqlite3_bind_int64(s,1,owner) || sqlite3_bind_int(s,2,day) || sqlite3_bind_int(s,3,mode) ||
         sqlite3_bind_int(s,4,bill_day) || sqlite3_bind_int(s,5,grace_day) ||
         sqlite3_step(s)!=SQLITE_DONE) rc=DB_ERROR;
     else if (!sqlite3_changes(db)) rc=MISSING;
     if (sqlite3_finalize(s)) rc=DB_ERROR;
-    return finish(db,rc);
+    return rc;
+}
+
+int store_schedule(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode,int bill_day,int grace_day)
+{
+    if (!db || run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    return finish(db,append_schedule(db,owner,seq,day,mode,bill_day,grace_day));
 }
 
 int store_latest(sqlite3 *db, uint64_t id, Entry *out)
@@ -439,13 +444,24 @@ int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day)
     if (sqlite3_prepare_v2(db,"SELECT coalesce(max(batch),0) FROM plan_batch",-1,&q,NULL)) return finish(db,DB_ERROR);
     int64_t last=sqlite3_step(q)==SQLITE_ROW ? sqlite3_column_int64(q,0) : -1;
     if (sqlite3_finalize(q) || last<0 || last==INT64_MAX) return finish(db,DB_ERROR);
-    if (sqlite3_prepare_v2(db,"INSERT INTO plan_batch VALUES(?1,?2,?3)",-1,&q,NULL)) return finish(db,DB_ERROR);
+    if (sqlite3_prepare_v2(db,"INSERT INTO plan_batch VALUES(?1,?2,?3,?4,?5)",-1,&q,NULL)) return finish(db,DB_ERROR);
     int rc=OK;
     for (int i=0;i<count && !rc;i++) {
         const PlanEdit *e=edits+i;
+        Tariff t;
+        rc=store_tariff(db,e->id,&t);
+        if (rc) break;
+        if (e->seq!=edits[0].seq || (!i && t.seq!=e->seq)) { rc=STALE; break; }
+        int old=t.mode | (t.bill_day<<2) | (t.grace_day<<7);
+        if (old!=e->rule) {
+            rc=append_schedule(db,e->id,t.seq,day,e->rule&3,(e->rule>>2)&31,e->rule>>7);
+            if (rc) break;
+            t.seq++;
+        }
         rc=write_plan(db,e->id,e->version,e->revision,day,e->plan);
         if (!rc && (sqlite3_bind_int64(q,1,last+1) || sqlite3_bind_int64(q,2,e->id) ||
-            sqlite3_bind_int64(q,3,e->revision+1) || sqlite3_step(q)!=SQLITE_DONE || sqlite3_reset(q))) rc=DB_ERROR;
+            sqlite3_bind_int64(q,3,e->revision+1) || sqlite3_bind_int64(q,4,t.seq) ||
+            sqlite3_bind_int(q,5,old) || sqlite3_step(q)!=SQLITE_DONE || sqlite3_reset(q))) rc=DB_ERROR;
     }
     if (sqlite3_finalize(q)) rc=DB_ERROR;
     return finish(db,rc);

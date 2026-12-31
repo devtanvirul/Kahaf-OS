@@ -45,8 +45,8 @@ int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out);
 int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                  int day, bool blocked, bool forced);
 enum { PLAN_BATCH_MAX=50 };
-typedef struct { uint64_t id,version,revision; Plan plan; } PlanEdit;
-#define PLAN_LOG "CREATE TABLE plan_batch(batch INTEGER NOT NULL,owner INTEGER NOT NULL,rev INTEGER NOT NULL,PRIMARY KEY(batch,owner)) STRICT, WITHOUT ROWID"
+typedef struct { uint64_t id,version,revision; Plan plan; int64_t seq; int rule; } PlanEdit;
+#define PLAN_LOG "CREATE TABLE plan_batch(batch INTEGER NOT NULL,owner INTEGER NOT NULL,rev INTEGER NOT NULL,seq INTEGER NOT NULL,old_rule INTEGER NOT NULL,PRIMARY KEY(batch,owner)) STRICT, WITHOUT ROWID"
 int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day);
 /* Trusted writer only. Never deserialize an Entry from the browser. */
 /* Reviewed policy changes append an immutable revision. Never accept credit from the caller. */
