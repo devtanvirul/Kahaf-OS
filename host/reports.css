@@ -553,3 +553,6 @@ h2+.guest-line{margin-top:14px}
 .dues-row small{display:block;color:var(--gray);margin-top:4px}
 .dues-row button{max-width:100%;white-space:normal}
 @media(max-width:780px){.dues-row{grid-template-columns:1fr 1fr}.dues-tools>*{flex:1 1 150px}}
+.batch-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.batch-controls label,.batch-controls input,.batch-controls select{width:100%;min-width:0}
+.batch-list>div{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}

@@ -266,10 +266,12 @@ function showChosen() {
   chooseCustomers.textContent = choosing ? "Stop selecting" : "Select customers";
   chooseShown.hidden = deleteChosen.hidden = chosenInfo.hidden = !choosing;
   for (const item of records) item.box.parentElement.hidden = !choosing;
-  chosenInfo.textContent = !count ? "Select customers to delete, at most " + receiptMost + " at a time." :
+  chosenInfo.textContent = !count ? "Select up to " + receiptMost + " customers to edit or delete." :
     recordCount(count,"customer") + " selected" + (hidden ? ", " + hidden + " hidden by the filter" : "") +
       (count === receiptMost ? ". This is the most for one step." : "");
   deleteChosen.disabled = !count;
+  const batch = customerTools.querySelector(".edit-plans");
+  if (batch) { batch.hidden = !choosing; batch.disabled = !count || Boolean(hidden); }
 }
 
 function mark(item, value) {

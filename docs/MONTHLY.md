@@ -11,3 +11,7 @@ The first tariff change creates an optional STRICT table in the existing databas
 ## Verification
 
 Run tests/billing.sh, tests/storage.sh and tests/check.sh, then the isolated live_panel.sh and billing_panel.sh on a Linux test host with namespaces. Check both modes against a customer portal and a payment preview before installing on hardware. Do not test payment mutations on production data.
+
+## Group changes
+
+Customers → Select customers → Edit selected plans. Only checked, visible customers take part. Up to 50. Leave unused fields blank. To move 31 December to 30 December while keeping 5 January as the last day of grace, fill both dates. The preview shows every customer and both states. Existing payment promises must be handled individually. Each accepted row replaces the review token. The writer checks the ticket, two-minute deadline, profile and ledger versions, then saves the entire set or nothing. The optional plan_batch table links immutable plan revisions. Billing → Undo last plan batch opens an inverse preview. A newer ledger entry for any participant, a retired account or an anchor that cannot be reproduced prevents reversal. Restoring creates another batch.

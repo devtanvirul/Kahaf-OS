@@ -381,25 +381,56 @@ int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
     return rc;
 }
 
-int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+static int write_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
                int day,Plan requested)
 {
     if (!db || !valid_id(id) || revision>=INT64_MAX) return BAD_INPUT;
-    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
     int rc=active_profile(db,id,profile_version);
     Entry latest;
     if (!rc) rc=store_latest(db,id,&latest);
-    if (rc) return finish(db,rc);
+    if (rc) return rc;
     Account a=latest.account;
-    if (a.revision!=revision) return finish(db,STALE);
-    if (a.last_request>=INT64_MAX) return finish(db,RANGE_ERROR);
-    if (day<a.last_day) return finish(db,CLOCK_BACK);
+    if (a.revision!=revision) return STALE;
+    if (a.last_request>=INT64_MAX) return RANGE_ERROR;
+    if (day<a.last_day) return CLOCK_BACK;
     requested.credit=a.plan.credit;
     requested.anchor=requested.end==a.plan.end ? a.plan.anchor : requested.end%100;
-    if (billing_state(&requested,day)==INVALID) return finish(db,BAD_INPUT);
+    if (billing_state(&requested,day)==INVALID) return BAD_INPUT;
     a.plan=requested;
     a.last_day=day;
     a.last_request++;
     a.revision++;
-    return finish(db,append(db,(Entry){a,POLICY,AUTO,revision,0,0}));
+    return append(db,(Entry){a,POLICY,AUTO,revision,0,0});
+}
+
+int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+               int day,Plan requested)
+{
+    if (!db) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    return finish(db,write_plan(db,id,profile_version,revision,day,requested));
+}
+
+/* All customers are checked again under the same lock. The immutable ledger
+ * holds both sides of each change. A batch only needs the resulting keys. */
+int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day)
+{
+    if (!db || !edits || count<1 || count>PLAN_BATCH_MAX) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    if (sqlite3_table_column_metadata(db,"main","plan_batch",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK &&
+        run(db,PLAN_LOG)) return finish(db,DB_ERROR);
+    sqlite3_stmt *q=NULL;
+    if (sqlite3_prepare_v2(db,"SELECT coalesce(max(batch),0) FROM plan_batch",-1,&q,NULL)) return finish(db,DB_ERROR);
+    int64_t last=sqlite3_step(q)==SQLITE_ROW ? sqlite3_column_int64(q,0) : -1;
+    if (sqlite3_finalize(q) || last<0 || last==INT64_MAX) return finish(db,DB_ERROR);
+    if (sqlite3_prepare_v2(db,"INSERT INTO plan_batch VALUES(?1,?2,?3)",-1,&q,NULL)) return finish(db,DB_ERROR);
+    int rc=OK;
+    for (int i=0;i<count && !rc;i++) {
+        const PlanEdit *e=edits+i;
+        rc=write_plan(db,e->id,e->version,e->revision,day,e->plan);
+        if (!rc && (sqlite3_bind_int64(q,1,last+1) || sqlite3_bind_int64(q,2,e->id) ||
+            sqlite3_bind_int64(q,3,e->revision+1) || sqlite3_step(q)!=SQLITE_DONE || sqlite3_reset(q))) rc=DB_ERROR;
+    }
+    if (sqlite3_finalize(q)) rc=DB_ERROR;
+    return finish(db,rc);
 }

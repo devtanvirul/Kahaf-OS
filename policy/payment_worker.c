@@ -98,6 +98,13 @@ typedef struct {
     const char *runtime;
     struct stat usage;
     Desk bot;
+    struct {
+        Ticket ticket;
+        unsigned char token[16];
+        int count,day;
+        int64_t deadline;
+        PlanEdit rows[PLAN_BATCH_MAX];
+    } batch;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -445,7 +452,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
+enum { LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -488,7 +495,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -792,6 +799,95 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
         out[1]++;
     }
     if (sqlite3_finalize(q) || step!=SQLITE_DONE) return 1;
+    out[0]=0;
+    return POSTPONED_REPLY;
+}
+
+/* Each accepted row replaces the previous review token. An interrupted
+ * preview cannot be confirmed with a token for a different set of rows. */
+static size_t batch_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=83 && n!=121) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    int i=in[66];
+    if (i==0 && n==121) {
+        OPENSSL_cleanse(&w->batch,sizeof w->batch);
+        w->batch.ticket=t;
+        w->batch.day=today;
+        w->batch.deadline=now+120;
+    } else if (!w->batch.count || now>=w->batch.deadline || today!=w->batch.day ||
+               CRYPTO_memcmp(&w->batch.ticket,&t,sizeof t) || CRYPTO_memcmp(w->batch.token,in+67,16)) return 1;
+    if (n==83) {
+        if (i!=w->batch.count) return 1;
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_batch(db,w->batch.rows,i,today);
+        OPENSSL_cleanse(&w->batch,sizeof w->batch);
+        if (rc) return 1;
+        memset(out,0,17);
+        return 17;
+    }
+    if (i!=w->batch.count || i>=PLAN_BATCH_MAX || number(in+83)<=0 ||
+        number(in+91)<0 || number(in+99)<0 || decode32(in+107)>999999 ||
+        decode32(in+111)>21991231 || decode32(in+115)>10000 || in[119]>1 || in[120]>1) return 1;
+    Plan next={.fee=decode32(in+107),.end=(int)decode32(in+111),.grace=(int)decode32(in+115)-1,
+               .blocked=in[119],.forced=in[120]};
+    int64_t owner=number(in+83);
+    for (int j=0;j<i;j++) if (w->batch.rows[j].id==(uint64_t)owner) return 1;
+    Entry latest;
+    if (store_latest(db,owner,&latest) || billing_promised(&latest.account.plan)) return 1;
+    CustomerReview review={0};
+    int rc=plan_prepare(&review,&w->service.admin,&t,db,now,today,owner,number(in+91),number(in+99),next);
+    if (rc) return 1;
+    w->batch.rows[i]=(PlanEdit){owner,review.profile.version,review.revision,review.plan};
+    w->batch.count++;
+    memcpy(w->batch.token,review.token,16);
+    customer_clear(&review);
+    out[0]=0;
+    memcpy(out+1,w->batch.token,16);
+    return 17;
+}
+
+/* Only propose the inverse if the entire last batch is untouched. Never
+ * replace a subsequent receipt, a retired customer or a distinct anchor. */
+static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    sqlite3_stmt *q=NULL;
+    const char *sql="SELECT owner,rev FROM plan_batch WHERE batch=(SELECT max(batch) FROM plan_batch) ORDER BY owner";
+    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
+    memset(out,0,POSTPONED_REPLY);
+    out[0]=4;
+    int step;
+    while ((step=sqlite3_step(q))==SQLITE_ROW) {
+        int64_t owner=sqlite3_column_int64(q,0),rev=sqlite3_column_int64(q,1);
+        Entry current,old;
+        Profile profile;
+        if (out[1]>=PLAN_BATCH_MAX || rev<=0 || registry_profile(db,owner,&profile) ||
+            store_latest(db,owner,&current) || current.account.revision!=(uint64_t)rev ||
+            current.op!=POLICY || store_before(db,owner,rev,&old)) break;
+        Plan p=old.account.plan;
+        if (billing_promised(&p) || p.fee>999999 || p.grace>9999 ||
+            (p.end!=current.account.plan.end && p.anchor!=p.end%100)) break;
+        unsigned char *r=out+2+30*out[1];
+        encode(r,8,owner);
+        encode(r+8,8,rev);
+        encode(r+16,4,p.fee);
+        encode(r+20,4,p.end);
+        encode(r+24,4,p.grace+1);
+        r[28]=p.blocked;
+        r[29]=p.forced;
+        out[1]++;
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE || !out[1]) return 1;
     out[0]=0;
     return POSTPONED_REPLY;
 }
@@ -1302,6 +1398,10 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==LAST_BATCH)
+        return last_batch(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==PLAN_BATCH)
+        return batch_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==DUES)
         return dues_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==TARIFF)

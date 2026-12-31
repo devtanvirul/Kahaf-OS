@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "dues", "tariff", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "last-batch", "plan-batch", "dues", "tariff", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -900,6 +900,10 @@ function portalFill(text, sample) {
 }
 // The reason why these values cannot be used, or nothing.
 function portalProblem(data) {
+  for (const text of data.slice(3,7)) {
+    const unknown=text.match(/\{(?!name\}|bill\}|date\}|due\}|days\}|left\})[^{}]*\}/);
+    if (unknown) return "Unknown placeholder "+unknown[0]+". Use the insert buttons.";
+  }
   if (data.some(s=>s.includes("\x1f"))) return "Text contains invalid characters.";
   if (/\{(name|bill|date|due|days|left)\}/.test(data[8]+data[9]))
     return "New device texts cannot include placeholders such as {name}. The router does not know this customer yet.";

@@ -41,7 +41,22 @@ async function writeWords(own) {
   const whatsappPages = [["g", "Bill due"], ["d", "Expired"], ["s", "Money sent"], ["o", "Internet on"], ["n", "New device"], ["b", "Blocked"]], order = "gdosnb";
   const pills = block("pills"), fields = block("fields"), stage = block("portal-stage"), info = node("p", ""), pageInfo = node("p", "");
   const save = overviewButton("Save", () => store()), standard = overviewButton("Standard texts", () => reset()), show = overviewButton("See the page", () => stage.scrollIntoView({block:"start"}));
-  const own = new Map(), samples = new Map(), columns = block("portal-columns", block("panel words", node("h2", "Page"), pills, fields, info, block("actions", save, standard, show)), stage);
+  const versions = [], history = document.createElement("select");
+  history.setAttribute("aria-label","Earlier versions this session");
+  const restore = overviewButton("Preview earlier texts", () => {
+    const version = versions[history.selectedIndex];
+    if (!version || wordsBusy || !values) return;
+    if (saved !== state()) { info.textContent = "Save or discard edits before opening an earlier version."; return; }
+    const [entries,settings] = JSON.parse(version.content);
+    own.clear();
+    for (const [id,text] of entries) own.set(id,text);
+    values = settings;
+    paint();
+    info.textContent = "Earlier version loaded for review. Save to apply it.";
+  });
+  const revisions = block("actions",history,restore);
+  revisions.hidden = true;
+  const own = new Map(), samples = new Map(), columns = block("portal-columns", block("panel words", node("h2", "Page"), pills, fields, info, block("actions", save, standard, show), revisions), stage);
   let values = null, revision = "", saved = "", group = 0, page = -1, lit = -1, timer, serial = 0;
   save.className = "primary";
   show.className = "to-phone";
@@ -129,6 +144,15 @@ async function writeWords(own) {
       };
     }
     box.append(input);
+    if (label.startsWith("Beside the ring") || label==="Under the number of days")
+      box.append(node("small","Shared by Bill due and Internet on. Changing this text affects both pages."));
+    if (number!==266) {
+      const count=node("small","");
+      const update=()=>{count.textContent=[...input.value].length+" / "+letters;};
+      input.addEventListener("input",update);
+      box.append(count);
+      update();
+    }
     const given = number < 256 ? wordsList[number].standard.match(/\{[a-z]+\}/g) || [] : [], tokens = item.tokens || given.map(token => [token, token]);
     if (tokens.length) {
       const row = block("inserts");
@@ -138,7 +162,7 @@ async function writeWords(own) {
         if (input.value.length + token.length > letters) { info.textContent = "This text is full. Shorten it first."; return; }
         input.setRangeText(token, input.selectionStart, input.selectionEnd, "end");
         input.focus();
-        input.oninput();
+        input.dispatchEvent(new Event("input"));
       }));
       box.append(row);
     }
@@ -204,6 +228,9 @@ async function writeWords(own) {
   function problem() {
     for (const [number, text] of own) {
       const word = wordsList[number];
+      const allowed=word.standard.match(/\{[a-z]+\}/g)||[];
+      for (const token of text.match(/\{[^{}]*\}/g)||[])
+        if (!allowed.includes(token)) return ["Unknown placeholder "+token+" in "+word.label+".",number];
       if (number === portalWords.whatsapp) {
         let to = text.trim();
         if (/^(wa\.me|chat\.whatsapp\.com|www\.|api\.whatsapp\.com)/i.test(to)) to = "https://" + to;
@@ -242,6 +269,11 @@ async function writeWords(own) {
         await portalFrame("confirm", approval, 8, current);
         ({revision} = await readPortal(current));
       }
+      if (session!==generation) return;
+      versions.unshift({content:saved,at:new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Dhaka"})});
+      versions.length=Math.min(versions.length,5);
+      history.replaceChildren(...versions.map((v,i)=>new Option("Before save "+v.at+" · "+(i+1),String(i))));
+      revisions.hidden=false;
       saved = state();
       text = "Saved. Customers see it at once.";
     } catch (error) {
@@ -292,6 +324,9 @@ async function writeWords(own) {
     own.clear();
     samples.clear();
     saved = "";
+    versions.length=0;
+    history.replaceChildren();
+    revisions.hidden=true;
     fields.replaceChildren();
     stage.replaceChildren();
     columns.hidden = true;

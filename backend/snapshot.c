@@ -26,7 +26,8 @@ static bool private_path(const char *path,bool directory)
 static bool same_schema(sqlite3 *a,sqlite3 *b)
 {
     const char *sql="SELECT type,name,tbl_name,sql FROM sqlite_schema "
-                    "WHERE sql IS NOT NULL AND NOT (type='table' AND name='tariff' AND sql='" TARIFF_SCHEMA "') ORDER BY type,name";
+                    "WHERE sql IS NOT NULL AND NOT (type='table' AND name='tariff' AND sql='" TARIFF_SCHEMA "') "
+                    "AND NOT (type='table' AND name='plan_batch' AND sql='" PLAN_LOG "') ORDER BY type,name";
     sqlite3_stmt *x=NULL,*y=NULL;
     bool match=false;
     if (sqlite3_prepare_v2(a,sql,-1,&x,NULL) || sqlite3_prepare_v2(b,sql,-1,&y,NULL))

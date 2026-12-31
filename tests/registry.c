@@ -156,6 +156,16 @@ int main(int argc,char **argv)
     assert(store_apply(db,1,7,8,today,PAY,500,AUTO,&e)==DB_ERROR);
     assert(!store_latest(db,1,&e) && e.account.revision==7);
     assert(!apply(db,cmd(ENROLL,3,0,0,NULL)));
+    assert(!apply(db,cmd(ENROLL,4,0,0,NULL)));
+    Plan next={20261230,30,6,150,0,false,false};
+    PlanEdit batch[]={{3,1,0,next},{4,1,8,next}};
+    assert(store_batch(db,batch,2,today)==STALE);
+    assert(!store_latest(db,3,&e) && !e.account.revision);
+    batch[1].revision=0;
+    assert(!store_batch(db,batch,2,today));
+    assert(!store_latest(db,3,&e) && e.account.revision==1 && e.account.plan.end==20261230);
+    assert(scalar(db,"SELECT count(*) FROM plan_batch WHERE batch=1")==2);
+    assert(store_batch(db,batch,2,today)==STALE);
     assert(!sqlite3_close(db));
     race();
     db=open_db();

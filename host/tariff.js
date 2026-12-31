@@ -11,7 +11,7 @@ async function tariffEditor(owner, title) {
   const dialog = document.createElement("dialog"), info = node("p","Reading settings…");
   const close = overviewButton("Close", () => dialog.close());
   const session = generation;
-  dialog.className = "panel";
+  dialog.className = "customer-editor";
   dialog.onclose = () => dialog.remove();
   dialog.append(node("h2",title), node("p","Charge extra for overdue days"), info, close);
   document.body.append(dialog);
