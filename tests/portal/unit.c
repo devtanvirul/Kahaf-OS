@@ -318,6 +318,9 @@ static void page(void)
         assert(!strcasestr(text[i],"refresh"));
         assert(strstr(text[i],":root{--sky:") && strstr(text[i],landscape[0]) && strstr(text[i],"var(--bridge)"));
     }
+    /* A page that stays folds what the bill is made of. The amount itself is always in sight. */
+    for (int i=0;i<2;i++) assert(strstr(text[i],"৳500</strong></section><details><summary>বিলের হিসাব দেখুন</summary><dl><dt>") &&
+        strstr(text[i],"</dl></details></article>"));
     assert(!strstr(text[0],"<form") && strstr(text[0],"form-action 'none'") && strstr(text[0],"no-referrer"));
     assert(strstr(text[1],"action=/ack") && strstr(text[1],token) && strstr(text[1],"form-action 'self'") &&
            strstr(text[1],"content=same-origin") && !strstr(text[1],"<রিমা>"));

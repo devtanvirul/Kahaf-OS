@@ -63,7 +63,8 @@ const loadCards = more.onclick;
 more.onclick = async () => {
   if (csrf && trafficSession !== generation) {
     trafficNote.replaceChildren();
-    await readTraffic();
+    // The cards need not wait: the answer shows or hides the usage on all of them.
+    return Promise.all([readTraffic(), loadCards()]);
   }
   return loadCards();
 };

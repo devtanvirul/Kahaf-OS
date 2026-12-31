@@ -80,7 +80,7 @@ const loadScope = more.onclick;
 more.onclick = async () => {
   if (csrf && scopeSession !== generation) {
     scopeNote.replaceChildren();
-    await readAccess();
+    readAccess();
   }
   return loadScope();
 };

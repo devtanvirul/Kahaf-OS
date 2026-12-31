@@ -47,6 +47,7 @@
 #include "live.h"
 #include "switches.h"
 #include "totals.h"
+#include "device_totals.h"
 #include "hours.h"
 #include "hours_view.h"
 #include "preview.h"
@@ -1685,6 +1686,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     }
     if (n>=2 && in[0]==1 && in[1]==TOTALS)
         return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==DEVICE_TOTALS)
+        return device_totals_request(&s->admin,s->billing,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==LIVE)

@@ -109,7 +109,7 @@ static void words(void)
     FILE *f=open_memstream(&body,&size);
     assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
     assert(strstr(body,"রিমা · ৳1250 · 05/01/2027") &&
-        strstr(body,"<section>মোট বিল<strong>৳1250</strong></section><hr><dl><dt>গ্রাহক</dt><dd>রিমা</dd><dt>মাসিক বিল</dt><dd>৳500</dd>"
+        strstr(body,"<section>মোট বিল<strong>৳1250</strong></section><details><summary>বিলের হিসাব দেখুন</summary><dl><dt>গ্রাহক</dt><dd>রিমা</dd><dt>মাসিক বিল</dt><dd>৳500</dd>"
         "<dt>বাড়তি ৫৭ দিনের বিল</dt><dd>৳950</dd><dt>জমা আছে</dt><dd>৳200</dd>"));
     free(body);
     n=(Notice){.access=ALLOW_GRACE,.name="<রিমা>",.fee=500,.bill=500,.end=20240228,.due=20240311,.days=1,.left=11};

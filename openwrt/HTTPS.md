@@ -33,8 +33,12 @@ components. Never reuse it for LuCI, customer traffic or extensions.
   cookies do not isolate ports. Browser trust, clock, renewal and secure
   provisioning must be designed separately. The [0.5.0 offline helper](INSTALL.md) can create and rotate a private lab identity. No key, password, test record,
   Python runtime or automatic credential generation ships in the APK.
-* TLS 1.2 or newer, HTTP/1.1, one request per connection, four concurrent
-  children, 12-second deadline for a request, 8 KiB headers and 256-byte bodies. GET
+* TLS 1.2 or newer, HTTP/1.1, eight concurrent children, one for each
+  connection. Since 0.67.0 a connection takes up to 1000 requests one after the
+  other and waits 20 seconds for the next. When a new connection finds no place,
+  the longest waiting one has to go, never one that works. Every refused or
+  unusual request ends its connection. The session is checked for each request.
+  12-second deadline for a request, 8 KiB headers and 256-byte bodies. GET
   serves only /, /app.js, /style.css and /theme.js. A file may take 90 seconds
   while every 4 KiB of it move within 12, and goes out as gzip. Since 0.61.0 the
   package holds no other copy. Answers of the API are never compressed. POST requires exact authority and

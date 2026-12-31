@@ -43,31 +43,40 @@ static void write_bucket(FILE *out,const uint8_t *p)
             value(p+13),value(p+21),value(p+29));
 }
 
-static int usage_reply(FILE *out,const uint8_t *p)
+/* The entire frame, before anything of it goes out. */
+static int usage_valid(const uint8_t *p)
 {
-    /* Validate the entire frame before committing a success header. */
     unsigned count=p[1],more=p[2];
-    if (count>3 || more>1 || (more && count!=3) || !valid_bucket(p+19))
-        return error_reply(out,503);
-    if (!more && (value(p+3) || value(p+11))) return error_reply(out,503);
-    for (unsigned i=56+45*count;i<191;i++) if (p[i]) return error_reply(out,503);
+    if (count>3 || more>1 || (more && count!=3) || !valid_bucket(p+19)) return 0;
+    if (!more && (value(p+3) || value(p+11))) return 0;
+    for (unsigned i=56+45*count;i<191;i++) if (p[i]) return 0;
     for (unsigned i=0;i<count;i++) {
         const uint8_t *row=p+56+45*i;
-        if (!value(row) || value(row)>INT64_MAX || !valid_bucket(row+8))
-            return error_reply(out,503);
+        if (!value(row) || value(row)>INT64_MAX || !valid_bucket(row+8)) return 0;
     }
+    return 1;
+}
+
+static void usage_rows(FILE *out,const uint8_t *p,int first)
+{
+    for (unsigned i=0;i<p[1];i++) {
+        const uint8_t *row=p+56+45*i;
+        fprintf(out,"%s{\"id\":\"%" PRIu64 "\",\"usage\":",i || !first?",":"",value(row));
+        write_bucket(out,row+8);
+        putc('}',out);
+    }
+}
+
+static int usage_reply(FILE *out,const uint8_t *p)
+{
+    if (!usage_valid(p)) return error_reply(out,503);
     headers(out,200,NULL,0);
     fputs("{\"summary\":",out);
     write_bucket(out,p+19);
     fputs(",\"rows\":[",out);
-    for (unsigned i=0;i<count;i++) {
-        const uint8_t *row=p+56+45*i;
-        fprintf(out,"%s{\"id\":\"%" PRIu64 "\",\"usage\":",i?",":"",value(row));
-        write_bucket(out,row+8);
-        putc('}',out);
-    }
+    usage_rows(out,p,1);
     fputs("],\"next\":\"",out);
-    if (more) for (int i=3;i<19;i++) fprintf(out,"%02x",p[i]);
+    if (p[2]) for (int i=3;i<19;i++) fprintf(out,"%02x",p[i]);
     fputs("\"}",out);
     return 0;
 }
