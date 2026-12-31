@@ -40,7 +40,15 @@ grep -qx 'CONFIG_SIGNATURE_CHECK=y' builder/.config
 wanted="luci luci-ssl luci-app-attendedsysupgrade owut kahaf-admin zerotier tc-tiny kmod-sched-core"
 cp "$package" builder/packages/
 cd builder
-make image PROFILE="$profile" PACKAGES="$wanted" EXTRA_IMAGE_NAME=kahaf BIN_DIR="$work/bin" >"$work/log" 2>&1 || { tail -60 "$work/log"; exit 1; }
+# The packages come from the server of OpenWrt, one connection each. When one
+# breaks off, begin again. Every try checks all signatures.
+for try in 1 2 3; do
+  rm -rf "$work/bin"
+  if make image PROFILE="$profile" PACKAGES="$wanted" EXTRA_IMAGE_NAME=kahaf BIN_DIR="$work/bin" >"$work/log" 2>&1; then break; fi
+  tail -60 "$work/log"
+  if [[ $try == 3 ]] || ! grep -q 'wget: exited with error' "$work/log"; then exit 1; fi
+  sleep 60
+done
 make -s manifest PROFILE="$profile" PACKAGES="$wanted" >"$work/manifest" 2>"$work/log" || { tail -40 "$work/log"; exit 1; }
 cd ..
 ls -l bin
