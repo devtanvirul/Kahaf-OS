@@ -18,7 +18,12 @@ fetch() {
   if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
     cp "$SDK_ARCHIVE" "$1"
   else
-    curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"
+    # A slow mirror goes on where the last try stopped. The checksum decides.
+    for try in 1 2 3 4 5 6; do
+        if curl -fsSL -C - --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"; then break
+        elif [[ $try == 6 ]]; then return 1; fi
+        sleep 2
+    done
   fi
   echo "$2  $1" | sha256sum -c -
 }

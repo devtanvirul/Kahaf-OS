@@ -1,4 +1,7 @@
 # Phase 12 · Package 0.65.0, devices at home and of guests
+
+Monthly billing work is on claude/project-thread-on7bfc (it takes the place of #199), pending integration checks. See docs/MONTHLY.md.
+
 Asked for by the owner on 2026-12-29: the Devices page showed the customer network only. The devices on the owner's own Wi-Fi and on the guest Wi-Fi are listed too, and it goes to GitHub if everything passes. The owner asked for the public release after the merge.
 
 - Request 97 (policy/nearby.c) reads the same kernel table, bridge and leases as request 47, for the management interface or for br-kguest. host/nearby.js shows them. The Telegram bot may not ask for them.

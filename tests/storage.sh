@@ -45,3 +45,9 @@ for mode in release sanitized; do
   mkdir -m 700 "$tmp/$mode-records"
   "$tmp/records" "$tmp/$mode-records"
 done
+
+# Exercise the same date and payment-method aggregation used by the HTTPS service.
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -I. -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    tests/statement.c backend/{billing,storage,registry}.c policy/{collection,payment_note}.c \
+    "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/statement"
+"$tmp/statement" "$tmp/statement.db"

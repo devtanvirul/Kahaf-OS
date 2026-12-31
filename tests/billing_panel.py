@@ -153,7 +153,15 @@ def trusted():
         assert ask(b"\x01\x4b" + bytes(v ^ (i == at) for i, v in enumerate(first[1:]))) == b"\2", at
     assert ask(b"\x01\x4b" + first[1:-1]) == b"\4" and ask(b"\x01\x4a" + last[1:65] + b"\2") == b"\4"
     assert ask(b"\x01\x4a" + bytes(64) + b"\1") == b"\2"
-    print("PASS keys of trusted devices: renewed, changed ones refused, one session at a time")
+    assert ask(b"\x01\x68"+last[1:65]+b"\1")==b"\0\1"
+    another=login()
+    assert ask(b"\x01\x68"+last[1:65]+b"\0")==b"\0\1"
+    assert ask(b"\x01\x68"+another[:32]+last[33:65]+b"\2")==b"\2"
+    assert ask(b"\x01\x68"+last[1:65]+b"\2")==b"\0\0"
+    for old in (another,last[1:65]):
+        assert ask(b"\x01\x68"+old+b"\0")==b"\2"
+    assert ask(b"\x01\x4b"+first[1:])==b"\2"
+    print("PASS trusted devices, opt-in simultaneous sessions and global revocation")
 
 
 def disturbers():
@@ -2039,7 +2047,7 @@ try:
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
     assert sorted(p.name for p in state.iterdir()) == [
-        ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "imported"]
+        ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "device.epoch", "imported"]
     deletions()
     browse("cleanup")
 

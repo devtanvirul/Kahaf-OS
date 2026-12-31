@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <net/if.h>
+#include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include <signal.h>
@@ -59,8 +60,31 @@ static void reject(SSL *tls)
  * copies, which every browser takes over HTTPS. A plain file beside one goes to
  * those who do not ask for gzip. A slow link may take its time as long as it moves:
  * half a script leaves a page that does nothing. The length lets the browser
- * notice a file that was cut off all the same. */
-static void asset(SSL *tls,const char *path,const char *type,int packed)
+ * notice a file that was cut off all the same.
+ * known is NULL for a file that no browser may keep. For the others it is the mark
+ * the browser sent with If-None-Match, or empty. A browser keeps scripts and
+ * styles, but asks each time, and the mark is made of the content. So after an
+ * upgrade nobody sees an old script, and otherwise nothing is sent again. */
+static int mark(FILE *file,char out[37])
+{
+    unsigned char buf[4096],hash[EVP_MAX_MD_SIZE];
+    size_t len;
+    EVP_MD_CTX *md=EVP_MD_CTX_new();
+    int ok=md && EVP_DigestInit_ex(md,EVP_sha256(),NULL)==1;
+    while (ok && (len=fread(buf,1,sizeof buf,file))) ok=EVP_DigestUpdate(md,buf,len)==1;
+    ok=ok && !ferror(file) && EVP_DigestFinal_ex(md,hash,NULL)==1;
+    EVP_MD_CTX_free(md);
+    rewind(file);
+    if (!ok) return 0;
+    char *s=out;
+    *s++='"';
+    for (int i=0;i<16;i++) s+=snprintf(s,3,"%02x",hash[i]);
+    *s++='"';
+    *s=0;
+    return 1;
+}
+
+static void asset(SSL *tls,const char *path,const char *type,int packed,const char *known)
 {
     char buf[4096];
     FILE *file=NULL;
@@ -76,9 +100,19 @@ static void asset(SSL *tls,const char *path,const char *type,int packed)
     }
     if (!file) { reject(tls); return; }
     if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
-    int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" SECURITY
+    char tag[37],keep[96]="Cache-Control: no-store\r\n";
+    if (known && mark(file,tag)) {
+        snprintf(keep,sizeof keep,"Cache-Control: private, no-cache\r\nETag: %s\r\n",tag);
+        if (!strcmp(known,tag)) {
+            int n=snprintf(buf,sizeof buf,"HTTP/1.1 304 Not Modified\r\n" GUARDS "%s\r\n",keep);
+            SSL_write(tls,buf,n);
+            fclose(file);
+            return;
+        }
+    }
+    int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" GUARDS "%s"
                    "Content-Type: %s%s\r\n%sContent-Length: %lld\r\n\r\n",
-                   type,strncmp(type,"text/",5)?"":"; charset=utf-8",packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
+                   keep,type,strncmp(type,"text/",5)?"":"; charset=utf-8",packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
     const int64_t end=ticks()+FILE_PATIENCE*1000;
     if (SSL_write(tls,buf,n)==n) {
         size_t len;
@@ -105,7 +139,7 @@ static int unpacks(const char *list)
 }
 
 struct request {
-    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest, *packing;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest, *packing, *known;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -137,6 +171,7 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"Content-Length")) r->length=v;
         else if (!strcasecmp(s,"Content-Type")) r->type=v;
         else if (!strcasecmp(s,"Accept-Encoding")) r->packing=v;
+        else if (!strcasecmp(s,"If-None-Match")) r->known=v;
         else if (!strcasecmp(s,"Cookie")) r->cookie=v;
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
 #ifdef PANEL_REPORTS
@@ -173,7 +208,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         if (buf[i]<' ' || (unsigned char)buf[i]>126) { reject(tls); return; }
     }
     buf[head-2]=0;
-    struct request r={.claim="",.cookie="",.csrf=""};
+    struct request r={.claim="",.cookie="",.csrf="",.known=""};
     if (!parse(buf,&r)) { reject(tls); return; }
     int trusted=r.host && !strcmp(r.host,origin+8) &&
                 (!r.origin || !strcmp(r.origin,origin));
@@ -192,11 +227,11 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strncmp(r.line,"GET ",4)) {
         if (!trusted || r.length || head!=n) { reject(tls); return; }
         int packed=unpacks(r.packing);
-        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html",packed); return; }
-        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed); return; }
-        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css",packed); return; }
-        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript",packed); return; }
-        if (!gate && !strcmp(r.line,AUTHORITY_LINE)) { asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0); return; }
+        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html",packed,NULL); return; }
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed,r.known); return; }
+        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css",packed,r.known); return; }
+        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript",packed,r.known); return; }
+        if (!gate && !strcmp(r.line,AUTHORITY_LINE)) { asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0,NULL); return; }
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";
             const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";
@@ -290,6 +325,13 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/claims HTTP/1.1")) route="/api/claims";
     if (!strcmp(r.line,"POST /api/claim-refuse HTTP/1.1")) route="/api/claim-refuse";
     if (!strcmp(r.line,"POST /api/postpone HTTP/1.1")) route="/api/postpone";
+    if (!strcmp(r.line,"POST /api/plan-batch HTTP/1.1")) route="/api/plan-batch";
+    if (!strcmp(r.line,"POST /api/last-batch HTTP/1.1")) route="/api/last-batch";
+    if (!strcmp(r.line,"POST /api/journal HTTP/1.1")) route="/api/journal";
+    if (!strcmp(r.line,"POST /api/sessions HTTP/1.1")) route="/api/sessions";
+    if (!strcmp(r.line,"POST /api/statement HTTP/1.1")) route="/api/statement";
+    if (!strcmp(r.line,"POST /api/dues HTTP/1.1")) route="/api/dues";
+    if (!strcmp(r.line,"POST /api/tariff HTTP/1.1")) route="/api/tariff";
     if (!strcmp(r.line,"POST /api/postponed HTTP/1.1")) route="/api/postponed";
     if (!strcmp(r.line,"POST /api/bot HTTP/1.1")) route="/api/bot";
     if (!strcmp(r.line,"POST /api/bot-save HTTP/1.1")) route="/api/bot-save";

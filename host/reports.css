@@ -37,7 +37,7 @@
 .quote :is(select,input):not([type=checkbox]){display:block;width:100%;margin-top:6px}
 .billing .quote>button{width:100%;margin-top:14px}
 .quote output{display:block;margin-top:10px}
-.month-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.month-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
 .billing .month-options button{margin:0;padding:4px 0;font-size:13px;white-space:nowrap}
 
 /* Receipts. */
@@ -547,3 +547,12 @@ h2+.guest-line{margin-top:14px}
 .customer-editor{width:100%;max-width:560px;max-height:calc(100dvh - 24px);margin:auto auto 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
 .customer-editor.finder-box{margin:24px auto auto;width:calc(100vw - 20px);border-radius:24px}
 }
+.dues-tools{display:flex;flex-wrap:wrap;gap:10px}
+.dues-tools>*{min-width:0;max-width:100%}
+.dues-row{display:grid;grid-template-columns:1.3fr 1.1fr 1fr auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.dues-row small{display:block;color:var(--gray);margin-top:4px}
+.dues-row button{max-width:100%;white-space:normal}
+@media(max-width:780px){.dues-row{grid-template-columns:1fr 1fr}.dues-tools>*{flex:1 1 150px}}
+.batch-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.batch-controls label,.batch-controls input,.batch-controls select{width:100%;min-width:0}
+.batch-list>div{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}

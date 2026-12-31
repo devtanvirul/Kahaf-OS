@@ -225,7 +225,15 @@ def wording(page, expect, state, nav):
         pill(name)
         expect(paper).to_be_visible()
         assert panel.locator(".word").count() and page.evaluate(wide) <= 0, name
+    pill("Bill due")
+    body = panel.get_by_label("Message", exact=True)
+    original = body.input_value()
+    body.fill("Bill {typo}")
+    save()
+    expect(info).to_contain_text("Unknown placeholder")
+    body.fill(original)
     pill("Internet on")
+    expect(panel).to_contain_text("Shared by Bill due and Internet on")
     panel.get_by_label("Title", exact=True).fill("নেট <b>চালু</b>")
     expect(paper.locator("h3")).to_have_text("নেট <b>চালু</b>")
     expect(paper.locator("h3")).to_have_class(re.compile("lit"))
@@ -531,6 +539,12 @@ def next_month(page, expect, nav, tell, newest, records, today):
     expect(row.locator(".chip")).to_have_text("৳1,200")
     expect(row.locator(".later-list button")).to_contain_text("2 months")
     shoot(row, "later-list")
+    page.get_by_role("button", name="Collection list", exact=True).click()
+    desk = page.get_by_role("region", name="Collection list", exact=True)
+    expect(desk.locator(".dues-row").first).to_be_visible(timeout=25000)
+    desk.get_by_label("Collection filter").select_option("Pay next month")
+    expect(desk.locator(".dues-row")).to_have_count(1)
+    expect(desk.locator(".dues-row")).to_contain_text("৳1,200 due")
     # The payment form: all of it, or the oldest month.
     nav("Overview")
     expect(due.locator(".sums dd")).to_have_text(["৳600", "৳600", "৳1,200"])
@@ -916,6 +930,7 @@ def browse(origin, secret):
         expect(note).to_contain_text("Not enough for a month")
         expect(note).to_contain_text(f"৳{extra} more is needed today.")
         quote.get_by_label("Calculate expiry").select_option("Without overdue days")
+        expect(quote).to_contain_text("Due today ৳700 · Monthly fee ৳700 · No extra charge")
         look()
         expect(note).to_contain_text("Credit ৳0")
         expect(note).not_to_contain_text("verdue days")
@@ -978,6 +993,17 @@ def browse(origin, secret):
 def run(g):
     reader = Reader(g)
     reader.login()
+    # The authenticated writer refuses malformed frames and stale policy edits.
+    assert reader.ask(98, b"")[0] and reader.ask(99, b"")[0]
+    defaults = reader.ask(98, bytes(16) + b"\xff")
+    assert len(defaults) == 15 and defaults[0] == 0 and defaults[9:11] == bytes([1, 1]), defaults
+    off = reader.ask(98, bytes(8) + defaults[1:9] + bytes([2]))
+    assert not off[0] and off[9:11] == bytes([2, 2]), off
+    assert reader.ask(98, bytes(8) + defaults[1:9] + bytes([1]))[0]
+    restored = reader.ask(98, bytes(8) + off[1:9] + bytes([1]))
+    assert not restored[0] and restored[9:11] == bytes([1, 1])
+    listing = reader.ask(99, bytes(8))
+    assert len(listing) == 3855 and listing[0] == 0 and listing[1] == 20 and listing[2] == 1
     measured(g, reader)
     saved = settings(g, reader)
     cadence(g, reader)

@@ -36,9 +36,15 @@ function renderForeign({mode, rows}) {
     note.hidden = !rows.length && mode !== 3;
     if (note.hidden) { note.replaceChildren(); continue; }
     const list = document.createElement("ul"), server = rows.some(row => row.kind === 1);
-    list.append(...rows.map(row => node("li", foreignText(row))));
+    for (const row of rows) {
+      const known = (presence || []).find(device => device.mac === row.mac);
+      const name = known ? deviceTitle(known) : "";
+      const item = node("li", (name ? name + " · " : "") + foreignText(row));
+      if (known && known.owner !== "0") item.append(" ", overviewButton("Open "+customerId(known.owner),()=>showCustomer(known.owner)));
+      list.append(item);
+    }
     note.replaceChildren(node("strong", rows.length ? "Another router disturbs the customer network" : "Protection against other routers is not working"));
-    if (rows.length) note.append(list);
+    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), overviewButton("Check conflicts again",loadForeign));
     note.append(node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
         "A device that still has a wrong address gets the right one when its Wi-Fi is turned off and on." :
       mode === 2 ? "It is not blocked, because this router does not give out the addresses here itself, or the network shares its sockets with another one." :
