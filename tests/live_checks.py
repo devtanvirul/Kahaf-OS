@@ -1,6 +1,7 @@
 """The checks of live_panel.sh: measured speeds against sent ones, the
 settings, many readers at once, and the panel in Chrome."""
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import base64
 import datetime
 import os
@@ -312,11 +313,14 @@ def payments(page, expect, state, nav):
     today = int(now.strftime("%Y%m%d"))
 
     def tell(*rows):
-        """The file that the portal writes, see policy/claims.c."""
-        data = b"KPC\1"
-        for owner, amount, name, last, refusals in sorted(rows):
+        """The file that the portal writes, see policy/claims.c. Version 1 is that of 0.65.0, without method and transaction ID."""
+        version = 2 if any(len(row) > 5 for row in rows) else 1
+        data = b"KPC" + bytes([version])
+        for owner, amount, name, last, refusals, *sent in sorted(rows):
             data += b"".join(n.to_bytes(8, "big") for n in (owner, newest(owner)[0], amount, int(now.timestamp()))) + today.to_bytes(4, "big")
             data += bytes([1, refusals]) + (today if refusals else 0).to_bytes(4, "big") + name.encode().ljust(120, b"\0") + last.encode()
+            if version == 2:
+                data += bytes([sent[0]]) + sent[1].encode().ljust(24, b"\0")
         draft = state / "payclaims.draft"
         draft.write_bytes(data)
         draft.chmod(0o600)
@@ -436,10 +440,13 @@ def payments(page, expect, state, nav):
     assert newest(41) == before
     # Settled somewhere else in the meantime: nothing is booked.
     before = newest(57)
-    tell((57, 100, "X", "0000", 0))
+    tell((57, 100, "X", "0000", 0, 2, "9AB7XYZ123"))
     data = bytearray((state / "payclaims").read_bytes())
     page.get_by_role("button", name="Refresh").first.click()
     expect(box.locator(".claim")).to_have_count(1)
+    expect(box.locator("dd").nth(4)).to_have_text("bKash · •••• 0000")
+    expect(box.locator("dd").nth(5)).to_have_text("9AB7XYZ123")
+    expect(box.locator(".repeated")).to_have_count(0)
     page.route("**/api/review", lambda route: route.fulfill(status=404, json={"error": "changed"}))
     box.get_by_role("button", name="Received ৳100").click()
     expect(page.locator("#message")).to_contain_text("Not saved. The account changed")
@@ -449,6 +456,7 @@ def payments(page, expect, state, nav):
     page.get_by_role("button", name="Refresh").first.click()
     expect(box).to_be_hidden()
     next_month(page, expect, nav, tell, newest, records, now.date())
+    office(page, expect, nav, tell, newest, records, now.date())
 
     nav("Bangla QR")
     code.get_by_role("button", name="Remove").click()
@@ -604,6 +612,160 @@ def next_month(page, expect, nav, tell, newest, records, today):
     nav("Billing")
     expect(row).to_be_hidden()
     print("PASS pay next month: day, refusal, back, two months, list, part of the bill, off now, on again and paid", flush=True)
+
+
+def office(page, expect, nav, tell, newest, records, today):
+    """The month in numbers, tabs of a customer, corrected receipts, groups, several customers at once, a part payment and names of devices."""
+    message, desk = page.locator("#message"), page.locator("#overview .desk")
+    dialog = lambda name: page.locator("dialog[open]").filter(has=page.get_by_role("heading", name=name))
+    taka = lambda value: f"৳{value:,}"
+
+    def tab(card, name):
+        card.locator(".folio-tabs").get_by_role("button", name=name, exact=True).click()
+
+    # Every number of the summary is what the records say.
+    month = today.strftime("%Y%m")
+    paid = records(f"SELECT sum(amount) FROM ledger l WHERE op IN (1,2) AND day/100={month} AND NOT EXISTS "
+                   "(SELECT 1 FROM ledger n WHERE n.id=l.id AND n.rev=l.rev+1 AND n.op IN (2,3))")[0][0] or 0
+    nav("Billing")
+    business = page.get_by_role("region", name="Billing summary")
+    tiles = business.locator(".business-tiles b")
+    expect(tiles).to_have_count(8)
+    expect(tiles.first).to_have_text(taka(paid))
+    owed = tiles.nth(4).inner_text()
+    business.get_by_role("button", name="Outstanding").first.click()
+    listing = page.get_by_role("region", name="Collection list", exact=True)
+    expect(listing.locator(".collection-stats b").first).to_have_text(owed)
+    expect(listing.get_by_label("Collection filter")).to_have_value("Unpaid")
+
+    # A tab for each part. Notes come back as they were written.
+    nav("Customers")
+    page.locator("#find").fill("KH-003")
+    card = unfold(page, "KH-003")
+    tab(card, "Notes")
+    note = "উপরের তলা\n" + "second line " * 14
+    card.get_by_label("Group", exact=True).fill("AP এক")
+    card.get_by_label("Connection").select_option("Direct Wi-Fi")
+    card.get_by_label("Internal note").fill(note)
+    card.get_by_role("button", name="Save notes").click()
+    expect(card.locator(".sheet-pane > [role=status]")).to_have_text("Saved.")
+    assert records("SELECT team,link,note FROM customer_card WHERE id=3") == [("AP এক", 2, note.strip())]
+    expect(card.locator(".card-line")).to_contain_text("AP এক")
+    # Another method and reference, with a reason. The balance does not move.
+    before = newest(3)
+    tab(card, "Payments")
+    card.get_by_role("button", name="Edit details").first.click()
+    change = dialog("Edit details of receipt")
+    change.get_by_label("Payment method").select_option("bKash")
+    change.get_by_label("Reference").fill("9AB7XYZ123")
+    change.get_by_role("button", name="Save details").click()
+    expect(change.get_by_role("status")).to_have_text("Enter a short reason.")
+    change.get_by_label("Reason for the change").fill("wrong method")
+    change.get_by_role("button", name="Save details").click()
+    expect(card.locator(".folio-row").first).to_contain_text("bKash · 9AB7XYZ123 · Edited")
+    assert newest(3) == before and records("SELECT method,reference,reason FROM receipt_edit WHERE id=3") == [(2, "9AB7XYZ123", "wrong method")]
+    card.get_by_role("button", name="Receipt #").first.click()
+    paper = dialog("পেমেন্ট রসিদ")
+    expect(paper).to_contain_text("9AB7XYZ123")
+    paper.get_by_role("button", name="Close").click()
+    for name, text in (("Billing", "Total due"), ("Devices", "Device history"), ("Usage", "This month"), ("Activity", "Customer added")):
+        tab(card, name)
+        expect(card.locator(".sheet-pane")).to_contain_text(text)
+    # The same transaction in a request of another customer is pointed out.
+    nav("Overview")
+    tell((57, 100, "X", "0000", 0, 2, "9AB7XYZ123"))
+    page.get_by_role("button", name="Refresh").first.click()
+    expect(page.locator(".claims .repeated")).to_be_visible()
+    expect(desk.locator(".folio-list").first).to_contain_text("payment to check")
+    tell()
+
+    # Two customers at once: more days, a speed limit, a group and a note.
+    nav("Customers")
+    page.locator("#find").fill("")
+    page.get_by_role("button", name="Select customers").click()
+    for id in ("KH-004", "KH-005"):
+        page.locator("article.customer").filter(has_text=id).locator(".choose input").check()
+    ends = [newest(id)[1] for id in (4, 5)]
+    page.get_by_role("button", name="Edit selected plans").click()
+    batch = dialog("Edit 2 plans")
+    for name, value in (("Extend by days", "3"), ("Speed limit in Mbps", "20"), ("Group,", "Family"), ("Add to the internal note", "together")):
+        batch.get_by_label(name).fill(value)
+    batch.get_by_role("button", name="Review changes").click()
+    expect(batch).to_contain_text("2 plans will change. Speed, group and note change for 2 customers.")
+    expect(batch.locator(".batch-list")).to_contain_text("Group none → Family")
+    batch.get_by_role("button", name="Confirm changes").click()
+    expect(batch).to_have_count(0, timeout=20000)
+    expect(desk).to_be_visible(timeout=20000)
+    day = lambda n: datetime.date(n // 10000, n // 100 % 100, n % 100)
+    assert [(day(newest(id)[1]) - day(end)).days for id, end in zip((4, 5), ends)] == [3, 3]
+    assert records("SELECT id,team,note FROM customer_card WHERE id IN (4,5) ORDER BY id") == [(4, "Family", "together"), (5, "Family", "together")]
+    nav("Customers")
+    page.get_by_role("button", name="Groups").click()
+    groups = dialog("Groups")
+    expect(groups.locator(".folio-row")).to_have_count(3)
+    groups.get_by_role("button", name="Family").click()
+    expect(listing.locator(".dues-row")).to_have_count(2, timeout=20000)
+
+    # Less than a month: the money waits as credit, and the owner can let the customer go on for its days.
+    nav("Customers")
+    page.locator("#find").fill("KH-041")
+    card = page.locator("article.customer").filter(has_text="KH-041")
+    card.locator(".quick").click()
+    card.get_by_label("Amount", exact=True).fill("200")
+    card.get_by_label("Reference").fill("9AB7XYZ123")
+    card.get_by_role("button", name="Review payment").click()
+    expect(card.locator(".repeated")).to_contain_text("This reference was used before: KH-003")
+    card.get_by_role("button", name="Confirm", exact=True).click()
+    fee = newest(41)[5]
+    days = 200 * 30 // fee
+    card.get_by_role("button", name=f"Keep the internet on for {days} days").click()
+    later = page.get_by_role("dialog", name="Pay next month")
+    expect(later.get_by_label("Last day with internet")).to_have_value(str(today + datetime.timedelta(days=days - 1)))
+    later.get_by_role("button", name="Confirm").click()
+    expect(message).to_contain_text("Internet until")
+    tab(card, "Billing")
+    expect(card.locator(".sheet-pane")).to_contain_text("1 promise")
+    page.locator("#find").fill("")
+
+    # The report down to every payment, and the settings that the owner wants.
+    nav("Billing")
+    page.get_by_role("button", name="Business report", exact=True).click()
+    report = dialog("Business report")
+    report.get_by_role("button", name="Payments in detail").click()
+    expect(report.locator(".report-deep h3")).to_have_text(["By day", "By customer", "Customers"])
+    with page.expect_download() as got:
+        report.get_by_role("button", name="Export payments").click()
+    table = Path(got.value.path()).read_text("utf-8-sig")
+    assert "9AB7XYZ123" in table and table.startswith('"Date","Entry date"'), table[:200]
+    report.get_by_role("button", name="Close").click()
+    page.get_by_role("button", name="Billing settings", exact=True).click()
+    rules = dialog("Billing settings")
+    rules.get_by_role("button", name="Use the recommended settings").click()
+    expect(rules.get_by_label("Paid-through day")).to_have_value("30")
+    expect(rules.get_by_label("Grace last day next month")).to_have_value("5")
+    expect(rules.get_by_role("button", name="Save billing settings")).to_be_enabled()
+    rules.get_by_role("button", name="Close").click()
+    page.get_by_role("button", name="Count active sessions").click()
+    expect(page.locator("#billing")).to_contain_text("Only this browser is signed in.")
+
+    # A name for a device, and the list of old conflicts.
+    nav("Devices")
+    page.locator("#nearby article").first.get_by_role("button", name="Name", exact=False).last.click()
+    naming = dialog("Name of the device")
+    naming.get_by_label("Name of the device").fill("AP ছাদ")
+    naming.get_by_role("button", name="Save").click()
+    expect(page.locator("#nearby article").filter(has_text="AP ছাদ")).to_have_count(1)
+    page.get_by_role("button", name="Conflicts", exact=True).click()
+    old = dialog("Network conflicts")
+    expect(old).to_contain_text("No conflict on record.")
+    old.get_by_role("button", name="Close").click()
+    for width in (320, 1440):
+        page.set_viewport_size({"width": width, "height": 1000})
+        for name in ("Billing", "Overview", "Customers"):
+            page.evaluate("name => [...document.querySelectorAll('#views button')].find(b => b.textContent === name).click()", name)
+            page.wait_for_timeout(700)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, name)
+    print("PASS business: summary, tabs, notes, corrected receipt, groups, two customers at once, part payment, report, settings and device names", flush=True)
 
 
 def telegram(page, expect, lab):
@@ -1003,7 +1165,7 @@ def run(g):
     restored = reader.ask(98, bytes(8) + off[1:9] + bytes([1]))
     assert not restored[0] and restored[9:11] == bytes([1, 1])
     listing = reader.ask(99, bytes(8))
-    assert len(listing) == 3855 and listing[0] == 0 and listing[1] == 20 and listing[2] == 1
+    assert len(listing) == 3855 and listing[0] == 0 and listing[1] == 18 and listing[2] == 1
     measured(g, reader)
     saved = settings(g, reader)
     cadence(g, reader)

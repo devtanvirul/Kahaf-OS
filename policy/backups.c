@@ -17,7 +17,8 @@
 #define UNDO "before-restore"
 #define PART "import-part"
 #define INCOMING "import-new"
-static const char *names[]={"","backup-1","backup-2","backup-3",UNDO,"imported"};
+#define TODAY "daily-new"
+static const char *names[]={"","backup-1","backup-2","backup-3",UNDO,"imported","daily-1","daily-2"};
 
 static bool absent(const char *path)
 {
@@ -64,6 +65,14 @@ static bool rotate(void)
     return move(FRESH,names[1]);
 }
 
+/* TODAY is complete once it is visible, as with FRESH. */
+static bool shelve(void)
+{
+    if (absent(TODAY)) return true;
+    if (!absent(names[BACKUP_DAILY]) && (!discard(names[BACKUP_DAILY+1]) || !move(names[BACKUP_DAILY],names[BACKUP_DAILY+1]))) return false;
+    return move(TODAY,names[BACKUP_DAILY]);
+}
+
 /* An abrupt stop can leave the hidden work directory of a snapshot. It was
  * never published, so no slot can refer to it. */
 static bool sweep(void)
@@ -100,7 +109,7 @@ bool backups_settle(void)
         snprintf(path,sizeof path,"%s/ledger.db",names[i]);
         if (!absent(names[i]) && absent(path)) (void)rmdir(names[i]);
     }
-    return discard(NEXT) && receive() && rotate() && sweep();
+    return discard(NEXT) && receive() && rotate() && shelve() && sweep();
 }
 
 bool backup_path(int slot,char out[64])
@@ -147,6 +156,14 @@ int backup_create(sqlite3 *live,const char *path)
     int rc=ledger_snapshot(live,FRESH);
     if (rc) return rc;
     return rotate() ? OK : DB_ERROR;
+}
+
+int backup_daily(sqlite3 *live,const char *path)
+{
+    if (!backups_settle() || !room(path,1)) return DB_ERROR;
+    int rc=ledger_snapshot(live,TODAY);
+    if (rc) return rc;
+    return shelve() ? OK : DB_ERROR;
 }
 
 int backup_restore(sqlite3 **live,const char *path,int slot)

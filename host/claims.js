@@ -1,7 +1,7 @@
 // Packaged billing only. Customers who say on the portal that they have paid.
 // Nothing happens by itself: a claim waits until the owner confirms or refuses.
 const claims = document.createElement("section"), claimList = block("claim-list"), claimCount = chip("", "warn"), claimMore = node("p", "");
-const claimMost = 25;
+const claimMost = 25, claimWays = ["", "Cash", "bKash", "Nagad", "Bank", "Other"];
 claims.className = "panel claims";
 claims.hidden = true;
 claims.setAttribute("aria-label", "Payments to check");
@@ -18,18 +18,18 @@ async function readClaims() {
   const rows = [];
   for (let after = 0n, more = 1; more && rows.length < claimMost;) {
     const {frame} = await post("claims", {frame:after.toString(16).padStart(16, "0")});
-    if (typeof frame !== "string" || !/^[0-9a-f]{2952}$/.test(frame)) throw new Error("Invalid claims");
+    if (typeof frame !== "string" || !/^[0-9a-f]{3202}$/.test(frame)) throw new Error("Invalid claims");
     const n = (at, size) => BigInt("0x" + frame.slice(2 * at, 2 * (at + size)));
     const words = (at, size) => new TextDecoder("utf-8", {fatal:true}).decode(Uint8Array.from(frame.slice(2 * at, 2 * (at + size)).match(/../g), h => parseInt(h, 16))).replace(/\0+$/, "");
     const count = Number(n(0, 1)), today = Number(n(2, 4));
     more = Number(n(1, 1));
     if (count > 5 || more && !count) throw new Error("Invalid claims");
-    for (let i = 0, at = 6; i < count; i++, at += 294) {
+    for (let i = 0, at = 6; i < count; i++, at += 319) {
       const owner = n(at, 8);
       if (owner <= after) throw new Error("Invalid claims");
       after = owner;
       rows.push({owner:String(owner), revision:String(n(at + 8, 8)), at:Number(n(at + 16, 8)), today:Number(n(at + 24, 4)) === today, amount:n(at + 28, 4), due:n(at + 32, 8),
-        grace:(n(at + 40, 1) & 1n) === 1n, later:(n(at + 40, 1) & 2n) === 2n, refusals:Number(n(at + 41, 1)), customer:words(at + 42, 128), name:words(at + 170, 120), last:words(at + 290, 4)});
+        grace:(n(at + 40, 1) & 1n) === 1n, later:(n(at + 40, 1) & 2n) === 2n, repeated:(n(at + 40, 1) & 4n) === 4n, refusals:Number(n(at + 41, 1)), customer:words(at + 42, 128), name:words(at + 170, 120), last:words(at + 290, 4), way:claimWays[Number(n(at + 294, 1))] || "", method:claimWays[Number(n(at + 294, 1))] || "Other", tx:words(at + 295, 24)});
     }
     rows.more = more === 1;
   }
@@ -58,6 +58,8 @@ function claimCard(row) {
   const text = row.amount > row.due || short ? "Received " + taka(row.amount) : "Received";
   const yes = overviewButton(short ? text : text + (row.grace ? ", renew" : ", turn on"), () => settle(true)), no = overviewButton("Not found", () => settle(false));
   const written = node("dd", taka(row.amount)), title = node("h3", ""), open = overviewButton(name, () => showCustomer(row.owner));
+  const warning = node("p", "This transaction ID was used before. Check that the same money is not counted twice.");
+  warning.className = "repeated";
   info.setAttribute("role", "status");
   yes.className = short ? "" : "primary";
   no.className = "remove";
@@ -65,10 +67,11 @@ function claimCard(row) {
   open.className = "link";
   title.append(open);
   list.append(node("dt", "Said paid at"), node("dd", claimTime(row)), node("dt", row.today ? "Due today" : "Due that day"), node("dd", taka(row.due)),
-    node("dt", "Amount written"), written, node("dt", "Name written"), node("dd", row.name), node("dt", "Sent from number"), node("dd", "•••• " + row.last));
+    node("dt", "Amount written"), written, node("dt", "Name written"), node("dd", row.name), node("dt", "Sent from number"), node("dd", [row.way, "•••• " + row.last].filter(Boolean).join(" · ")));
+  if (row.tx) list.append(node("dt", "Transaction ID"), node("dd", row.tx));
   if (row.refusals) list.append(node("dt", "Not found today"), node("dd", row.refusals + (row.refusals === 1 ? " time" : " times")));
   const el = block("claim", block("panel-head", block("", title, node("small", customerId(row.owner) + " · " + (row.grace ? "Grace" : "Expired"))),
-    chip(short ? taka(row.due - row.amount) + " short" : "Waiting", short ? "bad" : "warn")), list, info, block("actions", yes, no));
+    chip(short ? taka(row.due - row.amount) + " short" : "Waiting", short ? "bad" : "warn")), list, ...(row.repeated ? [warning] : []), info, block("actions", yes, no));
   el.setAttribute("role", "group");
   el.setAttribute("aria-label", "Payment of " + name);
 
@@ -82,7 +85,7 @@ function claimCard(row) {
     let asked = false, saved = false, result = "";
     try {
       if (received) {
-        const review = await post("review", {owner:row.owner, revision:row.revision, amount:String(row.amount), op:"pay", basis:"daily", method:"Other", reference:"Bangla QR " + row.last});
+        const review = await post("review", {owner:row.owner, revision:row.revision, amount:String(row.amount), op:"pay", basis:"daily", method:row.method, reference:"Bangla QR " + row.last + (row.tx ? " " + row.tx : "")});
         // Exactly what the card says: enough for all that is due, or credit only.
         // Of several unpaid months a short payment can clear some.
         if (review.owner !== row.owner || review.amount !== String(row.amount) || review.op !== "1" || (short ? review.months !== "0" && !row.later : review.months === "0")) throw Object.assign(new Error("Changed"), {status:409, changed:true});

@@ -57,8 +57,9 @@ int desk_later(int64_t id,int64_t revision,int until,Later *out);
 typedef struct { int64_t id,revision,fee,due; int end,last,months,anchor; bool on; } Promise;
 int desk_promise(int64_t id,Promise *out); /* GONE without one */
 
-typedef struct { int64_t owner,revision,at,amount,due; int day; bool grace,later; int refusals; char customer[NAME_MOST+1],name[121],last[5]; } Report;
+typedef struct { int64_t owner,revision,at,amount,due; int day; bool grace,later,repeated; int refusals,method; char customer[NAME_MOST+1],name[121],last[5],tx[25]; } Report;
 /* after 0 the first. left is how many more wait at least. */
+const char *desk_way(int method); /* as the panel names it */
 int desk_claim(int64_t after,Report *out,int *left);
 int desk_refuse(const Report *claim,bool *known);
 

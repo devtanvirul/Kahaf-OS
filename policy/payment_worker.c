@@ -41,6 +41,7 @@
 #include "foreign.h"
 #include "guest_code.h"
 #include "told.h"
+#include "extra.h"
 #include "wording.h"
 #include "watch.h"
 #include "live.h"
@@ -98,11 +99,15 @@ typedef struct {
     LiveView live;
     QrDraft qr;
     WordsDraft words;
+    TextDraft text;
+    ConflictLog conflicts;
+    int64_t saved; /* the last try of the daily backup */
     const char *runtime;
     struct stat usage;
     Desk bot;
     Admin other[3];
     bool parallel;
+    int64_t waiting; /* the end of the first session while another one is served */
     struct {
         Ticket ticket;
         unsigned char token[16];
@@ -466,8 +471,8 @@ static bool open_ledger(Writer *w)
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
 enum { FIRMWARE=105, JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
-       DUES_ROW=192, DUES_PAGE=20, DUES_REPLY=15+DUES_ROW*DUES_PAGE };
-_Static_assert((int)DUES_REPLY<=(int)OUTPUT,"a collection page fits");
+       DUES_ROW=212, DUES_PAGE=18, DUES_REPLY=3855 };
+_Static_assert(15+DUES_ROW*DUES_PAGE<=(int)DUES_REPLY && (int)DUES_REPLY<=(int)OUTPUT && (int)BOOK_REPLY<=(int)OUTPUT,"a collection page fits");
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -485,12 +490,36 @@ static void expire_transfer(Writer *w,int64_t now)
 }
 
 /* Remove an abandoned upload even if no other request ever arrives. */
+#ifndef IDLE_EVERY
+#define IDLE_EVERY 30
+#endif
+static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state);
+static bool narrow(void);
 static void idle(void *context)
 {
     Writer *w=context;
     struct timespec now;
     if (w->archive.open && !clock_gettime(CLOCK_MONOTONIC,&now)) expire_transfer(w,now.tv_sec);
-    if (!clock_gettime(CLOCK_BOOTTIME,&now)) seen_poll(&w->seen,w->links.role[1].name,now.tv_sec);
+    if (clock_gettime(CLOCK_BOOTTIME,&now)) return;
+    seen_poll(&w->seen,w->links.role[1].name,now.tv_sec);
+    if (now.tv_sec-w->conflicts.polled<IDLE_EVERY) return;
+    w->conflicts.polled=now.tv_sec;
+    struct timespec wall;
+    int latest;
+    enum ClockState state;
+    if (w->disabled || !w->service.billing || clock_gettime(CLOCK_REALTIME,&wall) ||
+        !clock_now(w,report_day(wall.tv_sec),&latest,&state) || state!=CLOCK_READY || narrow()) return;
+    ForeignState others;
+    foreign_read(w->runtime,&others);
+    if (others.count) conflicts_note(&w->conflicts,&others,now.tv_sec,wall.tv_sec);
+    /* Once a day a copy of the records in a place of its own. Never while
+     * somebody reviews, restores or sends one. Again in an hour if it fails. */
+    if (w->recovery || w->archive.open || (w->saved && now.tv_sec-w->saved<3600)) return;
+    BackupInfo list[BACKUP_COUNT];
+    backups_list(list);
+    if (list[BACKUP_DAILY-1].saved && report_day(list[BACKUP_DAILY-1].saved)==report_day(wall.tv_sec)) return;
+    w->saved=now.tv_sec;
+    if (verified(w)) (void)backup_daily(w->service.billing,FILE_NAME);
 }
 
 /* Once this process has seen a disciplined clock, a later outage does not
@@ -510,7 +539,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==JOURNAL || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==JOURNAL || op==TEXT_SAVE || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -780,13 +809,21 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
     if (!allowed) { out[0]=2; return 1; }
     sqlite3 *db=w->service.billing;
     sqlite3_stmt *q=NULL;
-    const char *sql="SELECT id,name FROM customer WHERE retired=0 AND id>?1 ORDER BY id LIMIT 21";
+    const char *sql="SELECT id,name FROM customer WHERE retired=0 AND id>?1 ORDER BY id LIMIT 19";
     memset(out,0,DUES_REPLY);
     out[0]=5;
     encode(out+3,4,today);
     encode(out+7,8,sqlite3_total_changes64(db));
+    /* The newest payment that was not taken back, and all of this month. */
+    static const char paid[]="SELECT " PAID_DAY " AS paid,p.amount,(SELECT coalesce(sum(p.amount),0) FROM ledger p WHERE p.id=?1 AND p.op IN (1,2) "
+        "AND " PAID_DAY " BETWEEN ?2 AND ?3 AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3))) "
+        "FROM ledger p WHERE p.id=?1 AND p.op IN (1,2) AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)) "
+        "ORDER BY paid DESC,p.rev DESC LIMIT 1";
+    sqlite3_stmt *last_paid=NULL;
     if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
-    int step=sqlite3_bind_int64(q,1,number(in+66)) ? SQLITE_ERROR : SQLITE_ROW;
+    if (sqlite3_prepare_v2(db,paid,-1,&last_paid,NULL)) { sqlite3_finalize(q); return 1; }
+    int step=sqlite3_bind_int64(q,1,number(in+66)) || sqlite3_bind_int(last_paid,2,today/100*100+1) ||
+        sqlite3_bind_int(last_paid,3,today) ? SQLITE_ERROR : SQLITE_ROW;
     while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
         if (out[1]==DUES_PAGE) { out[2]=1; step=SQLITE_DONE; break; }
         Entry e;
@@ -816,8 +853,16 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
         r[59]=(unsigned char)size;
         r[188]=due ? (unsigned char)billing_periods(a,today) : 0;
         memcpy(r+60,name,(size_t)size);
+        sqlite3_reset(last_paid);
+        int found=sqlite3_bind_int64(last_paid,1,(int64_t)a->id) ? SQLITE_ERROR : sqlite3_step(last_paid);
+        if (found==SQLITE_ROW) {
+            encode(r+192,4,sqlite3_column_int(last_paid,0));
+            encode(r+196,8,sqlite3_column_int64(last_paid,1));
+            encode(r+204,8,sqlite3_column_int64(last_paid,2));
+        } else if (found!=SQLITE_DONE) break;
         out[1]++;
     }
+    sqlite3_finalize(last_paid);
     if (sqlite3_finalize(q) || step!=SQLITE_DONE) return 1;
     out[0]=0;
     return DUES_REPLY;
@@ -940,11 +985,16 @@ static int statement(sqlite3 *db,const unsigned char *in,unsigned char *out)
     int64_t owner=number(in+8),after=number(in+16);
     if (first<20000101 || last<first || last>21991231 || owner<0 || after<0) return BAD_INPUT;
     sqlite3_stmt *q=NULL;
-    const char *cash="SELECT coalesce(m.method,0),sum(p.amount),count(*) FROM ledger p "
+    int accounts=0;
+    int64_t fees=0;
+    if (!owner && extra_expected(db,last,&fees,&accounts)) return DB_ERROR;
+    encode(out+507,8,(uint64_t)fees);
+    encode(out+515,4,(uint64_t)accounts);
+    const char *cash="SELECT coalesce(" EDITED("method") ",m.method,0) AS way,sum(p.amount),count(*) FROM ledger p "
         "LEFT JOIN payment_note m ON m.id=p.id AND m.rev=p.rev "
-        "WHERE p.day BETWEEN ?1 AND ?2 AND p.op IN (1,2) AND (?3=0 OR p.id=?3) "
+        "WHERE " PAID_DAY " BETWEEN ?1 AND ?2 AND p.op IN (1,2) AND (?3=0 OR p.id=?3) "
         "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)) "
-        "GROUP BY coalesce(m.method,0)";
+        "GROUP BY way";
     if (sqlite3_prepare_v2(db,cash,-1,&q,NULL)) return DB_ERROR;
     int step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ? SQLITE_ERROR : SQLITE_ROW;
     while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
@@ -1313,6 +1363,7 @@ static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *
             payment_clear(&w->review);
             customer_clear(&w->customer);
         }
+        if (!rc && kind!=RECORD_RECEIPTS) (void)extra_sweep(s->billing);
         if (!rc) {
             out[1]=(unsigned char)kind;
             encode(out+2,4,(uint64_t)count);
@@ -1564,7 +1615,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
 #ifdef BILLING_WRITER
     expire_transfer(w,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==104) {
-        if (n!=67 || in[66]>2) { out[0]=4; return 1; }
+        if (n!=67 || in[66]>3) { out[0]=4; return 1; }
         Ticket t;
         memcpy(&t,in+2,sizeof t);
         bool allowed=admin_authorized(&s->admin,&t,now.tv_sec);
@@ -1579,6 +1630,13 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         }
         out[0]=0;
         out[1]=w->parallel;
+        if (in[66]==3) {
+            /* How many browsers are signed in at this moment. */
+            out[1]=1;
+            for (int i=0;i<3;i++) out[1]+=w->other[i].expires>now.tv_sec;
+            /* This one was found among the others, and the first one waits. */
+            if (w->waiting>now.tv_sec) out[1]++;
+        }
         return 2;
     }
     if (n>=2 && in[0]==1 && in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
@@ -1636,6 +1694,9 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==CONFLICTS) return conflicts_request(&w->conflicts,&s->admin,in,n,out,now.tv_sec,!narrow());
+    if (n>=2 && in[0]==1 && in[1]>=CARD_READ && in[1]<=BOOK)
+        return extra_request(&w->text,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
     if (n>=2 && in[0]==1 && in[1]==FIRMWARE) return firmware(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==JOURNAL || in[1]==STATEMENT))
         return journal_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
@@ -1791,6 +1852,8 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
             if (w->other[i].expires && !CRYPTO_memcmp(&w->other[i].live,in+2,sizeof(Ticket))) {
                 selected=&w->other[i];
                 w->service.admin=*selected;
+                w->waiting=primary.expires;
+                selected->expires=0;
                 break;
             }
         }
@@ -1798,6 +1861,7 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
 #endif
     size_t size=handle(context,in,n,out);
 #ifdef BILLING_WRITER
+    w->waiting=0;
     if (bot) change_desks(context);
     else if (selected) {
         if (!end || out[0]) {

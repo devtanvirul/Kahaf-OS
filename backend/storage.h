@@ -46,6 +46,10 @@ int store_policy(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
                  int day, bool blocked, bool forced);
 enum { PLAN_BATCH_MAX=50 };
 typedef struct { uint64_t id,version,revision; Plan plan; int64_t seq; int rule; } PlanEdit;
+/* Made by policy/payment_note.c in every store. A backup from before may lack them. */
+#define CARD_SCHEMA "CREATE TABLE customer_card(seq INTEGER PRIMARY KEY,id INTEGER NOT NULL,day INTEGER NOT NULL,link INTEGER NOT NULL CHECK(link BETWEEN 0 AND 4),team TEXT NOT NULL,area TEXT NOT NULL,point TEXT NOT NULL,note TEXT NOT NULL) STRICT"
+#define EDIT_SCHEMA "CREATE TABLE receipt_edit(seq INTEGER PRIMARY KEY,id INTEGER NOT NULL,rev INTEGER NOT NULL,day INTEGER NOT NULL,paid_day INTEGER NOT NULL,method INTEGER NOT NULL CHECK(method BETWEEN 1 AND 5),reference TEXT NOT NULL,reason TEXT NOT NULL) STRICT"
+#define LABEL_SCHEMA "CREATE TABLE device_label(mac TEXT PRIMARY KEY,name TEXT NOT NULL) STRICT, WITHOUT ROWID"
 #define PLAN_LOG "CREATE TABLE plan_batch(batch INTEGER NOT NULL,owner INTEGER NOT NULL,rev INTEGER NOT NULL,seq INTEGER NOT NULL,old_rule INTEGER NOT NULL,PRIMARY KEY(batch,owner)) STRICT, WITHOUT ROWID"
 int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day);
 /* Trusted writer only. Never deserialize an Entry from the browser. */

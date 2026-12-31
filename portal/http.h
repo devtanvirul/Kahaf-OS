@@ -5,7 +5,7 @@
 
 enum { HEAD_MAX=8192, TOKEN=32, ACK_BYTES=TOKEN+6,
        BODY_BYTES=96, /* A guest code in Bengali digits takes 77. */
-       FORM_BYTES=640 }; /* 40 Bengali letters take 360, amount and digits 200. */
+       FORM_BYTES=760 }; /* 40 Bengali letters take 360, amount and digits 200, the transaction ID 110. */
 /* The notice, the notice without a countdown, the end of the reminder, the field for a
  * guest code, the page after it, the fields for a payment, the page after them, and
  * three forms: the button, the code and the payment. */

@@ -320,20 +320,29 @@ int desk_promise(int64_t id,Promise *p)
     return DONE;
 }
 
+/* A customer who did not say how: the code takes money from every app. */
+const char *desk_way(int method)
+{
+    static const char *const names[]={"Other","Cash","bKash","Nagad","Bank","Other"};
+    return names[method>=0 && method<=5 ? method : 0];
+}
+
 int desk_claim(int64_t after,Report *c,int *left)
 {
     const char *j;
-    uint8_t f[1476],*r=f+6;
+    uint8_t f[1601],*r=f+6;
     int rc=ask(&j,"/api/claims","%016" PRIx64,(uint64_t)after);
     if (rc!=DONE) return rc;
     if (!frame(j,f,sizeof f) || f[0]>5) return LOST;
     if (left) *left=f[0] ? f[0]-1+(f[1] ? 1 : 0) : 0;
     if (!f[0]) return GONE;
     *c=(Report){.owner=field(r,8),.revision=field(r+8,8),.at=field(r+16,8),.day=(int)field(r+24,4),.amount=field(r+28,4),
-        .due=field(r+32,8),.grace=r[40]&1,.later=r[40]&2,.refusals=r[41]};
+        .due=field(r+32,8),.grace=r[40]&1,.later=r[40]&2,.repeated=r[40]&4,.refusals=r[41]};
     words(c->customer,r+42,NAME_MOST);
     words(c->name,r+170,120);
     words(c->last,r+290,4);
+    c->method=r[294];
+    words(c->tx,r+295,24);
     return c->owner>after ? DONE : LOST;
 }
 

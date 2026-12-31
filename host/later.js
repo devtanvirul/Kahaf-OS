@@ -62,7 +62,8 @@ function laterSums(row) {
 }
 
 // The dialog. stop asks to switch the internet off at once instead of choosing a day.
-async function openLater(id, name, stop = false) {
+// days offers the internet for so many days from today, as after a part payment.
+async function openLater(id, name, stop = false, paidDays = 0) {
   if (confirming || !csrf) return;
   discardPayment();
   const current = editing, session = generation;
@@ -202,7 +203,8 @@ async function openLater(id, name, stop = false) {
   }
   modal.append(info, block("actions", yes, no), back);
   const best = options(had ? had.end : plan.end, had ? had.months : 1, had ? had.anchor : Number(plan.end.slice(6)));
-  day.value = laterDashed(had?.on ? had.last : best || laterNext(today, 7));
+  day.value = laterDashed(paidDays ? laterNext(today, paidDays - 1) : had?.on ? had.last : best || laterNext(today, 7));
+  touched = Boolean(paidDays);
   document.body.append(modal);
   modal.showModal();
   (stop ? no : day).focus();

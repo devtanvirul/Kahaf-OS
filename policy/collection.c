@@ -21,7 +21,7 @@ static int totals(sqlite3 *db,CollectionWalk *w)
 {
     sqlite3_stmt *q=NULL;
     const char *sql="SELECT coalesce(sum(p.amount),0)" RECEIPTS
-                    "AND p.day BETWEEN ?1 AND ?2 AND NOT " VOIDED;
+                    "AND " PAID_DAY " BETWEEN ?1 AND ?2 AND NOT " VOIDED;
     if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
     bool ok=!sqlite3_bind_int(q,1,w->today/100*100+1) &&
         !sqlite3_bind_int(q,2,w->today) && sqlite3_step(q)==SQLITE_ROW;

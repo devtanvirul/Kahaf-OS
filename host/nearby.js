@@ -41,7 +41,7 @@ const nearbyMore = overviewButton("Show more devices", () => { nearbyMost += 60;
       "the billing service restarts."),
     node("p", "Open router page works for a customer router that allows Remote Management from the address of this router there, usually 10.66.0.1, or for an access point. " +
       "Use your own network, or ZeroTier with \"Customer routers from outside\" on the Network page."));
-  nearby.append(pageHead(nearby, "Devices", nearbyIntro, nearbyTabs, nearbyFind, label, nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
+  nearby.append(pageHead(nearby, "Devices", nearbyIntro, nearbyTabs, nearbyFind, label, iconButton("clock", "Conflicts", () => showConflicts()), nearbyRefresh), foreignNote(), nearbyStatus, nearbyList, nearbyMore,
     nearbyHelp, nearbyOther);
   pickNetwork(0);
   overview.after(nearby);
@@ -82,7 +82,7 @@ async function readNearby(network = 0) {
     for (let i = 0; i < count; i++) {
       const row = frame.slice(4 + 134 * i, 138 + 134 * i), mac = row.slice(0, 12), state = parseInt(row.slice(12, 14), 16);
       const bytes = row.slice(14, 22).match(/../g).map(v => parseInt(v, 16));
-      const text = part => String.fromCharCode(...part.match(/../g).map(v => parseInt(v, 16)).filter(Boolean));
+      const text = part => new TextDecoder().decode(Uint8Array.from(part.match(/../g).map(v => parseInt(v, 16)).filter(Boolean)));
       const via = parseInt(row.slice(102, 104), 16);
       if (mac <= after || state < 1 || state > 3 || via > 2) throw new Error("Invalid devices");
       rows.push({mac:mac.toUpperCase().match(/../g).join(":"), state, address:bytes.some(Boolean) ? bytes.join(".") : "",
@@ -193,6 +193,28 @@ function approveDevice(row) {
     chosen:customer => editCustomer(customer.id, {device:{id:"0", mac:""}, address:row.mac})});
 }
 
+// The owner's own name for a device, an access point for example.
+function nameDevice(row) {
+  const modal = journalDialog("Name of the device"), input = document.createElement("input"), info = node("p", "");
+  Object.assign(input, {maxLength:32, autocomplete:"off", value:row.name});
+  input.setAttribute("aria-label", "Name of the device");
+  info.setAttribute("role", "status");
+  const save = overviewButton("Save", async () => {
+    const text = new TextEncoder().encode(input.value.trim());
+    if (text.length > 32) { info.textContent = "This is too long. Bengali letters count three times."; return; }
+    save.disabled = true;
+    try {
+      await sendText(Uint8Array.from([3, ...hexArray(row.mac.replaceAll(":", "")), ...text]));
+      modal.close();
+      loadNearby();
+    } catch (error) { if (csrf) info.textContent = refused(error) ? error.message : "Not saved. Try again."; }
+    finally { save.disabled = false; }
+  });
+  save.className = "primary";
+  modal.append(node("p", row.mac + ". Leave it empty to show the name that the device gives itself."), input, info, block("actions", save, overviewButton("Close", () => modal.close())));
+  modal.showModal();
+}
+
 // A device on the own network or the guest Wi-Fi: no plan, no approval. The
 // bridge forgets a device after five minutes, an address stays known longer.
 function otherCard(row) {
@@ -261,6 +283,12 @@ function renderNearby() {
       act.append(approve);
     }
     if (row.address && row.state < 3) act.append(" ", devicePage(row, label));
+    if (typeof sendText === "function" && row.state !== 4) {
+      const name = overviewButton("Name", () => nameDevice(row));
+      name.setAttribute("aria-label", "Name " + label);
+      name.prepend(icon("edit"));
+      act.append(" ", name);
+    }
     if (row.state !== 4) {
       const check = overviewButton("Check connection", () => openCheck(row.mac, title));
       check.setAttribute("aria-label", "Check connection of " + label);

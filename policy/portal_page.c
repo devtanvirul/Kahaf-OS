@@ -641,8 +641,8 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
     if (!typed) typed=&none;
     open_page(f,p,W_NONE,"",BAD BILL
           "label{display:block;margin-top:16px;font-weight:650}"
-          "input{display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:2px solid #8ba0b1;border-radius:13px;"
-          "background:#fff;color:#0b2239;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif}"
+          "input,select{display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:2px solid #8ba0b1;border-radius:13px;"
+          "background:#fff;color:#0b2239;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif}#tx{text-transform:uppercase}"
           "#last{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3em}"
           "form b{display:block;margin-top:14px;padding:10px 14px;border-radius:12px;background:#fde4e7;color:#b82436;font-size:15px;line-height:1.5}"
           "button{margin-top:20px}",SIGN(LOCK),chip(n),n->months);
@@ -664,6 +664,19 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
     say(f,p,W_TELL_LAST);
     fputs("</label><input id=last name=last required maxlength=16 inputmode=numeric autocomplete=off",f);
     value(f,typed->last);
+    fputs("><label for=way>",f);
+    say(f,p,W_TELL_WAY);
+    fputs("</label><select id=way name=way>",f);
+    static const struct { int method; enum Word name; } ways[]={{2,W_APP_BKASH},{3,W_APP_NAGAD},{4,W_WAY_BANK},{5,W_WAY_OTHER}};
+    for (size_t i=0;i<sizeof ways/sizeof *ways;i++) {
+        fprintf(f,"<option value=%d%s>",ways[i].method,typed->method==ways[i].method ? " selected" : "");
+        say(f,p,ways[i].name);
+        fputs("</option>",f);
+    }
+    fputs("</select><label for=tx>",f);
+    say(f,p,W_TELL_TX);
+    fputs("</label><input id=tx name=tx maxlength=32 autocomplete=off autocapitalize=characters spellcheck=false",f);
+    value(f,typed->tx);
     fputs("><button type=submit>",f);
     say(f,p,W_BTN_TELL);
     fputs("</button></form></article>",f);
@@ -725,6 +738,7 @@ int portal_render_claim(FILE *f,const Notice *n,const PortalPrefs *p,const Claim
         fprintf(f,"৳%" PRId64,c->amount);
         line(f,p,W_SENT_LAST);
         text(f,c->last);
+        if (*c->tx) { line(f,p,W_SENT_TX); text(f,c->tx); }
         line(f,p,W_SENT_AT);
         moment(f,c->at);
         line(f,p,W_BILL_TOTAL);

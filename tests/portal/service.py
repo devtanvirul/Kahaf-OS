@@ -373,8 +373,8 @@ class Station:
         return self.raw((f"POST /guest HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
                          f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {len(body)}\r\n\r\n{body}").encode())
 
-    def tell(self, name="রহিম", amount="৫০২", last="4821", origin=ORIGIN, body=None):
-        body = body or f"name={quote(name)}&amount={quote(amount)}&last={quote(last)}"
+    def tell(self, name="রহিম", amount="৫০২", last="4821", origin=ORIGIN, body=None, more=""):
+        body = body or f"name={quote(name)}&amount={quote(amount)}&last={quote(last)}{more}"
         return self.raw((f"POST /paid HTTP/1.1\r\nHost: {HOST}\r\n" + (f"Origin: {origin}\r\n" if origin else "") +
                          f"Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {len(body)}\r\n\r\n{body}").encode())
 
@@ -519,14 +519,15 @@ class Admin:
 
     def claims(self, after=0):
         rc, data = self.op(84, after.to_bytes(8, "big"), 2000)
-        assert not rc and len(data) == 1476, rc
+        assert not rc and len(data) == 1601, rc
         out = []
         for i in range(data[0]):
-            r = data[6 + 294 * i:300 + 294 * i]
+            r = data[6 + 319 * i:325 + 319 * i]
             number = lambda a, b: int.from_bytes(r[a:b], "big")
             out.append(dict(owner=number(0, 8), revision=number(8, 16), at=number(16, 24), day=number(24, 28), amount=number(28, 32),
                             due=number(32, 40), grace=r[40], refusals=r[41], customer=r[42:170].rstrip(b"\0").decode(),
-                            name=r[170:290].rstrip(b"\0").decode(), last=r[290:294].decode()))
+                            name=r[170:290].rstrip(b"\0").decode(), last=r[290:294].decode(),
+                            method=r[294], tx=r[295:319].rstrip(b"\0").decode()))
         return out
 
     def later(self, owner, revision, days):
@@ -895,11 +896,12 @@ try:
         status, body = two.tell(**wrong)
         assert status == 200 and "role=alert" in body and "<form" in body, (wrong, status)
     assert "&lt;script&gt;" in two.tell("<script>", "0")[1] and admin.claims() == []
-    assert two.went(two.tell("  রহিম উদ্দিন ", "৳ ১,০০০", "+880 1711-234821"), "/sent")
+    assert two.went(two.tell("  রহিম উদ্দিন ", "৳ ১,০০০", "+880 1711-234821", more="&way=2&tx=+dlk-7x2 ab9".replace(" ", "+")), "/sent")
     assert two.went(two.tell("অন্য", "1", "9999"), "/sent")  # The first one stays.
     claim, = admin.claims()
-    assert {k: claim[k] for k in ("owner", "amount", "due", "grace", "refusals", "customer", "name", "last")} == dict(
-        owner=2, amount=1000, due=502, grace=0, refusals=0, customer="গ্রাহক দুই", name="রহিম উদ্দিন", last="4821"), claim
+    assert {k: claim[k] for k in ("owner", "amount", "due", "grace", "refusals", "customer", "name", "last", "method", "tx")} == dict(
+        owner=2, amount=1000, due=502, grace=0, refusals=0, customer="গ্রাহক দুই", name="রহিম উদ্দিন", last="4821", method=2, tx="DLK7X2AB9"), claim
+    assert "DLK7X2AB9" in two.get(path="/sent")[1]
     assert "ধন্যবাদ, আমরা জেনেছি" in two.get()[1] and two.again == "3; url=/sent" and two.went(two.get(path="/bill"), "/sent")
     assert "৳" not in unknown.get()[1] and "রহিম" not in one.get()[1]
     before = paid(2)
@@ -913,13 +915,14 @@ try:
             assert claim["refusals"] == i + 1
     assert admin.claims() == [] and "href=/paid" not in two.get(path="/bill")[1] and two.went(two.get(path="/paid"), "/bill")
     (state / "payclaims").unlink()
-    two.browse("pays", lambda: admin.receive(admin.claims()[0]))
+    two.browse("pays", lambda: admin.receive(dict(admin.claims()[0], last="4821 tx00770077")))
     assert admin.claims() == [] and paid(2)[1:] == [0, 1, 502] and "টাকা" not in two.get()[1]
     # In the grace period the bill grows at midnight. What was the whole bill yesterday still is.
-    assert one.went(one.tell("করিম", "501", "0007"), "/sent") and "ইন্টারনেট চালুই আছে" in one.get(path="/sent")[1]
+    # The transaction ID of a payment that was saved already. A sign that no ID has leaves it out.
+    assert one.went(one.tell("করিম", "501", "0007", more="&way=3&tx=tx00770077"), "/sent") and "ইন্টারনেট চালুই আছে" in one.get(path="/sent")[1]
     assert "বিল পরিশোধের সময় হয়েছে" in one.get()[1]
     claim, = admin.claims()
-    assert claim["grace"] == 1 and claim["due"] == 518, claim
+    assert claim["grace"] == 5 and claim["method"] == 3 and claim["tx"] == "TX00770077" and claim["due"] == 518, claim
     file = bytearray((state / "payclaims").read_bytes())
     at = file.index(claim["day"].to_bytes(4, "big"), 4 + 32)
     file[at:at + 4] = int(time.strftime("%Y%m%d", time.gmtime(time.time() + 21600 - 86400))).to_bytes(4, "big")

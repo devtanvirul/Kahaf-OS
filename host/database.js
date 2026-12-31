@@ -46,14 +46,14 @@ async function loadDatabase() {
   try {
     const {router} = await post("status", {}), {frame} = await post("ledger-list", {frame:"01"});
     if (session !== generation) return;
-    if (typeof frame !== "string" || !/^[0-9a-f]{160}$/.test(frame)) throw new Error("Invalid list");
+    if (typeof frame !== "string" || !/^[0-9a-f]{224}$/.test(frame)) throw new Error("Invalid list");
     const known = router.storage !== null && router.storageFree !== null, used = Number(router.storage) - Number(router.storageFree);
     databaseBar.hidden = !known;
     databaseBar.value = known ? Math.round(100 * used / Number(router.storage)) : 0;
     databaseUse.textContent = known ? overviewSize(used) + " of " + overviewSize(router.storage) + " used, " +
       overviewSize(router.storageFree) + " free" : "Unavailable";
     let count = 0, bytes = 0;
-    for (let at = 0; at < 160; at += 32) {
+    for (let at = 0; at < 224; at += 32) {
       if (!parseInt(frame.slice(at, at + 16), 16)) continue;
       count++;
       bytes += parseInt(frame.slice(at + 16, at + 32), 16);

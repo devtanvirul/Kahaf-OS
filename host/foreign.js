@@ -11,6 +11,58 @@ function foreignNote() {
 }
 overviewWarning.after(foreignNote());
 
+// Every conflict of the last weeks, also those before a restart.
+async function readConflicts(action = "01") {
+  const {frame} = await post("conflicts", {frame:action});
+  if (typeof frame !== "string" || !/^[0-9a-f]{3330}$/.test(frame)) throw new Error("Invalid conflicts");
+  const count = parseInt(frame.slice(0, 2), 16), rows = [];
+  if (count > 32) throw new Error("Invalid conflicts");
+  for (let i = 0; i < count; i++) {
+    const n = (at, size) => parseInt(frame.slice(2 * (1 + 52 * i + at), 2 * (1 + 52 * i + at + size)), 16);
+    rows.push({kind:n(0, 1), via:n(1, 1), mac:[2, 3, 4, 5, 6, 7].map(at => n(at, 1).toString(16).padStart(2, "0")).join(":").toUpperCase(), address:[8, 9, 10, 11].map(at => n(at, 1)).join("."),
+      first:n(12, 8), last:n(20, 8), times:n(28, 4), port:String.fromCharCode(...Array.from({length:15}, (_, k) => n(32 + k, 1)).filter(Boolean))});
+  }
+  return rows;
+}
+
+async function showConflicts() {
+  if (confirming || !csrf) return;
+  const session = generation, modal = journalDialog("Network conflicts"), list = block("folio-list"), info = node("p", "Reading…");
+  info.setAttribute("role", "status");
+  const paint = rows => {
+    info.textContent = rows.length ? "" : "No conflict on record.";
+    forget.hidden = !rows.length;
+    list.replaceChildren(...rows.map(row => {
+      const known = (presence || []).find(device => device.mac === row.mac), recent = Date.now() / 1000 - row.last < 600;
+      const affected = (presence || []).filter(device => device.state === 1 && device.mac !== row.mac && row.port && device.port === row.port);
+      const what = row.kind === 1 ? "Gives out addresses · " + row.address : row.kind === 2 ? "Announces itself as an IPv6 router" : "Uses the address of this router · " + row.address;
+      return block("folio-row", block("", node("strong", known?.name || (known && known.owner !== "0" ? deviceTitle(known) : "") || row.mac), node("small", what + " · " + (row.via === 2 ? "Wi-Fi " : row.via === 1 ? "cable " : "") + row.port + " · " + row.mac),
+        node("small", "First " + backupTime(row.first) + " · Last " + backupTime(row.last) + " · " + row.times + (row.times === 1 ? " time" : " times")),
+        ...(affected.length ? [node("small", "On the same port now: " + affected.map(deviceTitle).slice(0, 6).join(", ") + (affected.length > 6 ? " and " + (affected.length - 6) + " more" : ""))] : [])),
+        chip(recent ? "Going on" : "Over", recent ? "bad" : "good"));
+    }));
+  };
+  const forget = overviewButton("Forget all", async () => {
+    forget.disabled = true;
+    try { paint(await readConflicts("02")); } catch { info.textContent = "Could not forget the list."; }
+    forget.disabled = false;
+  });
+  const again = overviewButton("Check again", async () => { info.textContent = "Checking…"; await loadForeign(); load(); });
+  forget.hidden = true;
+  async function load() {
+    try {
+      await readPresence().catch(() => null);
+      const rows = await readConflicts();
+      if (session === generation && modal.open) paint(rows);
+    } catch { if (modal.open) info.textContent = "Could not read the list. Try again."; }
+  }
+  modal.append(node("p", "Give an access point a name under Devices, Name, so that you recognise it here."), info, list,
+    node("p", "To stop it: open the page of that access point and turn off its DHCP server, or put the cable into its LAN socket instead of WAN. Then turn the Wi-Fi of an affected phone off and on."),
+    block("actions", again, forget, overviewButton("Close", () => modal.close())));
+  modal.showModal();
+  load();
+}
+
 async function readForeign() {
   const {frame} = await post("foreign", {frame:"01"});
   if (typeof frame !== "string" || !/^0[0-3]0[0-8][0-9a-f]{496}$/.test(frame)) throw new Error("Invalid network state");
@@ -44,7 +96,7 @@ function renderForeign({mode, rows}) {
       list.append(item);
     }
     note.replaceChildren(node("strong", rows.length ? "Another router disturbs the customer network" : "Protection against other routers is not working"));
-    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), overviewButton("Check conflicts again",loadForeign));
+    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), overviewButton("Check conflicts again",loadForeign), overviewButton("History",showConflicts));
     note.append(node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
         "A device that still has a wrong address gets the right one when its Wi-Fi is turned off and on." :
       mode === 2 ? "It is not blocked, because this router does not give out the addresses here itself, or the network shares its sockets with another one." :

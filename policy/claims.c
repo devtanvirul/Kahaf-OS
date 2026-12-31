@@ -6,8 +6,9 @@
 #include <string.h>
 
 #define FILE_NAME "payclaims"
-enum { ROW=8*4+4+1+1+4+CLAIM_NAME+4, WHOLE=4+CLAIMS_MAX*ROW };
-static const unsigned char mark[4]={'K','P','C',1};
+/* The file of an earlier package ends its rows after the last digits. */
+enum { FORMER=8*4+4+1+1+4+CLAIM_NAME+4, ROW=FORMER+1+CLAIM_TX, WHOLE=4+CLAIMS_MAX*ROW };
+static const unsigned char mark[4]={'K','P','C',2};
 typedef struct { size_t count; Claim rows[CLAIMS_MAX]; } Claims;
 
 static int64_t take(const unsigned char **p,int size)
@@ -28,7 +29,9 @@ bool claim_valid(const Claim *c)
     return c && c->owner>0 && c->revision>=0 && c->amount>0 && c->amount<=CLAIM_MOST && c->at>0 && c->day>=20000101 &&
         c->day<=99991231 && (c->state==CLAIM_WAITS || c->state==CLAIM_REFUSED) && c->refusals>=0 && c->refusals<=255 &&
         c->refused>=0 && c->refused<=99991231 && *c->name && panel_text(c->name,sizeof c->name,CLAIM_LETTERS) &&
-        strlen(c->last)==4 && strspn(c->last,"0123456789")==4;
+        strlen(c->last)==4 && strspn(c->last,"0123456789")==4 &&
+        c->method>=0 && c->method<=5 && memchr(c->tx,0,sizeof c->tx) &&
+        strspn(c->tx,"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")==strlen(c->tx);
 }
 
 /* Rows come in order of the owner. */
@@ -39,8 +42,10 @@ static Claims *load(void)
     if (!data) { free(all); return NULL; }
     long size=private_read(FILE_NAME,data,WHOLE+1);
     const unsigned char *p=data+sizeof mark;
-    if (size>=(long)sizeof mark && !memcmp(data,mark,sizeof mark) && !((size-(long)sizeof mark)%ROW)) {
-        size_t count=(size_t)(size-(long)sizeof mark)/ROW;
+    const long row=size>=(long)sizeof mark && data[3]==1 ? FORMER : ROW;
+    if (size>=(long)sizeof mark && !memcmp(data,mark,3) && (data[3]==1 || data[3]==mark[3]) && !((size-(long)sizeof mark)%row)) {
+        size_t count=(size_t)((size-(long)sizeof mark)/row);
+        if (count>CLAIMS_MAX) count=0;
         for (size_t i=0;i<count;i++) {
             Claim c={0};
             c.owner=take(&p,8);
@@ -55,6 +60,11 @@ static Claims *load(void)
             p+=CLAIM_NAME;
             memcpy(c.last,p,4);
             p+=4;
+            if (row==ROW) {
+                c.method=(int)take(&p,1);
+                memcpy(c.tx,p,CLAIM_TX);
+                p+=CLAIM_TX;
+            }
             if (!claim_valid(&c) || (i && all->rows[i-1].owner>=c.owner)) { all->count=0; break; }
             all->rows[all->count++]=c;
         }
@@ -84,6 +94,9 @@ static int save(const Claims *all)
         p+=CLAIM_NAME;
         memcpy(p,c->last,4);
         p+=4;
+        give(&p,1,c->method);
+        memcpy(p,c->tx,strlen(c->tx));
+        p+=CLAIM_TX;
     }
     bool ok=private_write(FILE_NAME,"payclaims.new",data,size);
     free(data);

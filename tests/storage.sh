@@ -48,6 +48,6 @@ done
 
 # Exercise the same date and payment-method aggregation used by the HTTPS service.
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -I. -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections \
-    tests/statement.c backend/{billing,storage,registry}.c policy/{collection,payment_note}.c \
+    tests/statement.c backend/{billing,storage,registry,admin}.c policy/{collection,payment_note,extra}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/statement"
 "$tmp/statement" "$tmp/statement.db"

@@ -358,6 +358,10 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     if (op==5 && !strcmp(route,"/api/last-batch")) op=101;
     if (op==5 && !strcmp(route,"/api/journal")) op=102;
     if (op==5 && !strcmp(route,"/api/sessions")) op=104;
+    if (op==5 && !strcmp(route,"/api/cards")) op=106;
+    if (op==5 && !strcmp(route,"/api/text-save")) op=107;
+    if (op==5 && !strcmp(route,"/api/conflicts")) op=108;
+    if (op==5 && !strcmp(route,"/api/book")) op=109;
     if (op==5 && !strcmp(route,"/api/statement")) op=103;
     if (op==5 && !strcmp(route,"/api/dues")) op=99;
     if (op==5 && !strcmp(route,"/api/tariff")) op=98;
@@ -419,7 +423,7 @@ int panel_request(FILE *out,const char *route,const char *cookie,
         if (op>=22) {
             size_t size=len/2;
             if ((op==22 && size!=10) || (op==23 && (size<28 || size>127)) ||
-                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68 || op==72 || op==82 || op==88 || op==90 || op==91) && size!=1) || (op==89 && size!=80) || ((op==47 || op==62 || op==76 || op==77) && size!=6) || ((op==73 || op==78 || op==84 || op==87 || op==99) && size!=8) || (op==86 && size!=20) || (op==83 && (size<4 || size>113)) || (op==85 && size!=24) || (op==94 && size!=2) || (op==95 && (size<3 || size>113)) || (op==96 && size!=3) || (op==102 && size!=16 && (size<34 || size>121)) || (op==104 && size!=1) || (op==103 && size!=24) || (op==101 && size!=1) || (op==100 && size!=17 && size!=65) || (op==98 && size!=17 && size!=19) || (op==97 && size!=7) || (op==79 && size!=14) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || ((op==58 || op==71) && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
+                ((op==24 || (op>=27 && op<30)) && size!=16) || ((op==25 || op==26 || op==30 || op==45 || op==46 || op==48 || op==68 || op==72 || op==82 || op==88 || op==90 || op==91) && size!=1) || (op==89 && size!=80) || ((op==47 || op==62 || op==76 || op==77) && size!=6) || ((op==73 || op==78 || op==84 || op==87 || op==99 || op==106) && size!=8) || ((op==83 || op==107) && (size<4 || size>113)) || (op==108 && size!=1) || (op==109 && size!=37) || (op==86 && size!=20) || (op==85 && size!=24) || (op==94 && size!=2) || (op==95 && (size<3 || size>113)) || (op==96 && size!=3) || (op==102 && size!=16 && (size<34 || size>121)) || (op==104 && size!=1) || (op==103 && size!=24) || (op==101 && size!=1) || (op==100 && size!=17 && size!=65) || (op==98 && size!=17 && size!=19) || (op==97 && size!=7) || (op==79 && size!=14) || ((op==53 || op==63) && size!=(op==53 ? 3 : 5)) || (op==54 && size!=109) || (op==55 && size!=17) || (op==56 && size!=9) || (op==57 && size!=10) || ((op==58 || op==71) && size!=3) || (op==59 && size!=133) || (op==64 && size!=16) || ((op==65 || op==70) && size!=9) || (op==66 && size!=107) || (op==67 && size!=9) || (op==69 && (size<9 || size>128)) || !unhex(body,packet+66,size)) return error_reply(out,400);
             bytes+=size;
         } else if (op>=14 && !(bytes=customer_request(body,packet))) return error_reply(out,400);
         if (op==11 && !(bytes=collection_request(body,packet))) return error_reply(out,400);
@@ -450,12 +454,12 @@ int panel_request(FILE *out,const char *route,const char *cookie,
     }
     ssize_t n=exchange_size(packet,bytes,reply,sizeof reply);
 #ifdef PANEL_PAYMENTS
-    enum { LAST=81 };
+    enum { LAST=113 };
 #else
     enum { LAST=197 };
 #endif
     const int expected[]={0,65,1,211,21,191,0,81,65,97,82,184,211,0,25,9,187,25,73,25,49,25,211,17,9,2,201,2,49,2,LAST,2,2,93,2,2};
-    if (n<1 || (reply[0] ? n!=1 : n!=(op==104 ? 2 : op==100 ? 17 : op==98 ? 15 : op==45 ? 23 : op==46 ? 16 : op==47 || op==73 || op==76 || op==82 || op==87 || op==94 || op==96 || op==97 || op==101 || op==102 || op==103 ? 1611 : op==99 ? PAGE : op==86 ? 46 : op==84 ? 1477 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 || op==77 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==88 ? 110 : op==70 || op==79 || op==83 || op==85 || op==95 || (op>=89 && op<=91) ? 2 : op==78 ? 1403 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
+    if (n<1 || (reply[0] ? n!=1 : n!=(op==104 ? 2 : op==100 ? 17 : op==98 ? 15 : op==45 ? 23 : op==46 ? 16 : op==47 || op==73 || op==76 || op==82 || op==87 || op==94 || op==96 || op==97 || op==101 || op==102 || op==103 ? 1611 : op==99 || op==109 ? PAGE : op==106 ? 1611 : op==107 ? 2 : op==108 ? 1666 : op==86 ? 46 : op==84 ? 1602 : op==48 || op==53 || op==68 ? 5 : op==54 || op==66 ? 50 : op==55 ? 25 : op==56 || op==65 || op==77 ? 7 : op==57 ? 1608 : op==58 ? 3 : op==71 ? 13 : op==59 ? 97 : op==64 ? 21 : op==62 ? 1059 : op==63 || op==69 ? 203 : op==67 ? 199 : op==88 ? 110 : op==70 || op==79 || op==83 || op==85 || op==95 || (op>=89 && op<=91) ? 2 : op==78 ? 1403 : op==72 ? 251 : expected[op]))) return error_reply(out,503);
 #ifdef PANEL_BILLING
     /* An automatic request, like the overview: an older tab must not delete
      * the cookie of a newer sign-in. */

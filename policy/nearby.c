@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "nearby.h"
+#include "extra.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -262,6 +263,10 @@ size_t nearby_request(const char *customer,const char *home,Admin *admin,sqlite3
         memcpy(p+7,rows[i].address,4);
         for (int k=0;k<8;k++) p[11+k]=(unsigned char)(owner>>(56-8*k));
         memcpy(p+19,rows[i].name,NEARBY_NAME);
+        char hex[13];
+        snprintf(hex,sizeof hex,"%02X%02X%02X%02X%02X%02X",p[0],p[1],p[2],p[3],p[4],p[5]);
+        _Static_assert((int)NEARBY_NAME==(int)LABEL_BYTES,"a name of the owner fits");
+        label_read(db,hex,(char *)p+19);
         p[19+NEARBY_NAME]=rows[i].via;
         memcpy(p+20+NEARBY_NAME,rows[i].port,NEARBY_PORT);
     }

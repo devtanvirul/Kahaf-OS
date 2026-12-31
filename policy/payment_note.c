@@ -1,8 +1,16 @@
 #include "payment_note.h"
 #include <string.h>
 
+static bool there(sqlite3 *db,const char *table)
+{
+    return sqlite3_table_column_metadata(db,"main",table,NULL,NULL,NULL,NULL,NULL,NULL)==SQLITE_OK;
+}
+
 int note_init(sqlite3 *db)
 {
+    if (!there(db,"customer_card") && sqlite3_exec(db,CARD_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
+    if (!there(db,"device_label") && sqlite3_exec(db,LABEL_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
+    if (!there(db,"receipt_edit") && sqlite3_exec(db,EDIT_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
     return sqlite3_exec(db,
         "CREATE TABLE IF NOT EXISTS payment_note("
         "id INTEGER NOT NULL,rev INTEGER NOT NULL,method INTEGER NOT NULL CHECK(method BETWEEN 1 AND 5),"
@@ -48,8 +56,8 @@ int note_read(sqlite3 *db,sqlite3_int64 owner,sqlite3_int64 revision,PaymentNote
 {
     *out=(PaymentNote){0};
     sqlite3_stmt *q=NULL;
-    const char *sql="SELECT n.method,n.reference FROM ledger l LEFT JOIN payment_note n "
-                    "ON n.id=l.id AND n.rev=l.rev WHERE l.id=?1 AND l.rev=?2 AND l.op IN (1,2)";
+    const char *sql="SELECT coalesce(" EDITED("method") ",n.method),coalesce(" EDITED("reference") ",n.reference) FROM ledger p LEFT JOIN payment_note n "
+                    "ON n.id=p.id AND n.rev=p.rev WHERE p.id=?1 AND p.rev=?2 AND p.op IN (1,2)";
     if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
     int rc=DB_ERROR;
     if (!sqlite3_bind_int64(q,1,owner) && !sqlite3_bind_int64(q,2,revision)) {

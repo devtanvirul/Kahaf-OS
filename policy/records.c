@@ -320,6 +320,7 @@ static int erase(sqlite3 *db,const RecordReview *r)
             "WHERE id=? AND rev=? AND op IN (1,2)",in[0],in[1]);
         if (!rc && (rc=numbers(db,"DELETE FROM payment_note WHERE id=? AND rev=?",in,2,&none,0))==MISSING)
             rc=OK;
+        if (!rc && (rc=numbers(db,"DELETE FROM receipt_edit WHERE id=? AND rev=?",in,2,&none,0))==MISSING) rc=OK;
         if (!rc && (!i || r->keys[i-1].owner!=in[0])) {
             rc=change(db,"INSERT INTO audit SELECT id,version+1,request+1,?2,7,NULL,NULL,NULL "
                 "FROM customer WHERE id=?1 AND day<=?2",in[0],r->day);

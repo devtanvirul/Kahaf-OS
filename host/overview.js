@@ -137,6 +137,7 @@ function scheduleOverview() {
 function staleOverview() {
   overviewAt = 0;
   if (typeof closeToday === "function") todayAt = 0;
+  if (typeof readDues === "function") dues = null;
 }
 
 function overviewSize(bytes) {

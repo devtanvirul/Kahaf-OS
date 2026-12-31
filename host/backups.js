@@ -3,6 +3,23 @@
 const backupHeader = 40, backupPart = 4096, backupTag = 16, backupLimit = 16*1024*1024;
 const frameNumber = n => n.toString(16).padStart(8,"0");
 const frameBytes = hex => Uint8Array.from(hex.match(/../g) || [], h => parseInt(h,16));
+// When each copy was saved, 0 for an empty place. Places 6 and 7 are the copies
+// that the router makes by itself once a day.
+const backupNames = ["Backup 1","Backup 2","Backup 3","Before last restore","Imported file","Automatic, newer","Automatic, older"];
+function backupRows(data) {
+  if (typeof data !== "string" || !/^[0-9a-f]{224}$/.test(data)) throw new Error("Invalid backup reply");
+  const rows = backupNames.map((label,i) => ({slot:i+1,label,key:"0"+(i+1)+data.slice(32*i,32*i+16),
+    saved:parseInt(data.slice(32*i,32*i+16),16),bytes:parseInt(data.slice(32*i+16,32*i+32),16)}));
+  const [a,b] = rows.slice(5);
+  if (b.saved>a.saved) [a.label,b.label] = [b.label,a.label];
+  return rows;
+}
+const backupTime = saved => new Date(saved*1000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
+// The day of the last download, remembered by this browser only.
+const backupSaved = {
+  read() { try { return Number(localStorage.getItem("kahafBackupSaved")) || 0; } catch { return 0; } },
+  write(now) { try { localStorage.setItem("kahafBackupSaved",String(now)); } catch {} },
+};
 const backupButton = node("button","Backups");
 portalButton.after(backupButton);
 backupButton.onclick = () => {
@@ -13,7 +30,7 @@ backupButton.onclick = () => {
   editor = modal;
   modal.className = "customer-editor ledger-editor";
   modal.setAttribute("aria-label","Billing backups");
-  const list = node("div",""), summary = node("section",""), info = node("p","");
+  const list = node("div",""), summary = node("section",""), automatic = node("p",""), info = node("p","");
   const create = node("button","Create backup"), close = node("button","Close");
   info.setAttribute("role","status");
   let busy = false, stop = null, imported = "";
@@ -35,19 +52,19 @@ backupButton.onclick = () => {
     return reply.frame;
   }
   async function load() {
-    const data = await frame("list","01",80);
+    const rows = backupRows(await frame("list","01",112));
     list.replaceChildren();
     imported = "";
     const stored = [];
-    for (let slot=1; slot<=5; slot++) {
-      const saved = parseInt(data.slice((slot-1)*32,(slot-1)*32+16),16);
-      const bytes = parseInt(data.slice((slot-1)*32+16,slot*32),16);
+    const daily = Math.max(rows[5].saved,rows[6].saved), late = daily && Date.now()/1000-daily>2*86400;
+    automatic.textContent = daily ? (late ? "The automatic backup has not worked since " : "Last automatic backup: ")+backupTime(daily)+
+      (late ? ". Free storage may be too low." : ".") : "No automatic backup yet. The router makes the first one by itself soon.";
+    automatic.className = late ? "overview-warning" : "";
+    for (const {slot,label,key,saved,bytes} of rows) {
       if (!saved) continue;
-      const when = new Date(saved*1000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
+      const when = backupTime(saved);
       const row = node("div",""), open = node("button","Review");
-      const label = slot===5 ? "Imported file" : slot===4 ? "Before last restore" : "Backup " + slot;
       const download = node("button","Download"), remove = node("button","Delete");
-      const key = "0" + slot + data.slice((slot-1)*32,(slot-1)*32+16);
       stored.push(key);
       if (slot===5) imported = when;
       open.setAttribute("aria-label","Review " + label.toLowerCase());
@@ -197,6 +214,7 @@ backupButton.onclick = () => {
         link.download = "kahaf-billing-" + date + ".kahaf";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href),60000);
+        backupSaved.write(Date.now());
         return "File ready: " + link.download + ". Check that your browser saved it.";
       });
     };
@@ -277,8 +295,8 @@ backupButton.onclick = () => {
     close.click();
   };
   modal.append(node("h2","Billing backups"),
-    node("p","Keeps the 3 newest copies on this router. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
-    create,choose,info,list,summary,close);
+    node("p","Keeps the 3 newest copies on this router, and 2 automatic ones, one made each day. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
+    automatic,create,choose,info,list,summary,close);
   document.body.append(modal);
   modal.showModal();
   task(load);

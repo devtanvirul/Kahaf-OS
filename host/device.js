@@ -117,7 +117,14 @@ showDevice();
       clearSession("Signed out on all devices.");
     } catch { message.textContent="Global sign-out could not be verified."; }
   });
-  byId("billing").append(block("panel",node("h3","Browser sessions"),block("actions",enable,revoke),status));
+  const count=overviewButton("Count active sessions",async()=>{
+    try {
+      const {frame}=await post("sessions",{frame:"03"}), n=parseInt(frame,16);
+      if (!/^0[1-4]$/.test(frame)) throw new Error();
+      status.textContent=n===1 ? "Only this browser is signed in." : n+" browsers are signed in now.";
+    } catch { status.textContent="Could not read the sessions."; }
+  });
+  byId("billing").append(block("panel",node("h3","Browser sessions"),block("actions",count,enable,revoke),status));
   const clear=clearSession;
   clearSession=function clearSharing(text) {
     sharing=false;

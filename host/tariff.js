@@ -38,6 +38,14 @@ async function tariffEditor(owner, title) {
     const grace=field("Grace last day next month","Keep the usual grace days",rule.graceValue);
     const schedule=block("batch-controls",block("",node("p","Paid-through day"),day),block("",node("p","Grace last day next month"),grace));
     const preview=node("p","");
+    // What the owner asked for. It only fills the form, Save is still needed.
+    const wanted=overviewButton("Use the recommended settings",()=>{
+      select.value="2";
+      day.value="30";
+      grace.value="5";
+      select.onchange();
+      save.focus();
+    });
     const plan=owner==="0"?null:await post("plan",{owner});
     const save = overviewButton("Save billing settings", async () => {
       if (session !== generation || save.disabled) return;
@@ -52,7 +60,7 @@ async function tariffEditor(owner, title) {
       }
     });
     save.className = "primary";
-    info.before(select,schedule,preview);
+    info.before(select,schedule,...(owner==="0"?[wanted,node("p","No extra charge, bills run to day 30, and grace ends on day 5 of the next month. Always on: part payments, advance payments, turning off after the grace period, and payments count only after you confirm them.")]:[]),preview);
     close.before(save);
     select.onchange = day.onchange = grace.onchange = () => {
       const mode=Number(select.value), monthly=(mode||rule.standard)===2;
@@ -75,4 +83,6 @@ async function tariffEditor(owner, title) {
     select.onchange();
   } catch { info.textContent = "Billing settings unavailable. Check the router clock and connection."; }
 }
-laterPanel.before(overviewButton("Billing settings", () => tariffEditor("0","Billing settings")));
+const billingTools = block("actions billing-tools");
+laterPanel.before(billingTools);
+billingTools.append(overviewButton("Billing settings", () => tariffEditor("0","Billing settings")));
