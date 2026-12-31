@@ -445,7 +445,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
+enum { DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -488,7 +488,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -739,6 +739,61 @@ static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned
     out[9]=(unsigned char)rule.mode;
     out[10]=(unsigned char)rule.global;
     return 11;
+}
+
+/* A bounded page, consistent with the customer portal. No receipt or
+ * customer mutation can interleave during the SELECT. */
+static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=74 || number(in+66)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    sqlite3_stmt *q=NULL;
+    const char *sql="SELECT id,name FROM customer WHERE retired=0 AND id>?1 ORDER BY id LIMIT 4";
+    memset(out,0,POSTPONED_REPLY);
+    out[0]=5;
+    encode(out+3,4,today);
+    encode(out+7,8,sqlite3_total_changes64(db));
+    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
+    int step=sqlite3_bind_int64(q,1,number(in+66)) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        if (out[1]==3) { out[2]=1; step=SQLITE_DONE; break; }
+        Entry e;
+        const unsigned char *name=sqlite3_column_text(q,1);
+        int size=sqlite3_column_bytes(q,1);
+        if (!name || size>128 || store_latest(db,sqlite3_column_int64(q,0),&e)) break;
+        const Account *a=&e.account;
+        const Plan *p=&a->plan;
+        enum State state=billing_state(p,today);
+        int64_t due=0,extra=0;
+        int last=billing_grace_end(p);
+        if (state==INVALID || last<0 || a->last_day>today) break;
+        if (p->fee && (state==EXPIRED || state==GRACE) &&
+            (billing_total(a,today,1,&due) || billing_charge(a,today,&extra))) break;
+        unsigned char *r=out+15+192*out[1];
+        encode(r,8,a->id);
+        encode(r+8,8,a->revision);
+        encode(r+16,8,p->fee);
+        encode(r+24,8,p->credit);
+        encode(r+32,8,due);
+        encode(r+40,8,extra);
+        encode(r+48,4,p->end);
+        encode(r+52,4,last);
+        r[56]=(unsigned char)state;
+        r[57]=billing_promised(p);
+        r[58]=a->monthly_only;
+        r[59]=(unsigned char)size;
+        memcpy(r+60,name,(size_t)size);
+        out[1]++;
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return 1;
+    out[0]=0;
+    return POSTPONED_REPLY;
 }
 
 static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
@@ -1247,6 +1302,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==DUES)
+        return dues_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==TARIFF)
         return tariff_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==POSTPONE || in[1]==POSTPONED))

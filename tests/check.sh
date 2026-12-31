@@ -9,6 +9,7 @@ cp emulator/Kahaf-OS-v7.3.html "$tmp/"
 node "$tmp/test.cjs"
 node tests/policy/report_chart.cjs
 node tests/scan.cjs
+node tests/dues.cjs
 node tests/river.cjs
 python3 tests/landscape.py
 node tests/luci_customer.cjs

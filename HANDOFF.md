@@ -1,5 +1,8 @@
 # Resume prompt for Codex or Claude Code
 
+In development on billing/monthly-policy. Start with docs/MONTHLY.md and PR #199. No live deployment.
+
+
 Read AGENTS.md and the linked project documents. Confirm the branch, git status, latest commit and test results. Compare actual files with STATUS.md. Continue the first unblocked task in TASKS.md. Protect v7.3 and preserve prior changes. Work in a separate branch. Run tests, document gaps and leave a resumable checkpoint. No production deployment or network changes.
 
 ## Current checkpoint · Package 0.65.0, devices at home and of guests

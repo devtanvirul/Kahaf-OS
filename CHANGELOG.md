@@ -1,3 +1,7 @@
+## Unreleased
+
+Optional monthly-only billing, payment preview, a searchable collection list and CSV export.
+
 ## Phase 12 · Devices at home and of guests 0.65.0-r1
 - Devices has three networks now: Customers, Home and Guest. Home is every device on the owner's own network, by Wi-Fi or cable, Guest every device on the guest Wi-Fi. Asked for by the owner on 2026-12-29.
 - Each shows the name that the device gives, MAC address, IP address, Wi-Fi or cable, and whether it is online. Search, "Online now", "On Wi-Fi" and "On cable" work there too. A phone of a customer that is on one of them carries the name of its customer.

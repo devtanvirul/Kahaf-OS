@@ -1,4 +1,7 @@
 # Roadmap and acceptance gates
+
+- [ ] Check monthly-only bills, payment quotes, collection CSV and older backups on the new firmware.
+
 - [ ] 12 Devices of the own network and of guests on the Devices page, asked for by the owner on 2026-12-29 (0.65.0).
   - [x] Router and panel, tested with made-up devices.
   - [x] One image and one public release, asked for by the owner.

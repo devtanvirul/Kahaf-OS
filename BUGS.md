@@ -1,4 +1,7 @@
 # Open verification items
+
+- DAILY-EXTRA. A 250 plan one day late displayed 258 despite collection of 250. Opt-in monthly billing and regression cases in tests/billing.c. See docs/MONTHLY.md for rollback.
+
 - LUCI-OFF-EARLY Resolved in 0.62.0. After "Turn off" for LuCI from outside the page said that it is off while its web server could still answer for a moment, because procd asks a server to end and does not wait. Found by the clean-install job on 1cc9962, which reached LuCI once more in that moment. Now the call waits up to five seconds and the page says "On" as long as something answers there (setup/main.c). Regression test: the slow stop in tests/setup_page.py. Rollback: revert the commit, records do not change.
 - WATERFRONT-LAYOUT Resolved in 0.62.0, before release. The supplied design pushed "Sign out" off the page between 801 and 860 px, cut "Needs attention" at 320 and 1200 px, and pushed the Overview wider than a phone while the counters said "Checking…". Some boxes of the customer page kept the old green under blue text. Reproduce: the supplied patch on 441371f, those widths. Regression test: the widths in tests/live_checks.py, the loop over all pages. Rollback: 0.61.0, records do not change.
 - QR-APPS Open, needs a real phone. The names that bKash, Nagad and WhatsApp use were read from the public DNS on 2026-12-28 (enforce/open.c), not from their apps. If an app does not load for an expired customer, a name is missing: add it under "Extra addresses" on the page "Bangla QR". Rollback: switch "Open after expiry" off.
