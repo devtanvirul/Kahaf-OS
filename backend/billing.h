@@ -15,6 +15,7 @@ typedef struct {
     uint64_t id, revision, last_request;
     int last_day; /* zero only before first operation */
     int cut; /* The day the owner switched the internet off by hand, or 0. Not stored in a row of its own. */
+    int bill_day, grace_day; /* 0 keeps existing schedule. */
     bool monthly_only; /* Effective current tariff, not a historical ledger field. */
 } Account;
 
@@ -41,6 +42,7 @@ bool billing_promised(const Plan *plan);
 int billing_usual(const Plan *plan);
 /* The unpaid months of a promise: the ones that began by today. After the last
  * day with internet the month counts that turns it on again. 0 without a promise. */
+int billing_periods(const Account *a,int today);
 int billing_months(const Account *a, int today);
 /* First and last day of the nth unpaid month, from 1. */
 void billing_month(const Plan *plan, int n, int *from, int *to);

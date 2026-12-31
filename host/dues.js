@@ -11,7 +11,7 @@ function decodeDues(frame, after) {
     const bytes = Uint8Array.from({length},(_,j) => Number(n(at+60+j,1)));
     const name = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
     rows.push({id:String(id), name, state, revision:String(n(at+8,8)), fee:n(at+16,8), credit:n(at+24,8),
-      due:n(at+32,8), extra:n(at+40,8), end:String(n(at+48,4)), last:String(n(at+52,4)),
+      periods:Number(n(at+188,1)),due:n(at+32,8), extra:n(at+40,8), end:String(n(at+48,4)), last:String(n(at+52,4)),
       promised:n(at+57,1)===1n, monthly:n(at+58,1)===1n});
     after = id;
   }
@@ -23,14 +23,14 @@ function billCsv(rows,devices) {
     const s=String(v);
     return '"' + (/^[\s\uFEFF]*[=+@-]/.test(s) ? "'" : "") + s.replaceAll('"','""') + '"';
   };
-  const data = [["ID","Customer","State","Monthly fee","Paid through","Grace through","Extra","Credit","Due","Pay next month","MACs"]];
+  const data = [["ID","Customer","State","Monthly fee","Paid through","Grace through","Unpaid months","Extra","Credit","Due","Pay next month","MACs"]];
   const macs = new Map();
   for (const [mac,device] of devices) {
     if (!macs.has(device.owner)) macs.set(device.owner,[]);
     macs.get(device.owner).push(mac);
   }
   for (const r of rows) data.push([customerId(r.id),r.name,r.state,r.fee,recordDate(r.end),r.last==="0" ? "" : recordDate(r.last),
-    r.extra,r.credit,r.due,r.promised ? "Yes" : "No",(macs.get(r.id)||[]).join(" ")]);
+    r.periods,r.extra,r.credit,r.due,r.promised ? "Yes" : "No",(macs.get(r.id)||[]).join(" ")]);
   return "\uFEFF" + data.map(line=>line.map(quote).join(",")).join("\r\n");
 }
 
@@ -45,7 +45,7 @@ function billCsv(rows,devices) {
   search.setAttribute("aria-label","Search collection list");
   filter.setAttribute("aria-label","Collection filter");
   sort.setAttribute("aria-label","Sort collection");
-  for (const label of ["All customers","Unpaid","Grace ends today","Grace ends in 3 days","Pay next month","With credit","Active","Grace","Expired","Free","Blocked"]) filter.add(new Option(label,label));
+  for (const label of ["All customers","Unpaid","Previous dues","Partially paid","Grace ends today","Grace ends in 3 days","Pay next month","With credit","Active","Grace","Expired","Free","Blocked"]) filter.add(new Option(label,label));
   for (const label of ["Customer number","Highest due","Earliest grace end","Paid through","Name"]) sort.add(new Option(label,label));
   desk.className = "panel";
   desk.hidden = true;
@@ -57,6 +57,8 @@ function billCsv(rows,devices) {
     const term=search.value.trim().toLowerCase(), mode=filter.value;
     const rows=all.filter(r=>{
       if (!(r.name+" "+customerId(r.id)).toLowerCase().includes(term)) return false;
+      if (mode==="Previous dues") return r.periods>1;
+      if (mode==="Partially paid") return r.due>0n && r.credit>0n;
       if (mode==="Unpaid") return r.due>0n;
       if (mode==="Pay next month") return r.promised;
       if (mode==="With credit") return r.credit>0n;
@@ -85,7 +87,7 @@ function billCsv(rows,devices) {
       const open=overviewButton(title,()=>showCustomer(r.id));
       const terms=customerId(r.id)+" · "+r.state+" · "+taka(r.fee)+"/month";
       const dates=r.fee ? "Paid through "+recordDate(r.end)+(r.state==="Grace" ? " · Grace through "+(r.last==="0"?"Unlimited":recordDate(r.last)) : "") : "Free plan";
-      const balance=block("",node("strong",taka(r.due)+" due"),node("small","Extra "+taka(r.extra)+" · Credit "+taka(r.credit)));
+      const balance=block("",node("strong",taka(r.due)+" due"+(r.periods>1?" · "+r.periods+" months":"")),node("small","Extra "+taka(r.extra)+" · Credit "+taka(r.credit)));
       const item=block("dues-row",block("",open,node("small",terms)),node("span",dates),balance);
       if (r.fee) item.append(overviewButton("Collect",()=>withCustomer(r.id,payCustomer)));
       list.append(item);

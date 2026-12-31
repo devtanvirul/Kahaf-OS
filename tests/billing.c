@@ -15,6 +15,15 @@ static void monthly_policy(void)
     assert(!billing_pay(&a,1,20261231,250,DAILY,&r) && a.plan.end==20270130);
     assert(!billing_pay(&a,2,20270131,250,AUTO,&r) && a.plan.end==20270228);
     assert(!billing_pay(&a,3,20270301,250,DAILY,&r) && a.plan.end==20270330);
+    Account fixed={.id=2,.plan=a.plan,.monthly_only=true};
+    fixed.plan.end=20270131;
+    fixed.plan.anchor=31;
+    fixed.bill_day=30;
+    fixed.grace_day=5;
+    assert(!billing_pay(&fixed,4,20270201,250,PAID_END,&r));
+    assert(fixed.plan.end==20270228 && billing_grace_end(&fixed.plan)==20270305);
+    assert(!billing_pay(&fixed,5,20270301,250,DAILY,&r));
+    assert(fixed.plan.end==20270330 && billing_grace_end(&fixed.plan)==20270405);
     a.plan.fee=150;
     assert(!billing_total(&a,20270331,1,&due) && due==150);
     assert(!billing_total(&a,20270430,1,&due) && due==150);

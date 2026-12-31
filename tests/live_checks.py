@@ -996,12 +996,12 @@ def run(g):
     # The authenticated writer refuses malformed frames and stale policy edits.
     assert reader.ask(98, b"")[0] and reader.ask(99, b"")[0]
     defaults = reader.ask(98, bytes(16) + b"\xff")
-    assert len(defaults) == 11 and defaults[0] == 0 and defaults[9:] == bytes([1, 1]), defaults
+    assert len(defaults) == 15 and defaults[0] == 0 and defaults[9:11] == bytes([1, 1]), defaults
     off = reader.ask(98, bytes(8) + defaults[1:9] + bytes([2]))
-    assert not off[0] and off[9:] == bytes([2, 2]), off
+    assert not off[0] and off[9:11] == bytes([2, 2]), off
     assert reader.ask(98, bytes(8) + defaults[1:9] + bytes([1]))[0]
     restored = reader.ask(98, bytes(8) + off[1:9] + bytes([1]))
-    assert not restored[0] and restored[9:] == bytes([1, 1])
+    assert not restored[0] and restored[9:11] == bytes([1, 1])
     listing = reader.ask(99, bytes(8))
     assert len(listing) == 1611 and listing[0] == 0 and listing[1] <= 3
     measured(g, reader)

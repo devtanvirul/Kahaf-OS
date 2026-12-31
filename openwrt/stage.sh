@@ -54,7 +54,7 @@ cp bot/{main,screens,page,desk,telegram,json}.c bot/{screens,page,desk,telegram,
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,tariff,dues,batch,voucher,monitor,tools,scan,payqr,words,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,tariff,dues,batch,journal,voucher,monitor,tools,scan,payqr,words,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # A style needs no comments either. The second line refuses one that is left.

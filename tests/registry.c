@@ -78,7 +78,8 @@ int main(int argc,char **argv)
     assert(!store_latest(db,1,&e) && e.account.plan.credit==50);
     assert(!registry_upgrade(db) && !registry_upgrade(db));
     assert(scalar(db,"PRAGMA user_version")==2);
-    assert(!store_tariff_save(db,0,0,20261231,2));
+    assert(!store_schedule(db,0,0,20261231,2,30,5));
+    assert(!store_latest(db,1,&e) && e.account.bill_day==30 && e.account.grace_day==5);
     assert(!store_latest(db,1,&e) && e.account.monthly_only);
     assert(store_tariff_save(db,1,0,20261231,1)==STALE);
     assert(!store_tariff_save(db,1,1,20261231,1));
@@ -171,6 +172,17 @@ int main(int argc,char **argv)
     db=open_db();
     assert(scalar(db,"SELECT count(*) FROM device WHERE mac IS NOT NULL")==1);
     assert(scalar(db,"SELECT count(*) FROM audit WHERE owner=3")==2);
+    Journal j={.id=4,.version=1,.rev=1,.day=20261231,.kind=1,.amount=33,.memo="Credit error"};
+    assert(!store_journal(db,&j,false) && j.after.credit==33);
+    assert(!store_journal(db,&j,true) && store_journal(db,&j,true)==STALE);
+    j.rev++; j.kind=2; j.amount=34;
+    assert(store_journal(db,&j,false)==BAD_INPUT);
+    j.amount=33;
+    assert(!store_journal(db,&j,false) && !j.after.credit && !store_journal(db,&j,true));
+    assert(!store_schedule(db,4,4,j.day,2,30,5));
+    j.rev++; j.kind=5; j.amount=150;
+    assert(!store_journal(db,&j,false) && j.after.end==20270130 && !store_journal(db,&j,true));
+    assert(scalar(db,"SELECT count(*) FROM journal WHERE owner=4")==3);
     assert(!sqlite3_close(db));
     puts("Registry migration, rollback, access, replacement, policy, retirement and race passed");
 }

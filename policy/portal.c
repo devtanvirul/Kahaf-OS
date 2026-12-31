@@ -68,7 +68,11 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     n->end=plan.end;
     n->credit=plan.credit;
     n->months=billing_months(&e.account,today);
-    if (n->months) n->plan=plan;
+    n->periods=billing_periods(&e.account,today);
+    if (n->months || n->periods>1) {
+        n->plan=plan;
+        if (!n->months && e.account.bill_day) n->plan.anchor=e.account.bill_day;
+    }
     n->extra_days=billing_overdue(&e.account,today);
     if ((rc=billing_charge(&e.account,today,&n->extra)) ||
         (rc=billing_total(&e.account,today,1,&n->bill))) return rc;

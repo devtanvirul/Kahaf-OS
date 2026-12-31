@@ -563,6 +563,11 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     text(f,n->name);
     if (p->show_phone && *n->phone) { line(f,p,W_MOBILE); text(f,n->phone); }
     if (n->months) months(f,n,p);
+    else if (n->periods>1) {
+        Notice item=*n;
+        item.months=n->periods;
+        months(f,&item,p);
+    }
     else if (n->bill!=n->fee) { line(f,p,W_BILL_MONTH); fprintf(f,"৳%" PRId64,n->fee); }
     if (n->extra) {
         fputs("</dd><dt>",f);

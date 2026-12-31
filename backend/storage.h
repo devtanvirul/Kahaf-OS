@@ -18,10 +18,21 @@ typedef struct {
 
 /* Append-only tariff changes. Owner zero is the default, 0 inherits,
  * 1 charges overdue days, 2 bills whole months only. */
-#define TARIFF_SCHEMA "CREATE TABLE tariff(seq INTEGER PRIMARY KEY,owner INTEGER NOT NULL CHECK(owner>=0),day INTEGER NOT NULL,mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 2)) STRICT"
-typedef struct { int64_t seq; int mode, global; } Tariff;
+#define TARIFF_SCHEMA "CREATE TABLE tariff(seq INTEGER PRIMARY KEY,owner INTEGER NOT NULL CHECK(owner>=0),day INTEGER NOT NULL,mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 2),bill_day INTEGER NOT NULL CHECK(bill_day BETWEEN 0 AND 31),grace_day INTEGER NOT NULL CHECK(grace_day BETWEEN 0 AND 31)) STRICT"
+typedef struct { int64_t seq; int mode, global, bill_day, grace_day, default_bill, default_grace; } Tariff;
 int store_tariff(sqlite3 *db,int64_t owner,Tariff *out);
+int store_schedule(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode,int bill_day,int grace_day);
 int store_tariff_save(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode);
+
+#define JOURNAL_SCHEMA "CREATE TABLE journal(seq INTEGER PRIMARY KEY,owner INTEGER NOT NULL,rev INTEGER NOT NULL,day INTEGER NOT NULL,kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 6),amount INTEGER NOT NULL CHECK(amount>0),memo TEXT NOT NULL) STRICT"
+typedef struct {
+    uint64_t id,version,rev;
+    int day,kind;
+    int64_t amount;
+    char memo[89];
+    Plan after;
+} Journal;
+int store_journal(sqlite3 *db,Journal *entry,bool save);
 
 /* One owned connection per worker. Close with sqlite3_close().
  * Returns billing Result or negative StoreError. Outputs valid only on OK. */

@@ -105,6 +105,12 @@ typedef struct {
         int64_t deadline;
         PlanEdit rows[PLAN_BATCH_MAX];
     } batch;
+    struct {
+        Journal row;
+        Ticket ticket;
+        int64_t deadline;
+        unsigned char token[16];
+    } adjustment;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -452,7 +458,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
+enum { JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -495,7 +501,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==JOURNAL || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -726,7 +732,7 @@ static size_t guest_codes(Writer *w,const unsigned char *in,size_t n,unsigned ch
 static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
 {
     out[0]=4;
-    if (n!=83 || number(in+66)<0 || number(in+74)<0) return 1;
+    if ((n!=83 && n!=85) || number(in+66)<0 || number(in+74)<0) return 1;
     Ticket t;
     memcpy(&t,in+2,sizeof t);
     bool allowed=admin_authorized(&w->service.admin,&t,now);
@@ -736,7 +742,7 @@ static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned
     sqlite3 *db=w->service.billing;
     if (in[82]!=255) {
         if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
-        int rc=store_tariff_save(db,owner,number(in+74),today,in[82]);
+        int rc=store_schedule(db,owner,number(in+74),today,in[82],n==85 ? in[83] : 0,n==85 ? in[84] : 0);
         if (rc) { out[0]=rc==DB_ERROR ? 5 : 4; return 1; }
     }
     Tariff rule;
@@ -745,7 +751,11 @@ static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned
     encode(out+1,8,rule.seq);
     out[9]=(unsigned char)rule.mode;
     out[10]=(unsigned char)rule.global;
-    return 11;
+    out[11]=(unsigned char)rule.bill_day;
+    out[12]=(unsigned char)rule.grace_day;
+    out[13]=(unsigned char)rule.default_bill;
+    out[14]=(unsigned char)rule.default_grace;
+    return 15;
 }
 
 /* A bounded page, consistent with the customer portal. No receipt or
@@ -795,6 +805,7 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
         r[57]=billing_promised(p);
         r[58]=a->monthly_only;
         r[59]=(unsigned char)size;
+        r[188]=due ? (unsigned char)billing_periods(a,today) : 0;
         memcpy(r+60,name,(size_t)size);
         out[1]++;
     }
@@ -888,6 +899,99 @@ static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned cha
         out[1]++;
     }
     if (sqlite3_finalize(q) || step!=SQLITE_DONE || !out[1]) return 1;
+    out[0]=0;
+    return POSTPONED_REPLY;
+}
+
+/* Aggregate only actual receipts. Exclude replaced and reversed payments.
+ * Discounts change service, never the cash total. Rows are paged by seq. */
+static int statement(sqlite3 *db,const unsigned char *in,unsigned char *out)
+{
+    int first=(int)decode32(in),last=(int)decode32(in+4);
+    int64_t owner=number(in+8),after=number(in+16);
+    if (first<20000101 || last<first || last>21991231 || owner<0 || after<0) return BAD_INPUT;
+    sqlite3_stmt *q=NULL;
+    const char *cash="SELECT coalesce(m.method,0),sum(p.amount),count(*) FROM ledger p "
+        "LEFT JOIN payment_note m ON m.id=p.id AND m.rev=p.rev "
+        "WHERE p.day BETWEEN ?1 AND ?2 AND p.op IN (1,2) AND (?3=0 OR p.id=?3) "
+        "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)) "
+        "GROUP BY coalesce(m.method,0)";
+    if (sqlite3_prepare_v2(db,cash,-1,&q,NULL)) return DB_ERROR;
+    int step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        int method=sqlite3_column_int(q,0);
+        if (method<0 || method>5) break;
+        encode(out+1+method*12,8,sqlite3_column_int64(q,1));
+        encode(out+9+method*12,4,sqlite3_column_int64(q,2));
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return DB_ERROR;
+    if (sqlite3_table_column_metadata(db,"main","journal",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK) return OK;
+    const char *sum="SELECT kind,sum(amount) FROM journal WHERE day BETWEEN ?1 AND ?2 AND (?3=0 OR owner=?3) GROUP BY kind";
+    if (sqlite3_prepare_v2(db,sum,-1,&q,NULL)) return DB_ERROR;
+    step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        int kind=sqlite3_column_int(q,0);
+        if (kind<1 || kind>6) break;
+        encode(out+73+8*(kind-1),8,sqlite3_column_int64(q,1));
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return DB_ERROR;
+    const char *items="SELECT seq,owner,rev,day,kind,amount,memo FROM journal WHERE day BETWEEN ?1 AND ?2 "
+        "AND (?3=0 OR owner=?3) AND (?4=0 OR seq<?4) ORDER BY seq DESC LIMIT 4";
+    if (sqlite3_prepare_v2(db,items,-1,&q,NULL)) return DB_ERROR;
+    step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ||
+        sqlite3_bind_int64(q,4,after) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        if (out[121]==3) { out[122]=1; step=SQLITE_DONE; break; }
+        unsigned char *r=out+123+128*out[121];
+        for (int k=0;k<3;k++) encode(r+k*8,8,sqlite3_column_int64(q,k));
+        encode(r+24,4,sqlite3_column_int64(q,3));
+        r[28]=(unsigned char)sqlite3_column_int(q,4);
+        encode(r+29,8,sqlite3_column_int64(q,5));
+        const unsigned char *memo=sqlite3_column_text(q,6);
+        int len=sqlite3_column_bytes(q,6);
+        if (!memo || len<1 || len>88) break;
+        r[37]=(unsigned char)len;
+        memcpy(r+38,memo,(size_t)len);
+        out[121]++;
+    }
+    return sqlite3_finalize(q) || step!=SQLITE_DONE ? DB_ERROR : OK;
+}
+
+static size_t journal_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    memset(out,0,POSTPONED_REPLY);
+    out[0]=4;
+    if (n<66) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    Journal *j=&w->adjustment.row;
+    if (in[1]==STATEMENT) {
+        if (n!=90 || statement(db,in+66,out)) return 1;
+    } else if (n==82) {
+        if (!w->adjustment.deadline || now>=w->adjustment.deadline || today!=j->day ||
+            CRYPTO_memcmp(&w->adjustment.ticket,&t,sizeof t) || CRYPTO_memcmp(w->adjustment.token,in+66,16)) return 1;
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_journal(db,j,true);
+        OPENSSL_cleanse(&w->adjustment,sizeof w->adjustment);
+        if (rc) return 1;
+    } else {
+        OPENSSL_cleanse(&w->adjustment,sizeof w->adjustment);
+        if (n<100 || n>187 || number(in+66)<0 || number(in+74)<0 || number(in+82)<0 ||
+            number(in+90)<=0 || memchr(in+99,0,n-99)) return 1;
+        j->id=number(in+66); j->version=number(in+74); j->rev=number(in+82);
+        j->amount=number(in+90); j->kind=in[98]; j->day=today;
+        memcpy(j->memo,in+99,n-99);
+        if (!panel_text(j->memo,sizeof j->memo,64) || store_journal(db,j,false) ||
+            RAND_bytes(w->adjustment.token,16)!=1) return 1;
+        w->adjustment.ticket=t;
+        w->adjustment.deadline=now+60;
+        memcpy(out+1,w->adjustment.token,16);
+        encode(out+17,8,j->after.credit);
+        encode(out+25,4,j->after.end);
+        encode(out+29,4,j->day);
+    }
     out[0]=0;
     return POSTPONED_REPLY;
 }
@@ -1398,6 +1502,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==JOURNAL || in[1]==STATEMENT))
+        return journal_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]==LAST_BATCH)
         return last_batch(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==PLAN_BATCH)

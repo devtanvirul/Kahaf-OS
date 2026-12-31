@@ -149,18 +149,23 @@ int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out)
 int store_tariff(sqlite3 *db,int64_t owner,Tariff *out)
 {
     if (!db || !out || owner<0) return BAD_INPUT;
-    *out=(Tariff){0,owner ? 0 : 1,1};
+    *out=(Tariff){.mode=owner ? 0 : 1,.global=1};
     /* A pre-upgrade database does not need a write just to read a bill. */
     if (sqlite3_table_column_metadata(db,"main","tariff",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK)
         return single(db,"SELECT count(*) FROM sqlite_schema WHERE name='tariff'","0") ? OK : DB_ERROR;
     sqlite3_stmt *s=NULL;
     const char *sql="SELECT coalesce(max(seq),0),"
         "coalesce((SELECT mode FROM tariff WHERE owner=?1 ORDER BY seq DESC LIMIT 1),0),"
-        "coalesce((SELECT mode FROM tariff WHERE owner=0 ORDER BY seq DESC LIMIT 1),1) FROM tariff";
+        "coalesce((SELECT mode FROM tariff WHERE owner=0 ORDER BY seq DESC LIMIT 1),1),"
+        "coalesce((SELECT bill_day FROM tariff WHERE owner=?1 ORDER BY seq DESC LIMIT 1),0),"
+        "coalesce((SELECT grace_day FROM tariff WHERE owner=?1 ORDER BY seq DESC LIMIT 1),0),"
+        "coalesce((SELECT bill_day FROM tariff WHERE owner=0 ORDER BY seq DESC LIMIT 1),0),"
+        "coalesce((SELECT grace_day FROM tariff WHERE owner=0 ORDER BY seq DESC LIMIT 1),0) FROM tariff";
     if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return DB_ERROR;
     int rc=DB_ERROR;
     if (!sqlite3_bind_int64(s,1,owner) && sqlite3_step(s)==SQLITE_ROW) {
-        *out=(Tariff){sqlite3_column_int64(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2)};
+        *out=(Tariff){sqlite3_column_int64(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2),
+            sqlite3_column_int(s,3),sqlite3_column_int(s,4),sqlite3_column_int(s,5),sqlite3_column_int(s,6)};
         if (!owner) out->mode=out->global;
         if (out->global>=1 && out->global<=2 && out->mode>=0 && out->mode<=2) rc=OK;
     }
@@ -169,17 +174,24 @@ int store_tariff(sqlite3 *db,int64_t owner,Tariff *out)
 
 int store_tariff_save(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode)
 {
+    return store_schedule(db,owner,seq,day,mode,0,0);
+}
+
+int store_schedule(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode,int bill_day,int grace_day)
+{
+    if (bill_day<0 || bill_day>31 || grace_day<0 || grace_day>31 || (mode!=2 && (bill_day || grace_day))) return BAD_INPUT;
     if (!db || owner<0 || seq<0 || mode<(!owner) || mode>2 || day<20000101 || day>21991231) return BAD_INPUT;
     if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
     Tariff t;
     int rc=store_tariff(db,owner,&t);
-    if (rc || t.seq!=seq || t.mode==mode) return finish(db,rc ? rc : STALE);
+    if (rc || t.seq!=seq || (t.mode==mode && t.bill_day==bill_day && t.grace_day==grace_day)) return finish(db,rc ? rc : STALE);
     if (!seq && run(db,TARIFF_SCHEMA)) return finish(db,DB_ERROR);
     sqlite3_stmt *s=NULL;
-    const char *sql="INSERT INTO tariff(owner,day,mode) SELECT ?1,?2,?3 WHERE ?1=0 OR EXISTS("
+    const char *sql="INSERT INTO tariff(owner,day,mode,bill_day,grace_day) SELECT ?1,?2,?3,?4,?5 WHERE ?1=0 OR EXISTS("
         "SELECT 1 FROM customer WHERE id=?1 AND retired=0)";
     if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return finish(db,DB_ERROR);
     if (sqlite3_bind_int64(s,1,owner) || sqlite3_bind_int(s,2,day) || sqlite3_bind_int(s,3,mode) ||
+        sqlite3_bind_int(s,4,bill_day) || sqlite3_bind_int(s,5,grace_day) ||
         sqlite3_step(s)!=SQLITE_DONE) rc=DB_ERROR;
     else if (!sqlite3_changes(db)) rc=MISSING;
     if (sqlite3_finalize(s)) rc=DB_ERROR;
@@ -193,7 +205,11 @@ int store_latest(sqlite3 *db, uint64_t id, Entry *out)
     if (rc) return rc;
     Tariff t;
     rc=store_tariff(db,id,&t);
-    if (!rc) out->account.monthly_only=(t.mode ? t.mode : t.global)==2;
+    if (!rc) {
+        out->account.monthly_only=(t.mode ? t.mode : t.global)==2;
+        out->account.bill_day=t.mode ? t.bill_day : t.default_bill;
+        out->account.grace_day=t.mode ? t.grace_day : t.default_grace;
+    }
     return rc;
 }
 
@@ -431,6 +447,63 @@ int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day)
         if (!rc && (sqlite3_bind_int64(q,1,last+1) || sqlite3_bind_int64(q,2,e->id) ||
             sqlite3_bind_int64(q,3,e->revision+1) || sqlite3_step(q)!=SQLITE_DONE || sqlite3_reset(q))) rc=DB_ERROR;
     }
+    if (sqlite3_finalize(q)) rc=DB_ERROR;
+    return finish(db,rc);
+}
+
+/* An adjustment never becomes a cash receipt. A discount buys service in
+ * exactly the same units as a regular payment. Removing credit is bounded
+ * by the unspent balance, and a refund is separately identified. */
+int store_journal(sqlite3 *db,Journal *j,bool save)
+{
+    if (!db || !j || j->kind<1 || j->kind>6 || j->amount<1 || j->amount>99999999 ||
+        !j->memo[0] || !memchr(j->memo,0,sizeof j->memo) || j->day<20000101 || j->day>21991231 ||
+        (j->kind==6 ? j->id!=0 : !valid_id(j->id))) return BAD_INPUT;
+    if (run(db,save ? "BEGIN IMMEDIATE" : "BEGIN")) return DB_ERROR;
+    int rc=OK;
+    if (j->id) {
+        Entry e;
+        rc=active_profile(db,j->id,j->version);
+        if (!rc) rc=store_latest(db,j->id,&e);
+        if (rc) return finish(db,rc);
+        Account a=e.account;
+        if (a.revision!=j->rev || a.last_request>=INT64_MAX || a.revision>=INT64_MAX ||
+            j->day<a.last_day || !a.plan.fee) return finish(db,STALE);
+        Plan next=a.plan;
+        if (j->kind==2 || j->kind==3) {
+            if (j->amount>next.credit) return finish(db,BAD_INPUT);
+            next.credit-=j->amount;
+        } else if (j->kind==1) {
+            if (j->amount>INT64_MAX-next.credit) return finish(db,RANGE_ERROR);
+            next.credit+=j->amount;
+        } else {
+            int64_t due=0;
+            int months;
+            enum State state=billing_state(&a.plan,j->day);
+            if ((state!=GRACE && state!=EXPIRED) || billing_total(&a,j->day,1,&due) ||
+                j->amount>due || (j->kind==5 && j->amount!=due) ||
+                billing_daily(&a,j->day,j->amount,&next,&months)) return finish(db,BAD_INPUT);
+        }
+        if (save && (j->after.credit!=next.credit || j->after.end!=next.end ||
+            j->after.grace!=next.grace || j->after.anchor!=next.anchor)) return finish(db,STALE);
+        j->after=next;
+        if (save) {
+            a.plan=next;
+            a.last_day=j->day;
+            a.last_request++;
+            a.revision++;
+            rc=append(db,(Entry){a,POLICY,AUTO,j->rev,0,0});
+        }
+    }
+    if (!save || rc) return finish(db,rc);
+    if (sqlite3_table_column_metadata(db,"main","journal",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK &&
+        run(db,JOURNAL_SCHEMA)) return finish(db,DB_ERROR);
+    sqlite3_stmt *q=NULL;
+    if (sqlite3_prepare_v2(db,"INSERT INTO journal(owner,rev,day,kind,amount,memo) VALUES(?,?,?,?,?,?)",-1,&q,NULL))
+        return finish(db,DB_ERROR);
+    if (sqlite3_bind_int64(q,1,j->id) || sqlite3_bind_int64(q,2,j->id ? j->rev+1 : 0) ||
+        sqlite3_bind_int(q,3,j->day) || sqlite3_bind_int(q,4,j->kind) || sqlite3_bind_int64(q,5,j->amount) ||
+        sqlite3_bind_text(q,6,j->memo,-1,SQLITE_STATIC) || sqlite3_step(q)!=SQLITE_DONE) rc=DB_ERROR;
     if (sqlite3_finalize(q)) rc=DB_ERROR;
     return finish(db,rc);
 }

@@ -36,6 +36,7 @@ typedef struct {
     int extra_days;     /* Days with internet since the bill was due, and their price. */
     int64_t extra,bill; /* bill is what buys the next month today: fee and extra without the credit. */
     char name[129],phone[33];
+    int periods; /* Full billing periods, independent of a promise. */
     int months; /* Unpaid months of a customer who pays next month, otherwise 0. */
     Plan plan;  /* Only with these months, for their dates. */
     int64_t paid; /* An active customer's payment, if it was the last change. */

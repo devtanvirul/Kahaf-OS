@@ -15,3 +15,11 @@ Run tests/billing.sh, tests/storage.sh and tests/check.sh, then the isolated liv
 ## Group changes
 
 Customers → Select customers → Edit selected plans. Only checked, visible customers take part. Up to 50. Leave unused fields blank. To move 31 December to 30 December while keeping 5 January as the last day of grace, fill both dates. The preview shows every customer and both states. Existing payment promises must be handled individually. Each accepted row replaces the review token. The writer checks the ticket, two-minute deadline, profile and ledger versions, then saves the entire set or nothing. The optional plan_batch table links immutable plan revisions. Billing → Undo last plan batch opens an inverse preview. A newer ledger entry for any participant, a retired account or an anchor that cannot be reproduced prevents reversal. Restoring creates another batch.
+
+## Recurring dates, adjustments and statements
+
+For monthly-only plans, choose a day for future renewals and a grace day in the following month. A customer using the default inherits both. A personal override owns both fields. Existing dates do not move when this preference is saved. The payment preview shows the effect of a renewal. A missing day in February uses the last day and the selected day returns in March.
+
+Use Adjust balance for a documented correction, discount, waiver or refund already made. Use Pay to collect real money. Adjustments append a plan revision and a linked journal row, never a cash payment. A partial discount stays in credit until there is enough for a complete period. The writer checks the proposed balance and expiry again before saving. A rejected or stale approval never applies twice. Reversed receipts are excluded from the business report. A receipt whose details were deleted cannot be counted by these reports. A deleted receipt does not undo the original payment. Select Reverse payment on the latest receipt for a balance reversal.
+
+The optional journal table is in billing backups. A report is a statement of the selected dates, not a historical snapshot of every invoice. The cash total excludes discounts and adds no promised amount. Net cash subtracts recorded expenses and refunds. The portal editor keeps up to five earlier versions for the current session only.
