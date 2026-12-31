@@ -2,7 +2,7 @@
 
 - [ ] 12 The owner's audit and the firmware update from the panel, asked for on 2026-12-31 (0.66.0).
   - [x] Panel, router and customer pages, tested with made-up data and from 0.54.0 and back.
-  - [ ] One image and one public release with app 1.4.0, asked for by the owner.
+  - [x] One image and one public release with app 1.4.0, asked for by the owner: v0.66.0.
   - [ ] On the owner's router: write 0.66.0 once with LuCI, turn on the System page, press "Use the recommended settings", compare one bill with the customer page.
   - [ ] The next version from the page Firmware update.
 

@@ -34,7 +34,7 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 
 ## 2. State on 2026-12-31
 
-- 0.66.0 brings the points of the owner's audit: monthly bills without an extra charge, billing summary, tabs, groups and notes of a customer, corrected receipts, daily backups, and the firmware update from the panel. See [docs/MONTHLY.md](docs/MONTHLY.md) and [docs/IMAGE.md](docs/IMAGE.md). Tested with made-up data only.
+- 0.66.0 brings the points of the owner's audit: monthly bills without an extra charge, billing summary, tabs, groups and notes of a customer, corrected receipts, daily backups, and the firmware update from the panel. See [docs/MONTHLY.md](docs/MONTHLY.md) and [docs/IMAGE.md](docs/IMAGE.md). Public release [v0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) on 2026-12-31. Tested with made-up data only.
 - 0.65.0 lists the devices of the own network and of the guest Wi-Fi on the Devices page. Public release [v0.65.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.65.0) on 2026-12-30. Tested with made-up data only.
 - 0.64.0 lets the owner change every text and button of the customer pages and adds a WhatsApp button, see [docs/PORTAL-WORDS.md](docs/PORTAL-WORDS.md). Public release [v0.64.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.64.0) on 2026-12-29. Tested with made-up data only.
 - 0.63.0 brings the river design for the panel and the customer pages, see [docs/RIVER.md](docs/RIVER.md), and app 1.4.0 in the same colours. Public release [v0.63.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.63.0) on 2026-12-29. 0.62.0 was merged but never published. Tested with made-up data only.
