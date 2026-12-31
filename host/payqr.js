@@ -88,6 +88,8 @@ function readHosts(text) {
   Object.assign(name, {type:"text", maxLength:40, autocomplete:"off"});
   file.setAttribute("aria-label", "QR image");
   nameLabel.append(name);
+  // Beside each Save: what customers have now, and whether this page differs.
+  const codeState = chip("", "plain"), openState = chip("", "plain"), shownName = node("strong", "");
   remove.classList.add("remove");
   codeSave.className = "primary";
   const showTo = block("choices", labelled("Customers in the grace period", grace), labelled("Customers whose plan has ended", ended));
@@ -99,7 +101,7 @@ function readHosts(text) {
     showPortal();
   });
   const codeCard = block("panel payqr", block("panel-head", node("h2", "Bangla QR"), on), node("p", "Customers scan it on the billing portal and send the bill."),
-    block("qr-upload", picture, codeText), file, nameLabel, node("h3", "Show it to"), showTo, codeInfo, block("actions", codeSave, preview));
+    block("qr-upload", block("qr-ticket", picture, shownName), block("", codeText, nameLabel, node("h3", "Show it to"), showTo)), file, codeInfo, block("actions save-row", codeSave, preview, codeState));
 
   // What stays open.
   const open = checkbox("Open after expiry", "toggle"), speed = document.createElement("select"), hosts = document.createElement("textarea");
@@ -121,7 +123,7 @@ function readHosts(text) {
   const openCard = block("panel payqr", block("panel-head", node("h2", "Open after expiry"), open),
     node("p", "Only for registered customers whose plan has ended. Everything else stays closed."), ...apps.map(app => app.row), speedLabel, hostsLabel,
     hint("One website name in each line, for example of a bank app. An app that does not load may need more names."),
-    hint("In the grace period the whole internet still works, so nothing has to be opened there."), openInfo, block("actions", openSave));
+    hint("In the grace period the whole internet still works, so nothing has to be opened there."), openInfo, block("actions save-row", openSave, openState));
 
   const pageInfo = status(), columns = block("overview-columns", codeCard, openCard);
   payQrView.id = "payqr";
@@ -142,6 +144,20 @@ function readHosts(text) {
     remove.hidden = !has;
     for (const {input} of apps) input.disabled = !open.checked;
     speed.disabled = hosts.disabled = !open.checked;
+    paintState();
+  }
+  // The settings of one card as they would be saved.
+  const codeDraft = () => ({shown:(on.checked ? 1 : 0) | (grace.checked ? 2 : 0) | (ended.checked ? 4 : 0), modules:payQrDraft.modules, name:name.value.trim()});
+  const openDraft = () => ({open:(open.checked ? 1 : 0) | apps.reduce((sum, {bit, input}) => sum | (input.checked ? bit : 0), 0), pace:Number(speed.value)});
+  function paintState() {
+    shownName.textContent = name.value.trim();
+    if (!payQr || !payQrDraft) return;
+    const say = (el, changed, live, text) => { el.className = "chip " + (changed ? "warn" : live ? "good" : "plain"); el.textContent = changed ? "Not saved yet" : text; };
+    const code = codeDraft(), after = openDraft(), fresh = !payQr.shown && !payQr.modules.length;
+    const people = [payQr.shown & 2 && "grace", payQr.shown & 4 && "ended"].filter(Boolean).join(" and ");
+    say(codeState, code.modules !== payQr.modules || code.name !== payQr.name || (code.shown !== payQr.shown && !(fresh && !on.checked)), payQr.shown & 1, payQr.shown & 1 ? "Saved: shown to " + people : "Saved: not on the portal");
+    say(openState, (payQr.open || open.checked) && (after.open !== payQr.open || after.pace !== payQr.pace || hosts.value.trim() !== payQr.hosts), payQr.open & 1,
+      payQr.open & 1 ? "Saved: open after expiry" : "Saved: nothing stays open");
   }
   function take(modules, owner) {
     if (payQrBusy || !payQrDraft) return;
@@ -198,13 +214,13 @@ function readHosts(text) {
     if (payQrBusy || !csrf || !payQr) return;
     const info = part === "code" ? codeInfo : openInfo, session = generation, next = {...payQr};
     if (part === "code") {
-      Object.assign(next, {shown:(on.checked ? 1 : 0) | (grace.checked ? 2 : 0) | (ended.checked ? 4 : 0), modules:payQrDraft.modules, name:name.value.trim()});
+      Object.assign(next, codeDraft());
       const problem = on.checked && !grace.checked && !ended.checked ? "Choose who sees the QR." : on.checked && !next.name ? "Write the name of the QR account. Customers compare it before they pay." : "";
       if (problem) { info.textContent = problem; return; }
     } else {
       const read = readHosts(hosts.value);
       if (read.problem) { info.textContent = read.problem; return; }
-      Object.assign(next, {open:(open.checked ? 1 : 0) | apps.reduce((sum, {bit, input}) => sum | (input.checked ? bit : 0), 0), pace:Number(speed.value), hosts:read.hosts});
+      Object.assign(next, openDraft(), {hosts:read.hosts});
       if (open.checked && next.open === 1 && !next.hosts) { info.textContent = "Choose what stays open, or switch it off."; return; }
     }
     lock(true);
@@ -238,6 +254,8 @@ function readHosts(text) {
     columns.hidden = !qr;
     pageInfo.textContent = qr ? "" : "The settings could not be read. Open this page again.";
   }
+  payQrView.addEventListener("input", paintState);
+  payQrView.addEventListener("change", paintState);
   addView("Bangla QR", payQrView, openPayQr, "qr", "Workspace");
 
   const close = closeLive;

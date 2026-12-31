@@ -17,8 +17,12 @@ with sync_playwright() as pw:
             "বিল পরিশোধের সময় হয়েছে" if grace else "ইন্টারনেটের মেয়াদ শেষ")
         expect(page.locator("img,script,form,iframe")).to_have_count(0)
         expect(page.locator("strong")).to_have_text("৳517" if grace else "৳458")
+        # What the bill is made of, then how to pay it: each opens on a tap.
+        expect(page.locator("article dl")).to_be_hidden()
+        page.locator("article summary").click()
+        expect(page.locator("article dl")).to_be_visible()
         expect(page.locator("details p")).to_be_hidden()
-        page.locator("summary").click()
+        page.locator("main > details > summary").click()
         expect(page.locator("details p")).to_have_text("রিমা <img> {bill} · " + ("৳517" if grace else "৳458") + " · " +
                                                      ("04/03/2024" if grace else "28/02/2024"))
         if grace:

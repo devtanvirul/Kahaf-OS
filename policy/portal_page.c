@@ -229,17 +229,17 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           "body{margin:0;overflow-x:hidden;background:var(--deep);color:#0b2239;"
           "font:16px/1.6 Inter,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
           "main{max-width:430px;margin:0 auto;padding:0 14px 24px;overflow-wrap:anywhere}"
-          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:252px;"
+          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:196px;"
           "padding:16px 4px;color:var(--on);font-size:21px;font-weight:750;line-height:1.35}"
-          "header>.sky{position:absolute;z-index:-1;top:0;left:50%;width:100vw;height:350px;transform:translateX(-50%);stroke:none}"
+          "header>.sky{position:absolute;z-index:-1;top:0;left:50%;width:100vw;height:272px;transform:translateX(-50%);stroke:none}"
           "header>span{min-width:0;padding-top:2px}"
           "em{display:flex;flex:none;align-items:center;gap:7px;min-height:34px;padding:4px 13px;border-radius:99px;background:#fff;"
           "font-size:14px;font-style:normal;font-weight:700}em svg{width:17px;height:17px;stroke-width:2.2}"
           "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
-          "article{position:relative;margin-bottom:12px;padding:22px 20px;border-radius:22px;background:#fff}"
-          "h1{margin:0;font-size:26px;font-weight:750;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}"
-          "h1+p{margin:6px 0 0;color:#3d5165;white-space:pre-wrap;text-wrap:pretty}"
-          "hr{position:relative;height:0;margin:20px 4px;border:0;border-top:3px dotted #b9c8d3;overflow:visible}"
+          "article{position:relative;margin-bottom:12px;padding:18px 20px;border-radius:22px;background:#fff}"
+          "h1{margin:0;font-size:24px;font-weight:750;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}"
+          "h1+p{margin:4px 0 0;font-size:15.5px;line-height:1.55;color:#3d5165;white-space:pre-wrap;text-wrap:pretty}"
+          "hr{position:relative;height:0;margin:15px 4px;border:0;border-top:3px dotted #b9c8d3;overflow:visible}"
           "hr:before,hr:after{content:'';position:absolute;top:-14px;left:-37px;width:26px;height:26px;border-radius:50%;background:var(--deep)}"
           "hr:after{left:auto;right:-37px}"
           "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;"
@@ -250,10 +250,21 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           ":focus-visible{outline:3px solid #7fd3e8;outline-offset:2px}"
           "main>a>svg,summary>svg{width:20px;height:20px}"
           "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;font-size:15px}"
-          "dt,dd{margin:0;padding:9px 0;border-top:1px solid #dbe5eb;color:#3d5165}"
+          "dt,dd{margin:0;padding:7px 0;border-top:1px solid #dbe5eb;color:#3d5165}"
           "dt:first-child,dt:first-child+dd{border:0}"
           "dd{padding-left:14px;text-align:right;font-weight:650;color:#0b2239}"
-          "footer{padding-top:22px;text-align:center;font-size:14px;color:#e3ecf3}footer a{color:inherit;text-decoration:none}",f);
+          /* The next step stays in reach at the lower edge while the page is longer than the phone,
+           * but not on a low screen, where it would cover the QR in a screenshot. */
+          "@media(min-height:700px){main>.info{position:sticky;z-index:2;bottom:10px;box-shadow:0 0 0 3px var(--deep)}}"
+          "article>details{margin-top:12px;border-top:1px solid #dbe5eb}"
+          "article>details>summary{min-height:48px;margin:0 0 -8px;padding:8px 0 0;border:0;background:none;color:#0a667e;font-size:15px}"
+          "article>details>summary:after{content:'';width:8px;height:8px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
+          "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:12px}"
+          /* On a wide screen the steps stand beside the ticket. */
+          "@media(min-width:860px){main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
+          "grid-template-rows:auto repeat(12,max-content) 1fr;gap:0 24px;align-items:start}main:has(>a,>form)>*{grid-column:2}"
+          "main:has(>a,>form)>header{grid-column:1/-1}main:has(>a,>form)>article{grid-column:1;grid-row:2/span 13}}"
+          "footer{padding-top:18px;text-align:center;font-size:14px;color:#e3ecf3}footer a{color:inherit;text-decoration:none}",f);
     /* One colour set per response. No client script or extra request. */
     time_t now=time(NULL);
     int hour=now<0 ? 0 : (int)((now/3600+6)%24);
@@ -456,9 +467,9 @@ static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
 
 /* The bill in large figures. */
 #define BILL ".amt,section{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;font-weight:650}" \
-    "strong{font-size:56px;font-weight:780;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}"
+    "strong{font-size:48px;font-weight:780;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}"
 
-#define PAY_STYLE ".qr{display:block;width:100%%;max-width:%dpx;margin:16px auto 8px;stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
+#define PAY_STYLE ".qr{display:block;width:100%%;max-width:%dpx;margin:12px auto 6px;stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
     ".to{text-align:center}ol{margin:0;padding:0;font-size:15px;line-height:1.5;color:#3d5165;" \
     "list-style:none;counter-reset:n}li{position:relative;padding-left:42px;counter-increment:n}li+li{margin-top:14px}" \
     "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%%;background:var(--deep);color:#fff;" \
@@ -492,11 +503,11 @@ static void month(FILE *f,const Notice *n,const PortalPrefs *p)
     day(date,n->end);
     ring(f,p,n->left<30 ? 30-n->left : 0,n->left,W_UNTIL,date);
 }
-#define TRIP ".trip{--part:#1fa971;--rest:#e0f4eb;position:relative;display:flex;align-items:center;gap:18px;margin-top:18px;color:#08734a}" \
+#define TRIP ".trip{--part:#1fa971;--rest:#e0f4eb;position:relative;display:flex;align-items:center;gap:16px;margin-top:14px;color:#08734a}" \
     ".soon{--part:#f0a31e;--rest:#fdf0d6;color:#8a4a00}.last{--part:#d64545;--rest:#f6bcbc;color:#b82436}" \
-    ".trip svg{width:116px;height:116px;stroke:var(--rest);stroke-width:13}circle+circle{stroke:var(--part)}" \
-    ".trip p{position:absolute;left:0;width:116px;margin:0;font-size:14px;font-weight:650;line-height:1.15;text-align:center}" \
-    ".trip p b{display:block;font-size:40px;font-weight:780;line-height:1.05}" \
+    ".trip svg{width:96px;height:96px;stroke:var(--rest);stroke-width:13}circle+circle{stroke:var(--part)}" \
+    ".trip p{position:absolute;left:0;width:96px;margin:0;font-size:13px;font-weight:650;line-height:1.15;text-align:center}" \
+    ".trip p b{display:block;font-size:33px;font-weight:780;line-height:1.05}" \
     ".trip div{display:grid;min-width:0;font-size:14px;color:#3d5165}.trip div b{font-size:18px;color:#0b2239}"
 
 /* A same-origin referrer lets browsers send a usable Origin with the form.
@@ -530,9 +541,11 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
     bool pays=portal_pays(p,n->access) && view!=PAGE_TIMED && view!=PAGE_BRIEF;
+    /* On a page that stays, what the bill is made of opens on a tap, as it does under a payment QR. */
+    bool folds=!pays && view!=PAGE_TIMED && view!=PAGE_BRIEF && *word(p,W_BTN_BILL);
     char style[5120],code[2048]="";
     /* A code with many modules needs more room for the camera. */
-    if (pays) snprintf(code,sizeof code,PAY_STYLE,p->qr->side>45 ? 290 : 236);
+    if (pays) snprintf(code,sizeof code,PAY_STYLE,p->qr->side>45 ? 300 : 260);
     snprintf(style,sizeof style,"%s" BILL TRIP
           "summary{list-style:none}summary::-webkit-details-marker{display:none}"
           "details p{margin:0;padding:12px 6px 4px;color:#fff;white-space:pre-wrap}form{margin:0}%s%s",
@@ -556,7 +569,9 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     } else {
         fputs(CUT "<section>",f);
         say(f,p,bill_name(n));
-        fprintf(f,"<strong>৳%" PRId64 "</strong></section>" CUT "<dl><dt>",n->bill);
+        fprintf(f,"<strong>৳%" PRId64 "</strong></section>",n->bill);
+        if (folds) { fputs("<details><summary>",f); say(f,p,W_BTN_BILL); fputs("</summary>",f); }
+        fputs(folds ? "<dl><dt>" : CUT "<dl><dt>",f);
     }
     say(f,p,W_CUSTOMER);
     fputs("</dt><dd>",f);
@@ -576,7 +591,7 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     }
     if (!n->months || n->credit) { line(f,p,W_CREDIT); fprintf(f,"৳%" PRId64,n->credit); }
     line(f,p,n->months ? (grace ? W_LATER_LAST : W_LATER_WAS) : grace ? W_LAST_TIME : W_ENDED_ON);
-    fprintf(f,"%s</dd></dl>",date);
+    fprintf(f,"%s</dd></dl>%s",date,folds ? "</details>" : "");
     if (!pays) fputs("</article>",f);
     if (view==PAGE_TIMED || view==PAGE_BRIEF) {
         /* Reading takes longer than the countdown, so the details open on a page that stays. */

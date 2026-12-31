@@ -1,4 +1,6 @@
-/* Single-origin HTTP/1.1 over TLS. One bounded request per child.
+/* Single-origin HTTP/1.1 over TLS. One child per connection, one bounded
+ * request at a time. A browser may ask again on the same connection: over a
+ * phone line each new one costs three round trips before the first answer.
  * Optional one-shot enrollment runs separately from the normal read UI. */
 #define _GNU_SOURCE
 #include "panel.h"
@@ -13,8 +15,10 @@
 #include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
+#include <netinet/tcp.h>
 #include <signal.h>
 #include <poll.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -46,14 +50,27 @@
 #define SESSIONS 8           /* Browsers open spare connections, and each holds a place. */
 #define PATIENCE 12          /* Seconds for a request, and for each step of a file. */
 #define FILE_PATIENCE 90     /* Seconds for a whole file on a slow link. */
+#ifndef IDLE
+#define IDLE 20              /* Seconds that a connection may wait for its next request. */
+#endif
+#define REQUESTS 1000        /* Then the browser opens a new one. */
+#define LAST "Connection: close\r\n"
+#define NEXT "Connection: keep-alive\r\n"
 
 static int64_t ticks(void);
 static struct { const char *own,*other,*ip; int port,fd; unsigned index; } panel;
 static pid_t sessions[SESSIONS];
 
+/* Shared with the children. A place is 0 while its child works and the time
+ * since when it waits for a next request. When a new connection finds no place,
+ * the longest waiting child has to go. Only the side that changes the number
+ * first may act on it, so no child ends after it has begun to read a request. */
+static struct { _Atomic int64_t idle[SESSIONS]; atomic_int wanted; } *places;
+enum { LEAVE=-1 };
+
 static void reject(SSL *tls)
 {
-    const char msg[]="HTTP/1.1 400 Bad Request\r\n" SECURITY "Content-Length: 0\r\n\r\n";
+    const char msg[]="HTTP/1.1 400 Bad Request\r\n" SECURITY LAST "Content-Length: 0\r\n\r\n";
     SSL_write(tls,msg,sizeof msg-1);
 }
 
@@ -85,9 +102,11 @@ static int mark(FILE *file,char out[37])
     return 1;
 }
 
-static void asset(SSL *tls,const char *path,const char *type,int packed,const char *known)
+/* 1 if the whole answer is out and the connection can go on. */
+static int asset(SSL *tls,const char *path,const char *type,int packed,const char *known,const char *link)
 {
     char buf[4096];
+    int whole=0;
     FILE *file=NULL;
     struct stat st;
     if (!packed && !(file=fopen(path,"rb"))) packed=1;
@@ -99,32 +118,36 @@ static void asset(SSL *tls,const char *path,const char *type,int packed,const ch
             file=fopen(path,"rb");
         }
     }
-    if (!file) { reject(tls); return; }
-    if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return; }
+    if (!file) { reject(tls); return 0; }
+    if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return 0; }
     char tag[37],keep[96]="Cache-Control: no-store\r\n";
     if (known && mark(file,tag)) {
         snprintf(keep,sizeof keep,"Cache-Control: private, no-cache\r\nETag: %s\r\n",tag);
         if (!strcmp(known,tag)) {
-            int n=snprintf(buf,sizeof buf,"HTTP/1.1 304 Not Modified\r\n" GUARDS "%s\r\n",keep);
-            SSL_write(tls,buf,n);
+            int n=snprintf(buf,sizeof buf,"HTTP/1.1 304 Not Modified\r\n" GUARDS "%s%s\r\n",link,keep);
+            whole=SSL_write(tls,buf,n)==n;
             fclose(file);
-            return;
+            return whole;
         }
     }
-    int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" GUARDS "%s"
+    int n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\n" GUARDS "%s%s"
                    "Content-Type: %s%s\r\n%sContent-Length: %lld\r\n\r\n",
-                   keep,type,strncmp(type,"text/",5)?"":"; charset=utf-8",packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
+                   link,keep,type,strncmp(type,"text/",5)?"":"; charset=utf-8",packed?"Content-Encoding: gzip\r\n":"",(long long)st.st_size);
     const int64_t end=ticks()+FILE_PATIENCE*1000;
     if (SSL_write(tls,buf,n)==n) {
         size_t len;
+        long long sent=0;
         while ((len=fread(buf,1,sizeof buf,file))) {
             int64_t left=(end-ticks()+999)/1000;
             if (left<=0) break;
             alarm(left<PATIENCE?(unsigned)left:PATIENCE);
             if (SSL_write(tls,buf,len)!=(int)len) break;
+            sent+=(long long)len;
         }
+        whole=sent==(long long)st.st_size;
     }
     fclose(file);
+    return whole;
 }
 
 /* Browsers send a plain list. Anything unusual gets the plain file. */
@@ -140,7 +163,7 @@ static int unpacks(const char *list)
 }
 
 struct request {
-    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest, *packing, *known;
+    char *claim, *line, *host, *origin, *length, *type, *cookie, *csrf, *site, *mode, *dest, *packing, *known, *link;
 };
 
 /* Split only CRLF lines. Reject folded fields, duplicates (even with
@@ -175,6 +198,7 @@ static int parse(char *s,struct request *r)
         else if (!strcasecmp(s,"If-None-Match")) r->known=v;
         else if (!strcasecmp(s,"Cookie")) r->cookie=v;
         else if (!strcasecmp(s,"X-Kahaf-CSRF")) r->csrf=v;
+        else if (!strcasecmp(s,"Connection")) r->link=v;
 #ifdef PANEL_REPORTS
         else if (!strcasecmp(s,"Sec-Fetch-Site")) r->site=v;
         else if (!strcasecmp(s,"Sec-Fetch-Mode")) r->mode=v;
@@ -213,12 +237,34 @@ static void upload(SSL *tls,const struct request *r,const char *first,size_t hav
     if (close(fd)) ok=0;
     alarm(PATIENCE);
     if (!ok) { panel_upload_drop(); reject(tls); return; }
-    const char msg[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
+    const char msg[]="HTTP/1.1 200 OK\r\n" SECURITY LAST "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
     SSL_write(tls,msg,sizeof msg-1);
 }
 #endif
 
-static void serve(SSL *tls,const char *origin,Enrollment *gate)
+/* The answer of the worker in one piece, so that no part of it waits for the
+ * browser to confirm an earlier one. 1 if all of it is out. */
+static int answer(SSL *tls,const char *reply,size_t size,const char *link)
+{
+    const char *body=strstr(reply,"\r\n\r\n");
+    char *out=NULL;
+    size_t length=0;
+    FILE *all=body ? open_memstream(&out,&length) : NULL;
+    if (!all) return 0;
+    body+=4;
+    size_t head=(size_t)(body-reply);
+    fwrite(reply,1,head-2,all);
+    fprintf(all,"%sContent-Length: %zu\r\n\r\n",link,size-head);
+    fwrite(body,1,size-head,all);
+    int ok=!fclose(all) && SSL_write(tls,out,(int)length)==(int)length;
+    free(out);
+    return ok;
+}
+
+/* One request. 1 if the browser may send the next one on this connection. That
+ * needs a browser which asks for it and an answer that went out whole.
+ * Everything unusual ends the connection. */
+static int serve(SSL *tls,const char *origin,Enrollment *gate,int more)
 {
 #ifdef PANEL_BILLING
     char buf[8192+TRANSFER_LIMIT+1];
@@ -228,20 +274,20 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     size_t n=0, head=0;
     while (!head && n<8192) {
         int got=SSL_read(tls,buf+n,8192-n);
-        if (got<=0) return;
+        if (got<=0) return 0;
         n+=got;
         buf[n]=0;
         char *split=strstr(buf,"\r\n\r\n");
         if (split) head=(size_t)(split-buf)+4;
     }
-    if (!head) { reject(tls); return; }
+    if (!head) { reject(tls); return 0; }
     for (size_t i=0;i<head;i++) {
         if (buf[i]=='\r' && i+1<head && buf[i+1]=='\n') { i++; continue; }
-        if (buf[i]<' ' || (unsigned char)buf[i]>126) { reject(tls); return; }
+        if (buf[i]<' ' || (unsigned char)buf[i]>126) { reject(tls); return 0; }
     }
     buf[head-2]=0;
     struct request r={.claim="",.cookie="",.csrf="",.known=""};
-    if (!parse(buf,&r)) { reject(tls); return; }
+    if (!parse(buf,&r)) { reject(tls); return 0; }
     int trusted=r.host && !strcmp(r.host,origin+8) &&
                 (!r.origin || !strcmp(r.origin,origin));
 #ifdef PANEL_REPORTS
@@ -256,28 +302,30 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         if (!visit) trusted=0;
     }
 #endif
+    const int stay=more && !gate && r.link && !strcasecmp(r.link,"keep-alive");
+    const char *link=stay ? NEXT : LAST;
     if (!strncmp(r.line,"GET ",4)) {
-        if (!trusted || r.length || head!=n) { reject(tls); return; }
+        if (!trusted || r.length || head!=n) { reject(tls); return 0; }
         int packed=unpacks(r.packing);
-        if (!strcmp(r.line,"GET / HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html",packed,NULL); return; }
-        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) { asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed,r.known); return; }
-        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) { asset(tls,ASSETS "style.css","text/css",packed,r.known); return; }
-        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) { asset(tls,ASSETS "theme.js","text/javascript",packed,r.known); return; }
-        if (!gate && !strcmp(r.line,AUTHORITY_LINE)) { asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0,NULL); return; }
+        if (!strcmp(r.line,"GET / HTTP/1.1")) return asset(tls,gate?ASSETS "enroll.html":ASSETS "index.html","text/html",packed,NULL,link) && stay;
+        if (!strcmp(r.line,"GET /app.js HTTP/1.1")) return asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed,r.known,link) && stay;
+        if (!strcmp(r.line,"GET /style.css HTTP/1.1")) return asset(tls,ASSETS "style.css","text/css",packed,r.known,link) && stay;
+        if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) return asset(tls,ASSETS "theme.js","text/javascript",packed,r.known,link) && stay;
+        if (!gate && !strcmp(r.line,AUTHORITY_LINE)) return asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0,NULL,link) && stay;
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";
-            const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY "Content-Type: text/plain\r\n\r\n";
+            const char hdr[]="HTTP/1.1 200 OK\r\n" SECURITY LAST "Content-Type: text/plain\r\n\r\n";
             if (SSL_write(tls,hdr,sizeof hdr-1)==sizeof hdr-1) SSL_write(tls,mode,strlen(mode));
-            return;
+            return 0;
         }
         reject(tls);
-        return;
+        return 0;
     }
 #ifdef PANEL_BILLING
     if (!gate && !strcmp(r.line,"POST /api/firmware-file HTTP/1.1")) {
         if (trusted && r.origin && r.type && !strcmp(r.type,"application/octet-stream")) upload(tls,&r,buf+head,n-head);
         else reject(tls);
-        return;
+        return 0;
     }
 #endif
     size_t limit=BODY_LIMIT;
@@ -286,19 +334,19 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
         !strcmp(r.line,"POST /api/firmware HTTP/1.1")) limit=TRANSFER_LIMIT;
 #endif
     if (!r.length || !*r.length || *r.length=='0' || strlen(r.length)>(limit>999 ? 4 : 3) ||
-        strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return; }
+        strspn(r.length,"0123456789")!=strlen(r.length)) { reject(tls); return 0; }
     size_t len=atoi(r.length);
-    if (len>limit || n>head+len) { reject(tls); return; }
+    if (len>limit || n>head+len) { reject(tls); return 0; }
     /* Consume a bounded, unambiguous body before replying. Closing while
      * a separate TLS record is unread can reset the connection on denial. */
     while (n<head+len) {
         int got=SSL_read(tls,buf+n,head+len-n);
-        if (got<=0) return;
+        if (got<=0) return 0;
         n+=got;
     }
     if (!trusted || !r.origin || !r.type || strcmp(r.type,"application/octet-stream")) {
         reject(tls);
-        return;
+        return 0;
     }
 #ifdef PANEL_MODE_LAB
     const char *routes[]={"/api/login","/api/logout","/api/mode","/api/change"};
@@ -331,6 +379,10 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/record-usage-delete HTTP/1.1")) route="/api/record-usage-delete";
     if (!strcmp(r.line,"POST /api/usage HTTP/1.1")) route="/api/usage";
     if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
+    if (!strcmp(r.line,"POST /api/dues-pages HTTP/1.1")) route="/api/dues-pages";
+    if (!strcmp(r.line,"POST /api/device-totals HTTP/1.1")) route="/api/device-totals";
+    if (!strcmp(r.line,"POST /api/usage-chart HTTP/1.1")) route="/api/usage-chart";
+    if (!strcmp(r.line,"POST /api/customer-rows HTTP/1.1")) route="/api/customer-rows";
     if (!strcmp(r.line,"POST /api/access-status HTTP/1.1")) route="/api/access-status";
     if (!strcmp(r.line,"POST /api/nearby HTTP/1.1")) route="/api/nearby";
     if (!strcmp(r.line,"POST /api/nearby-other HTTP/1.1")) route="/api/nearby-other";
@@ -430,35 +482,37 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     }
     if (gate) {
         if (strcmp(r.line,gate->recovery?"POST /api/recover HTTP/1.1":
-                   "POST /api/setup HTTP/1.1")) { reject(tls); return; }
-    } else if (!route) { reject(tls); return; }
+                   "POST /api/setup HTTP/1.1")) { reject(tls); return 0; }
+    } else if (!route) { reject(tls); return 0; }
     if (gate) {
         int rc=enrollment_submit(gate,r.claim,buf+head,len);
         OPENSSL_cleanse(buf,sizeof buf);
         char out[1024];
-        int bytes=snprintf(out,sizeof out,"HTTP/1.1 %d %s\r\n" SECURITY
+        int bytes=snprintf(out,sizeof out,"HTTP/1.1 %d %s\r\n" SECURITY LAST
             "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}",
             rc,rc==201?"Created":rc==403?"Forbidden":rc==410?"Gone":
             rc==409?"Conflict":"Bad Request");
         if (bytes>0 && (size_t)bytes<sizeof out) SSL_write(tls,out,bytes);
-        return;
+        return 0;
     }
     char *response=NULL;
     size_t size=0;
     FILE *stream=open_memstream(&response,&size);
-    if (!stream) return;
+    if (!stream) return 0;
     panel_request(stream,route,r.cookie,r.csrf,buf+head,len);
 #ifdef PANEL_BILLING
-    const size_t most=TRANSFER_LIMIT+1024;
+    /* The largest one holds the balances of 90 accounts. */
+    const size_t most=48*1024;
 #else
     const size_t most=4096;
 #endif
-    if (!fclose(stream) && size && size<most) SSL_write(tls,response,(int)size);
+    const int sent=!fclose(stream) && size && size<most && answer(tls,response,size,link);
 #ifdef PANEL_BILLING
     /* A body may carry a backup passphrase. */
     OPENSSL_cleanse(buf,sizeof buf);
 #endif
     free(response);
+    return sent && stay;
 }
 
 static int64_t ticks(void)
@@ -504,6 +558,39 @@ static int attach(int enrolling)
     return error;
 }
 
+/* Waits for the next request. 0 when none came or the place is wanted. */
+static int again(SSL *tls,int place)
+{
+    if (SSL_pending(tls)) return 1;
+    int64_t since=ticks()+1;
+    alarm(IDLE+PATIENCE);
+    atomic_store(&places->idle[place],since);
+    struct pollfd p={.fd=SSL_get_fd(tls),.events=POLLIN};
+    int ready=0;
+    /* A full house shows in the shared number, either here or to the parent. */
+    if (!atomic_load(&places->wanted)) ready=poll(&p,1,IDLE*1000)>0;
+    if (!atomic_compare_exchange_strong(&places->idle[place],&since,0)) return 0;
+    return ready;
+}
+
+/* The longest waiting child makes room. */
+static void make_room(void)
+{
+    atomic_store(&places->wanted,1);
+    for (;;) {
+        int oldest=-1;
+        int64_t since=0;
+        for (int i=0;i<SESSIONS;i++) {
+            int64_t at=atomic_load(&places->idle[i]);
+            if (sessions[i] && at>0 && (oldest<0 || at<since)) { oldest=i; since=at; }
+        }
+        if (oldest<0) return;
+        if (!atomic_compare_exchange_strong(&places->idle[oldest],&since,LEAVE)) continue;
+        kill(sessions[oldest],SIGTERM);
+        return;
+    }
+}
+
 int main(int argc,char **argv)
 {
     if ((argc!=4 && argc!=5) || !geteuid() || !getegid()) return 1;
@@ -545,6 +632,8 @@ int main(int argc,char **argv)
         if (gate==MAP_FAILED || !enrollment_open(gate,argv[4])) return 1;
         alarm(0);
     }
+    places=mmap(NULL,sizeof *places,PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
+    if (places==MAP_FAILED) return 1;
     panel.own=argv[1];
     panel.other=argv[2];
     panel.ip=ip;
@@ -588,10 +677,18 @@ int main(int argc,char **argv)
     int64_t checked=ticks();
     for (;;) {
         while (active) {
-            pid_t done=waitpid(-1,NULL,active>=SESSIONS?0:WNOHANG);
+            int full=active>=SESSIONS;
+            if (full) {
+                /* A waiting child keeps its place until somebody else needs it. */
+                struct pollfd p={.fd=panel.fd,.events=POLLIN};
+                full=panel.fd>=0 && poll(&p,1,0)>0;
+                if (full) make_room();
+            }
+            pid_t done=waitpid(-1,NULL,full?0:WNOHANG);
             if (!done) break;
             if (done<0) { if (errno==EINTR) continue; return 1; }
             for (int i=0;i<SESSIONS;i++) if (sessions[i]==done) sessions[i]=0;
+            atomic_store(&places->wanted,0);
             active--;
         }
         if (gate && enrollment_status(gate)<=0) {
@@ -613,26 +710,32 @@ int main(int argc,char **argv)
         int ready=poll(&p,1,gate?200:active?1000:2000);
         if (!ready || (ready<0 && errno==EINTR)) continue;
         if (ready<0) return 1;
+        if (active>=SESSIONS) continue;
         int fd=accept4(panel.fd,NULL,NULL,SOCK_CLOEXEC);
         if (fd<0) {
             if (errno==EINTR || errno==EAGAIN || errno==ECONNABORTED || errno==EPROTO) continue;
             return 1;
         }
+        int place=0;
+        while (sessions[place]) place++;
+        atomic_store(&places->idle[place],0);
         pid_t pid=fork();
         if (!pid) {
             close(panel.fd);
             if (prctl(PR_SET_PDEATHSIG,SIGTERM,0,0,0) || getppid()!=parent) _exit(1);
             alarm(PATIENCE);
+            const int now=1;
+            setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&now,sizeof now);
             SSL *tls=SSL_new(ctx);
             if (tls && SSL_set_fd(tls,fd) && SSL_accept(tls)==1) {
-                serve(tls,origin,gate);
+                for (int n=1;serve(tls,origin,gate,n<REQUESTS) && again(tls,place);n++) alarm(PATIENCE);
                 SSL_shutdown(tls);
             }
             _exit(0);
         }
         close(fd);
         if (pid<0) return 1;
-        for (int i=0;i<SESSIONS;i++) if (!sessions[i]) { sessions[i]=pid; break; }
+        sessions[place]=pid;
         active++;
     }
 }

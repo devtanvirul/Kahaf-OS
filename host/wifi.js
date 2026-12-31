@@ -20,6 +20,8 @@ const wifiResults = ["", "The settings were refused.", "The settings had already
 
 {
   wifiList.className = "nearby-list";
+  wifiList.id = "wifiList";
+  wifiStatus.id = "wifiStatus";
   wifiStatus.setAttribute("role", "status");
   wifiPending.className = "wifi-pending";
   wifiPending.hidden = true;

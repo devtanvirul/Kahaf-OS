@@ -206,6 +206,9 @@ function placeCard(row) {
   cards.insertBefore(fresh, next ? next.el : null);
 }
 
+// The next customer after this one, or null. The packaged panel reads several at once.
+let readNext = after => post("customers", {after});
+
 async function loadCustomers(search) {
   if (more.disabled || !csrf) return;
   const session = generation, version = filterVersion;
@@ -223,7 +226,7 @@ async function loadCustomers(search) {
         continue;
       }
       if (more.hidden) break;
-      const row = await post("customers", {after:cursor});
+      const row = await readNext(cursor);
       if (!row) {
         more.hidden = true;
         if (!cards.childElementCount) message.textContent = "No customers yet.";

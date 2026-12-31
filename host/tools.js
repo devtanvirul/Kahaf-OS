@@ -17,7 +17,7 @@ let portalRow = null, portalKind = 0, portalSerial = 0;
   portalChoice.className = "chooser";
   portalPay.classList.add("primary");
   portalKinds.forEach((text, i) => portalTabs.append(overviewButton(text, () => { portalKind = i; showPortal(); })));
-  const full = iconButton("phone", "Full view", () => fullPortal()), text = iconButton("edit", "Edit text & phone", () => views.find(view => view.section === wordsView).tabs[0].click());
+  const full = iconButton("phone", "Full view", () => fullPortal()), text = iconButton("edit", "Edit text & phone", () => openWords({Grace:"Bill due", Expired:"Expired", Active:"Internet on", Blocked:"Blocked", "New device":"New device"}[portalKind ? portalKinds[portalKind] : portalRow?.state] || "Name & phone"));
   full.className = text.className = "link";
   portalView.append(pageHead(portalView, "Portal preview", node("p", "What customers see on their phone. The page itself is in Bengali.")),
     block("portal-columns", block("panel", node("h2", "Preview a customer"), portalChoice, portalTabs, block("panel-head", full, text), portalStatus, portalFacts,
@@ -50,6 +50,9 @@ async function showPortal() {
   portalFacts.replaceChildren(...(portalRow ? [fact("Account", chip(portalRow.state, stateColors[portalRow.state] || "plain")),
     fact("Paid through", portalRow.fee === "0" ? "Free" : recordDate(portalRow.end)), fact("Devices", portalRow.devices)] : []));
   portalStatus.textContent = "Reading…";
+  // Never the page of another customer or state while the new one is read.
+  portalStage.setAttribute("aria-busy", "true");
+  portalStage.replaceChildren(node("p", "Reading the page…"));
   try {
     let page, text;
     if (portalKind) {
@@ -62,30 +65,43 @@ async function showPortal() {
       text = previewKinds[kind] || "The page of today, with the saved portal text.";
     } else text = "No customers yet. The samples show the pages.";
     if (!live()) return;
-    portalStage.replaceChildren(...(page ? [page] : []));
+    portalStage.replaceChildren(page || node("p", portalRow ? "This customer sees no page now." : "Choose a customer, or one of the samples."));
+    portalStage.classList.toggle("empty", !page);
+    portalStage.scrollTop = 0;
     portalStatus.textContent = text;
   } catch {
     if (!live()) return;
-    portalStage.replaceChildren();
+    portalStage.classList.add("empty");
+    portalStage.replaceChildren(node("p", "Nothing to show."), overviewButton("Try again", () => showPortal()));
     portalStatus.textContent = "The portal page could not be read. Try again.";
-  }
+  } finally { if (live()) portalStage.removeAttribute("aria-busy"); }
 }
 
 function fullPortal() {
-  if (!portalStage.firstChild || document.querySelector("dialog")) return;
+  if (!portalStage.querySelector(".portal-page") || document.querySelector("dialog")) return;
+  const top = scrollY, inner = portalStage.scrollTop;
   const box = document.createElement("dialog");
   box.className = "portal-full";
   box.id = "portalFull";
   box.setAttribute("aria-label", "Portal, full view");
   box.append(portalStage.firstChild.cloneNode(true), overviewButton("Close", () => box.close()));
-  box.onclose = () => box.remove();
+  // The full view starts at the top, and the page behind it stays where it was.
+  box.onclose = () => { box.remove(); scrollTo(0, top); portalStage.scrollTop = inner; };
   document.body.append(box);
   box.showModal();
+  box.scrollTop = 0;
 }
 
 // ---- Router test ----
 
 const testView = document.createElement("section"), testList = document.createElement("dl"), testStatus = node("p", "");
+// The result of the last test stands above its steps, with its time.
+const testMark = node("b", "?"), testAge = node("small", "");
+function showResult(look, text) {
+  testMark.className = look;
+  testMark.textContent = {good:"✓", bad:"✕"}[look] || "?";
+  testStatus.textContent = text;
+}
 const testRun = iconButton("pulse", "Run test", () => runTest()), testDevices = document.createElement("select");
 const testDevice = overviewButton("Check this device", () => { if (testDevices.value) openCheck(testDevices.value, testDevices.selectedOptions[0].text); });
 let testBusy = false;
@@ -97,7 +113,8 @@ let testBusy = false;
   testList.className = "check-steps";
   testDevices.setAttribute("aria-label", "Device");
   testView.append(pageHead(testView, "Router test", node("p", "Reads the present state. It changes nothing on the router."), testRun),
-    block("overview-columns", block("panel", node("h2", "Router and services"), testStatus, testList),
+    block("panel test-result", testMark, block("", testStatus, testAge)),
+    block("overview-columns", block("panel", node("h2", "Router and services"), testList),
       block("panel", node("h2", "One device"), node("p", "Follows a device from the internet to its account and names the first thing that stands in the way."),
         block("test-device", testDevices, testDevice))));
   byId("directory").before(testView);
@@ -108,7 +125,7 @@ async function runTest() {
   if (testBusy || !csrf) return;
   const session = generation, quiet = promise => promise.catch(error => { if (!csrf) throw error; return null; });
   testBusy = testRun.disabled = true;
-  testStatus.textContent = "Checking…";
+  showResult("unsure", "Checking…");
   try {
     const status = await quiet(post("status", {}));
     const probe = await quiet(post("check", {frame:"01"}).then(({frame}) => ({route:frame[1] === "1", dns:Number(frame[3]), took:parseInt(frame.slice(4), 16)})));
@@ -124,14 +141,21 @@ async function runTest() {
       step("Clock", status?.router.synced === "1" ? "good" : "unsure", status?.router.synced === "1" ? "Synchronized." : "Not confirmed. Check the date before billing."),
       step("Access by plan", access === 1 ? "good" : access === 0 || access === null ? "unsure" : "bad", access === null ? "Could not be read." : describeAccess(access, 1, 0, 0, 0)[0]),
       step("Data usage", usage === 1 || usage === 6 ? "good" : usage === 0 || usage === null ? "unsure" : "bad", usage === null ? "Could not be read." : describeTraffic(usage, true, rows?.length || 0, 0, 0, 0)[0]),
-      step("Other routers", foreign === null ? "unsure" : foreign.rows.length ? "bad" : "good", foreign === null ? "Could not be read." : foreign.rows.length ? "Another router disturbs the customer network. See the Overview." : "None gives out addresses on the customer network."),
+      step("Other routers", foreign === null ? "unsure" : foreign.rows.length ? "bad" : "good", foreign === null ? "Could not be read." : foreign.rows.length ? "Another router disturbs the customer network." : "None gives out addresses on the customer network."),
       step("Storage", used === null ? "unsure" : used >= 85 ? "bad" : "good", used === null ? "Could not be read." : Math.round(used) + "% used.")];
-    testList.replaceChildren(...steps.map(checkLine));
+    // Each point that is not in order leads to the page where it can be solved.
+    const network = id => () => goTo("Network", () => byId(id)), services = () => goTo("System", () => systemStatus);
+    const places = {Internet:["Internet connection", network("uplink")], "Internet cable (WAN)":["Internet connection", network("uplink")], "Customer network":["Customer Wi-Fi", network("wifiList")],
+      "Access by plan":["Services", services], "Data usage":["Services", services], "Other routers":["Show the other router", network("dhcpStatus")], Storage:["Free some space", () => goTo("Database")]};
+    for (const one of steps) if (one.state !== "good") one.fix = places[one.name];
+    const order = ["bad", "unsure", "good"];
+    testList.replaceChildren(...[...steps].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map(checkLine));
     const bad = steps.filter(one => one.state === "bad").length;
-    testStatus.textContent = bad ? bad + (bad === 1 ? " point needs" : " points need") + " your attention." : steps.some(one => one.state === "unsure") ? "No clear fault. Some points are off or not certain." : "Everything checked is in order.";
+    testAge.textContent = "Tested at " + clockNow() + ". It is not repeated by itself.";
+    showResult(bad ? "bad" : steps.some(one => one.state === "unsure") ? "unsure" : "good", bad ? bad + (bad === 1 ? " point needs" : " points need") + " your attention." : steps.some(one => one.state === "unsure") ? "No clear fault. Some points are off or not certain." : "Everything checked is in order.");
     testDevices.replaceChildren(...(rows || []).slice(0, 300).map(row => new Option((liveNames.get(row.owner) || row.name || "Unassigned device") + " · " + row.mac, row.mac)));
     testDevice.disabled = !testDevices.options.length;
-  } catch { if (session === generation) testStatus.textContent = "The test could not be completed."; }
+  } catch { if (session === generation) showResult("unsure", "The test could not be completed. The points below are from the test before."); }
   finally { if (session === generation) testBusy = testRun.disabled = false; }
 }
 
@@ -159,19 +183,26 @@ let updateGood = null;
   steps.append(...["Create a backup here and download it. Keep it off the router.", "Download the new .bin from the Releases page of Kahaf OS on GitHub.",
     "Choose the file here. Go on only when every point is in order.", "Type the panel password. The router tests the file before it writes anything. Settings, customers and payments stay.",
     "Leave the power on. The router restarts by itself after a few minutes. Then sign in here and compare the number of customers."].map(text => node("li", text)));
+  const before = document.createElement("dl"), releases = luci.cloneNode();
+  releases.href = "https://github.com/devtanvirul/kahaf-os/releases";
+  releases.textContent = "Releases page";
+  for (const [name, text] of [["Changes", "OpenWrt and this panel. An older version than the one above is not meant for this."], ["Stays", "Customers, payments, usage history, portal, Wi-Fi and network settings, and the password."],
+    ["Fits", "Only the Cudy WR3000S v1, with the file for its normal bootloader."], ["Meanwhile", "Nobody has internet for a few minutes. Choose a quiet hour, and keep the power on."]]) before.append(block("", node("dt", name), node("dd", text)));
+  before.className = "before";
   const backup = iconButton("db", "Backup", () => backupButton.click());
   backup.classList.add("primary");
-  updateView.append(pageHead(updateView, "Firmware update", node("p", "The router never updates by itself. You choose the file, the router tests it, and you confirm. No sign-in to OpenWrt is needed.")),
-    block("overview-columns", block("panel", node("h2", "Installed now"), updateFacts, node("h2", "Update in five steps"), steps, block("actions", backup, luci)),
+  updateView.append(pageHead(updateView, "Firmware update", node("p", "The router never updates by itself. You choose the file, the router tests it, and you confirm.")),
+    block("overview-columns", block("panel", node("h2", "Installed now"), updateFacts, node("h2", "Before you start"), before, node("h2", "Update in five steps"), steps, block("actions", backup, releases, luci)),
       block("panel", node("h2", "Check a firmware file"), node("p", "It is checked in this browser first. Nothing is written before you confirm."), fileLabel, sumLabel, updateStatus, updateResult, flashBox)));
   byId("directory").before(updateView);
   addView("Firmware update", updateView, () => loadUpdate(), "update", "Router");
 }
 
 async function loadUpdate() {
-  const session = generation, status = await post("status", {}).catch(() => null);
+  const session = generation, status = await post("status", {}).catch(() => null), saved = await newestBackup().catch(() => null);
   if (session !== generation) return;
-  updateFacts.replaceChildren(...[["Kahaf OS", kahafVersion], ["System", status?.router.release || "Unavailable"], ["Model", status?.router.model || "Unavailable"]].map(([name, value]) => {
+  updateFacts.replaceChildren(...[["Kahaf OS", kahafVersion], ["System", status?.router.release || "Unavailable"], ["Model", status?.router.model || "Unavailable"],
+    ["Newest backup", saved === null ? "Could not be read" : saved || "None yet. Make one first"], ["Last download", backupSaved.read() ? backupTime(backupSaved.read()) + ", with this browser" : "None with this browser"]].map(([name, value]) => {
     const line = document.createElement("div");
     line.append(node("dt", name), node("dd", value));
     return line;
@@ -224,7 +255,7 @@ async function checkUpdate() {
     closeFlash();
     updateResult.replaceChildren();
     updateFacts.replaceChildren();
-    testStatus.textContent = updateStatus.textContent = portalStatus.textContent = "";
+    testAge.textContent = testStatus.textContent = updateStatus.textContent = portalStatus.textContent = "";
   };
   // The links of the landscape on the Overview.
   heroLinks.append(iconButton("pulse", "Router test", () => views.find(view => view.section === testView).tabs[0].click()),

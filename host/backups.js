@@ -15,6 +15,11 @@ function backupRows(data) {
   return rows;
 }
 const backupTime = saved => new Date(saved*1000).toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"medium",timeStyle:"short"});
+// The time of the newest copy, "" without one.
+async function newestBackup() {
+  const saved = Math.max(...backupRows((await post("ledger-list", {frame:"01"})).frame).map(row => row.saved));
+  return saved ? backupTime(saved) : "";
+}
 // The day of the last download, remembered by this browser only.
 const backupSaved = {
   read() { try { return Number(localStorage.getItem("kahafBackupSaved")) || 0; } catch { return 0; } },
@@ -31,6 +36,8 @@ backupButton.onclick = () => {
   modal.className = "customer-editor ledger-editor";
   modal.setAttribute("aria-label","Billing backups");
   const list = node("div",""), summary = node("section",""), automatic = node("p",""), info = node("p","");
+  // What there is stands first, then the copies, then going back to one of them.
+  const latest = node("strong","Checking…"), fetched = node("p",""), choices = node("div","");
   const create = node("button","Create backup"), close = node("button","Close");
   info.setAttribute("role","status");
   let busy = false, stop = null, imported = "";
@@ -56,6 +63,11 @@ backupButton.onclick = () => {
     list.replaceChildren();
     imported = "";
     const stored = [];
+    choices.replaceChildren();
+    const newest = Math.max(rows[0].saved,rows[1].saved,rows[2].saved,rows[5].saved,rows[6].saved), taken = backupSaved.read();
+    latest.textContent = newest ? backupTime(newest) : "None yet";
+    fetched.textContent = taken ? "Last download with this browser: " + backupTime(taken/1000) + "." : "No download with this browser yet.";
+    fetched.className = !taken || Date.now()-taken > 14*86400000 ? "overview-warning" : "";
     const daily = Math.max(rows[5].saved,rows[6].saved), late = daily && Date.now()/1000-daily>2*86400;
     automatic.textContent = daily ? (late ? "The automatic backup has not worked since " : "Last automatic backup: ")+backupTime(daily)+
       (late ? ". Free storage may be too low." : ".") : "No automatic backup yet. The router makes the first one by itself soon.";
@@ -63,7 +75,7 @@ backupButton.onclick = () => {
     for (const {slot,label,key,saved,bytes} of rows) {
       if (!saved) continue;
       const when = backupTime(saved);
-      const row = node("div",""), open = node("button","Review");
+      const row = node("div",""), open = node("button",label + " · " + when);
       const download = node("button","Download"), remove = node("button","Delete");
       stored.push(key);
       if (slot===5) imported = when;
@@ -73,8 +85,9 @@ backupButton.onclick = () => {
       download.onclick = () => exportForm(slot,label);
       remove.setAttribute("aria-label","Delete " + label.toLowerCase());
       remove.onclick = () => deleteForm("Delete " + label.toLowerCase(),"The copy from " + when + " is deleted for good.",[key]);
-      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),open,download,remove);
+      row.append(node("strong",label),node("div",when + " · " + Math.ceil(bytes/1024) + " KB"),download,remove);
       list.append(row);
+      choices.append(open);
     }
     if (stored.length>1) {
       const all = node("button","Delete all copies");
@@ -84,6 +97,7 @@ backupButton.onclick = () => {
       list.append(last);
     }
     if (!list.childElementCount) list.append(node("p","No backups yet."));
+    if (!choices.childElementCount) choices.append(node("p","There is no copy to go back to."));
   }
   async function review(slot,label) {
     const data = await frame("review","0" + slot,200);
@@ -104,6 +118,8 @@ backupButton.onclick = () => {
     cancel.onclick = () => task(async () => { await frame("cancel",token,1); });
     summary.append(node("h3",label),node("p","Restoring replaces the live records with this copy:"),
       ...ledgerImpact(data,extra),
+      node("p","Goes back to the time of this copy: customers, devices, plans, speed limits, payments, balances, notes, billing rules, and the name, phone and messages of the portal. Everything recorded after it is taken back. " +
+        "Stays as it is now: traffic data, the other portal texts, the Bangla QR, Wi-Fi and network settings, and the password. You will be signed out, and access follows the restored plans."),
       node("p","The current records are kept as \"Before last restore\"."),restore,cancel);
     summary.scrollIntoView({block:"start"});
   }
@@ -294,10 +310,19 @@ backupButton.onclick = () => {
     event.preventDefault();
     close.click();
   };
-  modal.append(node("h2","Billing backups"),
-    node("p","Keeps the 3 newest copies on this router, and 2 automatic ones, one made each day. A lost or damaged router loses them too, so download one regularly. Traffic data is not included."),
-    automatic,create,choose,info,list,summary,close);
+  const part = (title,...rest) => { const box = node("section",""); box.className = "backup-part"; box.append(...(title ? [node("h3",title)] : []),...rest); return box; };
+  const facts = part("",node("small","Last successful backup"),latest,automatic,fetched,
+    node("p","Where: on this router. A lost or damaged router loses every copy on it too, so download one regularly."),
+    node("p","What: customers, devices, plans, speed limits, payments, balances, notes, billing rules, and the network name, phone and messages of the portal."),
+    node("p","Traffic data is not included. Neither are the other portal texts, the Bangla QR, the panel password and the network settings. They stay on the router through a firmware update, but are lost with the router."),block("actions",create));
+  facts.classList.add("backup-facts");
+  let restore;
+  modal.append(node("h2","Billing backups"),facts,
+    part("Copies on this router",node("p","The 3 newest copies and 2 automatic ones, one made each day."),list),info,
+    restore = part("Restore",node("p","Going back to a copy replaces the live records. Choose a copy to see first what would change. Nothing is restored until you confirm."),choices,
+      node("p","A file that you downloaded before is added to the copies first."),choose),summary,close);
   document.body.append(modal);
+  restore.classList.add("backup-restore");
   modal.showModal();
   task(load);
 };

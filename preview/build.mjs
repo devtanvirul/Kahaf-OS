@@ -18,7 +18,7 @@ const version = config.match(/^PKG_VERSION:=(.*)/m)[1]+"-r"+config.match(/^PKG_R
 const main = read("host/index.html").split("defer></script>")[1].split("</html>")[0];
 const lean = code => code.split("\n").map(row=>row.trimStart()).filter(row=>row && !row.startsWith("//")).join("\n");
 const production = lean('const kahafVersion="'+version+'";\n'+source.map(read).join("\n"));
-const css = read("host/style.css")+read("host/reports.css");
+const css = read("host/style.css")+read("host/reports.css")+read("host/order.css");
 // What the router would send for the page of texts. The picture is drawn by the panel.
 const work = fs.mkdtempSync(path.join(os.tmpdir(),"kahaf-demo-"));
 drawPages(work,"words");
@@ -31,7 +31,7 @@ const words = [null,...file("words.tsv").trimEnd().split("\n").map(line => {
   return {group:+group,sample:+sample,hides:hides==="1",letters:+letters,label,standard,own:null};
 })];
 fs.rmSync(work,{recursive:true,force:true});
-if (samples.length!==31 || words.length!==115) throw Error("Check preview/pages.c");
+if (samples.length!==31 || words.length!==120) throw Error("Check preview/pages.c");
 const preview = lean(read("host/theme.js")+"\n"+production+"\nconst demoPages="+JSON.stringify({samples,words})+";\n"+read("preview/demo.js"))
   .replaceAll('"DOMContentLoaded"', '"preview-ready"').replaceAll('"kahaf.', '"demo.kahaf.');
 new vm.Script(preview);

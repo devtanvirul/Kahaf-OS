@@ -729,11 +729,16 @@ def used():
     chat.write("KH-001")
     has("Devices: 2, 1 online")
     chat.press("Data usage")
+    if today.day == 1:  # The readings are of yesterday, so of the month before.
+        has("Nothing was counted")
+        chat.press("‹ Earlier")
     has("Download: 142.60 GB", "Upload: 18.30 GB", "Total: 160.90 GB")
     chat.press("By device")
     has("160.90 GB")
     chat.press("Year")
     chat.press("‹ Earlier")
+    if today.month == today.day == 1:
+        chat.press("‹ Earlier")
     has("Nothing was counted")
     chat.press("Later ›")
     chat.press("Day")

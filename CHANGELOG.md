@@ -1,3 +1,20 @@
+## Phase 12 · The order of the pages, and a fast start 0.67.0-r1
+
+Asked for by the owner on 2026-12-31, see [docs/ORDER.md](docs/ORDER.md). Colours, picture, billing rules and the owner's words stay.
+
+- **The panel opens in seconds over a slow link.** One connection takes many requests and four reads answer several questions at once. With a made-up link of 200 ms the Overview is complete after 2.6 seconds instead of 28.9. The owner reported it for ZeroTier on mobile data.
+- **Overview**: health of the router in one row, then today's tasks and "Needs attention", then the live graph. Every box opens the list or setting behind it. The counts are much smaller boxes.
+- **Customers**: search, filters, sort and groups together. Closing a customer leads back to the same place in the list. "Add customer" does not jump while the devices load.
+- **Devices**: the counted data of each device in a period or since the records began, with the link to its customer. No record and zero are told apart.
+- **Usage charts**: the whole period with axes, units, legend and totals, a table of the same numbers, and signs for missing, incomplete, coming and zero parts.
+- **Billing**: collect first, then reports and expenses, then settings and rare steps.
+- **Backups**: the newest copy and what a copy holds stand at the top, restore is a part of its own. The text now says what a copy does not hold: the owner's words, the Bangla QR, the password of the panel, the network settings and the usage history.
+- **Bangla QR and Portal texts**: preview, state and Save together, "Not saved yet" beside the editor, a preview opens the matching texts.
+- **Router test, Network, System, Database, Firmware update**: result first, named parts, a direct way to the page that solves a fault, "Undo edits" beside Save.
+- **Customer page**: smaller picture, the amount and the QR in one screen, details of the bill fold, two columns on a computer.
+- No table, file or setting changed. Going back to 0.66.0 needs nothing.
+- Tests: many requests on one connection, the bundled reads against the single ones, the order of the pages. The test of the bot failed on the first day of a month and does not any more.
+
 ## Phase 12 · The owner's audit 0.66.0-r1
 
 Asked for by the owner on 2026-12-31, see [docs/MONTHLY.md](docs/MONTHLY.md) and, for the firmware, [docs/IMAGE.md](docs/IMAGE.md).

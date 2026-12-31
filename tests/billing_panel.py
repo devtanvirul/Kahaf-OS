@@ -132,6 +132,12 @@ def browse(step):
     assert connects(admin, 8443) and not connects(customer, 8443)
 
 
+def wire(step):
+    subprocess.run(["nsenter", "-t", str(admin.pid), "-n", "setpriv", f"--reuid={uid}", f"--regid={gid}", "--clear-groups",
+                    sys.executable, Path(__file__).with_name("wire.py"), step, f"https://{address}:8443", home / "password"],
+                   check=True, timeout=120, env=env)
+
+
 def login():
     reply = ask(b"\x01\x01" + password.encode())
     assert reply[0] == 0 and len(reply) == 65
@@ -507,6 +513,53 @@ def usage_hours(records):
     write(rows)
     browse("hours")
     print("PASS usage by two-hour part: one customer or all, missing, foreign and unsafe stores")
+
+
+def device_totals(records):
+    """Counted data of every registered device: a period, and all that is kept."""
+    ticket = login()
+
+    def call(period, back=0, after=bytes(6), ticket=ticket, extra=b""):
+        r = ask(b"\x01\x6e" + ticket + bytes([period]) + back.to_bytes(2, "big") + after + extra)
+        assert len(r) in (1, 1611), r
+        return r
+
+    def read(period, back=0):
+        rows, after, more = {}, bytes(6), 1
+        while more:
+            r = call(period, back, after)
+            assert r[0] == 0, r[0]
+            count, more = r[1], r[2]
+            assert count == 60 if more else count <= 60
+            first, last, kept = (int.from_bytes(r[i:i + 4], "big") for i in (3, 7, 11))
+            for i in range(count):
+                row = r[15 + 26 * i:41 + 26 * i]
+                assert row[:6] > after
+                after = row[:6]
+                rows[after.hex().upper()] = tuple(int.from_bytes(row[a:b], "big") for a, b in ((6, 10), (10, 18), (18, 26)))
+            assert not any(r[15 + 26 * count:])
+        return first, last, kept, rows
+    before = records.read_bytes()
+    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as billing, sqlite3.connect(records) as usage:
+        devices = billing.execute("SELECT mac,owner,id FROM device WHERE mac IS NOT NULL").fetchall()
+        known = {id: owner for _, owner, id in devices}
+        oldest = usage.execute("SELECT min(day) FROM usage_daily").fetchone()[0]
+        some = 0
+        for period, back in ((0, 0), (0, 1), (1, 0), (2, 0), (2, 1), (3, 0), (4, 0)):
+            first, last, kept, rows = read(period, back)
+            assert kept == oldest and set(rows) == {mac for mac, _, _ in devices}
+            assert first == oldest if period == 4 else first <= last
+            for mac, owner, id in devices:
+                want = usage.execute("SELECT count(*),coalesce(sum(up),0),coalesce(sum(down),0) FROM usage_daily WHERE customer=? AND "
+                                     "device=? AND day BETWEEN ? AND ?", (owner, id, first, last)).fetchone()
+                assert rows[mac] == want, (period, mac, rows[mac], want)
+                some += want[0] > 0
+        assert some and known
+    usage.close()
+    billing.close()
+    assert call(5) == call(4, 1) == call(0, 30001) == call(0, extra=b"0") == b"\4" and call(0, ticket=bytes(64)) == b"\2"
+    assert records.read_bytes() == before
+    print("PASS data of each device: every period, everything kept, devices without a record, read only")
 
 
 def link_totals():
@@ -1939,6 +1992,7 @@ def finds():
         browse("find")
         assert db.read_bytes() == before
         browse("crowd")
+        wire("rows")
     finally:
         if conn.in_transaction:
             conn.execute("ROLLBACK")
@@ -2163,6 +2217,8 @@ try:
     content = records.read_bytes()
     browse("usage")
     browse("totals")
+    wire("chart")
+    device_totals(records)
     usage_hours(records)
     browse("theme")
     run(build / "fill", runtime, "1", check=True)

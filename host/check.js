@@ -58,12 +58,14 @@ async function readCheck(mac) {
 }
 
 // One line of a check, also used by host/tools.js.
-function checkLine({name, text, state}) {
+// fix is [text of the button, what it does], the place where this can be solved.
+function checkLine({name, text, state, fix}) {
   const line = document.createElement("div"), mark = node("b", {good:"✓", bad:"✕", unsure:"?"}[state]);
   mark.setAttribute("aria-label", {good:"In order", bad:"Problem", unsure:"Not certain"}[state]);
   mark.setAttribute("role", "img");
   line.className = state;
   line.append(mark, node("dt", name), node("dd", text));
+  if (fix) line.lastChild.append(" ", overviewButton(fix[0], fix[1]));
   return line;
 }
 

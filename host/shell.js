@@ -122,7 +122,7 @@ function pageHead(section, title, note, ...actions) {
   return block("page-head", block("page-sky", scenery((width, height) => {
     const wide = width > 700;
     return riverScene(width, height, wide ? {far:height * .6, sun:[width * .53, 92, 30], town:width * .66, clear:true, clouds:[[width * .42, 34, .9]], friends:[.8, 26]} :
-      {far:height * .8, sun:[width * .58, 150, 16], town:width * .4, size:.68, friends:[.56, 0]});
+      {far:height * .8, sun:[width * .58, 128, 14], town:-600, clear:true, size:.68, friends:[.56, 0]});
   }), text), block("actions", ...actions));
 }
 

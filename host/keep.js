@@ -32,6 +32,7 @@ async function askKeep(action, months = 0) {
     keepChoice.replaceChildren(...[...new Set([0, 3, 6, 12, 24, 36, 60, keepSeen])].sort((a, b) => a - b)
       .map(n => new Option(keepName(n), n)));
     keepChoice.value = keepSeen;
+    keepBlock.dispatchEvent(new CustomEvent("settled", {detail:action === 14}));
     keepBlock.hidden = false;
     // Deleting by date works without the root helper.
     keepLabel.hidden = keepSave.hidden = result === 6;

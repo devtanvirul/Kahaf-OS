@@ -41,13 +41,9 @@ function dueCard(row, later) {
 
 async function loadAttention(session) {
   try {
-    const {ids, rest} = await findIds("", findStates["Needs attention"]), rows = [];
-    for (const id of ids.slice(0, 6)) {
-      const row = await post("customers", {after:(BigInt(id) - 1n).toString()});
-      if (row?.id === id) rows.push(row);
-    }
-    // Without this list the cards still show the state and the bill.
-    const {rows:later} = ids.length ? await readLater().catch(() => ({rows:new Map()})) : {rows:new Map()};
+    // Without the list of promises the cards still show the state and the bill.
+    const [{ids, rest}, {rows:later}] = await Promise.all([findIds("", findStates["Needs attention"]), readLater().catch(() => ({rows:new Map()}))]);
+    const rows = ids.length ? [...(await customerRows(ids.slice(0, 6))).values()] : [];
     if (session !== generation) return;
     attentionList.replaceChildren(...rows.map(row => dueCard(row, later.get(row.id))));
     if (!rows.length) attentionList.append(node("p", "No customer is in grace or expired."));
