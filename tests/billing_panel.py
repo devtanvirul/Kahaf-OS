@@ -2146,8 +2146,10 @@ try:
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
     # The router makes a copy every day and keeps a list of other routers by itself, whenever it gets to it.
-    assert sorted({p.name for p in state.iterdir()} - {"conflicts", "daily-1", "daily-2"}) == [
-        ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "device.epoch", "imported"]
+    names = sorted({p.name for p in state.iterdir()} - {"conflicts", "daily-1", "daily-2"})
+    # Backups 2 and 3 are those that both firmware updates save before they write.
+    assert names == [".guard", ".lock", "admin.verifier", "backup-1", "backup-2", "backup-3", "before-restore", "billing.db",
+                     "device.epoch", "imported"], names
     deletions()
     browse("cleanup")
 

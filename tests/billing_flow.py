@@ -683,7 +683,7 @@ def database(page):
     go(page, "Database")
     section = page.locator("#database")
     expect(section).to_contain_text(re.compile(r"[0-9.]+ [KMGT]?B of [0-9.]+ [KMGT]?B used, [0-9.]+ [KMGT]?B free"))
-    expect(section).to_contain_text(re.compile(r"[1-5] cop(y|ies) · [0-9.]+ KB"))
+    expect(section).to_contain_text(re.compile(r"[1-7] cop(y|ies) · [0-9.]+ KB"))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box = page.locator("dialog")
     for button, title in (("Delete receipts by date", "Delete receipts by date"), ("Delete usage by date", "Delete data usage by date")):

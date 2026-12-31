@@ -19,7 +19,7 @@ databaseBar.setAttribute("aria-label", "Storage used");
   };
   const open = (look, text, action) => iconButton(look, text, action);
   part("drive", "Storage", "Records, usage history and backups share this space with the settings of the router.", databaseUse, databaseBar);
-  part("db", "Backups", "The router keeps the 3 newest copies, one from before a restore and one imported file. Each can be deleted.",
+  part("db", "Backups", "The router keeps the 3 newest copies, 2 automatic ones, one from before a restore and one imported file. Each can be deleted.",
     databaseCopies, open("db", "Manage backups", () => backupButton.click()));
   part("wallet", "Receipts", "Deletes the details of old payments. Balances and paid-through dates stay. A backup is saved first.",
     open("trash", "Delete receipts by date", () => recordDialog("Delete receipts by date",
