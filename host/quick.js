@@ -53,12 +53,10 @@ function openFinder() {
     list.replaceChildren(...group("Pages and actions", pages));
     status.textContent = "Searching…";
     try {
-      const {ids, rest} = new TextEncoder().encode(text).length > findBytes ? {ids:[], rest:false} : await findIds(text, 0), people = [];
-      for (const id of ids.slice(0, 8)) {
-        if (!live()) return;
-        const row = await post("customers", {after:(BigInt(id) - 1n).toString()});
-        if (row?.id === id) people.push({name:row.name || "Unnamed customer", about:[customerId(id), row.phone, row.state].filter(Boolean).join(" · "), look:"users", run:() => showCustomer(id)});
-      }
+      const {ids, rest} = new TextEncoder().encode(text).length > findBytes ? {ids:[], rest:false} : await findIds(text, 0);
+      if (!live()) return;
+      const people = [...(await customerRows(ids.slice(0, 8))).values()].map(row => ({name:row.name || "Unnamed customer",
+        about:[customerId(row.id), row.phone, row.state].filter(Boolean).join(" · "), look:"users", run:() => showCustomer(row.id)}));
       if (!live()) return;
       rows ||= await readPresence().catch(() => null) || [];
       if (!nearbyNames.size && liveNames.size) nearbyNames = liveNames;

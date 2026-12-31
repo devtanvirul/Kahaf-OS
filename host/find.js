@@ -29,13 +29,10 @@ async function findCustomers() {
       Array.from(bytes, byte => hex(byte, 2)).join("")});
     const count = /^[0-9a-f]{2}0[01][0-9a-f]{400}$/.test(frame) ? parseInt(frame.slice(0, 2), 16) : 99;
     if (count > 25) throw new Error("Invalid search result");
-    for (let i = 0; i < count && filterVersion === version; i++) {
-      const id = BigInt("0x" + frame.slice(4 + 16 * i, 20 + 16 * i)).toString();
-      if (!records.some(item => item.row.id === id)) {
-        // The directory answers with the next existing record, so compare the ID.
-        const row = await post("customers", {after:(BigInt(id) - 1n).toString()});
-        if (row?.id === id && !records.some(item => item.row.id === id)) placeCard(row);
-      }
+    const ids = Array.from({length:count}, (_, i) => BigInt("0x" + frame.slice(4 + 16 * i, 20 + 16 * i)).toString());
+    const known = new Set(records.map(item => item.row.id)), rows = await customerRows(ids.filter(id => !known.has(id)));
+    for (const id of filterVersion === version ? ids : []) {
+      if (rows.has(id) && !records.some(item => item.row.id === id)) placeCard(rows.get(id));
       hits.add(id);
       findNext = id;
       filterCards();
@@ -91,12 +88,9 @@ function pickCustomer(title, {note = "", due = false, chosen, extra} = {}) {
     }
     status.textContent = "Searching…";
     try {
-      const {ids, rest} = await findIds(text, due && !text ? findStates["Needs attention"] : 0), rows = [];
-      for (const id of ids.slice(0, shown)) {
-        if (!live()) return;
-        const row = await post("customers", {after:(BigInt(id) - 1n).toString()});
-        if (row?.id === id) rows.push(row);
-      }
+      const {ids, rest} = await findIds(text, due && !text ? findStates["Needs attention"] : 0);
+      if (!live()) return;
+      const rows = [...(await customerRows(ids.slice(0, shown))).values()];
       if (!live()) return;
       list.replaceChildren(...rows.map(row => {
         const pick = node("button", "");

@@ -7,12 +7,7 @@ const folioYears = 3, folioFrom = () => laterPlain(shiftDate(folioToday(), -366 
 let monthUsed = null, monthUsedAt = 0;
 async function readMonthUsed() {
   if (monthUsed && performance.now() - monthUsedAt < 300000) return monthUsed;
-  const session = generation, used = new Map();
-  for (let skip = 0, more = true; more && skip < 4096; skip += 8) {
-    const page = await readShareRows(2, 0, skip);
-    for (const {owner, up, down} of page.rows) used.set(owner, {up, down});
-    more = page.more;
-  }
+  const session = generation, used = await readAllShares(2, 0);
   if (session === generation) { monthUsed = used; monthUsedAt = performance.now(); }
   return used;
 }
@@ -26,7 +21,7 @@ function sumsOf(lines) {
 
 const folioPages = {
   async Billing(row, title) {
-    const [{by}, {rows}] = [await readDues(), await readBook({first:folioFrom(), last:laterPlain(folioToday()), owner:row.id, what:1})];
+    const [{by}, {rows}] = await Promise.all([readDues(), readBook({first:folioFrom(), last:laterPlain(folioToday()), owner:row.id, what:1})]);
     const due = by.get(row.id), promises = rows.filter(entry => entry.promised !== "0"), out = [];
     if (due && due.fee) {
       out.push(sumsOf([["Monthly fee", taka(due.fee)], ["Previous dues", taka(due.due > due.fee ? due.due - due.fee : 0n)], ...(due.extra ? [["Extra for overdue days", taka(due.extra)]] : []),
@@ -57,7 +52,7 @@ const folioPages = {
       node("p", "To change an amount or take a payment back, use Pay, then Correction or Reverse payment.")];
   },
   async Devices(row, title) {
-    const [seen, near, {rows}] = [await readSeen(), await readPresence().catch(() => []), await readBook({first:"20000101", last:laterPlain(folioToday()), owner:row.id, what:2}, 4)];
+    const [seen, near, {rows}] = await Promise.all([readSeen(), readPresence().catch(() => []), readBook({first:"20000101", last:laterPlain(folioToday()), owner:row.id, what:2}, 4)]);
     const mine = [...seen].filter(([, device]) => device.owner === row.id), out = [];
     for (const [mac, device] of mine) {
       const here = near?.find(one => one.mac === mac), first = rows.findLast(change => change.to === mac), random = Boolean(parseInt(mac.slice(0, 2), 16) & 2);
@@ -77,15 +72,15 @@ const folioPages = {
     if (past.length) out.push(node("h3", "Device history"), ...past.slice(0, 30).map(change => block("folio-row", node("span", bookLine(change)), node("small", recordDate(change.day)))));
     return out;
   },
-  async Usage(row, title) {
+  async Usage(row) {
     const used = await readMonthUsed(), mine = used.get(row.id), today = cardsUsed?.get(row.id);
     const rank = [...used].sort((a, b) => a[1].up + a[1].down < b[1].up + b[1].down ? 1 : -1).findIndex(([id]) => id === row.id) + 1;
     return [sumsOf([["This month", usageGB(mine ? mine.up + mine.down : 0n)], ["Download", usageGB(mine?.down || 0n)], ["Upload", usageGB(mine?.up || 0n)],
       ["Today", cardsUsed ? usageGB(today || 0n) : "Not read yet"], ...(rank ? [["Place among all customers", rank + " of " + used.size]] : [])]),
-      node("p", "Open Data usage on the Overview tab for days, hours and single devices.")];
+      node("p", "The report below shows days, hours and single devices. Totals leave out the router itself and devices that are not registered.")];
   },
   async Activity(row) {
-    const range = {first:folioFrom(), last:laterPlain(folioToday()), owner:row.id}, [money, changes] = [await readBook({...range, what:1}, 4), await readBook({...range, what:2}, 4)];
+    const range = {first:folioFrom(), last:laterPlain(folioToday()), owner:row.id}, [money, changes] = await Promise.all([readBook({...range, what:1}, 4), readBook({...range, what:2}, 4)]);
     const rows = [...money.rows, ...changes.rows].sort((a, b) => b.day - a.day);
     return rows.length ? rows.slice(0, 80).map(entry => block("folio-row", node("span", bookLine(entry)), node("small", entry.day === "0" ? "" : recordDate(entry.day)))) : [node("p", "Nothing on record.")];
   },
@@ -157,7 +152,11 @@ async function loadFolios() {
     async function pick(name, text = "") {
       const attempt = ++serial, session = generation;
       box.classList.toggle("other-tab", name !== "Overview");
+      box.dataset.tab = name;
+      box.scrollTop = 0;
       for (const tab of tabs.children) tab.setAttribute("aria-pressed", String(tab.textContent === name));
+      const here = [...tabs.children].find(tab => tab.textContent === name);
+      tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - here.offsetWidth) / 2;
       pane.hidden = name === "Overview";
       if (pane.hidden) return;
       if (!text) pane.replaceChildren(node("p", "Reading…"));
@@ -167,13 +166,18 @@ async function loadFolios() {
         const status = node("p", text.trim());
         status.setAttribute("role", "status");
         pane.replaceChildren(...parts, status);
+        // The report of the days stands right below.
+        const report = article.querySelector(".usage");
+        if (name === "Usage" && report && !report.hasChildNodes()) report.show("0");
       } catch { if (attempt === serial && session === generation) pane.replaceChildren(node("p", "Could not read this. Try again."), overviewButton("Try again", () => pick(name))); }
     }
     tabs.append(...folioTabs.map(name => overviewButton(name, () => { if (!confirming) pick(name); })));
     tabs.firstChild.setAttribute("aria-pressed", "true");
-    box.querySelector(".trip").after(tabs, pane);
+    box.querySelector(".sheet-top").append(tabs);
+    box.querySelector(".sheet-top").after(pane);
     // Pay and saved changes belong to the Overview.
     article.showOverview = () => pick("Overview");
+    article.showTab = pick;
     article.querySelector(".card-top small").after(line);
     folioPaints.set(article, () => {
       const due = dues?.by.get(row.id), group = folios?.get(row.id)?.group, parts = [];
@@ -207,7 +211,7 @@ async function openGroups() {
   modal.append(info, list, node("p", "Set the group on the Notes tab of a customer, or for several with Select customers and Edit selected plans."), overviewButton("Close", () => modal.close()));
   modal.showModal();
   try {
-    const [{rows}, cards] = [await readDues(true), await readFolios(true)], groups = new Map();
+    const [{rows}, cards] = await Promise.all([readDues(true), readFolios(true)]), groups = new Map();
     if (session !== generation || !modal.open) return;
     for (const row of rows) {
       const name = cards.get(row.id)?.group || "", sum = groups.get(name) || {count:0, fee:0n, due:0n, month:0n};

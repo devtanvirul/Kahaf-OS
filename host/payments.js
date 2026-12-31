@@ -5,7 +5,8 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "sessions", "statement", "journal", "last-batch", "plan-batch", "dues", "cards", "text-save", "conflicts", "book", "tariff", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "device-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "sessions", "statement", "journal", "last-batch", "plan-batch", "dues", "dues-pages", "cards", "text-save", "conflicts", "book", "tariff", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (route === "customer-rows") return data.rows;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -30,6 +31,31 @@ if (typeof panelBody === "function") {
 
 // What the customer page asks for today: a month from today, the days used since
 // the plan ended, less the credit.
+
+// Exactly these customers, in one question for each twelve of them. One that is
+// gone is missing in the answer.
+async function customerRows(ids) {
+  const parts = [];
+  for (let i = 0; i < ids.length; i += 12) parts.push(ids.slice(i, i + 12));
+  const answers = await Promise.all(parts.map(part => post("customer-rows", {rows:"=" + part.join(",")})));
+  return new Map(answers.flatMap(({rows}) => rows).filter(Boolean).map(row => [row.id, row]));
+}
+
+// The next customer for the list. The router sends twelve at a time. What came
+// earlier than a few seconds ago is asked for again.
+if (typeof packagedBilling !== "undefined") {
+  let queue = [], after = "", at = 0, session = -1, ended = false;
+  readNext = async cursor => {
+    if (session !== generation || after !== cursor || performance.now() - at > 10000 || (!queue.length && !ended)) {
+      const now = generation, answer = await post("customer-rows", {rows:cursor});
+      if (!Array.isArray(answer.rows) || answer.rows.some(row => !row)) throw new Error("Could not load data.");
+      [queue, ended, at, session] = [answer.rows, answer.end, performance.now(), now];
+    }
+    const row = queue.shift() || null;
+    after = row ? row.id : cursor;
+    return row;
+  };
+}
 const billToday = owner => post("quote", {owner, value:"1", unit:"months", basis:"daily"});
 // What a payment took for overdue days: all money that became neither months nor credit.
 const overduePart = (credit, paid) => BigInt(credit) + BigInt(paid.amount) - BigInt(paid.months) * BigInt(paid.fee) - BigInt(paid.credit);
@@ -440,15 +466,12 @@ showReceipts.onclick = () => {
     try {
       const page = await post("collection", {owner:id, filter:filter.value, next:token, query:query.value.trim()});
       if (!list.isConnected) return;
-      const names = new Map();
-      for (const row of page.rows) {
-        row.note = await post("note", {owner:row.owner, revision:row.revision});
-        if (!list.isConnected) return;
-        if (names.has(row.owner)) continue;
-        const customer = await post("customers", {after:String(BigInt(row.owner)-1n)});
-        if (!list.isConnected) return;
-        names.set(row.owner, customer?.id === row.owner ? customer.name : "");
-      }
+      const owners = [...new Set(page.rows.map(row => row.owner))], [known, ...notes] = await Promise.all([packaged ? customerRows(owners) :
+        Promise.all(owners.map(id => post("customers", {after:String(BigInt(id) - 1n)}))).then(rows => new Map(rows.filter(Boolean).map(row => [row.id, row]))),
+        ...page.rows.map(row => post("note", {owner:row.owner, revision:row.revision}))]);
+      if (!list.isConnected) return;
+      const names = new Map(owners.map(id => [id, known.get(id)?.name || ""]));
+      page.rows.forEach((row, i) => { row.note = notes[i]; });
       const sum = (text, value) => {
         const cell = node("div", text + " ");
         cell.append(node("b", value));

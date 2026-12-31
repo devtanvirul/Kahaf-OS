@@ -21,6 +21,7 @@ const switchResults = ["", "The change was refused.", "The setting had already c
 {
   systemList.className = "nearby-list";
   systemStatus.setAttribute("role", "status");
+  systemStatus.id = "systemStatus";
   system.append(pageHead(system, "System", node("p", "Optional services on this router."), systemRefresh), systemStatus, systemList);
   byId("directory").before(system);
   addView("System", system, () => {

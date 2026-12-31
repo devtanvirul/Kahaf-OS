@@ -2,6 +2,7 @@
 // the customer network and counted data. Read when the page opens or on
 // Refresh, never by the timer, so an open page still ends its session.
 const todayEvery = 60000;
+let todayReady = Promise.resolve();
 let todayBusy = false, todayAgain = false, todayAt = 0, todayPeriod = 0, todayBack = 0;
 const todayOnline = overviewTile("Online devices", "wifi", "good", () => openDevices("here"), true);
 const todayNew = overviewTile("Unassigned", "devices", "warn", () => openDevices("new"), true);
@@ -26,8 +27,7 @@ function linkButton(text, action) {
 function openDevices(which) {
   showView(nearby);
   if (nearbyNet) pickNetwork(0);
-  nearbyShow.value = which;
-  nearbyFind.value = "";
+  pickDevices(which);
   loadNearby();
 }
 
@@ -94,8 +94,8 @@ function topRow({owner, up, down, name}, most) {
 
 async function readToday(session) {
   const period = todayPeriod, back = todayBack;
-  const {series, summary} = await readTotals(period, back);
-  const hourly = period ? null : await usageHours("0", -back, summary), shares = await readShares(period, back, 0, 5);
+  const [{series, summary}, shares] = await Promise.all([readTotals(period, back), readShares(period, back, 0, 5)]);
+  const hourly = period ? null : await usageHours("0", -back, summary);
   if (session !== generation || period !== todayPeriod || back !== todayBack) return;
   const total = BigInt(summary.total), legend = block("legend",
     node("small", "↓ Download " + usageGB(summary.down)), node("small", "↑ Upload " + usageGB(summary.up)));
@@ -127,19 +127,21 @@ async function loadToday(now) {
   todayPeriod = todayBack = 0;
   markPeriod();
   try {
-    const rows = await readPresence(true).catch(() => null);
-    if (session !== generation) return;
-    loadForeign();
-    const put = ({count}, fits) => {
-      count.textContent = rows ? rows.filter(fits).length : "Unavailable";
-      count.classList.toggle("missing", !rows);
-    };
-    put(todayOnline, row => row.state === 1);
-    put(todayNew, row => row.owner === "0");
+    const seen = readPresence(true).catch(() => null).then(rows => {
+      if (session !== generation) return;
+      loadForeign();
+      const put = ({count}, fits) => {
+        count.textContent = rows ? rows.filter(fits).length : "Unavailable";
+        count.classList.toggle("missing", !rows);
+      };
+      put(todayOnline, row => row.state === 1);
+      put(todayNew, row => row.owner === "0");
+    });
+    // The parts do not wait for each other. The list of tasks counts the
+    // devices and the payments to check, so it waits for those two.
+    todayReady = Promise.all([seen, loadClaims(session)]);
     // Without a usage store there is nothing to show, and nothing is invented.
-    await readToday(session).catch(() => { if (session === generation) hideToday(); });
-    if (session === generation && typeof loadClaims === "function") await loadClaims(session);
-    if (session === generation && typeof loadAttention === "function") await loadAttention(session);
+    await Promise.all([todayReady, readToday(session).catch(() => { if (session === generation) hideToday(); }), loadAttention(session)]);
   } finally {
     if (session === generation) {
       todayBusy = false;

@@ -11,7 +11,7 @@ const businessSum = (rows, of) => rows.reduce((sum, row) => sum + of(row), 0n);
 // What came in belongs to the chosen month. What is open is as of now.
 async function businessTiles(month) {
   const today = folioToday(), first = month.replace("-", "") + "01", end = laterEnd(first, 0, 31), now = month === today.slice(0, 7);
-  const [page, {rows}] = [await readStatement(first, now ? laterPlain(today) : end), await readDues()];
+  const [page, {rows}] = await Promise.all([readStatement(first, now ? laterPlain(today) : end), readDues()]);
   const open = kind => () => { showView(byId("billing")); openDues(kind); };
   const report = () => businessReport("0", "Business report");
   const promised = rows.filter(row => row.promised), previous = businessSum(rows, row => row.periods > 1 && row.due > row.fee ? row.due - row.fee : 0n);
@@ -97,13 +97,16 @@ function deskTask(count, text, color, action) {
 async function loadDesk(session) {
   const alive = () => session === generation && csrf, today = laterPlain(folioToday());
   const quiet = promise => promise.catch(() => null);
+  for (const el of [deskTiles, deskTasks, deskRecent]) if (!el.childElementCount) el.append(node("p", "Reading…"));
+  deskPanel.hidden = false;
   try {
-    const tiles = await businessTiles(folioToday().slice(0, 7)), {rows} = await readDues();
-    if (!alive()) return;
-    deskTiles.replaceChildren(tiles.month[0], tiles.now[0], tiles.now[1], tiles.now[3]);
-    const copies = await quiet(post("ledger-list", {frame:"01"}).then(({frame}) => backupRows(frame)));
-    const flash = await quiet(readForeign()), names = await quiet(readNames());
-    const recent = await quiet(readBook({first:laterPlain(shiftDate(folioToday(), -31)), last:today, what:1}, 1));
+    // All at once: over a phone line each question costs a round trip. A part
+    // that cannot be read leaves only its own place empty.
+    const [{rows}, copies, flash, names, recent] = await Promise.all([businessTiles(folioToday().slice(0, 7)).then(tiles => {
+      if (alive()) deskTiles.replaceChildren(tiles.month[0], tiles.now[0], tiles.now[1], tiles.now[3]);
+      return readDues();
+    }), quiet(post("ledger-list", {frame:"01"}).then(({frame}) => backupRows(frame))), quiet(readForeign()), quiet(readNames()),
+      quiet(readBook({first:laterPlain(shiftDate(folioToday(), -31)), last:today, what:1}, 1)), todayReady]);
     if (!alive()) return;
     const list = kind => () => { showView(byId("billing")); openDues(kind); }, tasks = [];
     const add = (count, one, more, color, action) => { if (count) tasks.push(deskTask(count, count === 1 ? one : more, color, action)); };
@@ -128,15 +131,18 @@ async function loadDesk(session) {
       return line;
     }));
     if (!entries.length) deskRecent.append(node("p", recent ? "No entry in the last 31 days." : "Could not read the entries."));
-    deskPanel.hidden = false;
-  } catch { if (alive()) deskPanel.hidden = true; }
+  } catch {
+    if (!alive()) return;
+    // Never look as if nothing waits.
+    deskTasks.replaceChildren(node("p", "The tasks could not be read. Press Refresh."));
+    if (!deskTiles.childElementCount) deskTiles.append(node("p", "The month could not be read. Press Refresh."));
+  }
 }
 
 {
   const load = loadAttention, close = closeLive;
   loadAttention = async session => {
-    await loadDesk(session);
-    if (session === generation) await load(session);
+    await Promise.all([loadDesk(session), load(session)]);
   };
   closeLive = () => {
     close();

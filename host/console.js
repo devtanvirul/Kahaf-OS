@@ -25,7 +25,7 @@ async function askConsole(action, plain = false) {
     consoleTitle.textContent = consolePlain ? "Plain OpenWrt mode" : "Kahaf mode";
     consoleAbout.textContent = consolePlain ? "Customer rules are paused: no registration check, block, expiry, speed limit or notice page. " +
       "Payments and customers can still be managed, and data usage is still counted if it is on." :
-      "The switches below decide which customer rules apply.";
+      "The switches of the services decide which customer rules apply.";
     consoleSwitch.textContent = consolePlain ? "Switch to Kahaf mode" : "Switch to plain OpenWrt";
     consoleStatus.textContent = switchResults[result] || (action === 21 ? "Saved. The services may need a few seconds." : "");
   } catch {

@@ -4,21 +4,24 @@ const totals = document.createElement("section");
 totals.id = "totals";
 totals.hidden = true;
 const totalsStatus = node("p", ""), totalsView = document.createElement("div"), totalsPeriod = document.createElement("select");
+const totalsNote = node("p", ""), totalsAge = node("span", "");
 const totalsEarlier = overviewButton("← Previous period", () => moveTotals(-1));
 const totalsLater = overviewButton("Next period →", () => moveTotals(1));
-let totalsBusy = false, totalsBack = 0;
+let totalsBusy = false, totalsBack = 0, totalsMark = 0;
 
 {
   const label = node("label", "Period ");
   totalsStatus.setAttribute("role", "status");
   ["Daily", "Weekly", "Monthly", "Yearly"].forEach(text => totalsPeriod.add(new Option(text)));
   totalsPeriod.selectedIndex = 2;
-  totalsPeriod.onchange = () => { totalsBack = 0; loadTotals(); };
+  totalsPeriod.onchange = () => { totalsBack = totalsMark = 0; loadTotals(); };
   label.append(totalsPeriod);
-  totals.append(pageHead(totals, "Data usage", node("p", "All customers together. Dates follow Dhaka time."),
-    label, totalsEarlier, totalsLater), totalsStatus, totalsView,
-    node("p", "Traffic of registered devices through the router. It is not the total of the internet provider: " +
-      "the router's own traffic and unregistered devices are not in it."));
+  const jump = dayJump(day => { totalsBack = periodOf(day, totalsPeriod.selectedIndex); totalsMark = Number(laterPlain(day)); loadTotals(); });
+  totalsNote.className = "hint";
+  totals.append(pageHead(totals, "Data usage", node("p", "All customers together. Dates follow Dhaka time.")),
+    block("list-bar totals-bar", label, totalsEarlier, totalsLater, jump), totalsStatus, totalsView);
+  totalsNote.append(node("span", "Traffic of registered devices through the router. It is not the total of the internet provider: " +
+      "the router's own traffic and unregistered devices are not in it."), totalsAge);
   nearby.after(totals);
   addView("Usage", totals, () => loadTotals(), "chart", "Insights");
 }
@@ -26,22 +29,19 @@ let totalsBusy = false, totalsBack = 0;
 function moveTotals(step) {
   if (totalsBusy || totalsBack + step > 0) return;
   totalsBack += step;
+  totalsMark = 0;
   loadTotals();
 }
 
 const totalsDate = b => b.first === b.last ? recordDate(b.first) : recordDate(b.first) + " – " + recordDate(b.last);
 
-// Read every interval first, so a partial period never looks complete.
-async function readTotals(period, offset) {
-  const series = [];
-  let summary, next = "";
-  do {
-    const page = await post("usage", {kind:"chart", owner:"0", device:"0", period, offset, next});
-    appendIntervals(series, page, period);
-    summary = page.summary;
-    next = page.next;
-  } while (next);
-  return {series, summary};
+// Every interval in one answer, so a partial period never looks complete.
+async function readTotals(period, offset, owner = "0", device = "0") {
+  const ask = () => post("usage-chart", {kind:"chart", owner, device, period, offset, next:""});
+  // A new reading, or another usage question, during the walk ends it. Then ask once more.
+  const series = [], page = await ask().catch(error => { if (error.status !== 400) throw error; return ask(); });
+  appendIntervals(series, page, period);
+  return {series, summary:page.summary};
 }
 
 // Eight customers at most, those with the most data first.
@@ -58,14 +58,24 @@ async function readShareRows(period, offset, skip) {
   return {rows, more:at(1, 1) === 1n};
 }
 
+// Every customer with data in the period. The first answer says if there are
+// more, then four questions go out together. Null rows never look like zero:
+// a failed part fails the whole.
+async function readAllShares(period, offset) {
+  const used = new Map();
+  for (let skip = 0, together = 1; skip < 4096; [skip, together] = [skip + 8 * together, 4]) {
+    const parts = await Promise.all(Array.from({length:together}, (_, i) => readShareRows(period, offset, skip + 8 * i)));
+    for (const {rows} of parts) for (const {owner, up, down} of rows) used.set(owner, {up, down});
+    if (!parts.at(-1).more) return used;
+  }
+  throw new Error("Too many totals");
+}
+
 async function readShares(period, offset, skip, most = 8) {
   const {rows, more} = await readShareRows(period, offset, skip);
   rows.splice(most);
-  for (const row of rows) {
-    // The directory answers with the next existing record, so compare the ID.
-    const known = await post("customers", {after:(BigInt(row.owner) - 1n).toString()});
-    row.name = known && known.id === row.owner ? known.name || "Unnamed customer" : null;
-  }
+  const known = rows.length ? await customerRows(rows.map(row => row.owner)) : new Map();
+  for (const row of rows) row.name = known.has(row.owner) ? known.get(row.owner).name || "Unnamed customer" : null;
   return {rows, more};
 }
 
@@ -83,21 +93,17 @@ function shareRow({owner, up, down, name}, total) {
 
 async function loadTotals() {
   if (totalsBusy || !csrf) return;
-  const session = generation, period = totalsPeriod.selectedIndex, offset = totalsBack;
+  const session = generation, period = totalsPeriod.selectedIndex, offset = totalsBack, day = totalsMark;
   const buttons = [totalsPeriod, totalsEarlier, totalsLater];
   totalsBusy = true;
   for (const el of buttons) el.disabled = true;
   totalsStatus.textContent = "Loading…";
   let first = 0;
   try {
-    // A new reading during the walk ends it. Then start over once.
-    const {series, summary} = await readTotals(period, offset).catch(e => {
-      if (e.status !== 400) throw e;
-      return readTotals(period, offset);
-    });
+    const [{series, summary}, shares] = await Promise.all([readTotals(period, offset), readShares(period, offset, 0)]);
     const hourly = period ? null : await usageHours("0", -offset, summary);
     first = summary.first;
-    const total = BigInt(summary.total), shares = await readShares(period, offset, 0);
+    const total = BigInt(summary.total);
     if (session !== generation) return;
     const panel = document.createElement("section"), list = document.createElement("div"), chart = document.createElement("div");
     const flags = ["", "In progress", "Pending", "Overdue", "Incomplete"].filter((text, i) => text && summary.flags & (1 << i));
@@ -110,7 +116,7 @@ async function loadTotals() {
       legend.append(node("small", "↓ Download " + usageGB(summary.down)), node("small", "↑ Upload " + usageGB(summary.up)));
       chart.append(legend);
     }
-    chart.append(hourly || trafficChart(series, period, false, totalsDate));
+    chart.append(hourly || trafficChart(series, period, false, totalsDate, day));
     panel.append(chart, node("p", "Days with records: " + summary.recorded + " of " + summary.elapsed +
       (flags.length ? " · " + flags.join(" · ") : "")));
     list.className = "nearby-list";
@@ -126,7 +132,9 @@ async function loadTotals() {
       finally { more.disabled = false; }
     });
     more.hidden = !shares.more;
-    totalsView.replaceChildren(panel);
+    totalsAge.textContent = " Read at " + clockNow() + ". Numbers are saved every few minutes, so the newest traffic can be missing.";
+    totalsView.replaceChildren(panel, totalsNote);
+    if (period) panel.append(usageTable(series, totalsDate, day));
     if (shares.rows.length) totalsView.append(node("h2", "Customers by data used"), list, more);
     totalsStatus.textContent = "";
   } catch (e) {
@@ -147,7 +155,7 @@ async function loadTotals() {
 function closeTotals() {
   totalsBusy = totalsPeriod.disabled = totalsEarlier.disabled = false;
   totalsLater.disabled = true;
-  totalsBack = 0;
+  totalsBack = totalsMark = 0;
   totalsPeriod.selectedIndex = 2;
   totalsStatus.textContent = "";
   totalsView.replaceChildren();

@@ -25,7 +25,7 @@ const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(t
 // the bar, and live.js makes the water from the measured speed.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
 const heroSun = (width, height) => width > 700 ? [width * .68, height * .25, 54] : [width * .9, height * .445, 24];
-const heroPicture = scenery((width, height) => riverScene(width, height, {far:height * .56, sun:heroSun(width, height), town:width * .5,
+const heroPicture = scenery((width, height) => riverScene(width, height, {far:height * .56, sun:heroSun(width, height), town:width * (width > 700 ? .6 : .5),
   clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : [], friends:width > 1000 ? [1.25, 26] : width > 700 ? [.92, 26] : [Math.min(.72, width / 540), 0]}));
 const hero = block("hero", heroPicture, block("hero-text", block("hub-state", heroState, heroName, heroNote)));
 const overviewBar = block("bar", heroLinks, overviewRefresh), quay = block("quay");

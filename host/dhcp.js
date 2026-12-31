@@ -8,7 +8,7 @@ let dhcpBusy = false, dhcpWaits = false;
   dhcpList.id = "dhcpList";
   dhcpStatus.id = "dhcpStatus";
   dhcpStatus.setAttribute("role", "status");
-  wifi.append(node("h2", "Address assignment (DHCP)"), dhcpStatus, dhcpList);
+  wifi.append(dhcpStatus, dhcpList);
 }
 
 function dhcpFrame(action, index = 0, change) {

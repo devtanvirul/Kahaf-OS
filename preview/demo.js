@@ -112,18 +112,28 @@
   };
   const zeros=n=>"0".repeat(n);
   const mock={clock:zeros(18),services:"00070700",bot:zeros(218),mode:"0000","usage-keep":"000c",restart:"000000040001",
-    line:"000064001401","ledger-list":zeros(160),monitor:"0002012c0700",check:"01010005","access-status":"01","usage-status":"01",
+    line:"000064001401","ledger-list":zeros(224),monitor:"0002012c0700",check:"01010005","access-status":"01","usage-status":"01",
     reach:zeros(24),dhcp:zeros(48),guest:zeros(98),uplink:zeros(192)};
   const offline = () => {throw new Error("Offline demo. Changes and router operations are unavailable.");};
   post = async(route,data={})=>{
     const {owner,after,frame}=data, c=row(owner);
     if(route==="customers") return next(after);
+    if(route==="customer-rows"){
+      const ids=data.rows;
+      return ids[0]==="="?{rows:ids.slice(1).split(",").map(id=>row(id)||null),end:false}:{rows:clients.filter(c=>+c.id>+ids),end:true};
+    }
     if(route==="devices"){
       const p=phones.find(p=>p.owner===owner && +p.id>+after);
       return p?{id:p.id,mac:p.mac.replaceAll(":","")}:null;
     }
     if(route==="status")return status();
-    if(route==="usage")return usage(data);
+    if(route==="usage"||route==="usage-chart")return usage(data);
+    if(route==="device-totals"){
+      const period=parseInt(frame.slice(0,2),16),hex=(n,size)=>Math.floor(n).toString(16).padStart(size,"0");
+      const kept=period===4,span=usage({period:kept?3:period}).summary,rows=phones.map(p=>p.mac.replaceAll(":","").toLowerCase()+
+        [[usage({period:kept?3:period,owner:p.owner}).summary]].flatMap(([u])=>[hex(u.recorded,8),hex(+u.up,16),hex(+u.down,16)]).join(""));
+      return {frame:hex(rows.length,2)+"00"+hex(+span.first,8)+hex(+span.last,8)+hex(+day(-60),8)+rows.join("").padEnd(3192,"0")};
+    }
     if(route==="profile"||route==="plan")return c||{name:"",phone:"",today:day(),cap:"3",version:"1",fee:"500",end:day(),credit:"0",revision:"1"};
     if(route==="rates")return {version:"1",down:"20000",up:"5000",revision:"1"};
     if(route==="quote"){

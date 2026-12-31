@@ -768,6 +768,105 @@ def office(page, expect, nav, tell, newest, records, today):
     print("PASS business: summary, tabs, notes, corrected receipt, groups, two customers at once, part payment, report, settings and device names", flush=True)
 
 
+def arranged(page, expect, nav):
+    """The order of the pages since 0.67.0: states at the top, ways back, named parts, unsaved changes and data of devices."""
+    # The state of the router in one row, each with the way to its page, and the time of the reading.
+    nav("Overview")
+    strip = page.get_by_role("group", name="Health of the router")
+    expect(strip.get_by_role("button")).to_have_count(6)
+    expect(strip.get_by_role("button", name="Storage")).to_contain_text("% used")
+    expect(page.locator(".health-age")).to_contain_text(re.compile(r"read at \d\d:\d\d:\d\d"))
+    strip.get_by_role("button", name="Storage").click()
+    expect(page.locator("#database")).to_be_visible()
+
+    # A filter, the scroll and the pressed button are still there after a customer was open.
+    nav("Customers")
+    page.locator("#accountState").select_option("Grace")
+    expect(page.locator("#matches")).to_contain_text("found")
+    found = page.locator("#matches").inner_text()
+    row = page.locator("article.customer:visible").last
+    row.get_by_role("button", name=re.compile("^Open")).first.click()
+    expect(page.locator(".sheet-box:visible")).to_be_visible()
+    # The name, the tabs and Pay stay in place while the text below scrolls.
+    head = page.locator(".sheet-top:visible")
+    top = head.bounding_box()["y"]
+    page.locator(".sheet-box:visible").evaluate("el => { el.scrollTop = 400; }")
+    assert abs(head.bounding_box()["y"] - top) < 30
+    page.keyboard.press("Escape")
+    expect(page.locator(".sheet-box:visible")).to_have_count(0)
+    expect(page.locator("#accountState")).to_have_value("Grace")
+    expect(page.locator("#matches")).to_have_text(found)
+    page.locator("#accountState").select_option("")
+
+    # Devices: a filter stays while the customer behind a row is open, and closing leads back.
+    nav("Devices")
+    devices = page.locator("#nearby")
+    assigned = devices.get_by_role("group", name="With or without a customer").get_by_role("button", name=re.compile("^Assigned"))
+    assigned.click()
+    cards = devices.locator("article")
+    expect(cards.first).to_contain_text("Kept total", timeout=20000)
+    expect(cards.first).to_contain_text("GB")
+    expect(devices).to_contain_text(re.compile(r"Data: this month, \d\d/\d\d/\d{4}"))
+    count = cards.count()
+    cards.first.get_by_role("button", name=re.compile("^Show customer")).click()
+    expect(page.locator(".sheet-box:visible")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(devices).to_be_visible()
+    expect(assigned).to_have_attribute("aria-pressed", "true")
+    expect(cards).to_have_count(count)
+    # An answer that failed is said. It never looks like zero.
+    page.route("**/api/device-totals", lambda route: route.fulfill(json={"frame": "00ff"}))
+    devices.get_by_label("Data in").select_option("Today")
+    expect(devices).to_contain_text("could not be read")
+    expect(cards.first).not_to_contain_text("0.00")
+    page.unroute("**/api/device-totals")
+    devices.get_by_label("Data in").select_option("This month")
+    expect(devices).to_contain_text("Data: this month")
+
+    # Usage: what the numbers cover stands with them, and a later page of days keeps the period.
+    nav("Usage")
+    totals = page.locator("#totals")
+    expect(totals.locator("figure svg > g")).not_to_have_count(0)
+    expect(totals.locator("figure")).to_contain_text(re.compile("GB|MB"))
+    table = totals.locator(".usage-table")
+    totals.get_by_role("button", name="← Previous period").click()  # A whole month, whatever day it is.
+    expect(table.locator("tbody tr")).to_have_count(10)
+    before = table.locator("tbody tr").first.inner_text()
+    table.get_by_role("button", name=re.compile("Older|Next")).first.click()
+    expect(table.locator("tbody tr").first).not_to_have_text(before)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # Rare steps stand apart. Receipts are only selected after that was asked for.
+    nav("Billing")
+    billing = page.locator("#billing")
+    parts = billing.get_by_role("navigation", name="Parts of this page")
+    expect(billing.get_by_role("button", name="Delete selected")).to_be_hidden()
+    parts.get_by_role("button", name="Go to Settings and rare steps").click()
+    expect(billing.get_by_role("heading", name="Settings and rare steps")).to_be_in_viewport()
+
+    # System: what is not saved is named and can be taken back, without asking the router.
+    nav("System")
+    line = page.locator("#line")
+    draft, down = line.locator(".draft-bar"), line.get_by_label("Download, Mbit/s")
+    expect(line).to_be_visible(timeout=20000)
+    expect(draft).to_be_hidden()
+    was = down.input_value()
+    down.fill("123")
+    expect(draft).to_contain_text(f"Download: {was or 'empty'} to 123")
+    draft.get_by_role("button", name="Undo edits").click()
+    expect(down).to_have_value(was)
+    expect(draft).to_be_hidden()
+
+    # Router test: the result with its time, and from a point that is not in order to its page.
+    nav("Router test")
+    result = page.locator(".test-result")
+    expect(result).to_contain_text(re.compile(r"Tested at \d\d:\d\d:\d\d"), timeout=30000)
+    page.locator("#test .check-steps").get_by_role("button", name="Services").first.click()
+    expect(page.locator("#system")).to_be_visible()
+    nav("Overview")
+    print("PASS order of the pages: health row, ways back, data of each device, named parts, unsaved edits, test result", flush=True)
+
+
 def telegram(page, expect, lab):
     """The card of the bot. The bot itself is tested in bot.py: here its two files are written as it writes them."""
     card, saved = page.locator("#telegram"), lab / "state/telegram.bot"
@@ -1110,6 +1209,7 @@ def browse(origin, secret):
         expect(card).to_contain_text("Active")
         print("PASS overdue days: on the Overview, the customer page, in the payment and its history", flush=True)
 
+        arranged(page, expect, nav)
         payments(page, expect, build / "lab/state", nav)
         wording(page, expect, build / "lab/state", nav)
 

@@ -28,12 +28,17 @@ async function readDues(now) {
   const session=generation, wait=(async()=>{
     const rows=[];
     for (let after=0n, stamp="";;) {
-      const {frame}=await post("dues",{frame:recordHex(after,16)}), part=decodeDues(frame,after);
-      if (session!==generation || (stamp && stamp!==part.stamp)) throw new Error("Accounts changed");
-      rows.push(...part.rows);
-      stamp=part.stamp;
-      after=part.after;
-      if (!part.more) return {rows,today:part.today,by:new Map(rows.map(row=>[row.id,row]))};
+      // Several pages in one answer, each without the empty places at its end.
+      const {frames}=await post("dues-pages",{frame:recordHex(after,16)});
+      if (!Array.isArray(frames) || !frames.length) throw new Error("Invalid collection page");
+      for (const frame of frames) {
+        const part=decodeDues(frame.padEnd(7708,"0"),after);
+        if (session!==generation || (stamp && stamp!==part.stamp)) throw new Error("Accounts changed");
+        rows.push(...part.rows);
+        stamp=part.stamp;
+        after=part.after;
+        if (!part.more) return {rows,today:part.today,by:new Map(rows.map(row=>[row.id,row]))};
+      }
     }
   })();
   duesWait=wait;
@@ -73,7 +78,7 @@ function billCsv(rows,devices) {
   return csvText(data);
 }
 
-let openDues;
+let openDues, duesAgain;
 {
   const desk = document.createElement("section"), list = block("dues-list"), summary = block("collection-stats");
   const note = node("p",""), search = document.createElement("input"), filter = document.createElement("select"), team = document.createElement("select"), sort = document.createElement("select");
@@ -172,6 +177,15 @@ let openDues;
     const wait=load(kind,group);
     desk.scrollIntoView({block:"start"});
     await wait;
+  };
+  // After a payment made from this list: new numbers, the same filters and place.
+  duesAgain=async () => {
+    if (desk.hidden || !today) return;
+    const current=serial, got=await readDues(true).catch(()=>null);
+    if (!got || current!==serial) return;
+    today=got.today;
+    all=got.rows;
+    paint();
   };
   async function load(kind = "", group = "") {
     clearDesk();

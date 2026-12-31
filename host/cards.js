@@ -24,6 +24,9 @@ function openSheet(owner) {
         sheetInert.push(other);
       }
   if (!sheet.contains(document.activeElement)) sheet.querySelector(".sheet-close").focus({preventScroll:true});
+  const ready = sheetReady;
+  sheetReady = null;
+  ready?.(owner);
 }
 
 function releaseSheet() {
@@ -43,8 +46,13 @@ function closeSheet() {
   sheet.parentElement.querySelector(".open")?.focus({preventScroll:true});
 }
 
+// Closed by the owner. order.js goes back to the page and the filters from before.
+let leaveSheet = closeSheet;
+// Called once with the customer whose sheet has just opened.
+let sheetReady = null;
+
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && sheetOwner && !document.querySelector("dialog[open]")) closeSheet();
+  if (event.key === "Escape" && sheetOwner && !document.querySelector("dialog[open]")) leaveSheet();
 });
 
 // How long the paid month still runs, or how long the bill is due.
@@ -97,21 +105,19 @@ function customerTrip(row) {
     }
 
     // Everything but the line itself goes into the sheet.
-    const close = iconButton("close", "Close", closeSheet), choose = article.querySelector(":scope>.choose"), box = block("folio sheet-box");
+    const close = iconButton("close", "Close", () => leaveSheet()), choose = article.querySelector(":scope>.choose"), box = block("folio sheet-box");
     const heading = node("strong", title), sheet = block("sheet", box);
     heading.id = "sheet" + row.id;
     close.className = "sheet-close";
-    box.append(block("sheet-head", block("", heading, node("small", top.querySelector("small").textContent), chip(row.state, stateColors[row.state] || "plain")), close), customerTrip(row));
-    box.append(...[...article.children].filter(el => el !== top && el !== choose));
-    if (row.fee !== "0") box.append(overviewButton("Billing settings", () => tariffEditor(row.id,title)));
-    if (row.fee!=="0" && typeof businessReport==="function")
-      box.append(block("actions",overviewButton("Account statement",()=>businessReport(row.id,title)),
-        overviewButton("Adjust balance",()=>adjustBalance(row.id,title))));
+    // Who it is, what is done most and the tabs stay in sight while the rest scrolls.
+    const head = block("sheet-top", block("sheet-head", block("", heading, node("small", top.querySelector("small").textContent), chip(row.state, stateColors[row.state] || "plain")), close), customerTrip(row), ...(actions.length ? [daily] : []));
+    daily.addEventListener("click", () => article.showOverview?.(), true);
+    box.append(head, ...[...article.children].filter(el => el !== top && el !== choose));
     sheet.hidden = true;
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-modal", "true");
     sheet.setAttribute("aria-labelledby", heading.id);
-    sheet.onclick = event => { if (event.target === sheet) closeSheet(); };
+    sheet.onclick = event => { if (event.target === sheet) leaveSheet(); };
     const pay = box.querySelector(".pay") ? iconButton("wallet", "Pay", () => { openSheet(row.id); box.querySelector(".pay").click(); }) : node("span", "");
     pay.className = row.state === "Grace" || row.state === "Expired" ? "quick primary" : "quick";
     if (pay.tagName === "BUTTON") pay.setAttribute("aria-label", "Pay bill of " + title);
@@ -141,13 +147,7 @@ function paintCards() {
 // Today's bytes of every customer. Null when a part of it cannot be read, so
 // that a missing number never looks like zero.
 async function readCardsUsed() {
-  const used = new Map();
-  for (let skip = 0; skip < 1024; skip += 8) {
-    const {rows, more} = await readShareRows(0, 0, skip);
-    for (const {owner, up, down} of rows) used.set(owner, up + down);
-    if (!more) return used;
-  }
-  throw new Error("Too many totals");
+  return new Map([...await readAllShares(0, 0)].map(([owner, {up, down}]) => [owner, up + down]));
 }
 
 async function readCards(now) {
@@ -156,8 +156,7 @@ async function readCards(now) {
   const session = generation;
   cardsBusy = true;
   try {
-    const used = await readCardsUsed().catch(() => null);
-    await readPresence().catch(() => null);
+    const [used] = await Promise.all([readCardsUsed().catch(() => null), readPresence().catch(() => null)]);
     if (session !== generation) return;
     cardsUsed = used;
     cardsUsedAt = performance.now();

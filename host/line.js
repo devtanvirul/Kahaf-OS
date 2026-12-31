@@ -44,6 +44,7 @@ async function askLine(action, values) {
     if (action === 24 || result === 0 || result === 2) {
       lineDown.input.value = lineSeen[0];
       lineUp.input.value = lineSeen[1];
+      lineBlock.dispatchEvent(new Event("settled"));
     }
     lineBlock.hidden = result === 6;
     lineNeeds.hidden = frame.endsWith("1");

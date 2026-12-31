@@ -357,7 +357,7 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   for (const name of ["pointermove", "pointerdown", "wheel", "touchstart", "focusin"])
     liveList.addEventListener(name, () => { liveTouched = performance.now(); }, {passive:true});
   // The picture gives its own water and bank to the graph.
-  const [state, time, pause, settings] = liveRouter.foot, sky = scenery((width, height) => riverSky(width, height, height * .56, {sun:heroSun(width, height), town:width * (width > 700 ? .5 : .34),
+  const [state, time, pause, settings] = liveRouter.foot, sky = scenery((width, height) => riverSky(width, height, height * .56, {sun:heroSun(width, height), town:width * (width > 700 ? .6 : .34),
     clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : []}));
   heroPicture.replaceWith(sky, liveWater.box);
   hero.classList.add("live");

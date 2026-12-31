@@ -2,6 +2,7 @@
 // page of the router beside it. The rules for a text are the ones of
 // policy/words.c, the first texts are those of the billing portal settings.
 const wordsView = document.createElement("section");
+let openWords; // Opens the texts of one page of the portal by its name.
 let wordsList = null, wordsBusy = false;
 
 // The words the owner changed, as policy/words.h stores them.
@@ -40,7 +41,7 @@ async function writeWords(own) {
     ["Blocked", 5], ["Pay next month", 6], ["All buttons", 7], ["WhatsApp", 9], ["Messages", 8], ["Name & phone", -1, settings.name]];
   const whatsappPages = [["g", "Bill due"], ["d", "Expired"], ["s", "Money sent"], ["o", "Internet on"], ["n", "New device"], ["b", "Blocked"]], order = "gdosnb";
   const pills = block("pills"), fields = block("fields"), stage = block("portal-stage"), info = node("p", ""), pageInfo = node("p", "");
-  const save = overviewButton("Save", () => store()), standard = overviewButton("Standard texts", () => reset()), show = overviewButton("See the page", () => stage.scrollIntoView({block:"start"}));
+  const save = overviewButton("Save", () => store()), standard = overviewButton("Standard texts", () => reset()), show = overviewButton("See the page", () => stageBox.scrollIntoView({block:"start"}));
   const versions = [], history = document.createElement("select");
   history.setAttribute("aria-label","Earlier versions this session");
   const restore = overviewButton("Preview earlier texts", () => {
@@ -56,7 +57,8 @@ async function writeWords(own) {
   });
   const revisions = block("actions",history,restore);
   revisions.hidden = true;
-  const own = new Map(), samples = new Map(), columns = block("portal-columns", block("panel words", node("h2", "Page"), pills, fields, info, block("actions", save, standard, show), revisions), stage);
+  const own = new Map(), samples = new Map(), undo = overviewButton("Discard changes", () => discard()), kept = chip("", "plain"), caption = node("p", ""), stageBox = block("stage-box", caption, stage);
+  const columns = block("portal-columns", block("panel words", node("h2", "Page"), pills, fields, info, block("actions", save, undo, standard, show, kept), revisions), stageBox);
   let values = null, revision = "", saved = "", group = 0, page = -1, lit = -1, timer, serial = 0;
   save.className = "primary";
   show.className = "to-phone";
@@ -80,6 +82,30 @@ async function writeWords(own) {
     else if (text === wordsList[number].standard) own.delete(number);
     else own.set(number, text);
     draw();
+    paintKept();
+  }
+  // Which pages have words that are not saved, in the bar and on their buttons.
+  const belongs = (at, i) => at > 255 ? (groups[i][2] || []).some(item => item.number === at) :
+    at === portalWords.whatsapp || at === portalWords.pages ? groups[i][1] === 9 : wordsList[at]?.group === groups[i][1];
+  function changes() {
+    if (!saved || !values) return [];
+    const [before, settings] = JSON.parse(saved), old = new Map(before);
+    return [...new Set([...old.keys(), ...own.keys()])].filter(at => old.get(at) !== own.get(at)).concat(values.flatMap((text, i) => text === settings[i] ? [] : [256 + i]));
+  }
+  function paintKept() {
+    const list = changes();
+    kept.className = "chip " + (list.length ? "warn" : "good");
+    kept.textContent = list.length ? list.length + (list.length === 1 ? " text" : " texts") + " not saved" : "All saved";
+    undo.hidden = !list.length;
+    [...pills.children].forEach((pill, i) => { pill.classList.toggle("changed", list.some(at => belongs(at, i))); pill.title = pill.classList.contains("changed") ? "Has unsaved changes" : ""; });
+  }
+  function discard() {
+    const [before, settings] = JSON.parse(saved);
+    own.clear();
+    for (const [at, text] of before) own.set(at, text);
+    values = settings;
+    paint();
+    info.textContent = "The saved texts are back.";
   }
 
   // The page of the field in use, drawn again when typing stops for a moment.
@@ -212,6 +238,8 @@ async function writeWords(own) {
     choices.replaceChildren();
     fields.replaceChildren(...all.map(field), ...(number === 9 ? whatsapp() : []));
     standard.hidden = number < 0;
+    caption.textContent = "Preview: " + groups[group][0] + ", with the texts from this page. The details are invented.";
+    paintKept();
     page = all[0].sample;
     draw();
   }
@@ -314,6 +342,13 @@ async function writeWords(own) {
     paint();
   }
   addView("Portal texts", wordsView, open, "edit", "Workspace");
+  openWords = name => {
+    const at = groups.findIndex(([title]) => title === name);
+    if (at >= 0) { group = at; lit = -1; }
+    showView(wordsView);
+    if (values && !wordsBusy && at >= 0) paint();
+    open();
+  };
 
   const close = closeLive;
   closeLive = () => {

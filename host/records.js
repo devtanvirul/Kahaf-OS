@@ -65,7 +65,9 @@ function receiptTools(reload) {
   remove.onclick = () => recordDialog("Delete selected receipts",{done,
     ask:() => ["pick",[...pickedReceipts].join("")]});
   older.onclick = () => recordDialog("Delete receipts by date",{done, build:field => recordRange(field,"until")});
-  tools.append(info,remove,clear,older);
+  const stop = node("button","Stop selecting");
+  stop.onclick = () => { receipts.classList.remove("picking"); pickedReceipts.clear(); showPicked(); for (const box of receipts.querySelectorAll(".receipt input")) box.checked = false; };
+  tools.append(info,remove,clear,older,stop);
   return tools;
 }
 
