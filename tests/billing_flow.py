@@ -87,7 +87,7 @@ def go(page, name):
     """Open a page as an owner would. On a phone some pages are behind More."""
     expect(page.locator("#exit")).to_be_visible()
     fold(page)
-    tab = page.locator("#views").get_by_role("button", name=name, exact=True)
+    tab = page.locator("#views, #dock").get_by_role("button", name=name, exact=True)
     if not tab.count():
         page.get_by_role("button", name="More", exact=True).click()
     tab.click()
@@ -1059,6 +1059,10 @@ def usage(page, origin, password, up=1234567890, down=9876543210):
     unfold(page.locator("article")).get_by_role("button", name="Data usage", exact=True).click()
     report = page.locator(".usage [aria-live]")
     whole = f"{up + down} bytes"
+    # The records are of yesterday, which can be in another month.
+    page.locator("#cards .usage").get_by_label("Period", exact=True).select_option("Daily")
+    expect(report).to_contain_text("No recorded data")
+    page.get_by_role("button", name="← Previous period").click()
     expect(report).to_contain_text(whole)
     expect(report).to_contain_text(f"↓ {down} · ↑ {up}")
     expect(report).to_contain_text("Device #1")
@@ -1099,7 +1103,8 @@ def hours(page, origin, password):
     card = page.locator("#cards > article").first
     unfold(card).get_by_role("button", name="Data usage").click()
     report = card.locator(".usage")
-    report.get_by_label("Period").select_option("Daily")
+    report.get_by_label("Period", exact=True).select_option("Daily")
+    report.get_by_role("button", name="← Previous period").click()
     expect(report.locator("svg > g").nth(11).locator("title")).to_have_text("10 PM – 12 AM · ↓ 5 · ↑ 1234000000 bytes")
     sign_out(page)
     print("PASS daily chart in measured two-hour parts")

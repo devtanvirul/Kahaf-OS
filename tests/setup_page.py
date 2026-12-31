@@ -366,7 +366,7 @@ assert "cache-control: private, no-cache\r\n" in head
 tag = head.split("etag: ")[1].split("\r\n")[0]
 head, body = fetch("/app.js", packed + f"If-None-Match: {tag}\r\n")
 assert head.startswith("http/1.1 304 ") and not body and f"etag: {tag}\r\n" in head
-for other in ('"0"', "*", tag[:-2] + '0"'):
+for other in ('"0"', "*", tag[:-2] + ('1"' if tag[-2] == "0" else '0"')):
     head, body = fetch("/app.js", packed + f"If-None-Match: {other}\r\n")
     assert head.startswith("http/1.1 200 ") and gzip.decompress(body) == script
 head, body = fetch("/", packed + f"If-None-Match: {tag}\r\n")

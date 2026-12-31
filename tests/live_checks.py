@@ -865,7 +865,7 @@ def arranged(page, expect, nav):
     expect(line.get_by_role("status")).to_have_text("Checking…")
     down.fill("124")
     late[0].continue_()
-    expect(line.get_by_role("status")).not_to_have_text("Checking…")
+    expect(line.get_by_role("status")).not_to_have_text("Checking…", timeout=20000)  # The router takes one question at a time.
     page.unroute("**/api/line")
     expect(down).to_have_value("124")
     draft.get_by_role("button", name="Undo edits").click()
