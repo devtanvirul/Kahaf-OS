@@ -1,3 +1,8 @@
+## A slow link and the order of the pages
+- bash tests/billing_panel.sh runs tests/wire.py in the management namespace: many requests on one connection, the longest waiting connection gives way, a refused request ends its connection, and each bundled read equals the single reads.
+- bash tests/live_panel.sh calls `arranged` of tests/live_checks.py: health row, ways back, data of each device, named parts, unsaved edits and the result of the router test. All pages at eight widths follow.
+- The times in docs/ORDER.md came from a relay with a delay in front of `tests/live_panel.sh serve`. No test compares times, they depend on the computer.
+
 ## The Android app
 - bash tests/mobile.sh [APK] runs the Rust tests and searches the sources, and the APK if one is given, for addresses, codes, keys and settings that open the app to others. mobile/build.sh --test makes an APK with a key for that run only.
 - bash tests/live_panel.sh app puts the Rust half of the app against the packaged panel and writer: first comparison, an imitation of the panel at the same address, forged certificates of the owner's authority (other address, other signer, old dates), the key for the counts, what the counts say against the records, and the notifications. Needs root, cargo, nftables and openssl.

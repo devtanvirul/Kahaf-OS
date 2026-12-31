@@ -1,15 +1,17 @@
 ## What is new in @VERSION@
 
-- **Update the firmware from the panel.** Page **Firmware update**: choose the .bin, give your panel password, and the router tests the file, saves your records and writes it. **From the next version on.** To get to @VERSION@ itself, LuCI is needed one last time. The page needs the **System page** switched on.
-- **Bills without an extra charge.** **Billing > Billing settings > Use the recommended settings**: no extra charge for overdue days, bills to day 30, grace to day 5 of the next month. **Nothing changes until you press Save.** Every customer can have other settings.
-- **Billing summary** for each month, a collection list with filters and groups, part payments, corrected and printed receipts, a report by day, month and customer.
-- **Tabs for each customer** with payments, devices, usage, activity and your own notes. Several customers can be changed at once, with a preview.
-- **Requests with a transaction ID.** Customers who say that they paid can write it down, and one that was used before is marked.
-- **Devices** can have a name of your own and move to another customer. Conflicts with other routers are remembered.
-- **Overview** shows this month, today's tasks and what happened last. **A backup every day** by itself.
-- **No record changes with the update**, tested with made-up customers from 0.54.0 to @VERSION@ and back.
-- **App @APPVERSION@** is the same as in 0.65.0. There is nothing to install if you have it.
-- **Going back to 0.65.0**: turn the extra charge back **On** first. Your notes, groups and corrected receipts stay in the records, 0.65.0 does not show them. Before an older version the notes of 0.65.0 hold too.
+- **Opens in seconds over a slow link** such as ZeroTier on mobile data. With a made-up link of 200 ms the Overview is complete after 2.6 seconds instead of 28.9. Not measured on a real router yet.
+- **Overview**: health of the router, today's tasks and what needs attention come first, and every box leads to the place where it is solved. The counts are much smaller.
+- **Customers, Billing, Backups, Network, System** and the other pages: what you need every day first, settings and rare steps in parts of their own. The way back leads to the same place in the list.
+- **Data of each device** in a period or since the records began, and usage charts with units, totals and a table.
+- **Edits that are not saved** are named beside Save.
+- **Customer page**: amount and QR in one screen, details fold. Your own texts are unchanged.
+- **The look, the billing rules and all records stay.** No table or setting changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
+- **App @APPVERSION@** is the same as before. There is nothing to install if you have it.
+- **From 0.66.0**: the page **Firmware update** in the panel writes this file. It needs the **System page** switched on. **From 0.65.0 or older**: LuCI is needed one last time, and [the changes of 0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) come with it.
+- **Going back**: to 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
+
+**What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) holds them too.
 
 ## Download
 
@@ -20,7 +22,7 @@ Take `@FILE@` from **Assets** below.
 **Tested in an emulator only.** There was no report of this file on a real router when the release was made. Flash memory, radios and bootloader cannot be tested there. No warranty. A fresh start has every Kahaf OS switch off, and the file holds no password, key or customer record.
 
 ### Install
-From @VERSION@ on, the page **Firmware update** in the panel does this. From an older version:
+From 0.66.0 on, the page **Firmware update** in the panel does this. From an older version:
 
 1. LuCI, **System > Backup / Flash Firmware > Generate archive**, and in the panel **Backups > Download**. Keep both files on a computer.
 2. Connect the computer to a LAN port by cable. Keep Cudy's recovery file at hand.

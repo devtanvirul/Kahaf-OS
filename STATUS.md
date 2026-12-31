@@ -1,3 +1,11 @@
+# Phase 12 · Package 0.67.0, the order of the pages and a fast start
+Asked for by the owner on 2026-12-31 with a brief of 17 points: every page of the panel and the customer page easier to manage in the present look, no lost record, faster, then a GitHub release once all checks pass. The same day the owner reported that the panel opens very slowly over ZeroTier on mobile data and that the count boxes of the Overview are too big.
+
+- What changed, cause of the slow start, measurements, tests and rollback: docs/ORDER.md.
+- App 1.4.0 is unchanged.
+- Rollback: install 0.66.0. Nothing is stored differently.
+- Not tested: the real router, a real phone, the real ZeroTier link.
+
 # Phase 12 · Package 0.66.0, the owner's audit and firmware from the panel
 Asked for by the owner on 2026-12-31: every point of an audit of the panel, the firmware update from the panel because LuCI is out of reach for the owner, a faster panel, no lost record, then the merge and a public release with the app once everything passes. It takes the place of #199.
 
