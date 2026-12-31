@@ -121,7 +121,7 @@
 
 /* The devices, in lines too. */
 #nearby .nearby-list{display:block;border-bottom:1.5px solid var(--line)}
-#nearby .nearby-list>article{display:grid;align-items:center;grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) 124px 436px;gap:10px 20px;padding:14px 0;background:none;border:0;border-top:1.5px solid var(--line);border-radius:0}
+#nearby .nearby-list>article{display:grid;align-items:center;grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) 124px 538px;gap:10px 20px;padding:14px 0;background:none;border:0;border-top:1.5px solid var(--line);border-radius:0}
 #nearby .nearby-list .card-top{margin:0}
 .dues-tools select{flex:1 1 130px;min-width:130px}
 #nearby .device-act{display:grid;grid-template-columns:104px 142px 92px 170px;gap:10px;justify-content:end}

@@ -1,5 +1,6 @@
 # Open verification items
 
+- DEVICE-ROW Resolved, not released yet. Since the Name button of 0.66.0 the four buttons of a device needed 538 px and had 436, so above 1320 px they covered the live speed. Reproduce: Devices at 1440 px with a phone online. Regression test: tests/landscape.py. Rollback: none needed, one width in host/reports.css.
 - DAILY-EXTRA. A 250 plan one day late displayed 258 despite collection of 250. Opt-in monthly billing and regression cases in tests/billing.c. See docs/MONTHLY.md for rollback.
 
 - PORTAL-LED Resolved in 0.66.0. The customer-portal job of PR #200 failed once at 2ba2d11: after the notice of the grace period a phone was led to the page again, although its time there was over. The set "led" in enforce/gate.c keeps for a minute which connections go to the page, by address and source port. A new connection from the same port to the same site was taken for the old one. The phone's next check passed, so it was seen for a moment at most. Older than this version, same family as PORTAL-FEED. Now a new connection forgets it first. Regression tests: the last part of "phone" in tests/portal/service.py fails with the old rules, tests/enforce/gate.c. Rollback: 0.65.0.
