@@ -1,5 +1,8 @@
 # Open verification items
 
+- BILL-DAY-GIFT Open, needs a decision of the owner. "Use the recommended settings" gives a customer whose plan ends inside a month up to 57 days for one fee. Reproduce: billing_daily with bill_day 30 and an end on 5 January, or 1 February. Workaround: extra charge Off, both days unchanged. See docs/MONTHLY.md.
+- OLD-RESTORE Known limit. 0.65.0 refuses a backup whose tables differ from the live records (same_schema in its backend/snapshot.c). Workaround: restore while 0.66.0 runs. See STATUS.md.
+- SLOW-SDK Resolved. The clean-install job of #202 failed three times while downloads.openwrt.org sent the SDK below 200 kB/s: 71, 114 and 190 of 204 MB in 25 minutes. The download may take 45 minutes now. Its SHA-256 is still checked.
 - DEVICE-ROW Resolved, not released yet. Since the Name button of 0.66.0 the four buttons of a device needed 538 px and had 436, so above 1320 px they covered the live speed. Reproduce: Devices at 1440 px with a phone online. Regression test: tests/landscape.py. Rollback: none needed, one width in host/reports.css.
 - DAILY-EXTRA. A 250 plan one day late displayed 258 despite collection of 250. Opt-in monthly billing and regression cases in tests/billing.c. See docs/MONTHLY.md for rollback.
 

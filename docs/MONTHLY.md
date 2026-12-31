@@ -6,11 +6,13 @@ In monthly-only mode the day after each paid-through date opens the next billabl
 
 Billing → Collection list reads eighteen accounts per request. Search, filter, sort or export the matching accounts. The monthly fee total is a sum of current plan prices. It does not measure cash received. The promised amount is part of outstanding. Exported CSV contains private customer and MAC data. Keep it offline and private. The existing recorded-receipt summary excludes reversals.
 
-The first tariff change creates an optional STRICT table in the existing database transaction. Each choice appends a sequence, owner (0 for the default), router day and mode. An edit using an old sequence is refused. Earlier databases need no update on read. Snapshot comparison permits this exact table definition to be absent in a legacy backup. All other schema checks remain in place. Restoring a pre-setting backup restores the previous behavior. To revert without restoring old payments, reset exceptions to inherit, enable daily charges and close open forms. Old firmware does not apply monthly-only rules.
+The first tariff change creates an optional STRICT table in the existing database transaction. Each choice appends a sequence, owner (0 for the default), router day and mode. An edit using an old sequence is refused. Earlier databases need no update on read. Snapshot comparison permits this exact table definition to be absent in a legacy backup. All other schema checks remain in place. Restoring a pre-setting backup restores the previous behavior. To revert without restoring old payments, reset exceptions to inherit, enable daily charges and close open forms. Old firmware does not apply monthly-only rules. 0.65.0 and older open the live records with the new tables, but restore a backup only when it has exactly the same tables. So restore a backup from before the setting while this version still runs, then go back.
 
 ## The settings that the owner asked for
 
 Billing → Billing settings → **Use the recommended settings** fills in: extra charge Off, bills to day 30, grace through day 5 of the next month. Save is still needed. A part payment, an advance payment, turning off after the grace period and "counts only after the owner confirms" need no switch: they are always on. Unpaid months carry forward. Every customer can have other settings on the Billing tab.
+
+Open point: with bill day 30 the first renewal of a customer whose plan ends inside a month runs to day 30 of the next month for one fee, 5 January to 28 February for example (54 days). Until the owner has decided how that short period is charged, set only the extra charge to Off and leave both days unchanged.
 
 ## Summary, notes and corrections
 
