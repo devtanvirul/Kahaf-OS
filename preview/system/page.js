@@ -344,7 +344,7 @@
     for (const button of document.querySelectorAll(".sheet .sheet-close")) if (seen(button)) button.click();
   };
   const steps = {
-    settings:async () => { panel.view("Billing"); (await find("Billing settings"))?.click(); show(await find("Use the recommended settings")); },
+    settings:async () => { panel.view("Billing"); (await find("Billing settings"))?.click(); show(await find(() => [...document.querySelectorAll("dialog[open] select")].find(seen))); },
     pay:async () => { panel.view("Billing"); (await find("Collect bill"))?.click(); },
     claim:async () => { panel.view("Overview"); show(await find(heading("Payment")) || await find(/claim|sent the money/i)); },
     summary:async () => { panel.view("Billing"); show(await find(heading("Billing summary"))); },
