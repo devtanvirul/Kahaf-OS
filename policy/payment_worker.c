@@ -25,6 +25,9 @@
 /* Packaged opt-in writer. It replaces the read-only worker under the same
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <openssl/hmac.h>
 #include "archive.h"
 #include "backups.h"
 #include "bot_link.h"
@@ -98,6 +101,8 @@ typedef struct {
     const char *runtime;
     struct stat usage;
     Desk bot;
+    Admin other[3];
+    bool parallel;
     struct {
         Ticket ticket;
         unsigned char token[16];
@@ -1074,6 +1079,43 @@ static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned cha
 /* 74 lets the device of this session stay signed in. 75 opens a new session
  * with what 74 gave out and gives out a new one, so a device in use never runs
  * out. Both need a date that can be trusted. */
+/* A private device epoch is deliberately outside of billing restores. */
+static bool device_verifier(const Verifier *source,Verifier *v)
+{
+    int fd=open("device.epoch",O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd<0) {
+        if (errno!=ENOENT) return false;
+        *v=*source;
+        return true;
+    }
+    struct stat st;
+    unsigned char salt[32];
+    unsigned size=0;
+    bool ok=!fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_uid==geteuid() &&
+        !(st.st_mode&0077) && st.st_nlink==1 && st.st_size==32 &&
+        read(fd,salt,sizeof salt)==32 && HMAC(EVP_sha256(),source->digest,32,
+            salt,sizeof salt,v->digest,&size) && size==32;
+    close(fd);
+    OPENSSL_cleanse(salt,sizeof salt);
+    return ok;
+}
+
+static bool forget_devices(void)
+{
+    unsigned char salt[32];
+    if (RAND_bytes(salt,sizeof salt)!=1) return false;
+    int dir=open(".",O_RDONLY|O_DIRECTORY);
+    if (dir<0) return false;
+    unlink("device.epoch.new");
+    int fd=open("device.epoch.new",O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW,0600);
+    bool ok=fd>=0 && write(fd,salt,sizeof salt)==32 && !fsync(fd);
+    if (fd>=0 && close(fd)) ok=false;
+    if (ok) ok=!rename("device.epoch.new","device.epoch") && !fsync(dir);
+    close(dir);
+    OPENSSL_cleanse(salt,sizeof salt);
+    return ok;
+}
+
 static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int64_t wall)
 {
     out[0]=4;
@@ -1092,16 +1134,20 @@ static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *
     if (!clock_now(w,report_day(wall),&latest,&state)) return 1;
     if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
     size_t size=1;
+    Verifier devices={0};
+    if (!device_verifier(&w->service.verifier,&devices)) return 1;
     if (in[1]==75) {
         memcpy(&s,in+2,sizeof s);
-        int rc=admin_resume(&w->service.admin,&w->service.verifier,&s,now,wall,&t);
+        int rc=admin_resume(&w->service.admin,&devices,&s,now,wall,&t);
         OPENSSL_cleanse(&s,sizeof s);
-        if (rc) { out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
+        if (rc) { OPENSSL_cleanse(&devices,sizeof devices); out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
         memcpy(out+1,&t,sizeof t);
         OPENSSL_cleanse(&t,sizeof t);
         size+=sizeof t;
     }
-    if (admin_stay(&w->service.verifier,wall,&s)) return 1;
+    int issued=admin_stay(&devices,wall,&s);
+    OPENSSL_cleanse(&devices,sizeof devices);
+    if (issued) return 1;
     memcpy(out+size,&s,sizeof s);
     OPENSSL_cleanse(&s,sizeof s);
     out[0]=0;
@@ -1447,6 +1493,24 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         now.tv_sec>=s->admin.expires)) close_recovery(w);
 #ifdef BILLING_WRITER
     expire_transfer(w,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==104) {
+        if (n!=67 || in[66]>2) { out[0]=4; return 1; }
+        Ticket t;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_authorized(&s->admin,&t,now.tv_sec);
+        OPENSSL_cleanse(&t,sizeof t);
+        if (!allowed) { out[0]=2; return 1; }
+        if (in[66]==1) w->parallel=true;
+        if (in[66]==2) {
+            if (!forget_devices()) return 1;
+            w->parallel=false;
+            OPENSSL_cleanse(w->other,sizeof w->other);
+            admin_logout(&s->admin,&s->admin.live,now.tv_sec);
+        }
+        out[0]=0;
+        out[1]=w->parallel;
+        return 2;
+    }
     if (n>=2 && in[0]==1 && in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
         return status_request(&w->links,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==30 || in[1]==70)) return recovery(w,in,n,out,now.tv_sec);
@@ -1645,11 +1709,41 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
 {
 #ifdef BILLING_WRITER
     bool bot=from_bot(context,in,n);
+    Writer *w=context;
+    Admin primary=w->service.admin;
+    Admin *selected=NULL;
+    bool login=n>=2 && in[0]==1 && (in[1]==1 || in[1]==75);
+    bool end=n==67 && in[0]==1 && in[1]==104 && in[66]==2;
     if (bot) change_desks(context);
+    else if (w->parallel && !login && n>=66 && in[0]==1) {
+        for (int i=0;i<3;i++) {
+            if (w->other[i].expires && !CRYPTO_memcmp(&w->other[i].live,in+2,sizeof(Ticket))) {
+                selected=&w->other[i];
+                w->service.admin=*selected;
+                break;
+            }
+        }
+    }
 #endif
     size_t size=handle(context,in,n,out);
 #ifdef BILLING_WRITER
     if (bot) change_desks(context);
+    else if (selected) {
+        if (!end || out[0]) {
+            *selected=w->service.admin;
+            w->service.admin=primary;
+        } else {
+            /* Preserve the global password throttle even on logout. */
+            primary.expires=primary.limit=0;
+            OPENSSL_cleanse(&primary.live,sizeof primary.live);
+            w->service.admin=primary;
+        }
+    } else if (login && !out[0] && w->parallel && primary.expires>w->service.admin.last) {
+        int slot=0;
+        for (int i=1;i<3;i++) if (w->other[i].expires<w->other[slot].expires) slot=i;
+        w->other[slot]=primary;
+    }
+    OPENSSL_cleanse(&primary,sizeof primary);
     /* A failed store never recovers inside this process. Send the reply, then
      * leave. Bounded procd respawn reopens and checks the file from scratch. */
     if (((Writer *)context)->disabled) raise(SIGTERM);

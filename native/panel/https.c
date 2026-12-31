@@ -293,6 +293,7 @@ static void serve(SSL *tls,const char *origin,Enrollment *gate)
     if (!strcmp(r.line,"POST /api/plan-batch HTTP/1.1")) route="/api/plan-batch";
     if (!strcmp(r.line,"POST /api/last-batch HTTP/1.1")) route="/api/last-batch";
     if (!strcmp(r.line,"POST /api/journal HTTP/1.1")) route="/api/journal";
+    if (!strcmp(r.line,"POST /api/sessions HTTP/1.1")) route="/api/sessions";
     if (!strcmp(r.line,"POST /api/statement HTTP/1.1")) route="/api/statement";
     if (!strcmp(r.line,"POST /api/dues HTTP/1.1")) route="/api/dues";
     if (!strcmp(r.line,"POST /api/tariff HTTP/1.1")) route="/api/tariff";
