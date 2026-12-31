@@ -84,7 +84,7 @@ int note_read(sqlite3 *db,sqlite3_int64 owner,sqlite3_int64 revision,PaymentNote
     sqlite3_stmt *q=NULL;
     const char *sql="SELECT coalesce(" EDITED("method") ",n.method),coalesce(" EDITED("reference") ",n.reference) FROM ledger p LEFT JOIN payment_note n "
                     "ON n.id=p.id AND n.rev=p.rev WHERE p.id=?1 AND p.rev=?2 AND p.op IN (1,2)";
-    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
+    if (stand_in(db) || sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
     int rc=DB_ERROR;
     if (!sqlite3_bind_int64(q,1,owner) && !sqlite3_bind_int64(q,2,revision)) {
         int step=sqlite3_step(q);

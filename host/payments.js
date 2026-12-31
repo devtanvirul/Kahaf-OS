@@ -1021,9 +1021,16 @@ portalButton.onclick = async () => {
     return box;
   };
   const at = i => fields[i].parentNode;
+  // The wording that the owner chose on 2026-12-31. Save is still needed.
+  const short = node("button","Use the short message");
+  short.type = "button";
+  short.onclick = () => {
+    fields[4].value = "আপনার ইন্টারনেট বিল বকেয়া রয়েছে। সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।";
+    fields[4].dispatchEvent(new Event("input",{bubbles:true}));
+  };
   modal.append(at(0),at(1),at(2),at(7),
     group("Grace period","Shown each time the customer joins the Wi-Fi, until the bill is paid. The internet keeps working. Needs Access by plan.",
-      inserts("reminder text",[fields[3],fields[4]],[...common,["Days left","{left}"],["Last day","{date}"]]),at(3),at(4),at(10)),
+      inserts("reminder text",[fields[3],fields[4]],[...common,["Days left","{left}"],["Last day","{date}"]]),at(3),at(4),short,at(10)),
     group("Expired","Shown when the grace period is over and the internet is off.",
       inserts("expiry text",[fields[5],fields[6]],common),at(5),at(6)),
     group("New device","Shown to a device that is not registered yet, with a red icon and the support phone.",at(8),at(9)));

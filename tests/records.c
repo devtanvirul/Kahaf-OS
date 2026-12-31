@@ -79,7 +79,7 @@ static Admin *host(void)
 static sqlite3 *load(const char *path)
 {
     sqlite3 *db=NULL;
-    assert(store_open(path,false,&db)==OK);
+    assert(store_open(path,false,&db)==OK && !note_init(db)); /* As the writer opens it. */
     return db;
 }
 

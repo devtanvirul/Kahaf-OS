@@ -1,6 +1,14 @@
-# Phase 12 · Package 0.65.0, devices at home and of guests
+# Phase 12 · Package 0.66.0, the owner's audit and firmware from the panel
+Asked for by the owner on 2026-12-31: every point of an audit of the panel, the firmware update from the panel because LuCI is out of reach for the owner, a faster panel, no lost record, then the merge and a public release with the app once everything passes. It takes the place of #199.
 
-Monthly billing work is on claude/project-thread-on7bfc (it takes the place of #199), pending integration checks. See docs/MONTHLY.md.
+- What changed: CHANGELOG. Billing, notes and corrections: docs/MONTHLY.md. Firmware: docs/IMAGE.md.
+- App 1.4.0 is unchanged.
+- The step from 0.65.0 to 0.66.0 still needs LuCI once, because 0.65.0 has no Firmware update page. The page needs the System page switched on.
+- Tested here: tests/upgrade.sh takes 62 made-up customers from 0.54.0 to this version and back without a changed record, tests/live_panel.sh uses every new part in a browser.
+- Rollback: install 0.65.0. It ignores notes, groups, corrections and device names and keeps them. Set the extra charge back to On first, 0.65.0 knows no monthly bills.
+- Not tested: the real router, a real phone, writing a real flash.
+
+# Phase 12 · Package 0.65.0, devices at home and of guests
 
 Asked for by the owner on 2026-12-29: the Devices page showed the customer network only. The devices on the owner's own Wi-Fi and on the guest Wi-Fi are listed too, and it goes to GitHub if everything passes. The owner asked for the public release after the merge.
 

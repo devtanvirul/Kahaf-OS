@@ -4,9 +4,25 @@ The existing tariff stays on until the owner changes it. Before upgrading, make 
 
 In monthly-only mode the day after each paid-through date opens the next billable month. Unpaid months accumulate even while disconnected. A fee of 250 through 30 December therefore requires 250 on 31 December, not 258. One full payment extends to 30 January. A partial payment stays as credit. February clamps the day while preserving the anchor. Pay next month keeps its own agreement. There is no change to blocking, grace dates, or prior receipts. The firmware still limits a single quote to 120 months.
 
-Billing → Collection list reads twenty accounts per request. Search, filter, sort or export the matching accounts. The monthly fee total is a sum of current plan prices. It does not measure cash received. The promised amount is part of outstanding. Exported CSV contains private customer and MAC data. Keep it offline and private. The existing recorded-receipt summary excludes reversals.
+Billing → Collection list reads eighteen accounts per request. Search, filter, sort or export the matching accounts. The monthly fee total is a sum of current plan prices. It does not measure cash received. The promised amount is part of outstanding. Exported CSV contains private customer and MAC data. Keep it offline and private. The existing recorded-receipt summary excludes reversals.
 
 The first tariff change creates an optional STRICT table in the existing database transaction. Each choice appends a sequence, owner (0 for the default), router day and mode. An edit using an old sequence is refused. Earlier databases need no update on read. Snapshot comparison permits this exact table definition to be absent in a legacy backup. All other schema checks remain in place. Restoring a pre-setting backup restores the previous behavior. To revert without restoring old payments, reset exceptions to inherit, enable daily charges and close open forms. Old firmware does not apply monthly-only rules.
+
+## The settings that the owner asked for
+
+Billing → Billing settings → **Use the recommended settings** fills in: extra charge Off, bills to day 30, grace through day 5 of the next month. Save is still needed. A part payment, an advance payment, turning off after the grace period and "counts only after the owner confirms" need no switch: they are always on. Unpaid months carry forward. Every customer can have other settings on the Billing tab.
+
+## Summary, notes and corrections
+
+- Collected, discounts and expected belong to the chosen month. Expected is the sum of the monthly fees of all accounts with a bill, as on the last day of that month or today. The collection rate can pass 100 percent, because an advance payment counts in the month in which it came. Outstanding, previous dues, promised and advance balance are always as of now. Promised and previous dues are parts of outstanding.
+- Groups and notes are in the table customer_card, the ten newest versions of each customer. They go when the customer is closed.
+- Corrected details of a receipt are in receipt_edit. The amount, the balance and the expiry never change there: for those use Correction or Reverse payment. Every report uses the corrected day and method.
+- Names of devices are in device_label.
+- These three tables appear in billing.db with the first entry, so an upgrade alone changes nothing in it. Backups hold them, and older backups without them restore. Reading and writing: policy/extra.h, operations 106 to 109.
+- The list of other routers is the file `conflicts` beside billing.db, at most 32, written at most every half hour for one that stays.
+- The daily copies are `daily-1` (newest) and `daily-2`. Made within a minute after midnight in Dhaka or after the start, not while somebody reviews or restores a copy, and once more after an hour if it failed.
+
+Not built: an artificial assistant or a programming interface, which the owner put last. Devices without a customer are listed while the router knows them, not over months. Temporary access is the guest code of a free customer.
 
 ## Verification
 
