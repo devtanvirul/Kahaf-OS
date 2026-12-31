@@ -168,7 +168,7 @@ static size_t save(TextDraft *d,sqlite3 *db,const unsigned char *in,size_t size,
     d->used+=part;
     out[1]=1;
     if (in[2]) {
-        int rc=!room ? DB_ERROR : d->data[0]==1 ? save_card(db,d->data+1,d->used-1,today) :
+        int rc=!room || note_extra(db) ? DB_ERROR : d->data[0]==1 ? save_card(db,d->data+1,d->used-1,today) :
             d->data[0]==2 ? save_edit(db,d->data+1,d->used-1,today) : d->data[0]==3 ? save_label(db,d->data+1,d->used-1) : BAD_INPUT;
         *d=(TextDraft){0};
         if (rc==DB_ERROR) out[0]=STATUS_STORAGE;

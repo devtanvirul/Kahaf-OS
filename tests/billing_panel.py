@@ -2145,7 +2145,8 @@ try:
             (0, 0), (1, 1000), (3, 0)]
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     conn.close()
-    assert sorted(p.name for p in state.iterdir()) == [
+    # The router makes a copy every day and keeps a list of other routers by itself, whenever it gets to it.
+    assert sorted({p.name for p in state.iterdir()} - {"conflicts", "daily-1", "daily-2"}) == [
         ".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "device.epoch", "imported"]
     deletions()
     browse("cleanup")

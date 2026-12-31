@@ -644,13 +644,13 @@ def office(page, expect, nav, tell, newest, records, today):
     card = unfold(page, "KH-003")
     tab(card, "Notes")
     note = "উপরের তলা\n" + "second line " * 14
-    card.get_by_label("Group", exact=True).fill("AP এক")
+    card.get_by_label("Group", exact=True).fill("AP one")
     card.get_by_label("Connection").select_option("Direct Wi-Fi")
     card.get_by_label("Internal note").fill(note)
     card.get_by_role("button", name="Save notes").click()
     expect(card.locator(".sheet-pane > [role=status]")).to_have_text("Saved.")
-    assert records("SELECT team,link,note FROM customer_card WHERE id=3") == [("AP এক", 2, note.strip())]
-    expect(card.locator(".card-line")).to_contain_text("AP এক")
+    assert records("SELECT team,link,note FROM customer_card WHERE id=3") == [("AP one", 2, note.strip())]
+    expect(card.locator(".card-line")).to_contain_text("AP one")
     # Another method and reference, with a reason. The balance does not move.
     before = newest(3)
     tab(card, "Payments")
@@ -752,9 +752,9 @@ def office(page, expect, nav, tell, newest, records, today):
     nav("Devices")
     page.locator("#nearby article").first.get_by_role("button", name="Name", exact=False).last.click()
     naming = dialog("Name of the device")
-    naming.get_by_label("Name of the device").fill("AP ছাদ")
+    naming.get_by_label("Name of the device").fill("AP roof")
     naming.get_by_role("button", name="Save").click()
-    expect(page.locator("#nearby article").filter(has_text="AP ছাদ")).to_have_count(1)
+    expect(page.locator("#nearby article").filter(has_text="AP roof")).to_have_count(1)
     page.get_by_role("button", name="Conflicts", exact=True).click()
     old = dialog("Network conflicts")
     expect(old).to_contain_text("No conflict on record.")

@@ -1676,6 +1676,11 @@ def find(page, origin, password):
     expect(more).to_be_enabled()
     reads = []
     page.on("request", lambda one: reads.append(one.url.rsplit("/", 1)[1]))
+    # The pages read their own numbers first, without the timers of the live speeds.
+    page.wait_for_timeout(700)
+    while reads:
+        reads.clear()
+        page.wait_for_timeout(700)
     # Typing is enough. One search and one card.
     term.fill("load 1234")
     expect(found).to_have_text("1 customer found")

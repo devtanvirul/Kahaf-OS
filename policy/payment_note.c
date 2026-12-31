@@ -1,16 +1,42 @@
 #include "payment_note.h"
+#include <stdio.h>
 #include <string.h>
 
-static bool there(sqlite3 *db,const char *table)
+static bool there(sqlite3 *db,const char *schema,const char *table)
 {
-    return sqlite3_table_column_metadata(db,"main",table,NULL,NULL,NULL,NULL,NULL,NULL)==SQLITE_OK;
+    return sqlite3_table_column_metadata(db,schema,table,NULL,NULL,NULL,NULL,NULL,NULL)==SQLITE_OK;
+}
+
+/* What the owner adds beside the accounts. The file gets these tables with the
+ * first entry, so a start changes nothing in it and works on a full disk.
+ * Until then empty ones in memory stand in, for reading. */
+static const char *const extra[][2]={{"customer_card",CARD_SCHEMA},{"device_label",LABEL_SCHEMA},{"receipt_edit",EDIT_SCHEMA}};
+
+static int stand_in(sqlite3 *db)
+{
+    char sql[512];
+    for (size_t i=0;i<sizeof extra/sizeof *extra;i++) {
+        if (there(db,"main",extra[i][0]) || there(db,"temp",extra[i][0])) continue;
+        int size=snprintf(sql,sizeof sql,"CREATE TEMP TABLE%s",extra[i][1]+strlen("CREATE TABLE"));
+        if (size<0 || (size_t)size>=sizeof sql || sqlite3_exec(db,sql,NULL,NULL,NULL)) return DB_ERROR;
+    }
+    return OK;
+}
+
+int note_extra(sqlite3 *db)
+{
+    char sql[64];
+    for (size_t i=0;i<sizeof extra/sizeof *extra;i++) {
+        if (!there(db,"main",extra[i][0]) && sqlite3_exec(db,extra[i][1],NULL,NULL,NULL)) return DB_ERROR;
+        snprintf(sql,sizeof sql,"DROP TABLE IF EXISTS temp.%s",extra[i][0]);
+        if (sqlite3_exec(db,sql,NULL,NULL,NULL)) return DB_ERROR;
+    }
+    return OK;
 }
 
 int note_init(sqlite3 *db)
 {
-    if (!there(db,"customer_card") && sqlite3_exec(db,CARD_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
-    if (!there(db,"device_label") && sqlite3_exec(db,LABEL_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
-    if (!there(db,"receipt_edit") && sqlite3_exec(db,EDIT_SCHEMA,NULL,NULL,NULL)) return DB_ERROR;
+    if (stand_in(db)) return DB_ERROR;
     return sqlite3_exec(db,
         "CREATE TABLE IF NOT EXISTS payment_note("
         "id INTEGER NOT NULL,rev INTEGER NOT NULL,method INTEGER NOT NULL CHECK(method BETWEEN 1 AND 5),"

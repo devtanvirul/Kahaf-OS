@@ -11,6 +11,8 @@ typedef struct {
     char reference[NOTE_BYTES+1];
 } PaymentNote;
 
+/* Makes the tables of note_init real, before the first entry. */
+int note_extra(sqlite3 *db);
 int note_init(sqlite3 *db);
 bool panel_text(const char *text,size_t capacity,int limit);
 bool note_valid(const PaymentNote *note);
