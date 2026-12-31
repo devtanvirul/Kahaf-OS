@@ -4,8 +4,10 @@
 
 /* Fixed private directories next to the live store. Slots 1 to 3 hold the
  * newest backups in order. Slot 4 holds the records replaced by a restore.
- * Slot 5 holds the last imported file. Rotation never touches slots 4 or 5. */
-enum { BACKUP_SLOTS=3, BACKUP_UNDO=4, BACKUP_IMPORT=5, BACKUP_COUNT=5 };
+ * Slot 5 holds the last imported file. Slots 6 and 7 hold the copy that the
+ * router makes by itself every day and the one before. Rotation of the first
+ * three never touches the others. */
+enum { BACKUP_SLOTS=3, BACKUP_UNDO=4, BACKUP_IMPORT=5, BACKUP_DAILY=6, BACKUP_COUNT=7 };
 typedef struct { int64_t saved,bytes; } BackupInfo;
 
 /* Working directory is the state directory, under state_lock, one writer. */
@@ -23,6 +25,8 @@ int backup_delete(int slot,int64_t saved);
 /* The next backup removes the oldest one. */
 bool backups_full(void);
 int backup_create(sqlite3 *live,const char *path);
+/* The same into slot 6. What was there moves to slot 7. */
+int backup_daily(sqlite3 *live,const char *path);
 /* Takes ownership of *live and always closes it. The caller must reopen the
  * store after any result. OK means the slot is now the live store. */
 int backup_restore(sqlite3 **live,const char *path,int slot);

@@ -65,10 +65,18 @@ static int run(int op,int which)
     return rc;
 }
 
+static int daily(void)
+{
+    sqlite3 *db=load(LIVE);
+    int rc=backup_daily(db,LIVE);
+    assert(!sqlite3_close(db));
+    return rc;
+}
+
 static void clean(void)
 {
-    const char *gone[]={"backup-new","restore-next","restore-prior","billing.db-journal"};
-    for (size_t i=0;i<4;i++) assert(access(gone[i],F_OK));
+    const char *gone[]={"backup-new","daily-new","restore-next","restore-prior","billing.db-journal"};
+    for (size_t i=0;i<5;i++) assert(access(gone[i],F_OK));
     assert(system("test -z \"$(ls -d .stage-* 2>/dev/null)\"")==0);
 }
 
@@ -97,6 +105,16 @@ int main(int argc,char **argv)
     assert(slot(1)==4 && slot(2)==3 && slot(3)==2);
     backups_list(info);
     for (int i=0;i<BACKUP_UNDO;i++) assert(info[i].saved>0 && info[i].bytes>0);
+    /* The daily copy has two places of its own and moves no other one. */
+    assert(!slot(6) && daily()==OK && slot(6)==5 && !slot(7));
+    db=load(LIVE);
+    enroll(db,6);
+    assert(!sqlite3_close(db) && daily()==OK && slot(6)==6 && slot(7)==5);
+    assert(slot(1)==4 && slot(2)==3 && slot(3)==2 && slot(4)==2);
+    /* A stop after the copy was complete: the next start puts it in its place. */
+    assert(!rename("daily-1","daily-new") && backups_settle() && slot(6)==6 && slot(7)==5);
+    assert(run(1,7)==OK && people(LIVE)==5 && run(1,4)==OK && people(LIVE)==6 && run(1,7)==OK);
+    assert(backup_delete(6,0)==BAD_INPUT && system("rm -rf daily-1 daily-2 before-restore && cp -a backup-3 before-restore")==0);
     clean();
     assert(!chdir(".."));
 

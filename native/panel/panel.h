@@ -35,13 +35,20 @@
 #endif
 /* One sealed backup part as hex, with its transfer handle and number. */
 #define TRANSFER_LIMIT 8264
-#define SECURITY "Connection: close\r\nCache-Control: no-store\r\n" \
+#define SECURITY "Cache-Control: no-store\r\n" GUARDS
+#define GUARDS "Connection: close\r\n" \
     "Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'\r\n" \
     "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
 
 
 /* Unix time at which the certificate in use ends. 0 where there is none here. */
 extern int64_t panel_certificate;
+#ifdef PANEL_BILLING
+#define FIRMWARE_LIMIT (40*1024*1024)
+/* A place for the firmware file, or -1 if none may come now. */
+int panel_upload(const char *cookie, const char *csrf);
+void panel_upload_drop(void);
+#endif
 /* Caller validates TLS, authority, origin, method and framing. Body is
  * writable and has one extra byte for termination. One request per child. */
 int panel_request(FILE *out, const char *route, const char *cookie,

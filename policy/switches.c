@@ -40,6 +40,11 @@ static const struct { unsigned char op,first,last,request,reply,read,change; } p
     {SWITCH_REACH,REACH_READ,REACH_SET,KEEP_REQUEST,REACH_REPLY,10,45}};
 _Static_assert((int)WIFI_ABSENT==(int)CONTROL_ABSENT,"both kinds of reply share this result");
 
+bool switches_firmware(const unsigned char in[FIRMWARE_REQUEST],unsigned char out[FIRMWARE_REPLY])
+{
+    return helper(in,FIRMWARE_REQUEST,out,FIRMWARE_REPLY,in[0]==FIRMWARE_READ ? 10 : 150);
+}
+
 bool switches_known(unsigned char op)
 {
     bool found=op==SWITCH_READ || op==SWITCH_SET;

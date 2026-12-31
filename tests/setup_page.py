@@ -359,6 +359,18 @@ for encoding in ("Accept-Encoding: gzip, deflate, br\r\n", "Accept-Encoding: br,
 for encoding in ("Accept-Encoding: br\r\n", "Accept-Encoding: gzip;q=0\r\n", "Accept-Encoding: xgzip\r\n"):
     head, body = fetch("/app.js", encoding)
     assert body == script and "content-encoding" not in head
+# A browser keeps the script, asks each time and gets it again only when it changed.
+packed = "Accept-Encoding: gzip\r\n"
+head, body = fetch("/app.js", packed)
+assert "cache-control: private, no-cache\r\n" in head
+tag = head.split("etag: ")[1].split("\r\n")[0]
+head, body = fetch("/app.js", packed + f"If-None-Match: {tag}\r\n")
+assert head.startswith("http/1.1 304 ") and not body and f"etag: {tag}\r\n" in head
+for other in ('"0"', "*", tag[:-2] + '0"'):
+    head, body = fetch("/app.js", packed + f"If-None-Match: {other}\r\n")
+    assert head.startswith("http/1.1 200 ") and gzip.decompress(body) == script
+head, body = fetch("/", packed + f"If-None-Match: {tag}\r\n")
+assert head.startswith("http/1.1 200 ") and "cache-control: no-store\r\n" in head and "etag" not in head
 # The package has only the packed ones, so these go to everybody.
 (tmp / "pkg/src/panel/app.js").unlink()
 for encoding in ("", "Accept-Encoding: br\r\n", "Accept-Encoding: gzip\r\n"):

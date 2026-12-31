@@ -1,4 +1,11 @@
 # Roadmap and acceptance gates
+
+- [ ] 12 The owner's audit and the firmware update from the panel, asked for on 2026-12-31 (0.66.0).
+  - [x] Panel, router and customer pages, tested with made-up data and from 0.54.0 and back.
+  - [ ] One image and one public release with app 1.4.0, asked for by the owner.
+  - [ ] On the owner's router: write 0.66.0 once with LuCI, turn on the System page, press "Use the recommended settings", compare one bill with the customer page.
+  - [ ] The next version from the page Firmware update.
+
 - [ ] 12 Devices of the own network and of guests on the Devices page, asked for by the owner on 2026-12-29 (0.65.0).
   - [x] Router and panel, tested with made-up devices.
   - [x] One image and one public release, asked for by the owner.

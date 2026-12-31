@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "told.h"
 #include "guard.h"
+#include "payment_note.h"
 #include <openssl/crypto.h>
 #include <string.h>
 #include <unistd.h>
@@ -49,6 +50,22 @@ int told_day(sqlite3_int64 owner,int64_t revision,int64_t amount,int today)
     return !claim_read(owner,&c) && claim_open(&c,revision) && c.amount==amount && c.day<today ? c.day : 0;
 }
 
+/* The same transaction ID in another claim or in a payment that counts. */
+static bool repeated(sqlite3 *db,const Claim *claim)
+{
+    if (!*claim->tx) return false;
+    Claim c={0};
+    while (!claim_next(c.owner,&c)) if (c.owner!=claim->owner && !strcmp(c.tx,claim->tx)) return true;
+    sqlite3_stmt *q=NULL;
+    const char *sql="SELECT EXISTS(SELECT 1 FROM ledger p LEFT JOIN payment_note m ON m.id=p.id AND m.rev=p.rev WHERE p.op IN (1,2) "
+        "AND instr(upper(coalesce(" EDITED("reference") ",m.reference,'')),?1)>0 "
+        "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)))";
+    bool found=!sqlite3_prepare_v2(db,sql,-1,&q,NULL) && !sqlite3_bind_text(q,1,claim->tx,-1,SQLITE_STATIC) &&
+        sqlite3_step(q)==SQLITE_ROW && sqlite3_column_int(q,0);
+    sqlite3_finalize(q);
+    return found;
+}
+
 static size_t list(sqlite3 *db,int64_t after,unsigned char *out,int today)
 {
     Claim c={.owner=after};
@@ -69,11 +86,13 @@ static size_t list(sqlite3 *db,int64_t after,unsigned char *out,int today)
         at=put(at,4,(unsigned)c.day);
         at=put(at,4,(uint64_t)c.amount);
         at=put(at,8,(uint64_t)due);
-        *at++=(unsigned char)((billing_state(&e.account.plan,today)==GRACE)|billing_promised(&e.account.plan)<<1);
+        *at++=(unsigned char)((billing_state(&e.account.plan,today)==GRACE)|(billing_promised(&e.account.plan) || billing_periods(&e.account,today)>1)<<1|repeated(db,&c)<<2);
         *at++=c.refused==today ? (unsigned char)c.refusals : 0;
         memcpy(at,p.name,strlen(p.name));
         memcpy(at+128,c.name,strlen(c.name));
         memcpy(at+248,c.last,4);
+        at[252]=(unsigned char)c.method;
+        memcpy(at+253,c.tx,strlen(c.tx));
         row+=TOLD_ROW;
         out[1]++;
     }

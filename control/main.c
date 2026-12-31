@@ -10,10 +10,12 @@
  * closes the pages of customer routers for the owner's tunnel (reach.c). It can also restart the router, at a planned time or on
  * request (schedule.c), and set how long usage history stays,
  * whether customer rules are paused and the speed that customers share
- * (setting.c). It has no network socket and accepts only the
+ * (setting.c). It hands a firmware file of the owner to the system's own
+ * sysupgrade (firmware.c). It has no network socket and accepts only the
  * account that owns STATE. It cannot touch another option, file or service. */
 #include "control.h"
 #include "dhcp.h"
+#include "firmware.h"
 #include "guard.h"
 #include "guest.h"
 #include "radio.h"
@@ -150,6 +152,9 @@ static void serve(int fd,uid_t uid)
         length=REACH_REPLY;
         if (enabled("network")) reach_request(in,out);
         else out[1]=WIFI_ABSENT;
+    } else if (n==FIRMWARE_REQUEST && in[0]>=FIRMWARE_READ && in[0]<=FIRMWARE_DROP) {
+        length=FIRMWARE_REPLY;
+        firmware_request(in,out);
     } else if (n==4 && in[0]==CONTROL_SET && in[1]<CONTROL_OPTIONS && in[2]<2 && in[3]<2) {
         out[1]=(unsigned char)change(in[1],in[2],in[3]);
         fprintf(stderr,"kahaf-control: %s %s: result %u\n",names[in[1]],in[2] ? "on" : "off",out[1]);
@@ -169,6 +174,7 @@ int main(int argc,char **argv)
         return 1;
     }
     umask(0077);
+    firmware_owner(st.st_uid);
     struct stat dir;
     struct sockaddr_un addr={.sun_family=AF_UNIX,.sun_path=CONTROL_SOCKET};
     if ((mkdir(CONTROL_DIR,0700) && errno!=EEXIST) || lstat(CONTROL_DIR,&dir) || !S_ISDIR(dir.st_mode) ||
@@ -197,12 +203,15 @@ int main(int argc,char **argv)
         struct pollfd ready={fd,POLLIN,0};
         int wait=guard_wait(),other=schedule_wait();
         if (wait<0 || (other>=0 && other<wait)) wait=other;
+        other=firmware_wait();
+        if (wait<0 || (other>=0 && other<wait)) wait=other;
         struct timespec limit={wait/1000,wait%1000*1000000L};
         int n=ppoll(&ready,1,wait<0 ? NULL : &limit,&normal);
         if (n<0 && errno!=EINTR) break;
         guard_tick();
         if (stopped) break;
         schedule_tick();
+        firmware_tick();
         if (n<=0) continue;
         int peer=accept4(fd,NULL,NULL,SOCK_CLOEXEC);
         if (peer<0) { if (errno==EINTR || errno==ECONNABORTED) continue; break; }

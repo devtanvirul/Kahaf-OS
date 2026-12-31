@@ -67,18 +67,21 @@ class Panel:
             assert p.wait(timeout=20) == 0, p.args[0]
 
 
+def records_of(path):
+    out = {}
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10) as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)] and not conn.execute("PRAGMA foreign_key_check").fetchall()
+        for kind, table, sql in conn.execute("SELECT type,name,sql FROM sqlite_master ORDER BY type,name").fetchall():
+            out[kind, table] = sql
+            if kind == "table":
+                out[table,] = sorted(map(repr, conn.execute(f'SELECT * FROM "{table}"')))
+    conn.close()
+    return out
+
+
 def records(path=None):
     """Every row of every table, the structure and the checks of both stores."""
-    out = {}
-    for name in ("billing.db", "usage.db"):
-        with sqlite3.connect(f"file:{(path or kahaf / 'state') / name}?mode=ro", uri=True, timeout=10) as conn:
-            assert conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)] and not conn.execute("PRAGMA foreign_key_check").fetchall()
-            for kind, table, sql in conn.execute("SELECT type,name,sql FROM sqlite_master ORDER BY type,name").fetchall():
-                out[name, kind, table] = sql
-                if kind == "table":
-                    out[name, table] = sorted(map(repr, conn.execute(f'SELECT * FROM "{table}"')))
-        conn.close()
-    return out
+    return {(name, *key): rows for name in ("billing.db", "usage.db") for key, rows in records_of((path or kahaf / "state") / name).items()}
 
 
 # The marks where the collector goes on counting. They move with every reading.
@@ -184,7 +187,10 @@ try:
         panel.stop()
         added = same(before, records(), again)
         now = files()
-        assert not added and {k: v for k, v in now.items() if "monitor" not in k} == private, (again, added)
+        # The copy that this version makes once a day has the same records. The password and the certificate are not in it.
+        own = {k for k in now if "/daily-" in f"/{k}"}
+        assert len(own) == 1 and records_of(router / own.pop()) == {k[1:]: v for k, v in before.items() if k[0] == "billing.db"}, now
+        assert not added and {k: v for k, v in now.items() if "monitor" not in k and "daily-" not in k} == private, (again, added)
     print("PASS this version: first start, restart and a second upgrade change no record, no table and no file, and keep its own settings")
 
     # The old backup from before the upgrade, after damage to today's records.
@@ -248,6 +254,33 @@ try:
     same(before, records(), "full disk")
     kahaf = kept
     print("PASS full disk: the panel starts, reads everything and refuses to save, no record is lost")
+
+    # What only this version knows: a card, corrected details of a payment and a name of a device.
+    panel = Panel("new")
+    number = lambda value, size: int(value).to_bytes(size, "big")
+    with sqlite3.connect(f"file:{kahaf / 'state/billing.db'}?mode=ro", uri=True) as conn:
+        paid = conn.execute("SELECT id,rev,day FROM ledger WHERE op=1 ORDER BY id,rev LIMIT 1").fetchone()
+    conn.close()
+    texts = [t.encode() for t in ("AP 1", "", "", "note")]
+    card = b"\1" + number(7, 8) + number(0, 8) + b"\1" + b"".join(number(len(t), 1 if i < 3 else 2) for i, t in enumerate(texts)) + b"".join(texts)
+    edit = b"\2" + number(paid[0], 8) + number(paid[1], 8) + number(0, 8) + number(paid[2], 4) + b"\2\0\3bad"
+    for one in (card, edit, b"\3" + bytes([2, 0, 0, 0, 0, 1]) + b"Roof"):
+        assert panel.ask(107, b"\0\0\1" + one) == b"\0\1"
+    assert panel.ask(107, b"\0\0\1" + card) == b"\0\2"  # Somebody else was first.
+    assert panel.ask(106, bytes(8))[:11] == b"\0\1\0" + number(7, 8)
+    panel.backup()
+    panel.stop()
+    noted = records()
+    assert {k[-1] for k in same(before, noted, "notes") if len(k) == 2} == {"customer_card", "receipt_edit", "device_label"}
+    panel = Panel("old")
+    assert summary(panel) == shown
+    panel.stop()
+    same(noted, records(), "notes in 0.54.0")
+    panel = Panel("new")
+    panel.restore(1)
+    panel.stop()
+    same({k: v for k, v in noted.items() if k[0] == "billing.db"}, records(), "notes restored")
+    print("PASS notes, corrected receipts and device names survive 0.54.0 and a restore, and change no older record")
 finally:
     for p in processes:
         if p.poll() is None:

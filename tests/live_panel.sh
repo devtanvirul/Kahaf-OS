@@ -34,7 +34,7 @@ done
     -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DDHCP_TOOL="\"$tmp/init/dnsmasq\"" \
     -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DPORTS_TOOL="\"$tmp/init/kahaf-ports\"" \
     -DPORTS_LOCK="\"$tmp/ports.lock\"" -DTC_TOOL="\"$tmp/tc\"" -DREBOOT_TOOL="\"$tmp/reboot\"" \
-    "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.c -o "$tmp/control-helper" &
+    "$src"/control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting,firmware}.c -DFIRMWARE_INBOX="\"$tmp/lab/run/firmware.bin\"" -DFIRMWARE_DIR="\"$tmp/firmware\"" -DSYSUPGRADE="\"$tmp/sysupgrade\"" -DFIRMWARE_LEAST=1024 -o "$tmp/control-helper" &
 if [[ $mode == app ]]; then
     (cd mobile/core && cargo build --quiet --locked --release --example ask --target-dir "${CARGO_TARGET_DIR:-target}")
     cp "mobile/core/${CARGO_TARGET_DIR:-target}/release/examples/ask" "$tmp/ask"

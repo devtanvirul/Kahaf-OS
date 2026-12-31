@@ -93,6 +93,17 @@ enum { UPLINK_READ=16, UPLINK_SET=17, UPLINK_KEEP=18, UPLINK_UNDO=19, UPLINK_TEX
        UPLINK_REQUEST=37+2*UPLINK_TEXT, UPLINK_REPLY=49+UPLINK_TEXT };
 enum { UPLINK_DHCP=1, UPLINK_PPPOE, UPLINK_STATIC };
 enum { UPLINK_HAS_SECRET=1, UPLINK_OTHER_DNS=2, UPLINK_LONG_USER=4, UPLINK_KNOWN=8, UPLINK_UP=16 };
+/* A new firmware, with ControlResult. A request has FIRMWARE_REQUEST bytes:
+ * action and the SHA-256 (32) that the owner confirmed, zero except for
+ * FIRMWARE_WRITE. A reply: zero, result, phase, size (4), SHA-256 (32).
+ * CONTROL_REFUSED after a check means that the system does not take this file
+ * for this router, CONTROL_FAILED that there is no usable file. */
+enum { FIRMWARE_READ=35, FIRMWARE_CHECK=36, FIRMWARE_WRITE=37, FIRMWARE_DROP=38, FIRMWARE_REQUEST=33, FIRMWARE_REPLY=39 };
+enum { FIRMWARE_NONE, FIRMWARE_READY, FIRMWARE_WRITING, FIRMWARE_BROKEN };
+#ifndef FIRMWARE_LEAST
+#define FIRMWARE_LEAST (4*1024*1024)
+#endif
+#define FIRMWARE_MOST (40*1024*1024)
 #ifndef CONTROL_DIR
 #define CONTROL_DIR "/var/run/kahaf-control"
 #endif

@@ -31,7 +31,7 @@ It accepts customer, device, plan, rate, payment and portal text changes. Each c
 
 The writer changes records only. It does not change firewall rules, queues, DHCP or the customer portal. Access is enforced only by the separate service under Access enforcement below.
 
-Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, and `before-restore`. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
+Backups are private directories beside billing.db: `backup-1` (newest) to `backup-3`, `before-restore`, and `daily-1` (newest) and `daily-2`, which the router makes by itself once a day. A new backup is verified before the oldest is removed. Restore needs a current impact review. It stages the copy, saves the live records, then replaces billing.db with one rename. An interrupted restore leaves either the old or the restored records, never a mix. Both operations check free space first. Copies stay on the router, so download one regularly. To roll back, set `main.billing` to 0 and reload both services.
 
 A backup made in LuCI contains the files of /etc/kahaf but not its folders. After a restore they belong to root. The start of the service runs `/usr/libexec/rpcd/kahaf repair`, which gives the folders and files back to the account and closes them for others. It follows no link and skips files with a second name.
 

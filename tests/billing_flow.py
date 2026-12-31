@@ -209,7 +209,9 @@ def write(page, origin, password):
     expect(card.locator(".billing")).to_contain_text("৳1,000 · Months added 2")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box = open_backups(page)
-    expect(box).to_contain_text("No backups yet.")
+    # The automatic copy of the day may be there already.
+    expect(box).to_contain_text(re.compile("No backups yet\\.|Automatic, newer"))
+    expect(box.get_by_role("button", name="Review backup 1")).to_have_count(0)
     box.get_by_role("button", name="Create backup").click()
     expect(box).to_contain_text("Backup saved.")
     expect(box.get_by_role("button", name="Review backup 1")).to_be_visible()
@@ -683,7 +685,7 @@ def database(page):
     go(page, "Database")
     section = page.locator("#database")
     expect(section).to_contain_text(re.compile(r"[0-9.]+ [KMGT]?B of [0-9.]+ [KMGT]?B used, [0-9.]+ [KMGT]?B free"))
-    expect(section).to_contain_text(re.compile(r"[1-5] cop(y|ies) · [0-9.]+ KB"))
+    expect(section).to_contain_text(re.compile(r"[1-7] cop(y|ies) · [0-9.]+ KB"))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box = page.locator("dialog")
     for button, title in (("Delete receipts by date", "Delete receipts by date"), ("Delete usage by date", "Delete data usage by date")):
@@ -1676,6 +1678,11 @@ def find(page, origin, password):
     expect(more).to_be_enabled()
     reads = []
     page.on("request", lambda one: reads.append(one.url.rsplit("/", 1)[1]))
+    # The pages read their own numbers first, without the timers of the live speeds.
+    page.wait_for_timeout(700)
+    while reads:
+        reads.clear()
+        page.wait_for_timeout(700)
     # Typing is enough. One search and one card.
     term.fill("load 1234")
     expect(found).to_have_text("1 customer found")
@@ -2418,6 +2425,47 @@ def guest_wifi(page, origin, password):
             guest_radio(page, pending)
     sign_out(page)
     print("PASS customer Wi-Fi changed from the browser")
+
+
+def firmware(page, origin, password):
+    """A new firmware is chosen, sent, tested and written without LuCI."""
+    end = b'{"supported_devices":["cudy,wr3000s-v1"],"version":{"dist":"OpenWrt"}}'
+    data = bytes(range(256)) * 24000 + end
+    name = "kahaf-os-99.0.0-r1-cudy_wr3000s-v1-sysupgrade.bin"
+    file = lambda title=name, body=data: {"name":title, "mimeType":"application/octet-stream", "buffer":body}
+    sign_in(page, origin, password, 1)
+    go(page, "Firmware update")
+    view, choose = page.locator("#update"), page.get_by_label("Firmware file")
+    send = view.get_by_role("button", name="Send to the router and test")
+    expect(view).to_contain_text("Installed now")
+    expect(send).to_be_hidden()
+    for title, body in (("openwrt-cudy_wr3000s-v1-sysupgrade.bin", data), (name, data[:-60]), (name.replace("v1-", "v1-ubootmod-"), data)):
+        choose.set_input_files(file(title, body))
+        expect(view.locator(".check-steps .bad").first).to_be_visible()
+        expect(send).to_be_hidden()
+    choose.set_input_files(file())
+    expect(view).to_contain_text("The name says Kahaf OS 99.0.0.")
+    view.get_by_label("Published SHA-256").fill("0" * 64)
+    view.get_by_label("Published SHA-256").blur()
+    expect(send).to_be_hidden()
+    view.get_by_label("Published SHA-256").fill(hashlib.sha256(data).hexdigest())
+    view.get_by_label("Published SHA-256").blur()
+    expect(send).to_be_visible()
+    said = view.locator(".flash [role=status]")
+    view.get_by_label("Panel password").fill("not the password")
+    send.click()
+    expect(said).to_contain_text("Password not accepted", timeout=15000)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    view.get_by_label("Panel password").fill(password)
+    send.click()
+    box = page.locator("#flashReview")
+    expect(box).to_contain_text("Write Kahaf OS 99.0.0?", timeout=30000)
+    expect(said).to_have_text("The router tested the file. It is in order.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    box.get_by_role("button", name="Write now").click()
+    expect(box).to_contain_text("The router writes the firmware now.", timeout=15000)
+    page.wait_for_timeout(4000)
+    print("PASS firmware chosen, sent, tested and written from the panel")
 
 
 def system_absent(page, origin, password):

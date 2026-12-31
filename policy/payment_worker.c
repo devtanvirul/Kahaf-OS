@@ -25,6 +25,9 @@
 /* Packaged opt-in writer. It replaces the read-only worker under the same
  * state lock and socket, so the two can never serve one store together. */
 #include <signal.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <openssl/hmac.h>
 #include "archive.h"
 #include "backups.h"
 #include "bot_link.h"
@@ -38,6 +41,7 @@
 #include "foreign.h"
 #include "guest_code.h"
 #include "told.h"
+#include "extra.h"
 #include "wording.h"
 #include "watch.h"
 #include "live.h"
@@ -95,9 +99,30 @@ typedef struct {
     LiveView live;
     QrDraft qr;
     WordsDraft words;
+    TextDraft text;
+    ConflictLog conflicts;
+    int64_t saved; /* the last look at the daily backup */
     const char *runtime;
     struct stat usage;
     Desk bot;
+    Admin other[3];
+    bool parallel;
+    int64_t waiting; /* the end of the first session while another one is served */
+    struct {
+        Ticket ticket;
+        unsigned char token[16];
+        int count,day;
+        int64_t deadline;
+        PlanEdit rows[PLAN_BATCH_MAX];
+    } batch;
+    struct {
+        Journal row;
+        Ticket ticket;
+        int64_t deadline;
+        unsigned char token[16];
+    } adjustment;
+    int64_t firmware; /* Until then one file may come. The password was right. */
+    Ticket sender;
 #endif
     int64_t opened;
     PortalDraft portal;
@@ -445,7 +470,9 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
+enum { FIRMWARE=105, JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
+       DUES_ROW=212, DUES_PAGE=18, DUES_REPLY=3855 };
+_Static_assert(15+DUES_ROW*DUES_PAGE<=(int)DUES_REPLY && (int)DUES_REPLY<=(int)OUTPUT && (int)BOOK_REPLY<=(int)OUTPUT,"a collection page fits");
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -463,12 +490,36 @@ static void expire_transfer(Writer *w,int64_t now)
 }
 
 /* Remove an abandoned upload even if no other request ever arrives. */
+#ifndef IDLE_EVERY
+#define IDLE_EVERY 30
+#endif
+static bool clock_now(Writer *w,int today,int *latest,enum ClockState *state);
+static bool narrow(void);
 static void idle(void *context)
 {
     Writer *w=context;
     struct timespec now;
     if (w->archive.open && !clock_gettime(CLOCK_MONOTONIC,&now)) expire_transfer(w,now.tv_sec);
-    if (!clock_gettime(CLOCK_BOOTTIME,&now)) seen_poll(&w->seen,w->links.role[1].name,now.tv_sec);
+    if (clock_gettime(CLOCK_BOOTTIME,&now)) return;
+    seen_poll(&w->seen,w->links.role[1].name,now.tv_sec);
+    if (now.tv_sec-w->conflicts.polled<IDLE_EVERY) return;
+    w->conflicts.polled=now.tv_sec;
+    struct timespec wall;
+    int latest;
+    enum ClockState state;
+    if (w->disabled || !w->service.billing || clock_gettime(CLOCK_REALTIME,&wall) ||
+        !clock_now(w,report_day(wall.tv_sec),&latest,&state) || state!=CLOCK_READY || narrow()) return;
+    ForeignState others;
+    foreign_read(w->runtime,&others);
+    if (others.count) conflicts_note(&w->conflicts,&others,now.tv_sec,wall.tv_sec);
+    /* Once a day a copy of the records in a place of its own. Never while
+     * somebody reviews, restores or sends one. Looks again in an hour. */
+    if (w->recovery || w->archive.open || (w->saved && now.tv_sec-w->saved<3600)) return;
+    BackupInfo list[BACKUP_COUNT];
+    backups_list(list);
+    w->saved=now.tv_sec;
+    if (list[BACKUP_DAILY-1].saved && report_day(list[BACKUP_DAILY-1].saved)==report_day(wall.tv_sec)) return;
+    if (verified(w)) (void)backup_daily(w->service.billing,FILE_NAME);
 }
 
 /* Once this process has seen a disciplined clock, a later outage does not
@@ -488,7 +539,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==JOURNAL || op==TEXT_SAVE || op==PLAN_BATCH || op==DUES || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -714,6 +765,363 @@ static size_t guest_codes(Writer *w,const unsigned char *in,size_t n,unsigned ch
     return 2;
 }
 
+/* The ticket and clock are checked just as for a plan change. A revision
+ * covers both the customer and the inherited default. 255 reads only. */
+static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if ((n!=83 && n!=85) || number(in+66)<0 || number(in+74)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    int64_t owner=number(in+66);
+    sqlite3 *db=w->service.billing;
+    if (in[82]!=255) {
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_schedule(db,owner,number(in+74),today,in[82],n==85 ? in[83] : 0,n==85 ? in[84] : 0);
+        if (rc) { out[0]=rc==DB_ERROR ? 5 : 4; return 1; }
+    }
+    Tariff rule;
+    if (store_tariff(db,owner,&rule)) { out[0]=5; return 1; }
+    out[0]=0;
+    encode(out+1,8,rule.seq);
+    out[9]=(unsigned char)rule.mode;
+    out[10]=(unsigned char)rule.global;
+    out[11]=(unsigned char)rule.bill_day;
+    out[12]=(unsigned char)rule.grace_day;
+    out[13]=(unsigned char)rule.default_bill;
+    out[14]=(unsigned char)rule.default_grace;
+    return 15;
+}
+
+/* A bounded page, consistent with the customer portal. No receipt or
+ * customer mutation can interleave during the SELECT. */
+static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=74 || number(in+66)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    sqlite3_stmt *q=NULL;
+    const char *sql="SELECT id,name FROM customer WHERE retired=0 AND id>?1 ORDER BY id LIMIT 19";
+    memset(out,0,DUES_REPLY);
+    out[0]=5;
+    encode(out+3,4,today);
+    encode(out+7,8,sqlite3_total_changes64(db));
+    /* The newest payment that was not taken back, and all of this month. */
+    static const char paid[]="SELECT " PAID_DAY " AS paid,p.amount,(SELECT coalesce(sum(p.amount),0) FROM ledger p WHERE p.id=?1 AND p.op IN (1,2) "
+        "AND " PAID_DAY " BETWEEN ?2 AND ?3 AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3))) "
+        "FROM ledger p WHERE p.id=?1 AND p.op IN (1,2) AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)) "
+        "ORDER BY paid DESC,p.rev DESC LIMIT 1";
+    sqlite3_stmt *last_paid=NULL;
+    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
+    if (sqlite3_prepare_v2(db,paid,-1,&last_paid,NULL)) { sqlite3_finalize(q); return 1; }
+    int step=sqlite3_bind_int64(q,1,number(in+66)) || sqlite3_bind_int(last_paid,2,today/100*100+1) ||
+        sqlite3_bind_int(last_paid,3,today) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        if (out[1]==DUES_PAGE) { out[2]=1; step=SQLITE_DONE; break; }
+        Entry e;
+        const unsigned char *name=sqlite3_column_text(q,1);
+        int size=sqlite3_column_bytes(q,1);
+        if (!name || size>128 || store_latest(db,sqlite3_column_int64(q,0),&e)) break;
+        const Account *a=&e.account;
+        const Plan *p=&a->plan;
+        enum State state=billing_state(p,today);
+        int64_t due=0,extra=0;
+        int last=billing_grace_end(p);
+        if (state==INVALID || last<0 || a->last_day>today) break;
+        if (p->fee && (state==EXPIRED || state==GRACE) &&
+            (billing_total(a,today,1,&due) || billing_charge(a,today,&extra))) break;
+        unsigned char *r=out+15+DUES_ROW*out[1];
+        encode(r,8,a->id);
+        encode(r+8,8,a->revision);
+        encode(r+16,8,p->fee);
+        encode(r+24,8,p->credit);
+        encode(r+32,8,due);
+        encode(r+40,8,extra);
+        encode(r+48,4,p->end);
+        encode(r+52,4,last);
+        r[56]=(unsigned char)state;
+        r[57]=billing_promised(p);
+        r[58]=a->monthly_only;
+        r[59]=(unsigned char)size;
+        r[188]=due ? (unsigned char)billing_periods(a,today) : 0;
+        memcpy(r+60,name,(size_t)size);
+        sqlite3_reset(last_paid);
+        int found=sqlite3_bind_int64(last_paid,1,(int64_t)a->id) ? SQLITE_ERROR : sqlite3_step(last_paid);
+        if (found==SQLITE_ROW) {
+            encode(r+192,4,sqlite3_column_int(last_paid,0));
+            encode(r+196,8,sqlite3_column_int64(last_paid,1));
+            encode(r+204,8,sqlite3_column_int64(last_paid,2));
+        } else if (found!=SQLITE_DONE) break;
+        out[1]++;
+    }
+    sqlite3_finalize(last_paid);
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return 1;
+    out[0]=0;
+    return DUES_REPLY;
+}
+
+/* Each accepted row replaces the previous review token. An interrupted
+ * preview cannot be confirmed with a token for a different set of rows. */
+static size_t batch_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=83 && n!=131) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    int i=in[66];
+    if (i==0 && n==131) {
+        OPENSSL_cleanse(&w->batch,sizeof w->batch);
+        w->batch.ticket=t;
+        w->batch.day=today;
+        w->batch.deadline=now+120;
+    } else if (!w->batch.count || now>=w->batch.deadline || today!=w->batch.day ||
+               CRYPTO_memcmp(&w->batch.ticket,&t,sizeof t) || CRYPTO_memcmp(w->batch.token,in+67,16)) return 1;
+    if (n==83) {
+        if (i!=w->batch.count) return 1;
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_batch(db,w->batch.rows,i,today);
+        OPENSSL_cleanse(&w->batch,sizeof w->batch);
+        if (rc) return 1;
+        memset(out,0,17);
+        return 17;
+    }
+    if (i!=w->batch.count || i>=PLAN_BATCH_MAX || number(in+83)<=0 ||
+        number(in+91)<0 || number(in+99)<0 || decode32(in+107)>999999 ||
+        decode32(in+111)>21991231 || decode32(in+115)>10000 || in[119]>1 || in[120]>1) return 1;
+    Plan next={.fee=decode32(in+107),.end=(int)decode32(in+111),.grace=(int)decode32(in+115)-1,
+               .blocked=in[119],.forced=in[120]};
+    int64_t owner=number(in+83);
+    for (int j=0;j<i;j++) if (w->batch.rows[j].id==(uint64_t)owner) return 1;
+    Entry latest;
+    if (store_latest(db,owner,&latest) || billing_promised(&latest.account.plan)) return 1;
+    Tariff tariff;
+    int rule=(in[129]<<8)|in[130];
+    if (store_tariff(db,owner,&tariff) || number(in+121)!=tariff.seq || rule>4095 ||
+        (rule&3)==3 || ((rule&3)!=2 && rule>2)) return 1;
+    int old=tariff.mode | (tariff.bill_day<<2) | (tariff.grace_day<<7);
+    CustomerReview review={0};
+    int rc=plan_prepare(&review,&w->service.admin,&t,db,now,today,owner,number(in+91),number(in+99),next);
+    if (rc==BAD_INPUT && rule!=old) {
+        Plan p=latest.account.plan;
+        Profile profile;
+        if (p.end!=next.end || p.grace!=next.grace || p.fee!=next.fee || p.blocked!=next.blocked ||
+            p.forced!=next.forced || registry_profile(db,owner,&profile) ||
+            profile.version!=number(in+91) || latest.account.revision!=(uint64_t)number(in+99) ||
+            RAND_bytes(review.token,16)!=1) return 1;
+        review.profile=profile;
+        review.revision=latest.account.revision;
+        review.plan=p;
+    } else if (rc) return 1;
+    w->batch.rows[i]=(PlanEdit){owner,review.profile.version,review.revision,review.plan,tariff.seq,rule};
+    w->batch.count++;
+    memcpy(w->batch.token,review.token,16);
+    customer_clear(&review);
+    out[0]=0;
+    memcpy(out+1,w->batch.token,16);
+    return 17;
+}
+
+/* Only propose the inverse if the entire last batch is untouched. Never
+ * replace a subsequent receipt, a retired customer or a distinct anchor. */
+static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    sqlite3_stmt *q=NULL;
+    Tariff tariff;
+    if (store_tariff(db,0,&tariff)) return 1;
+    const char *sql="SELECT owner,rev,old_rule,(SELECT max(seq) FROM plan_batch) FROM plan_batch WHERE batch=(SELECT max(batch) FROM plan_batch) ORDER BY owner";
+    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return 1;
+    memset(out,0,POSTPONED_REPLY);
+    out[0]=4;
+    encode(out+2,8,tariff.seq);
+    int step;
+    while ((step=sqlite3_step(q))==SQLITE_ROW) {
+        if (sqlite3_column_int64(q,3)!=tariff.seq) break;
+        int64_t owner=sqlite3_column_int64(q,0),rev=sqlite3_column_int64(q,1);
+        Entry current,old;
+        Profile profile;
+        if (out[1]>=PLAN_BATCH_MAX || rev<=0 || registry_profile(db,owner,&profile) ||
+            store_latest(db,owner,&current) || current.account.revision!=(uint64_t)rev ||
+            current.op!=POLICY || store_before(db,owner,rev,&old)) break;
+        Plan p=old.account.plan;
+        if (billing_promised(&p) || p.fee>999999 || p.grace>9999 ||
+            (p.end!=current.account.plan.end && p.anchor!=p.end%100)) break;
+        unsigned char *r=out+10+32*out[1];
+        encode(r+30,2,sqlite3_column_int(q,2));
+        encode(r,8,owner);
+        encode(r+8,8,rev);
+        encode(r+16,4,p.fee);
+        encode(r+20,4,p.end);
+        encode(r+24,4,p.grace+1);
+        r[28]=p.blocked;
+        r[29]=p.forced;
+        out[1]++;
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE || !out[1]) return 1;
+    out[0]=0;
+    return POSTPONED_REPLY;
+}
+
+/* Aggregate only actual receipts. Exclude replaced and reversed payments.
+ * Discounts change service, never the cash total. Rows are paged by seq. */
+static int statement(sqlite3 *db,const unsigned char *in,unsigned char *out)
+{
+    int first=(int)decode32(in),last=(int)decode32(in+4);
+    int64_t owner=number(in+8),after=number(in+16);
+    if (first<20000101 || last<first || last>21991231 || owner<0 || after<0) return BAD_INPUT;
+    sqlite3_stmt *q=NULL;
+    int accounts=0;
+    int64_t fees=0;
+    if (!owner && extra_expected(db,last,&fees,&accounts)) return DB_ERROR;
+    encode(out+507,8,(uint64_t)fees);
+    encode(out+515,4,(uint64_t)accounts);
+    const char *cash="SELECT coalesce(" EDITED("method") ",m.method,0) AS way,sum(p.amount),count(*) FROM ledger p "
+        "LEFT JOIN payment_note m ON m.id=p.id AND m.rev=p.rev "
+        "WHERE " PAID_DAY " BETWEEN ?1 AND ?2 AND p.op IN (1,2) AND (?3=0 OR p.id=?3) "
+        "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 AND n.op IN (2,3)) "
+        "GROUP BY way";
+    if (sqlite3_prepare_v2(db,cash,-1,&q,NULL)) return DB_ERROR;
+    int step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        int method=sqlite3_column_int(q,0);
+        if (method<0 || method>5) break;
+        encode(out+1+method*12,8,sqlite3_column_int64(q,1));
+        encode(out+9+method*12,4,sqlite3_column_int64(q,2));
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return DB_ERROR;
+    if (sqlite3_table_column_metadata(db,"main","journal",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK) return OK;
+    const char *sum="SELECT kind,sum(amount) FROM journal WHERE day BETWEEN ?1 AND ?2 AND (?3=0 OR owner=?3) GROUP BY kind";
+    if (sqlite3_prepare_v2(db,sum,-1,&q,NULL)) return DB_ERROR;
+    step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        int kind=sqlite3_column_int(q,0);
+        if (kind<1 || kind>6) break;
+        encode(out+73+8*(kind-1),8,sqlite3_column_int64(q,1));
+    }
+    if (sqlite3_finalize(q) || step!=SQLITE_DONE) return DB_ERROR;
+    const char *items="SELECT seq,owner,rev,day,kind,amount,memo FROM journal WHERE day BETWEEN ?1 AND ?2 "
+        "AND (?3=0 OR owner=?3) AND (?4=0 OR seq<?4) ORDER BY seq DESC LIMIT 4";
+    if (sqlite3_prepare_v2(db,items,-1,&q,NULL)) return DB_ERROR;
+    step=sqlite3_bind_int(q,1,first) || sqlite3_bind_int(q,2,last) || sqlite3_bind_int64(q,3,owner) ||
+        sqlite3_bind_int64(q,4,after) ? SQLITE_ERROR : SQLITE_ROW;
+    while (step==SQLITE_ROW && (step=sqlite3_step(q))==SQLITE_ROW) {
+        if (out[121]==3) { out[122]=1; step=SQLITE_DONE; break; }
+        unsigned char *r=out+123+128*out[121];
+        for (int k=0;k<3;k++) encode(r+k*8,8,sqlite3_column_int64(q,k));
+        encode(r+24,4,sqlite3_column_int64(q,3));
+        r[28]=(unsigned char)sqlite3_column_int(q,4);
+        encode(r+29,8,sqlite3_column_int64(q,5));
+        const unsigned char *memo=sqlite3_column_text(q,6);
+        int len=sqlite3_column_bytes(q,6);
+        if (!memo || len<1 || len>88) break;
+        r[37]=(unsigned char)len;
+        memcpy(r+38,memo,(size_t)len);
+        out[121]++;
+    }
+    return sqlite3_finalize(q) || step!=SQLITE_DONE ? DB_ERROR : OK;
+}
+
+static size_t journal_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    memset(out,0,POSTPONED_REPLY);
+    out[0]=4;
+    if (n<66) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    sqlite3 *db=w->service.billing;
+    Journal *j=&w->adjustment.row;
+    if (in[1]==STATEMENT) {
+        if (n!=90 || statement(db,in+66,out)) return 1;
+    } else if (n==82) {
+        if (!w->adjustment.deadline || now>=w->adjustment.deadline || today!=j->day ||
+            CRYPTO_memcmp(&w->adjustment.ticket,&t,sizeof t) || CRYPTO_memcmp(w->adjustment.token,in+66,16)) return 1;
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_journal(db,j,true);
+        OPENSSL_cleanse(&w->adjustment,sizeof w->adjustment);
+        if (rc) return 1;
+    } else {
+        OPENSSL_cleanse(&w->adjustment,sizeof w->adjustment);
+        if (n<100 || n>187 || number(in+66)<0 || number(in+74)<0 || number(in+82)<0 ||
+            number(in+90)<=0 || memchr(in+99,0,n-99)) return 1;
+        j->id=number(in+66); j->version=number(in+74); j->rev=number(in+82);
+        j->amount=number(in+90); j->kind=in[98]; j->day=today;
+        memcpy(j->memo,in+99,n-99);
+        if (!panel_text(j->memo,sizeof j->memo,64) || store_journal(db,j,false) ||
+            RAND_bytes(w->adjustment.token,16)!=1) return 1;
+        w->adjustment.ticket=t;
+        w->adjustment.deadline=now+60;
+        memcpy(out+1,w->adjustment.token,16);
+        encode(out+17,8,j->after.credit);
+        encode(out+25,4,j->after.end);
+        encode(out+29,4,j->day);
+    }
+    out[0]=0;
+    return POSTPONED_REPLY;
+}
+
+/* 105, a new firmware: 0 how things stand, 1 and the password, 2 a file comes
+ * (native/panel/firmware.h), 3 test it, 4 and its SHA-256 write it, 5 drop it.
+ * The reply is that of the root helper. The password is asked for again,
+ * because whoever writes a firmware owns the router. Before the writing the
+ * records get a backup of their own, which stays with the settings. */
+static size_t firmware(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n<67) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    if (!admin_authorized(&w->service.admin,&t,now)) { out[0]=2; return 1; }
+    const unsigned char action=in[66];
+    unsigned char ask[FIRMWARE_REQUEST]={FIRMWARE_READ};
+    memset(out+1,0,FIRMWARE_REPLY-1);
+    if (action==1) {
+        char password[257]={0};
+        w->firmware=0;
+        if (n<68 || n>67+256 || memchr(in+67,0,n-67)) return 1;
+        memcpy(password,in+67,n-67);
+        int rc=admin_confirm(&w->service.admin,&w->service.verifier,password,now);
+        OPENSSL_cleanse(password,sizeof password);
+        if (rc) { out[0]=rc==THROTTLED ? 3 : rc==AUTH_ERROR ? 5 : 2; return 1; }
+        w->firmware=now+1800;
+        w->sender=t;
+        ask[0]=FIRMWARE_DROP;
+    } else if (action) {
+        if (now>=w->firmware || CRYPTO_memcmp(&w->sender,&t,sizeof t) || n!=(action==4 ? 99U : 67U) || action>5) return 1;
+        if (action==2) { out[0]=0; return FIRMWARE_REPLY; }
+        ask[0]=action==3 ? FIRMWARE_CHECK : action==4 ? FIRMWARE_WRITE : FIRMWARE_DROP;
+        if (action==4) {
+            memcpy(ask+1,in+67,32);
+            close_recovery(w);
+            close_transfer(w);
+            /* Repeated tries do not push older backups out. */
+            if (records_saved(w->service.billing,FILE_NAME)) { out[0]=STATUS_STORAGE; return 1; }
+        }
+    } else if (n!=67) return 1;
+    if (!switches_firmware(ask,out)) {
+        memset(out,0,FIRMWARE_REPLY);
+        out[1]=CONTROL_ABSENT;
+    }
+    if (action==4 || action==5) w->firmware=0;
+    out[0]=0;
+    return FIRMWARE_REPLY;
+}
+
 static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
 {
     sqlite3 *db=w->service.billing;
@@ -792,6 +1200,43 @@ static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned cha
 /* 74 lets the device of this session stay signed in. 75 opens a new session
  * with what 74 gave out and gives out a new one, so a device in use never runs
  * out. Both need a date that can be trusted. */
+/* A private device epoch is deliberately outside of billing restores. */
+static bool device_verifier(const Verifier *source,Verifier *v)
+{
+    int fd=open("device.epoch",O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if (fd<0) {
+        if (errno!=ENOENT) return false;
+        *v=*source;
+        return true;
+    }
+    struct stat st;
+    unsigned char salt[32];
+    unsigned size=0;
+    bool ok=!fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_uid==geteuid() &&
+        !(st.st_mode&0077) && st.st_nlink==1 && st.st_size==32 &&
+        read(fd,salt,sizeof salt)==32 && HMAC(EVP_sha256(),source->digest,32,
+            salt,sizeof salt,v->digest,&size) && size==32;
+    close(fd);
+    OPENSSL_cleanse(salt,sizeof salt);
+    return ok;
+}
+
+static bool forget_devices(void)
+{
+    unsigned char salt[32];
+    if (RAND_bytes(salt,sizeof salt)!=1) return false;
+    int dir=open(".",O_RDONLY|O_DIRECTORY);
+    if (dir<0) return false;
+    unlink("device.epoch.new");
+    int fd=open("device.epoch.new",O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW,0600);
+    bool ok=fd>=0 && write(fd,salt,sizeof salt)==32 && !fsync(fd);
+    if (fd>=0 && close(fd)) ok=false;
+    if (ok) ok=!rename("device.epoch.new","device.epoch") && !fsync(dir);
+    close(dir);
+    OPENSSL_cleanse(salt,sizeof salt);
+    return ok;
+}
+
 static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int64_t wall)
 {
     out[0]=4;
@@ -810,16 +1255,20 @@ static size_t staying(Writer *w,const unsigned char *in,size_t n,unsigned char *
     if (!clock_now(w,report_day(wall),&latest,&state)) return 1;
     if (state!=CLOCK_READY) { out[0]=STATUS_CLOCK; return 1; }
     size_t size=1;
+    Verifier devices={0};
+    if (!device_verifier(&w->service.verifier,&devices)) return 1;
     if (in[1]==75) {
         memcpy(&s,in+2,sizeof s);
-        int rc=admin_resume(&w->service.admin,&w->service.verifier,&s,now,wall,&t);
+        int rc=admin_resume(&w->service.admin,&devices,&s,now,wall,&t);
         OPENSSL_cleanse(&s,sizeof s);
-        if (rc) { out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
+        if (rc) { OPENSSL_cleanse(&devices,sizeof devices); out[0]=rc==FORBIDDEN ? 2 : 5; return 1; }
         memcpy(out+1,&t,sizeof t);
         OPENSSL_cleanse(&t,sizeof t);
         size+=sizeof t;
     }
-    if (admin_stay(&w->service.verifier,wall,&s)) return 1;
+    int issued=admin_stay(&devices,wall,&s);
+    OPENSSL_cleanse(&devices,sizeof devices);
+    if (issued) return 1;
     memcpy(out+size,&s,sizeof s);
     OPENSSL_cleanse(&s,sizeof s);
     out[0]=0;
@@ -915,6 +1364,7 @@ static size_t records(Writer *w,const unsigned char *in,size_t n,unsigned char *
             payment_clear(&w->review);
             customer_clear(&w->customer);
         }
+        if (!rc && kind!=RECORD_RECEIPTS) (void)extra_sweep(s->billing);
         if (!rc) {
             out[1]=(unsigned char)kind;
             encode(out+2,4,(uint64_t)count);
@@ -1165,6 +1615,31 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         now.tv_sec>=s->admin.expires)) close_recovery(w);
 #ifdef BILLING_WRITER
     expire_transfer(w,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==104) {
+        if (n!=67 || in[66]>3) { out[0]=4; return 1; }
+        Ticket t;
+        memcpy(&t,in+2,sizeof t);
+        bool allowed=admin_authorized(&s->admin,&t,now.tv_sec);
+        OPENSSL_cleanse(&t,sizeof t);
+        if (!allowed) { out[0]=2; return 1; }
+        if (in[66]==1) w->parallel=true;
+        if (in[66]==2) {
+            if (!forget_devices()) return 1;
+            w->parallel=false;
+            OPENSSL_cleanse(w->other,sizeof w->other);
+            admin_logout(&s->admin,&s->admin.live,now.tv_sec);
+        }
+        out[0]=0;
+        out[1]=w->parallel;
+        if (in[66]==3) {
+            /* How many browsers are signed in at this moment. */
+            out[1]=1;
+            for (int i=0;i<3;i++) out[1]+=w->other[i].expires>now.tv_sec;
+            /* This one was found among the others, and the first one waits. */
+            if (w->waiting>now.tv_sec) out[1]++;
+        }
+        return 2;
+    }
     if (n>=2 && in[0]==1 && in[1]>=STATUS_SYSTEM && in[1]<=STATUS_CUSTOMERS)
         return status_request(&w->links,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==30 || in[1]==70)) return recovery(w,in,n,out,now.tv_sec);
@@ -1220,6 +1695,20 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==CONFLICTS) return conflicts_request(&w->conflicts,&s->admin,in,n,out,now.tv_sec,!narrow());
+    if (n>=2 && in[0]==1 && in[1]>=CARD_READ && in[1]<=BOOK)
+        return extra_request(&w->text,&s->admin,s->billing,in,n,out,now.tv_sec,report_day(wall.tv_sec),!narrow());
+    if (n>=2 && in[0]==1 && in[1]==FIRMWARE) return firmware(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && (in[1]==JOURNAL || in[1]==STATEMENT))
+        return journal_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=2 && in[0]==1 && in[1]==LAST_BATCH)
+        return last_batch(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==PLAN_BATCH)
+        return batch_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=2 && in[0]==1 && in[1]==DUES)
+        return dues_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
+    if (n>=2 && in[0]==1 && in[1]==TARIFF)
+        return tariff_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==POSTPONE || in[1]==POSTPONED))
         return postponing(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)
@@ -1353,11 +1842,44 @@ static size_t dispatch(void *context,unsigned char *in,size_t n,unsigned char *o
 {
 #ifdef BILLING_WRITER
     bool bot=from_bot(context,in,n);
+    Writer *w=context;
+    Admin primary=w->service.admin;
+    Admin *selected=NULL;
+    bool login=n>=2 && in[0]==1 && (in[1]==1 || in[1]==75);
+    bool end=n==67 && in[0]==1 && in[1]==104 && in[66]==2;
     if (bot) change_desks(context);
+    else if (w->parallel && !login && n>=66 && in[0]==1) {
+        for (int i=0;i<3;i++) {
+            if (w->other[i].expires && !CRYPTO_memcmp(&w->other[i].live,in+2,sizeof(Ticket))) {
+                selected=&w->other[i];
+                w->service.admin=*selected;
+                w->waiting=primary.expires;
+                selected->expires=0;
+                break;
+            }
+        }
+    }
 #endif
     size_t size=handle(context,in,n,out);
 #ifdef BILLING_WRITER
+    w->waiting=0;
     if (bot) change_desks(context);
+    else if (selected) {
+        if (!end || out[0]) {
+            *selected=w->service.admin;
+            w->service.admin=primary;
+        } else {
+            /* Preserve the global password throttle even on logout. */
+            primary.expires=primary.limit=0;
+            OPENSSL_cleanse(&primary.live,sizeof primary.live);
+            w->service.admin=primary;
+        }
+    } else if (login && !out[0] && w->parallel && primary.expires>w->service.admin.last) {
+        int slot=0;
+        for (int i=1;i<3;i++) if (w->other[i].expires<w->other[slot].expires) slot=i;
+        w->other[slot]=primary;
+    }
+    OPENSSL_cleanse(&primary,sizeof primary);
     /* A failed store never recovers inside this process. Send the reply, then
      * leave. Bounded procd respawn reopens and checks the file from scratch. */
     if (((Writer *)context)->disabled) raise(SIGTERM);

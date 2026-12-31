@@ -207,7 +207,8 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
                 else if (in[82]) rc=amount>120 ? BAD_INPUT : in[83]==DAILY ?
                     (int)billing_total(&e.account,day,(int)amount,&amount) :
                     (int)billing_amount(&e.account.plan,(int)amount,&amount);
-                if (!rc) rc=in[83]==DAILY ? billing_daily(&e.account,day,amount,&next,&months) :
+                if (!rc) rc=(in[83]==DAILY || e.account.monthly_only) ?
+                    billing_daily(&e.account,day,amount,&next,&months) :
                     billing_quote(&e.account.plan,day,amount,(enum Basis)in[83],&next,&months);
                 if (rc==RANGE_ERROR) rc=BAD_INPUT;
                 if (!rc) {

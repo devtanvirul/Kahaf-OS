@@ -707,6 +707,7 @@ static void claims(int64_t past)
     title("Payment to check",NULL);
     say("<b>%s</b> · %s\n",html(*c.customer ? c.customer : "Unnamed customer"),khid(c.owner));
     line("Says paid","%s, last 4 digits %s",taka(c.amount),html(c.last));
+    if (*c.tx) line("Transaction ID","%s%s",html(c.tx),c.repeated ? " · already used for another payment" : "");
     if (*c.name) line("Name written","%s",html(c.name));
     if (c.at>0) {
         time_t at=(time_t)c.at+6*3600;
@@ -751,7 +752,7 @@ static void claim_answer(bool received,int64_t owner,int64_t revision,int64_t at
         say("<b>%s</b> · %s\n\n%s",html(c.customer),khid(owner),known ? "The customer now sees that the money was not found." : "This request was already settled.");
     } else {
         bool less=c.amount<c.due;
-        rc=desk_review_payment(owner,revision,c.amount,PAY,false,"Other",mix("Bangla QR %s",c.last),&review);
+        rc=desk_review_payment(owner,revision,c.amount,PAY,false,desk_way(c.method),mix("Bangla QR %s%s%s",c.last,*c.tx ? " " : "",c.tx),&review);
         if (rc==DONE && (less ? review.months && !c.later : !review.months)) rc=REFUSED;
         if (rc==DONE && (rc=desk_save_payment(owner,&review,&receipt))==LOST) { lost(owner); return; }
         if (rc==REFUSED) {

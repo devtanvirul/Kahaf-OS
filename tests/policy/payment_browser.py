@@ -507,7 +507,7 @@ def verify(folder, secret, native):
             expect(box).to_contain_text("Could not save a new backup")
             compare.click()
             expect(stage).to_be_visible()
-            expect(box).to_contain_text("Portal settings")
+            expect(box).to_contain_text("Settings and device names")
             expect(box).to_contain_text("separate traffic database")
             assert box.evaluate("el => el.scrollWidth <= el.clientWidth")
             box.get_by_text("Close", exact=True).click()

@@ -5,7 +5,7 @@ const refused = error => error.status === 409 || error.status === 507;
 if (typeof panelBody === "function") {
   const standardBody = panelBody;
   panelBody = function paymentBody(route, data) {
-    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
+    if (["usage-status", "access-status", "nearby", "nearby-other", "check", "seen", "find", "names", "usage-totals", "usage-hours", "services", "service-set", "wifi", "dhcp", "restart", "preview", "usage-keep", "mode", "uplink", "radio", "guest", "reach", "foreign", "line", "live", "monitor", "guest-codes", "guest-code", "stay", "resume", "watch", "payqr", "payqr-save", "words", "words-save", "words-page", "claims", "claim-refuse", "sessions", "statement", "journal", "last-batch", "plan-batch", "dues", "cards", "text-save", "conflicts", "book", "tariff", "postpone", "postponed", "bot", "bot-save", "bot-code", "bot-drop", "ledger-copy", "ledger-list", "ledger-restore", "ledger-review", "ledger-stage", "ledger-extra", "ledger-cancel", "ledger-delete", "portal-read", "portal-review", "portal-confirm"].includes(route)) return data.frame;
     if (route === "device-review")
       return [data.owner,data.version,data.device,data.previous,data.next].join(",");
     if (route === "rates-review")
@@ -107,15 +107,31 @@ function paymentActions(owner, entry) {
   basis.add(new Option("From previous expiry", "paid"));
   basis.add(new Option("Without overdue days", "auto"));
   const due = node("p", "");
-  let overdue = 0n, later = null;
+  let overdue = 0n, later = null, monthly = false, quoted = null;
+  function paintDue() {
+    if (!quoted || later || (quoted.day <= entry.end && !overdue)) return;
+    const charge = basis.value === "daily" ? overdue : 0n;
+    const months = monthly ? BigInt(quoted.months) : 1n;
+    const total = months * BigInt(entry.fee) + charge - BigInt(entry.credit);
+    due.replaceChildren("Due today ",node("strong",taka(total > 0n ? total : 0n)),
+      " · Monthly fee " + taka(entry.fee) + (months > 1n ? " × " + months : "") +
+      (charge ? " + overdue days " + taka(charge) : " · No extra charge") +
+      (entry.credit === "0" ? "" : " − credit " + taka(entry.credit)));
+    due.hidden = false;
+  }
+  if (typeof tariffRead === "function") tariffRead(owner).then(rule => {
+    if (!box.isConnected || !rule.monthly) return;
+    monthly = true;
+    basis.value = "daily";
+    basis.parentElement.hidden = true;
+    paintDue();
+  }, () => {});
   due.hidden = true;
   billToday(owner).then(bill => {
     if (bill.revision !== entry.revision) return;
     overdue = overduePart(entry.credit, bill);
-    if (!overdue) return;
-    due.append("Due today ", node("strong", taka(bill.amount)), " · Monthly fee " + taka(bill.fee) + " + overdue days " + taka(overdue) +
-      (entry.credit === "0" ? "" : " − credit " + taka(entry.credit)));
-    due.hidden = false;
+    quoted = bill;
+    paintDue();
   }, () => {});
   const presets = document.createElement("div");
   presets.className = "month-options";
@@ -134,10 +150,11 @@ function paymentActions(owner, entry) {
       money.value = "";
       review.disabled = true;
       try {
-        const quote = await post("quote", {owner, value:String(later ? months - later.months + 1 : months), unit:"months", basis:basis.value});
+        const quote = await post("quote", {owner, value:String(later ? months - later.months + 1 : months), unit:"months", basis:monthly && !later ? "paid" : basis.value});
         if (serial !== current || !box.isConnected) return;
         if (quote.revision !== entry.revision) throw new Error("Changed revision");
         money.value = quote.amount;
+        previewPayment();
         details.textContent = months + (months === 1 ? " month · " : " months · ") + taka(quote.amount);
       } catch (error) {
         if (serial === current) details.textContent = refused(error) ? error.message :
@@ -148,14 +165,27 @@ function paymentActions(owner, entry) {
     };
     return quick;
   }
-  presets.append(...[1, 3, 6, 12].map(preset));
+  presets.append(...[1, 2, 3, 6, 12].map(preset));
+  const other = document.createElement("input");
+  other.inputMode = "numeric";
+  other.maxLength = 3;
+  other.placeholder = "Other months";
+  other.setAttribute("aria-label", "Other number of months");
+  other.className = "other-months";
+  other.oninput = event => event.stopPropagation();
+  other.onchange = () => {
+    const months = Number(whole(other.value));
+    if (Number.isInteger(months) && months > 0 && months < 121) preset(months).click();
+    else if (other.value) details.textContent = "Other months: enter 1 to 120.";
+  };
+  presets.append(other);
   // A customer who pays next month: whole months, the oldest first, and no overdue days.
   if (typeof readLaterOne === "function") readLaterOne(owner).then(({row}) => {
     if (!row || !box.isConnected) return;
     later = row;
     due.replaceChildren(laterWords(row) + " ", node("strong", taka(row.due)), " · " + (row.on ? "Turns off after " : "Turned off after ") + recordDate(row.last));
     due.hidden = false;
-    presets.replaceChildren(...[...new Set([1, row.months, row.months + 2, row.months + 5])].map(preset));
+    presets.replaceChildren(...[...new Set([1, row.months, row.months + 2, row.months + 5])].map(preset), other);
     // The other ways to count are for the days of the usual grace period.
     basis.value = "daily";
     basis.parentElement.hidden = true;
@@ -185,11 +215,30 @@ function paymentActions(owner, entry) {
     presets.hidden = op.value !== "pay";
     for (const field of [money, basis, method, reference]) {
       field.hidden = op.value === "undo";
-      if (field.parentElement !== box) field.parentElement.hidden = field.hidden || (field === basis && Boolean(later));
+      if (field.parentElement !== box) field.parentElement.hidden = field.hidden || (field === basis && (Boolean(later) || monthly));
     }
     if (activePayment === reset) activePayment = null;
   }
-  box.oninput = reset;
+  let quoteTimer;
+  function previewPayment() {
+    clearTimeout(quoteTimer);
+    const value = whole(money.value), current = serial;
+    if (op.value !== "pay" || !/^[1-9][0-9]{0,17}$/.test(value)) return;
+    quoteTimer = setTimeout(async () => {
+      if (!box.isConnected || current !== serial) return;
+      try {
+        const q = await post("quote",{owner,value,unit:"amount",basis:basis.value});
+        if (!box.isConnected || current !== serial || q.revision !== entry.revision) return;
+        let text = "Preview · " + taka(value) + " · Paid through " + q.end.replace(/(....)(..)(..)/,"$3/$2/$1") + " · Credit " + taka(q.credit);
+        if (quoted && quoted.day === q.day) {
+          const balance = BigInt(quoted.amount) - (basis.value === "daily" ? 0n : overdue) - BigInt(value);
+          text += " · Remaining on this bill " + taka(balance > 0n ? balance : 0n);
+        }
+        details.textContent = text;
+      } catch { if (current === serial) details.textContent = "Preview unavailable. Review the payment before saving."; }
+    },300);
+  }
+  box.oninput = () => { reset(); paintDue(); previewPayment(); };
   review.onclick = async () => {
     if (confirming) return;
     discardPayment();
@@ -246,6 +295,13 @@ function paymentActions(owner, entry) {
           (overdue ? " To renew without charging the overdue days, choose Without overdue days under Calculate expiry." : "")));
       }
       if (request.method) details.append(node("p", request.method + (request.reference ? " · " + request.reference : "")));
+      if (request.reference && op.value === "pay" && typeof referenceUsed === "function") {
+        const twice = node("p", "");
+        twice.className = "repeated";
+        twice.hidden = true;
+        details.append(twice);
+        referenceUsed(request.reference).then(text => { twice.textContent = text; twice.hidden = !text; }, () => {});
+      }
       const confirm = node("button", "Confirm");
       confirm.className = "primary";
       const cancel = node("button", "Back");
@@ -281,6 +337,8 @@ function paymentActions(owner, entry) {
           filterCards();
           message.textContent = "Payment saved · Customer #" + owner + " · Receipt #" + receipt.revision;
           if (!fresh.hidden) fresh.querySelector(".billing button").click();
+          if (op.value === "pay" && result.months === "0" && !later && typeof partialOffer === "function")
+            partialOffer(fresh, row, BigInt(amount), fee);
         } catch (error) {
           // The router refused before it wrote anything, or took it back as a whole.
           if (session === generation && !saved && [400,404,409,507].includes(error.status)) {
@@ -864,6 +922,10 @@ function portalFill(text, sample) {
 }
 // The reason why these values cannot be used, or nothing.
 function portalProblem(data) {
+  for (const text of data.slice(3,7)) {
+    const unknown=text.match(/\{(?!name\}|bill\}|date\}|due\}|days\}|left\})[^{}]*\}/);
+    if (unknown) return "Unknown placeholder "+unknown[0]+". Use the insert buttons.";
+  }
   if (data.some(s=>s.includes("\x1f"))) return "Text contains invalid characters.";
   if (/\{(name|bill|date|due|days|left)\}/.test(data[8]+data[9]))
     return "New device texts cannot include placeholders such as {name}. The router does not know this customer yet.";
@@ -959,9 +1021,16 @@ portalButton.onclick = async () => {
     return box;
   };
   const at = i => fields[i].parentNode;
+  // The wording that the owner chose on 2026-12-31. Save is still needed.
+  const short = node("button","Use the short message");
+  short.type = "button";
+  short.onclick = () => {
+    fields[4].value = "আপনার ইন্টারনেট বিল বকেয়া রয়েছে। সংযোগ চালু রাখতে আগামী {left} দিনের মধ্যে {bill} পরিশোধ করুন।";
+    fields[4].dispatchEvent(new Event("input",{bubbles:true}));
+  };
   modal.append(at(0),at(1),at(2),at(7),
     group("Grace period","Shown each time the customer joins the Wi-Fi, until the bill is paid. The internet keeps working. Needs Access by plan.",
-      inserts("reminder text",[fields[3],fields[4]],[...common,["Days left","{left}"],["Last day","{date}"]]),at(3),at(4),at(10)),
+      inserts("reminder text",[fields[3],fields[4]],[...common,["Days left","{left}"],["Last day","{date}"]]),at(3),at(4),short,at(10)),
     group("Expired","Shown when the grace period is over and the internet is off.",
       inserts("expiry text",[fields[5],fields[6]],common),at(5),at(6)),
     group("New device","Shown to a device that is not registered yet, with a red icon and the support phone.",at(8),at(9)));
@@ -1054,7 +1123,7 @@ function ledgerImpact(frame, extra) {
   people(values[0],"Comes back: ","not in your list now, for example deleted. Name, phone and devices return.");
   people(values[1],"Goes away: ","in your list now but not in this copy.");
   rows.push(node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"."));
-  const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
+  const names=["Customers","Devices","Ledger entries","Active receipts","Payment details and notes","Speed limits","Change history","Settings and device names","Notice acknowledgements"];
   names.forEach((name,i) => {
     const line=node("p","");
     line.append(node("strong",name),node("br",""),node("span",

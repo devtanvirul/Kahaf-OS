@@ -25,7 +25,7 @@ pin=8ce0da1e2fb3d0454ebeb1e3df5705f2145e09ffe6f00d5077c18369719daf83
 if [[ -n ${BUILDER_ARCHIVE:-} && -f "$BUILDER_ARCHIVE" ]]; then
   cp "$BUILDER_ARCHIVE" "$builder"
 else
-  curl -fsSL --retry 3 --connect-timeout 20 --max-time 600 "$release/$builder" -o "$builder"
+  bash "$repo/openwrt/fetch.sh" "$release/$builder" "$builder" 25
 fi
 echo "$pin  $builder" | sha256sum -c -
 if [[ -n ${BUILDER_ARCHIVE:-} ]]; then cp "$builder" "$BUILDER_ARCHIVE"; fi

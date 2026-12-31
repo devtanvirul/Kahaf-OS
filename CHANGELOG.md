@@ -1,3 +1,28 @@
+## Phase 12 · The owner's audit 0.66.0-r1
+
+Asked for by the owner on 2026-12-31, see [docs/MONTHLY.md](docs/MONTHLY.md) and, for the firmware, [docs/IMAGE.md](docs/IMAGE.md).
+
+- **Firmware update** writes the .bin from the panel: password, test by the router's own sysupgrade, backup of the records, settings kept.
+- **Billing**: monthly bills without an extra charge for overdue days, one billing day and one last day of grace. "Use the recommended settings" fills all of it in one press. Until the owner saves this, every price rule stays as it was. Began as #199, reviewed and corrected here.
+- **Billing summary** for any month: collected, expected, collection rate, discounts, and what is open now: outstanding, previous dues, promised, advance balance. Each number opens the customers behind it.
+- **Collection list** with search, 16 filters, groups, last payment and CSV. It reads eighteen accounts per request instead of three.
+- **Payments**: any number of months, a preview with what remains, a warning when a reference was used before. After a part payment the money waits as credit, and one press keeps the internet on for as many days as it is worth.
+- **A receipt can be corrected**: method, date and reference, with a reason. The first details stay on record. A receipt can be printed in Bengali.
+- **An open customer has tabs**: Overview, Billing, Payments, Devices, Usage, Activity and Notes. Notes hold a group, the connection, access point, area and an internal note.
+- **Several customers at once**: also extend by days, billing day, speed limit, group and note, with the old and new values before anything is saved. Undo for the plans.
+- **Devices**: a name of your own for every device, move to another customer, replace, warning for a private address, history.
+- **Network conflicts** are remembered over restarts: which device, where, how often, first and last time, and what to do.
+- **Requests of customers** carry the payment method and the transaction ID. A transaction ID that was used before is marked.
+- **Overview**: this month, today's tasks and recent activity.
+- **Backups**: the router makes a copy by itself every day and keeps two. The panel says when this stopped and when the last download is long ago.
+- A firmware update that is tried several times saves the records once, so it pushes no older backup out. Notes, corrected receipts, prices by month and device names count when the panel compares a copy with the live records.
+- **Business report** by day, month and customer, with CSV and print, expenses, refunds and discounts.
+- Sign out everywhere, up to four browsers at once, and how many are signed in.
+- The browser keeps the scripts and styles of the panel and asks only whether they changed, so a reload over a slow link sends almost nothing.
+- An upgrade changes no record. New tables come with the first entry that needs them. 0.65.0 and older read the records as before and ignore the new tables.
+- In the grace period a phone could be led to the notice page once more right after it was done with it. Fixed.
+- Tests: the downloads of the build tools go on where a slow mirror stopped.
+
 ## Phase 12 · Devices at home and of guests 0.65.0-r1
 - Devices has three networks now: Customers, Home and Guest. Home is every device on the owner's own network, by Wi-Fi or cable, Guest every device on the guest Wi-Fi. Asked for by the owner on 2026-12-29.
 - Each shows the name that the device gives, MAC address, IP address, Wi-Fi or cable, and whether it is online. Search, "Online now", "On Wi-Fi" and "On cable" work there too. A phone of a customer that is on one of them carries the name of its customer.

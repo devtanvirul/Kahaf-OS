@@ -18,7 +18,7 @@ fetch() {
   if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
     cp "$SDK_ARCHIVE" "$1"
   else
-    curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$url/$1" -o "$1"
+    bash "$repo/openwrt/fetch.sh" "$url/$1" "$1" 25
   fi
   echo "$2  $1" | sha256sum -c -
 }

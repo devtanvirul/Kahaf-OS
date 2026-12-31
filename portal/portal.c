@@ -557,15 +557,35 @@ static void digits(const char *in,char *out,size_t most)
     }
 }
 
+/* Letters and digits only, in capitals. A reference that cannot be one is left
+ * out, because the form does not ask for it as a must. */
+static void transaction(const char *in,char out[CLAIM_TX+1])
+{
+    size_t n=0;
+    for (;*in;in++) {
+        char ch=*in>='a' && *in<='z' ? (char)(*in-32) : *in;
+        if (ch==' ' || ch=='-' || ch=='#') continue;
+        if (n==CLAIM_TX || !((ch>='0' && ch<='9') || (ch>='A' && ch<='Z'))) { n=0; break; }
+        out[n++]=ch;
+    }
+    out[n>=5 ? n : 0]=0;
+}
+
 /* "I have sent the money". It is written down for the owner and opens nothing. */
 static int tell(Client *c,const char *body,size_t size)
 {
-    Typed typed;
+    Typed typed={0};
     char amount[32],last[32];
     Claim claim={.state=CLAIM_WAITS};
     entry(body,size,"name",typed.name,sizeof typed.name);
     entry(body,size,"amount",typed.amount,sizeof typed.amount);
     entry(body,size,"last",typed.last,sizeof typed.last);
+    char way[16];
+    entry(body,size,"way",way,sizeof way);
+    entry(body,size,"tx",typed.tx,sizeof typed.tx);
+    if (*way>='1' && *way<='5' && !way[1]) typed.method=claim.method=*way-'0';
+    transaction(typed.tx,claim.tx);
+    if (!panel_text(typed.tx,sizeof typed.tx,32)) *typed.tx=0;
     digits(typed.amount,amount,sizeof amount);
     digits(typed.last,last,sizeof last);
     bool named=*typed.name && panel_text(typed.name,sizeof typed.name,CLAIM_LETTERS);

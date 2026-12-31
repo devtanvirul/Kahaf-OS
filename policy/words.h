@@ -49,7 +49,7 @@ WORD(CHIP_DONE,24,0,G_ON,S_DONE,"State after closing the reminder","চালু
 WORD(DONE,140,0,G_ON,S_DONE,"Title after closing the reminder","ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।") \
 WORD(BTN_BACK,40,1,G_ON,S_DONE,"Button back to the bill","বিলের তথ্য দেখুন") \
 WORD(TELL,90,0,G_SENT,S_FORM,"Form, title","টাকা পাঠিয়েছেন?") \
-WORD(TELL_TEXT,300,1,G_SENT,S_FORM,"Form, message","নিচের তিনটি ঘর পূরণ করে জমা দিন।") \
+WORD(TELL_TEXT,300,1,G_SENT,S_FORM,"Form, message","নিচের ঘরগুলো পূরণ করে জমা দিন।") \
 WORD(TELL_NAME,90,0,G_SENT,S_FORM,"Form, name","আপনার নাম") \
 WORD(TELL_AMOUNT,90,0,G_SENT,S_FORM,"Form, amount","কত টাকা পাঠিয়েছেন") \
 WORD(TELL_LAST,90,0,G_SENT,S_FORM,"Form, last digits","যে নম্বর থেকে পাঠিয়েছেন, তার শেষ ৪টি সংখ্যা") \
@@ -123,7 +123,12 @@ WORD(BUSY,90,0,G_NOTES,S_NOTE_BUSY,"Router is busy, title","একটু পর�
 WORD(BUSY_TEXT,300,0,G_NOTES,S_NOTE_BUSY,"Router is busy, message","এই মুহূর্তে তথ্য দেখানো যাচ্ছে না। কিছুক্ষণ পরে পাতাটি আবার খুলুন।") \
 WORD(BTN_OPEN,40,0,G_NOTES,S_NOTE,"Button that opens the portal again","আবার খুলুন") \
 WORD(WHATSAPP_TO,300,1,G_LINK,S_ENDED,"Number or link","") \
-WORD(WHATSAPP_ON,6,1,G_LINK,S_ENDED,"Pages with the button","")
+WORD(WHATSAPP_ON,6,1,G_LINK,S_ENDED,"Pages with the button","") \
+WORD(TELL_WAY,90,0,G_SENT,S_FORM,"Form, how it was sent","কীভাবে পাঠিয়েছেন") \
+WORD(WAY_BANK,24,0,G_SENT,S_FORM,"Form, a bank","ব্যাংক") \
+WORD(WAY_OTHER,24,0,G_SENT,S_FORM,"Form, another way","অন্য মাধ্যম") \
+WORD(TELL_TX,90,0,G_SENT,S_FORM,"Form, transaction ID","ট্রানজ্যাকশন আইডি (থাকলে লিখুন)") \
+WORD(SENT_TX,40,0,G_SENT,S_WAIT,"Checking, transaction ID","ট্রানজ্যাকশন আইডি")
 
 enum Word { W_NONE,
 #define WORD(name,...) W_##name,

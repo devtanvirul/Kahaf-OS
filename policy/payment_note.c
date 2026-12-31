@@ -1,8 +1,42 @@
 #include "payment_note.h"
+#include <stdio.h>
 #include <string.h>
+
+static bool there(sqlite3 *db,const char *schema,const char *table)
+{
+    return sqlite3_table_column_metadata(db,schema,table,NULL,NULL,NULL,NULL,NULL,NULL)==SQLITE_OK;
+}
+
+/* What the owner adds beside the accounts. The file gets these tables with the
+ * first entry, so a start changes nothing in it and works on a full disk.
+ * Until then empty ones in memory stand in, for reading. */
+static const char *const extra[][2]={{"customer_card",CARD_SCHEMA},{"device_label",LABEL_SCHEMA},{"receipt_edit",EDIT_SCHEMA}};
+
+static int stand_in(sqlite3 *db)
+{
+    char sql[512];
+    for (size_t i=0;i<sizeof extra/sizeof *extra;i++) {
+        if (there(db,"main",extra[i][0]) || there(db,"temp",extra[i][0])) continue;
+        int size=snprintf(sql,sizeof sql,"CREATE TEMP TABLE%s",extra[i][1]+strlen("CREATE TABLE"));
+        if (size<0 || (size_t)size>=sizeof sql || sqlite3_exec(db,sql,NULL,NULL,NULL)) return DB_ERROR;
+    }
+    return OK;
+}
+
+int note_extra(sqlite3 *db)
+{
+    char sql[64];
+    for (size_t i=0;i<sizeof extra/sizeof *extra;i++) {
+        if (!there(db,"main",extra[i][0]) && sqlite3_exec(db,extra[i][1],NULL,NULL,NULL)) return DB_ERROR;
+        snprintf(sql,sizeof sql,"DROP TABLE IF EXISTS temp.%s",extra[i][0]);
+        if (sqlite3_exec(db,sql,NULL,NULL,NULL)) return DB_ERROR;
+    }
+    return OK;
+}
 
 int note_init(sqlite3 *db)
 {
+    if (stand_in(db)) return DB_ERROR;
     return sqlite3_exec(db,
         "CREATE TABLE IF NOT EXISTS payment_note("
         "id INTEGER NOT NULL,rev INTEGER NOT NULL,method INTEGER NOT NULL CHECK(method BETWEEN 1 AND 5),"
@@ -48,9 +82,9 @@ int note_read(sqlite3 *db,sqlite3_int64 owner,sqlite3_int64 revision,PaymentNote
 {
     *out=(PaymentNote){0};
     sqlite3_stmt *q=NULL;
-    const char *sql="SELECT n.method,n.reference FROM ledger l LEFT JOIN payment_note n "
-                    "ON n.id=l.id AND n.rev=l.rev WHERE l.id=?1 AND l.rev=?2 AND l.op IN (1,2)";
-    if (sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
+    const char *sql="SELECT coalesce(" EDITED("method") ",n.method),coalesce(" EDITED("reference") ",n.reference) FROM ledger p LEFT JOIN payment_note n "
+                    "ON n.id=p.id AND n.rev=p.rev WHERE p.id=?1 AND p.rev=?2 AND p.op IN (1,2)";
+    if (stand_in(db) || sqlite3_prepare_v2(db,sql,-1,&q,NULL)) return DB_ERROR;
     int rc=DB_ERROR;
     if (!sqlite3_bind_int64(q,1,owner) && !sqlite3_bind_int64(q,2,revision)) {
         int step=sqlite3_step(q);

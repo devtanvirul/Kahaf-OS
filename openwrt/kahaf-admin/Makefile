@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.65.0
+PKG_VERSION:=0.66.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -97,7 +97,7 @@ define Build/Compile
 		$(PKG_BUILD_DIR)/policy/foreign.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-ports
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
-		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c radio.c guest.c reach.c dhcp.c uplink.c schedule.c setting.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
+		$(addprefix $(PKG_BUILD_DIR)/control/,main.c tool.c lookup.c guard.c wifi.c radio.c guest.c reach.c dhcp.c uplink.c schedule.c setting.c firmware.c) $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/kahaf-control
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
 		-Werror=implicit-function-declaration \
 		$(PKG_BUILD_DIR)/setup/main.c $(PKG_BUILD_DIR)/control/tool.c $(TARGET_LDFLAGS) -lcrypto -o $(PKG_BUILD_DIR)/kahaf-setup

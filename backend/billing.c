@@ -129,6 +129,7 @@ enum Result billing_quote(const Plan *p, int today, int64_t amount,
 int billing_overdue(const Account *a, int today)
 {
     if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee || billing_promised(&a->plan)) return 0;
+    if (a->monthly_only) return 0;
     if (a->cut && a->cut < today) today = a->cut;
     int n = billing_days(a->plan.end,today);
     if (a->plan.grace >= 0 && n > a->plan.grace) n = a->plan.grace;
@@ -204,13 +205,25 @@ enum Result billing_charge(const Account *a, int today, int64_t *charge)
     return OK;
 }
 
+int billing_periods(const Account *a,int today)
+{
+    if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee) return 0;
+    if (billing_promised(&a->plan)) return billing_months(a,today);
+    int periods=1;
+    if (a->monthly_only) {
+        const int day=a->bill_day ? a->bill_day : a->plan.anchor;
+        while (periods<=120 && extend(a->plan.end,periods,day)<today) periods++;
+    }
+    return periods;
+}
+
 enum Result billing_total(const Account *a, int today, int months, int64_t *amount)
 {
     int64_t charge;
     enum Result rc = billing_charge(a,today,&charge);
     if (rc != OK) return rc;
     if (!a->plan.fee || !amount || months<1 || months>120) return BAD_INPUT;
-    if (billing_promised(&a->plan)) months += billing_months(a,today)-1;
+    months+=billing_periods(a,today)-1;
     if (months>120 || a->plan.fee > (INT64_MAX-charge)/months) return RANGE_ERROR;
     int64_t total = months*a->plan.fee + charge;
     *amount = total > a->plan.credit ? total-a->plan.credit : 0;
@@ -253,6 +266,21 @@ enum Result billing_daily(const Account *a, int today, int64_t amount, Plan *nex
     if (!a->plan.fee || amount < 0 || !next || !months) return BAD_INPUT;
     if (amount > INT64_MAX-a->plan.credit) return RANGE_ERROR;
     if (billing_promised(&a->plan)) return billing_kept(a,today,amount,next,months);
+    if (a->monthly_only) {
+        if (a->bill_day<0 || a->bill_day>31 || a->grace_day<0 || a->grace_day>31) return BAD_INPUT;
+        enum Result result=billing_quote(&a->plan,today,amount,PAID_END,next,months);
+        if (result || !*months) return result;
+        if (a->bill_day) {
+            next->anchor=a->bill_day;
+            next->end=extend(a->plan.end,*months,a->bill_day);
+        }
+        if (a->grace_day) {
+            int until=extend(next->end,1,a->grace_day);
+            if (!date_ok(until)) return RANGE_ERROR;
+            next->grace=billing_days(next->end,until);
+        }
+        return OK;
+    }
     int64_t total = a->plan.credit + amount;
     if (total < charge || total-charge < a->plan.fee) {
         /* Too little for a month. All of it waits as credit, and the days stay due. */
@@ -306,6 +334,10 @@ static enum Result post(Account *a, uint64_t req, int today, Account base,
     Plan next;
     int months;
     enum Result rc;
+    base.monthly_only=a->monthly_only;
+    base.bill_day=a->bill_day;
+    base.grace_day=a->grace_day;
+    if (base.monthly_only && (basis==AUTO || basis==PAID_END)) basis=DAILY;
     if (basis == DAILY && billing_promised(&base.plan)) {
         /* As it was on the day of the payment, also when that is corrected later. */
         rc = billing_daily(&base,used_until,amount,&next,&months);

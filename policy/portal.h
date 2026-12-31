@@ -36,6 +36,7 @@ typedef struct {
     int extra_days;     /* Days with internet since the bill was due, and their price. */
     int64_t extra,bill; /* bill is what buys the next month today: fee and extra without the credit. */
     char name[129],phone[33];
+    int periods; /* Full billing periods, independent of a promise. */
     int months; /* Unpaid months of a customer who pays next month, otherwise 0. */
     Plan plan;  /* Only with these months, for their dates. */
     int64_t paid; /* An active customer's payment, if it was the last change. */
@@ -70,7 +71,7 @@ int portal_render_off(FILE *out,const PortalPrefs *prefs,const Notice *blocked,c
 /* Three fields about a payment that the customer sent: name, amount and the last
  * digits of the number. typed holds what was entered before, why what is wrong
  * with it. NULL and W_NONE for an empty form. */
-typedef struct { char name[CLAIM_NAME+1],amount[64],last[64]; } Typed;
+typedef struct { char name[CLAIM_NAME+1],amount[64],last[64],tx[64]; int method; } Typed;
 int portal_render_tell(FILE *out,const Notice *notice,const PortalPrefs *prefs,const Typed *typed,enum Word why);
 /* What became of it: the owner has to look, has found it, or has not. */
 enum ClaimView { CLAIM_LOOKING, CLAIM_FOUND, CLAIM_MISSED };

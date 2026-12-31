@@ -10,7 +10,7 @@ cp backend/*.{c,h} "$target/src/backend/"
 cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,refuse.h,service.c,service.h,status.c,status.h,worker.c} "$target/src/native/"
 cp -R openwrt/kahaf-admin/files "$target/"
 mkdir -p "$target/src/panel"
-cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,stay.h,watch.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
+cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,firmware.h,stay.h,watch.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
 sed 's|^<script src="/app.js" defer>|<script src="/theme.js"></script>\n&|' host/index.html > "$target/src/panel/index.html"
 grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
 # The pages name the version of the package that they came with.
@@ -27,7 +27,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told bot_link words samples wording; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals hours hours_view foreign live live_state guest_code watch payqr claims told extra bot_link words samples wording; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -40,7 +40,7 @@ mkdir "$target/src/traffic"
 cp traffic/{main,meter,recorder,nft,split,follow,hours,live,peek}.c traffic/{meter,recorder,nft,split,follow,hours,live,peek}.h "$target/src/traffic/"
 # Root helper for three options and customer Wi-Fi, DHCP and restarts. Nothing else may run as root for the panel.
 mkdir "$target/src/control"
-cp control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.c control/{control,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting}.h "$target/src/control/"
+cp control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting,firmware}.c control/{control,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,setting,firmware}.h "$target/src/control/"
 # LuCI page for the first setup and its root helper.
 mkdir "$target/src/setup"
 cp setup/main.c "$target/src/setup/"
@@ -54,7 +54,7 @@ cp bot/{main,screens,page,desk,telegram,json}.c bot/{screens,page,desk,telegram,
 # Keeps other address servers off the ports of the customer network.
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
-{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,voucher,monitor,tools,scan,payqr,words,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
+{ cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,tariff,dues,batch,journal,book,folio,summary,voucher,monitor,tools,flash,scan,payqr,words,quick,stay,device,pocket}.js; } | lean > "$target/src/billing/app.js"
 cat host/{style,reports}.css > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # A style needs no comments either. The second line refuses one that is left.

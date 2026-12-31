@@ -93,3 +93,67 @@ document.addEventListener("visibilitychange", async () => {
 });
 
 showDevice();
+
+// Only the page proof travels between same-origin tabs. The HttpOnly session
+// cookie is still needed, and never leaves the browser.
+{
+  let sharing=false, bus;
+  try { bus=new BroadcastChannel("kahaf.tabs"); } catch { /* Single tab. */ }
+  const status=node("small","");
+  const enable=overviewButton("Allow simultaneous sessions",async()=>{
+    try {
+      const {frame}=await post("sessions",{frame:"01"});
+      if (frame!=="01") throw new Error();
+      sharing=true;
+      status.textContent="Up to four sessions until restart or global sign-out. New tabs can share this sign-in.";
+    } catch { status.textContent="Could not enable simultaneous sessions."; }
+  });
+  const revoke=overviewButton("Sign out everywhere",async()=>{
+    if (!confirm("Sign out all admin browsers and forget all trusted devices?")) return;
+    try {
+      await post("sessions",{frame:"02"});
+      markDevice(false);
+      bus?.postMessage("end");
+      clearSession("Signed out on all devices.");
+    } catch { message.textContent="Global sign-out could not be verified."; }
+  });
+  const count=overviewButton("Count active sessions",async()=>{
+    try {
+      const {frame}=await post("sessions",{frame:"03"}), n=parseInt(frame,16);
+      if (!/^0[1-4]$/.test(frame)) throw new Error();
+      status.textContent=n===1 ? "Only this browser is signed in." : n+" browsers are signed in now.";
+    } catch { status.textContent="Could not read the sessions."; }
+  });
+  byId("billing").append(block("panel",node("h3","Browser sessions"),block("actions",count,enable,revoke),status));
+  const clear=clearSession;
+  clearSession=function clearSharing(text) {
+    sharing=false;
+    status.textContent="";
+    clear(text);
+  };
+  if (bus) {
+    let waiting=null;
+    bus.onmessage=({data})=>{
+      if (data==="end") { markDevice(false); clearSession(); }
+      else if (data==="join" && sharing && csrf && stayUntil>Date.now()) bus.postMessage({proof:csrf});
+      else if (waiting && !csrf && /^[a-f0-9]{64}$/.test(data?.proof)) waiting(data.proof);
+    };
+    const resume=resumeStay;
+    resumeStay=async()=>{
+      if (!csrf) {
+        const proof=await new Promise(resolve=>{
+          waiting=resolve;
+          bus.postMessage("join");
+          setTimeout(resolve,120);
+        });
+        waiting=null;
+        if (proof && !csrf) {
+          sharing=true;
+          await enter(proof).catch(error=>{message.textContent=error.message;});
+          return;
+        }
+      }
+      return resume();
+    };
+  }
+}

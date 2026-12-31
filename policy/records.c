@@ -182,6 +182,11 @@ static bool current(sqlite3 *db,const char *path)
     return same && !memcmp(&v,&none,sizeof v);
 }
 
+int records_saved(sqlite3 *db,const char *path)
+{
+    return current(db,path) || (!backup_create(db,path) && current(db,path)) ? OK : DB_ERROR;
+}
+
 static CopyState copies(sqlite3 *db,const char *path)
 {
     CopyState s={0};
@@ -320,6 +325,7 @@ static int erase(sqlite3 *db,const RecordReview *r)
             "WHERE id=? AND rev=? AND op IN (1,2)",in[0],in[1]);
         if (!rc && (rc=numbers(db,"DELETE FROM payment_note WHERE id=? AND rev=?",in,2,&none,0))==MISSING)
             rc=OK;
+        if (!rc && (rc=numbers(db,"DELETE FROM receipt_edit WHERE id=? AND rev=?",in,2,&none,0))==MISSING) rc=OK;
         if (!rc && (!i || r->keys[i-1].owner!=in[0])) {
             rc=change(db,"INSERT INTO audit SELECT id,version+1,request+1,?2,7,NULL,NULL,NULL "
                 "FROM customer WHERE id=?1 AND day<=?2",in[0],r->day);
@@ -337,7 +343,7 @@ static int erase(sqlite3 *db,const RecordReview *r)
 
 static int apply(sqlite3 *db,const RecordReview *r,const char *path)
 {
-    if (!current(db,path) && (backup_create(db,path) || !current(db,path))) return EXISTS;
+    if (records_saved(db,path)) return EXISTS;
     int rc;
     if (r->kind==RECORD_RECEIPTS) rc=erase(db,r);
     else {

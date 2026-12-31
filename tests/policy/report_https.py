@@ -60,7 +60,8 @@ def request(path, body=None, auth=None, status=200, *, mode=False):
         response = conn.getresponse()
         raw = response.read()
         assert response.status == status, (path, status, response.status)
-        assert response.getheader("Cache-Control") == "no-store"
+        kept = body is None and path in ("/app.js", "/style.css", "/theme.js")
+        assert response.getheader("Cache-Control") == ("private, no-cache" if kept else "no-store"), path
         cookie = response.getheader("Set-Cookie", "")
         if status == 503 or path == "/api/logout" and status == 200:
             assert "Max-Age=0" in cookie

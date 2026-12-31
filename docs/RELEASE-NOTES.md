@@ -1,12 +1,15 @@
 ## What is new in @VERSION@
 
-- **See who is on your own Wi-Fi and on the guest Wi-Fi.** The page **Devices** has three buttons now: **Customers**, **Home** and **Guest**. Home shows every device on your own network, by Wi-Fi or cable. Guest shows every device on the guest Wi-Fi.
-- **For each device:** its name, MAC address, IP address, Wi-Fi or cable, and whether it is online now. Search and the filters "Online now", "On Wi-Fi" and "On cable" work there too.
-- **To look at only.** Devices on Home and Guest need no plan and are not billed, counted, limited or blocked. The counts on the Overview stay those of your customers.
-- **Limits.** Guest lists the guest Wi-Fi that was set up on the **Network** page of the panel, not one made by hand in LuCI. Devices behind another router do not appear, and devices on a separate access point count as cable.
-- **Everything else is as in 0.64.0:** every feature, billing rule, record and setting.
-- **App @APPVERSION@** is the same as in 0.64.0. There is nothing to install if you have it.
-- **Going back to 0.64.0, 0.63.0 or 0.61.0** needs nothing. Before an older version: press **Disconnect bot** if you use the Telegram bot, and before 0.59.0 or older also give everybody on "Paying next month" **Back to the usual grace days**.
+- **Update the firmware from the panel.** Page **Firmware update**: choose the .bin, give your panel password, and the router tests the file, saves your records and writes it. **From the next version on.** To get to @VERSION@ itself, LuCI is needed one last time. The page needs the **System page** switched on.
+- **Bills without an extra charge.** **Billing > Billing settings > Use the recommended settings**: no extra charge for overdue days, bills to day 30, grace to day 5 of the next month. **Nothing changes until you press Save.** Every customer can have other settings.
+- **Billing summary** for each month, a collection list with filters and groups, part payments, corrected and printed receipts, a report by day, month and customer.
+- **Tabs for each customer** with payments, devices, usage, activity and your own notes. Several customers can be changed at once, with a preview.
+- **Requests with a transaction ID.** Customers who say that they paid can write it down, and one that was used before is marked.
+- **Devices** can have a name of your own and move to another customer. Conflicts with other routers are remembered.
+- **Overview** shows this month, today's tasks and what happened last. **A backup every day** by itself.
+- **No record changes with the update**, tested with made-up customers from 0.54.0 to @VERSION@ and back.
+- **App @APPVERSION@** is the same as in 0.65.0. There is nothing to install if you have it.
+- **Going back to 0.65.0**: turn the extra charge back **On** first. Your notes, groups and corrected receipts stay in the records, 0.65.0 does not show them. Before an older version the notes of 0.65.0 hold too.
 
 ## Download
 
@@ -17,6 +20,8 @@ Take `@FILE@` from **Assets** below.
 **Tested in an emulator only.** There was no report of this file on a real router when the release was made. Flash memory, radios and bootloader cannot be tested there. No warranty. A fresh start has every Kahaf OS switch off, and the file holds no password, key or customer record.
 
 ### Install
+From @VERSION@ on, the page **Firmware update** in the panel does this. From an older version:
+
 1. LuCI, **System > Backup / Flash Firmware > Generate archive**, and in the panel **Backups > Download**. Keep both files on a computer.
 2. Connect the computer to a LAN port by cable. Keep Cudy's recovery file at hand.
 3. On the same LuCI page press **Flash image…** and choose the file. Compare the SHA256 that LuCI shows with the one below.

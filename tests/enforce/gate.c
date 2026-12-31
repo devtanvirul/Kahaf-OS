@@ -190,6 +190,7 @@ int main(void)
     /* Every new connection first forgets the last use of its port. */
     const char *far=strstr(text," ip6 daddr fe80::/10 accept\n"
         " tcp dport 80 tcp flags & (syn | ack) == syn delete @origin { ip saddr . tcp sport : ip daddr }\n"
+        " tcp dport 80 tcp flags & (syn | ack) == syn delete @led { ip saddr . tcp sport . ip daddr }\n"
         FAR " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
         FAR " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n");
     assert(far && far<ask);

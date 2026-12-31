@@ -63,8 +63,8 @@ static void requests(void)
         {405,"POST /welcome HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"PUT /guest HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {404,"GET /guest?code=K7M4 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"POST /guest/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {200,"GET /paid HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /sent HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
-        {200,TELL_ SAME FORM "Content-Length: 1\r\n\r\n"},{200,TELL_ SAME FORM "Content-Length: 640\r\n\r\n"},
-        {400,TELL_ SAME FORM "Content-Length: 641\r\n\r\n"},{400,TELL_ SAME FORM "Content-Length: 1000\r\n\r\n"},
+        {200,TELL_ SAME FORM "Content-Length: 1\r\n\r\n"},{200,TELL_ SAME FORM "Content-length: 760\r\n\r\n"},
+        {400,TELL_ SAME FORM "Content-Length: 761\r\n\r\n"},{400,TELL_ SAME FORM "Content-Length: 1000\r\n\r\n"},
         {400,TELL_ SAME FORM "\r\n"},{403,TELL_ FORM "Content-Length: 9\r\n\r\n"},{403,TELL_ "Origin: http://evil.example\r\n" FORM "Content-Length: 9\r\n\r\n"},
         {405,"POST /sent HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET /paid?x=1 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {0,"GET / HTTP/1.1\r\nHos"},{0,""},
@@ -483,7 +483,7 @@ static void payments(void)
     assert(strstr(text,"href=/bill>") && strstr(text,"QR দিয়ে বিল দিন") && !strstr(text,"class=qr") && strstr(text,"<title>রহিম নেট</title>"));
     free(text);
     /* The fields keep what was typed, as text only. */
-    Typed typed={"<b>\"x\"","5<","12"};
+    Typed typed={.name="<b>\"x\"",.amount="5<",.last="12",.tx="\"T",.method=3};
     f=open_memstream(&text,&size);
     drawn(portal_render_tell(f,&n,&p,&typed,W_NO_LAST),f,&text);
     assert(strstr(text,"action=/paid") && strstr(text,"value=\"&lt;b&gt;&quot;x&quot;\"") && strstr(text,"role=alert>নম্বরের শেষ ৪টি সংখ্যা লিখুন।<") && strstr(text,"৳617"));

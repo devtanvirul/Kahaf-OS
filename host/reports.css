@@ -37,7 +37,7 @@
 .quote :is(select,input):not([type=checkbox]){display:block;width:100%;margin-top:6px}
 .billing .quote>button{width:100%;margin-top:14px}
 .quote output{display:block;margin-top:10px}
-.month-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.month-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
 .billing .month-options button{margin:0;padding:4px 0;font-size:13px;white-space:nowrap}
 
 /* Receipts. */
@@ -123,9 +123,11 @@
 #nearby .nearby-list{display:block;border-bottom:1.5px solid var(--line)}
 #nearby .nearby-list>article{display:grid;align-items:center;grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) 124px 436px;gap:10px 20px;padding:14px 0;background:none;border:0;border-top:1.5px solid var(--line);border-radius:0}
 #nearby .nearby-list .card-top{margin:0}
-#nearby .device-act{display:grid;grid-template-columns:104px 142px 170px;gap:10px;justify-content:end}
+.dues-tools select{flex:1 1 130px;min-width:130px}
+#nearby .device-act{display:grid;grid-template-columns:104px 142px 92px 170px;gap:10px;justify-content:end}
 #nearby .device-act :is(button,.button){width:100%;margin:0;padding-inline:8px;font-size:14px;white-space:nowrap}
-#nearby .device-act>:last-child{grid-column:3}
+#nearby .device-act>:last-child{grid-column:4}
+#nearby .device-act>:nth-last-child(2):not(:first-child,a){grid-column:3}
 #nearby .device-act>:first-child{grid-column:1}
 #nearby .device-act>:only-child{grid-column:1/-1;width:170px;justify-self:end}
 #nearby>button{display:block;margin:20px auto 0}
@@ -546,4 +548,57 @@ h2+.guest-line{margin-top:14px}
 .sheet-box{width:100%;max-width:560px;max-height:calc(100dvh - 24px);padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
 .customer-editor{width:100%;max-width:560px;max-height:calc(100dvh - 24px);margin:auto auto 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
 .customer-editor.finder-box{margin:24px auto auto;width:calc(100vw - 20px);border-radius:24px}
+}
+.flash{display:grid;gap:12px;margin-top:16px}
+.flash[hidden]{display:none}
+.flash progress{width:100%}
+.dues-tools{display:flex;flex-wrap:wrap;gap:10px}
+.dues-tools>*{min-width:0;max-width:100%}
+.dues-row{display:grid;grid-template-columns:1.3fr 1.1fr 1fr auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.dues-row small{display:block;color:var(--gray);margin-top:4px}
+.dues-row button{max-width:100%;white-space:normal}
+@media(max-width:780px){.dues-row{grid-template-columns:1fr 1fr}.dues-tools>*{flex:1 1 150px}}
+.batch-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.batch-controls label,.batch-controls input,.batch-controls select{width:100%;min-width:0}
+.batch-list>div{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+
+/* The month in numbers, today's tasks and the tabs of a customer. */
+.business-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:12px 0}
+@media(max-width:600px){.business-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.business-tiles button{padding:12px}.business-tiles b{font-size:21px}}
+.business-tiles button{display:grid;align-content:start;gap:3px;margin:0;padding:14px;text-align:left;color:var(--ink);background:var(--inset);border-color:transparent}
+.business-tiles span{font-size:14px;font-weight:600;color:var(--gray)}
+.business-tiles b{font-size:26px;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.business-tiles small{font-size:13px;font-weight:450;color:var(--gray)}
+.business .panel-head input{width:auto;margin:0}
+.desk{display:grid;grid-column:1/-1;gap:28px;margin:0}
+.billing-tools{margin:0 0 16px}
+.business{margin:0 0 24px}
+.desk .business{margin:0}
+.folio-list>button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:10px 0;text-align:left;font-weight:500;color:var(--ink);background:none;border:0;border-top:1.5px solid var(--line);border-radius:0}
+.folio-list>button>span:not(.chip){flex:1;min-width:0;overflow-wrap:anywhere}
+.folio-list small,.folio-row small{color:var(--gray)}
+.folio-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1.5px solid var(--line);overflow-wrap:anywhere}
+.folio-row>*{min-width:0}
+.folio-row>:first-child{flex:1 1 200px}
+.folio-row small,.folio-row code{display:block;margin-top:2px}
+.folio-row.reversed strong{color:var(--gray);text-decoration:line-through}
+.folio-act{display:flex;flex:none;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.folio-act button{margin:0;padding:6px 12px;font-size:14px}
+.folio-tabs{display:flex;flex-wrap:wrap;margin:14px 0}
+.folio-tabs button{flex:1 0 auto;padding:0 11px}
+.sheet-pane h3{margin:20px 0 8px}
+.sheet-pane>.actions{margin-top:14px}
+.sheet-box.other-tab>:not(.sheet-head,.trip,.tabs,.sheet-pane){display:none!important}
+.folio-form label{display:block;margin:12px 0;font-weight:600}
+.folio-form :is(input,select,textarea){display:block;width:100%;margin-top:6px}
+.card-line{display:block;margin-top:2px;font-size:13px}
+.partial-offer{margin:12px 0;padding:14px;background:var(--inset);border-radius:14px}
+.partial-offer p{margin:0 0 10px}
+.repeated{color:var(--danger);font-weight:600}
+.other-months{width:9em;margin:0}
+.report-deep h3{margin:18px 0 4px}
+@media print{
+body:has(>dialog.paper)>:not(dialog.paper){display:none!important}
+dialog.paper{position:static;width:auto;max-width:none;max-height:none;margin:0;padding:0;overflow:visible;color:#000;background:#fff;border:0}
+dialog.paper button,dialog.paper input{display:none!important}
 }
