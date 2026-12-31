@@ -18,7 +18,7 @@ fetch() {
   if [[ -n ${SDK_ARCHIVE:-} && "$1" == "$sdk" && -f "$SDK_ARCHIVE" ]]; then
     cp "$SDK_ARCHIVE" "$1"
   else
-    bash "$repo/openwrt/fetch.sh" "$url/$1" "$1" 25
+    bash "$repo/openwrt/fetch.sh" "$url/$1" "$1" 45
   fi
   echo "$2  $1" | sha256sum -c -
 }

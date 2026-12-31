@@ -35,6 +35,12 @@ for phase in ("morning", "afternoon", "night"):
 assert len(set(colors)) == 3
 assert len(svg) + max(map(len, colors)) <= 6144, "keep the scene within 6 KiB"
 assert "preview/" not in (root / "openwrt/stage.sh").read_text(), "samples never go on the router"
+# The buttons of a device need the room that its line leaves for them.
+reports = (root / "host/reports.css").read_text()
+room = int(re.search(r"#nearby \.nearby-list>article\{[^}]*?(\d+)px;gap", reports)[1])
+act = re.search(r"#nearby \.device-act\{display:grid;grid-template-columns:([^;]+);gap:(\d+)px", reports)
+wide = [int(one[:-2]) for one in act[1].split()]
+assert room >= sum(wide) + int(act[2]) * (len(wide) - 1), "buttons cover the live speed of a device"
 parts = [svg[i:i+144] for i in range(0, len(svg), 144)]
 header = ("""/* Made by tests/landscape.py --write from host/art.js and host/style.css. */
 #ifndef KAHAF_LANDSCAPE_H

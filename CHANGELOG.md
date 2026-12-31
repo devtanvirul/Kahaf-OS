@@ -1,3 +1,8 @@
+## Not released yet
+
+- Devices on a wide screen: the buttons of a device covered its live speed. Fixed.
+- [preview/system](preview/system/README.md): the whole system in one page for a browser, with made-up customers and a guide in Bengali. Not part of any package.
+
 ## Phase 12 · The owner's audit 0.66.0-r1
 
 Asked for by the owner on 2026-12-31, see [docs/MONTHLY.md](docs/MONTHLY.md) and, for the firmware, [docs/IMAGE.md](docs/IMAGE.md).

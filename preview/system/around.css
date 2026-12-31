@@ -1,0 +1,28 @@
+/* Joins the panel's own styles: room for the bar, and for the side on wide screens. */
+:root{--demo-bar:56px;--demo-side:0px}
+#views{top:var(--demo-bar)}
+#words .portal-stage{top:calc(var(--demo-bar) + 16px)}
+body:has(.entry)>header{top:var(--demo-bar)}
+.demo-here{outline:4px solid #ff9347!important;outline-offset:3px}
+.demo-shade{position:fixed;z-index:9;inset:var(--demo-bar) var(--demo-side) 0 0;background:var(--shade)}
+.sheet{inset:var(--demo-bar) var(--demo-side) 0 0!important}
+.sheet-box{max-height:calc(100dvh - var(--demo-bar) - 32px)!important}
+dialog.demo-modal[open]{position:fixed;z-index:9;inset:var(--demo-bar) var(--demo-side) 0 0;margin:auto;max-height:calc(100dvh - var(--demo-bar) - 20px)}
+@media(min-width:1100px){
+  .demo-docked{--demo-side:420px}
+  .demo-docked body{padding-right:420px}
+  .demo-docked #demo{margin-right:-420px}
+  .demo-docked .signed-in>header{width:calc(100% - 640px)!important}
+}
+@media(max-width:820px){#views{top:0}}
+@media(max-width:760px){:root{--demo-bar:98px}}
+@media(max-width:700px){dialog.demo-modal[open]:not(.finder-box){margin:auto auto 0}}
+@media print{#demo,.demo-shade{display:none}}
+@media(min-width:1100px) and (max-width:1599px){
+  .demo-docked .customer{gap:8px 10px;grid-template-columns:minmax(0,1.3fr) 84px minmax(0,1.3fr) 104px 84px 92px}
+  .demo-docked .customer:has(>.choose:not([hidden])){grid-template-columns:22px minmax(0,1.3fr) 84px minmax(0,1.3fr) 104px 84px 92px}
+}
+@media(min-width:1100px) and (max-width:1740px){
+  .demo-docked #nearby .nearby-list>article{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 124px}
+  .demo-docked #nearby .device-act{grid-column:1/-1;justify-content:start}
+}

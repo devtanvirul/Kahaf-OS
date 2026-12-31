@@ -1,0 +1,76 @@
+<header>
+  <div class="name"><b>Kahaf OS 0.66.0</b><span>ডেমো, কাস্টমারগুলো বানানো</span></div>
+  <div class="day"><span id="date"></span><button id="next" type="button">পরের দিন</button></div>
+  <nav aria-label="ডেমোর পাতা">
+    <button id="to-panel" type="button" aria-pressed="true">আপনার প্যানেল</button>
+    <button id="to-phone" type="button" aria-pressed="false">কাস্টমারের ফোন</button>
+    <button id="to-guide" type="button" aria-pressed="false">নতুন কী কী</button>
+  </nav>
+</header>
+<div id="loading" role="status">রাউটারের প্রোগ্রাম চালু হচ্ছে…</div>
+<div id="toast" role="status" hidden></div>
+<aside id="side" hidden>
+  <button id="close" type="button" aria-label="বন্ধ করুন">✕</button>
+  <section id="phone" hidden>
+    <label for="who">কার ফোন দেখবেন</label>
+    <select id="who"></select>
+    <div class="frame">
+      <div class="line"><span id="net" class="net"></span><span class="wifi">Nilakash Broadband</span></div>
+      <div class="address"><span id="address"></span><button id="again" type="button" aria-label="আবার খুলুন">↻</button></div>
+      <div id="screen"></div>
+    </div>
+    <div class="row"><button id="site" type="button">ওয়েবসাইট খুলুন</button><button id="bill" type="button">নিজের বিল দেখুন</button></div>
+    <p>ফোনের এই পাতাগুলো রাউটারের আসল পাতা। এখানে বোতাম চাপলে আপনার প্যানেলেও তার ফল দেখা যাবে।</p>
+  </section>
+  <section id="guide" hidden>
+    <h1>পুরো সিস্টেম নিজে চালিয়ে দেখুন</h1>
+    <p>এটা ছবি না। রাউটারে যে বিলিং প্রোগ্রাম, প্যানেল আর কাস্টমারের পাতা চলে, সেগুলোই এই পাতার ভেতরে চলছে। শুধু কাস্টমার, টাকা আর ব্যবহারের হিসাব বানানো। যা খুশি চাপুন, আপনার আসল রাউটারের সঙ্গে এর কোনো যোগ নেই। পাতাটা আবার খুললে সব আগের মতো হয়ে যাবে।</p>
+
+    <h2>দিনে দিনে কীভাবে চলে</h2>
+    <ol>
+      <li><b>বিলের দিন পার হলে গ্রেস শুরু হয়।</b> ইন্টারনেট চালু থাকে, ফোন Wi-Fi-তে এলে একবার বিলের কথা মনে করায়।
+        <button data-go="grace" type="button">গ্রেসের ফোন দেখুন</button></li>
+      <li><b>গ্রেস শেষ হলে ইন্টারনেট নিজে নিজে বন্ধ হয়।</b> যে সাইটই খুলুক, টাকা দেওয়ার পাতা আসে, QR কোড সহ।
+        <button data-go="expired" type="button">মেয়াদ শেষের ফোন দেখুন</button></li>
+      <li><b>কাস্টমার টাকা পাঠিয়ে জানায়।</b> নাম, টাকা, শেষ ৪ সংখ্যা আর Transaction ID লেখে। এতে নিজে থেকে লাইন চালু হয় না।
+        <button data-go="waiting" type="button">যে জানিয়েছে তার ফোন</button></li>
+      <li><b>আপনি মিলিয়ে দেখে চালু করেন।</b> Overview-তে “Payments to check”-এ এক চাপেই পেমেন্ট জমা হয় আর লাইন চালু হয়। পাশে ফোনটা খোলা রাখলে সঙ্গে সঙ্গে বদলাতে দেখবেন।
+        <button data-go="claim" type="button">প্যানেলে মিলিয়ে দেখুন</button></li>
+      <li><b>দিন এগোলে হিসাব নিজে বদলায়।</b> ওপরের “পরের দিন” চাপুন। কার গ্রেস শুরু হলো, কার লাইন বন্ধ হলো বলে দেবে।
+        <button data-go="tomorrow" type="button">এক দিন এগিয়ে দিন</button></li>
+    </ol>
+
+    <h2>আপডেটের পর প্রথম কাজ</h2>
+    <div class="card first"><h3>বাড়তি দিনের চার্জ বন্ধ করা</h3>
+      <p>“Charge extra for overdue days” ঘরে “Off · Monthly bills only” বাছুন, তারপর “Save billing settings” চাপুন। নিচের তারিখের দুইটা ঘর যেমন আছে তেমনই রাখুন।</p>
+      <p><b>“Use the recommended settings” এখন চাপবেন না।</b> ওটা সবার বিল ৩০ তারিখে নিয়ে যায়। যার মেয়াদ মাসের মাঝখানে শেষ, সে এক মাসের টাকায় ৫৪ দিন পর্যন্ত পেয়ে যেতে পারে।</p>
+      <button data-go="settings" type="button">সেটিংটা খুলুন</button></div>
+
+    <h2>0.66.0-এ যা যা নতুন</h2>
+    <h3 class="part">টাকা আর হিসাব</h3>
+    <div class="card"><h3>মাসের সারাংশ</h3><p>যেকোনো মাসে কত উঠল, কত ওঠার কথা ছিল, এখন কত বাকি, কত অগ্রিম। সংখ্যায় চাপলে পেছনের কাস্টমারগুলো খোলে।</p><button data-go="summary" type="button">দেখুন</button></div>
+    <div class="card"><h3>কালেকশন লিস্ট</h3><p>কার কত বাকি এক জায়গায়। খোঁজা, ১৬ রকম ফিল্টার, এলাকা ধরে সাজানো আর CSV ফাইল।</p><button data-go="dues" type="button">দেখুন</button></div>
+    <div class="card"><h3>বিল নেওয়া</h3><p>এক বা কয়েক মাস, অথবা যে কোনো অঙ্ক। জমা দেওয়ার আগে দেখায় মেয়াদ কত দূর যাবে আর কত বাকি থাকবে। অংশ দিলে টাকাটা ক্রেডিট হয়ে থাকে।</p><button data-go="pay" type="button">দেখুন</button></div>
+    <div class="card"><h3>রসিদ ঠিক করা আর ছাপানো</h3><p>ভুল মাধ্যম, তারিখ বা রেফারেন্স কারণ লিখে ঠিক করা যায়, আগেরটাও থেকে যায়। রসিদ বাংলায় ছাপা যায়।</p><button data-go="receipt" type="button">দেখুন</button></div>
+    <div class="card"><h3>ব্যবসার রিপোর্ট</h3><p>দিন, মাস বা কাস্টমার ধরে আয়, খরচ, ফেরত আর ছাড়। CSV আর প্রিন্ট আছে।</p><button data-go="report" type="button">দেখুন</button></div>
+
+    <h3 class="part">কাস্টমার আর ডিভাইস</h3>
+    <div class="card"><h3>এক কাস্টমারের সব কিছু ট্যাবে</h3><p>Overview, Billing, Payments, Devices, Usage, Activity আর Notes। Notes-এ গ্রুপ, এলাকা, অ্যাক্সেস পয়েন্ট আর নিজের নোট রাখা যায়।</p><button data-go="tabs" type="button">Billing ট্যাব</button> <button data-go="notes" type="button">Notes ট্যাব</button></div>
+    <div class="card"><h3>একসঙ্গে অনেক কাস্টমার</h3><p>কয়েকজনকে বেছে একবারে দিন বাড়ানো, বিলের তারিখ, স্পিড, গ্রুপ বা নোট। আগে পুরনো আর নতুন মান দেখায়, পরে ফেরানোও যায়।</p><button data-go="batch" type="button">দেখুন</button></div>
+    <div class="card"><h3>ডিভাইসের নিজের নাম</h3><p>যেমন “দোকানের ক্যামেরা”। অন্য কাস্টমারের কাছে সরানো, বদলানো আর আগের ইতিহাসও আছে।</p><button data-go="named" type="button">ডিভাইসের পাতা</button> <button data-go="devices" type="button">কারও নামে নেই এমন</button></div>
+    <div class="card"><h3>ফ্রি কাস্টমারের কোড</h3><p>নতুন ফোনে কোড লিখলে নিজে চালু হয়। এখানে কোড <b>WIFI26</b> লিখে দেখুন।</p><button data-go="guest" type="button">নতুন ফোন খুলুন</button></div>
+
+    <h3 class="part">রাউটার আর নিরাপত্তা</h3>
+    <div class="card"><h3>প্যানেল থেকেই আপডেট</h3><p>LuCI ছাড়াই .bin ফাইল দিয়ে আপডেট। রাউটার আগে ফাইল পরীক্ষা করে, হিসাবের ব্যাকআপ রাখে, তারপর লেখে। বোতামটা চাপলে একটা নমুনা ফাইল বসে যাবে, আপনি শুধু “Send to the router and test” চাপুন।</p><button data-go="firmware" type="button">আপডেট করে দেখুন</button></div>
+    <div class="card"><h3>প্রতিদিন নিজে ব্যাকআপ</h3><p>রাউটার রোজ একটা কপি রাখে, শেষ দুইটা থাকে। ব্যাকআপ বন্ধ হয়ে গেলে বা অনেক দিন ফাইল না নামালে জানায়।</p><button data-go="backups" type="button">দেখুন</button></div>
+    <div class="card"><h3>অন্য রাউটারের ঝামেলা মনে রাখা</h3><p>কেউ উল্টো করে রাউটার লাগালে কোন ডিভাইস, কোন তার, কবে কতবার, সব লেখা থাকে। রাউটার রিস্টার্ট দিলেও মোছে না।</p><button data-go="conflicts" type="button">দেখুন</button></div>
+    <div class="card"><h3>আজকের কাজ আর সব জায়গা থেকে সাইন আউট</h3><p>Overview-তে আজ কী কী করা দরকার তার তালিকা। Billing পাতার নিচে “Sign out everywhere” চাপলে একসঙ্গে সব ব্রাউজার থেকে বের হওয়া যায়।</p><button data-go="tasks" type="button">আজকের কাজ</button> <button data-go="sessions" type="button">সাইন আউট</button></div>
+
+    <h2>আরও কয়েকটা ফোন</h2>
+    <div class="card"><p>একেক জনের অবস্থা একেক রকম।</p><button data-go="active" type="button">বিল দেওয়া আছে</button> <button data-go="promised" type="button">পরের মাসে দেবে</button> <button data-go="blocked" type="button">আপনি বন্ধ রেখেছেন</button></div>
+
+    <h2>যেগুলো এখানে শুধু অভিনয়</h2>
+    <p>Wi-Fi, ইন্টারনেট লাইন, IP দেওয়া, রিস্টার্ট আর ফার্মওয়্যার লেখা: বোতাম আর নিয়ম আসল, কিন্তু পেছনে কোনো রাউটার নেই। ব্যাকআপ ফাইল নামানো আর Telegram বট এখানে চলে না, তাই আসল টোকেন কখনো লিখবেন না।</p>
+    <p>প্যানেলের পাসওয়ার্ড চাইলে লিখুন <b>kahaf-demo</b>।</p>
+  </section>
+</aside>

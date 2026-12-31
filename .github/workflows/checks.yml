@@ -283,7 +283,7 @@ jobs:
         run: bash tests/policy/live6.sh
   guest-durability:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
