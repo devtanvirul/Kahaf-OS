@@ -11,6 +11,7 @@ on:
       - 'openwrt/lab/image.sh'
       - 'openwrt/lab/image-check'
       - 'openwrt/sdk.sh'
+      - 'openwrt/fetch.sh'
       - 'openwrt/kahaf-admin/**'
   workflow_dispatch:
     inputs:
