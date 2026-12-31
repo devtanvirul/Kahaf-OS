@@ -212,6 +212,15 @@ if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of
         expect(heading).to_have_text(OVER, timeout=15000)
         # Now the check succeeds, so that the phone can close its window.
         assert ask(sites[0], check) == (204, None, b"")
+        # Also from a source port that was led to the page a moment ago.
+        with socket.socket() as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("0.0.0.0", port))
+            s.settimeout(8)
+            s.connect((sites[0], 80))
+            s.sendall(f"GET {check} HTTP/1.1\r\nHost: {sites[0]}\r\n\r\n".encode())
+            first = s.recv(64)
+            assert first.split()[1:2] == [b"204"], first
         chrome.close()
     sys.exit()
 

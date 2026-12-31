@@ -242,7 +242,8 @@ size_t gate_create(const Gate *next,char *out,size_t size)
      * is still in the maps, and an update keeps the old address. So every new
      * connection forgets the last one of its port. */
     if (notice) nft_text(&t," tcp dport 80 tcp flags & (syn | ack) == syn delete @origin { ip saddr . tcp sport : ip daddr }\n");
-    if (remind) nft_text(&t,BEHIND " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
+    if (remind) nft_text(&t," tcp dport 80 tcp flags & (syn | ack) == syn delete @led { ip saddr . tcp sport . ip daddr }\n"
+        BEHIND " ether saddr != @waiting add @waiting { ether saddr } update @patient { ether saddr }\n"
         BEHIND " ether saddr @patient update @led { ip saddr . tcp sport . ip daddr }\n"
         " tcp dport 80 tcp flags & (syn | ack) == syn ether saddr @remind ip ttl " GATE_DIRECT " "
         "ip saddr . ip daddr != @beyond update @led { ip saddr . tcp sport . ip daddr }\n"

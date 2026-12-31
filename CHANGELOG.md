@@ -20,6 +20,7 @@ Asked for by the owner on 2026-12-31, see [docs/MONTHLY.md](docs/MONTHLY.md) and
 - Sign out everywhere, up to four browsers at once, and how many are signed in.
 - The browser keeps the scripts and styles of the panel and asks only whether they changed, so a reload over a slow link sends almost nothing.
 - An upgrade changes no record. New tables come with the first entry that needs them. 0.65.0 and older read the records as before and ignore the new tables.
+- In the grace period a phone could be led to the notice page once more right after it was done with it. Fixed.
 - Tests: the downloads of the build tools go on where a slow mirror stopped.
 
 ## Phase 12 · Devices at home and of guests 0.65.0-r1
