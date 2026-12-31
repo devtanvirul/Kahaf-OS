@@ -60,7 +60,22 @@ int main(int argc,char **argv)
            v.receipts.added==1 && v.receipts.removed==1 && v.notes.changed==1 &&
            v.devices.changed==1 && v.devices.removed==1 && v.customers.changed==1 &&
            v.rates.removed==1 && !v.rates.added && !ledger_review_check(r));
+    ledger_review_close(r);
+    /* Notes, corrections and names count too. A copy from before the first one has no table for them. */
+    sql(db,"BEGIN;" CARD_SCHEMA ";" LABEL_SCHEMA ";"
+           "INSERT INTO main.customer_card VALUES(1,1,20260131,0,'','','','নোট');"
+           "INSERT INTO main.device_label VALUES('02AB00000001','Phone'),('02AB00000002','TV');COMMIT");
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.notes.changed==1 && v.notes.removed==1 && !v.notes.added && v.settings.changed==1 && v.settings.removed==2);
+    ledger_review_close(r);
     assert(!store_open(path,false,&candidate));
+    sql(candidate,LABEL_SCHEMA ";INSERT INTO device_label VALUES('02AB00000000','Old'),('02AB00000002','Box')");
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
+    assert(v.settings.added==1 && v.settings.removed==1 && v.settings.changed==2);
+    ledger_review_close(r);
+    sql(candidate,"DROP TABLE device_label");
+    sql(db,"DROP TABLE main.device_label;DROP TABLE main.customer_card");
+    assert(!ledger_review_open("live.db",path,&r) && !ledger_review_read(r,&v));
     assert(!store_apply(candidate,1,1,11,20260131,UNDO,0,AUTO,&e));
     assert(ledger_review_check(r)==STALE);
     ledger_review_close(r);

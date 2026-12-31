@@ -1109,7 +1109,8 @@ static size_t firmware(Writer *w,const unsigned char *in,size_t n,unsigned char 
             memcpy(ask+1,in+67,32);
             close_recovery(w);
             close_transfer(w);
-            if (backup_create(w->service.billing,FILE_NAME)) { out[0]=STATUS_STORAGE; return 1; }
+            /* Repeated tries do not push older backups out. */
+            if (records_saved(w->service.billing,FILE_NAME)) { out[0]=STATUS_STORAGE; return 1; }
         }
     } else if (n!=67) return 1;
     if (!switches_firmware(ask,out)) {

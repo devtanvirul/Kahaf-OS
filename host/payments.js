@@ -1123,7 +1123,7 @@ function ledgerImpact(frame, extra) {
   people(values[0],"Comes back: ","not in your list now, for example deleted. Name, phone and devices return.");
   people(values[1],"Goes away: ","in your list now but not in this copy.");
   rows.push(node("p","Active receipt total now ৳"+values[27]+". In copy ৳"+values[28]+"."));
-  const names=["Customers","Devices","Ledger entries","Active receipts","Payment details","Speed limits","Change history","Portal settings","Notice acknowledgements"];
+  const names=["Customers","Devices","Ledger entries","Active receipts","Payment details and notes","Speed limits","Change history","Settings and device names","Notice acknowledgements"];
   names.forEach((name,i) => {
     const line=node("p","");
     line.append(node("strong",name),node("br",""),node("span",

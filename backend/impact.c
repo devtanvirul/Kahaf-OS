@@ -76,7 +76,7 @@ static int compare(sqlite3_stmt *a,sqlite3_stmt *b,int keys,int *order,bool *cha
     if (columns!=sqlite3_column_count(b)) return BAD_INPUT;
     for (int k=0;k<columns;k++) {
         int t=sqlite3_column_type(a,k);
-        if (k<keys && (t!=SQLITE_INTEGER || sqlite3_column_type(b,k)!=SQLITE_INTEGER))
+        if (k<keys && ((t!=SQLITE_INTEGER && t!=SQLITE_TEXT) || sqlite3_column_type(b,k)!=t))
             return BAD_INPUT;
         if (t!=sqlite3_column_type(b,k)) { *changed=true; continue; }
         if (t==SQLITE_INTEGER) {
@@ -86,8 +86,11 @@ static int compare(sqlite3_stmt *a,sqlite3_stmt *b,int keys,int *order,bool *cha
         } else if (t==SQLITE_TEXT) {
             const unsigned char *x=sqlite3_column_text(a,k),*y=sqlite3_column_text(b,k);
             if (!x || !y) return DB_ERROR;
-            int n=sqlite3_column_bytes(a,k);
-            if (n!=sqlite3_column_bytes(b,k) || memcmp(x,y,(size_t)n)) *changed=true;
+            int n=sqlite3_column_bytes(a,k),m=sqlite3_column_bytes(b,k);
+            int differ=memcmp(x,y,(size_t)(n<m ? n : m));
+            if (!differ) differ=n-m;
+            if (differ && k<keys) { *order=differ<0 ? -1 : 1; return OK; }
+            if (differ) *changed=true;
         } else if (t!=SQLITE_NULL) return BAD_INPUT;
     }
     return OK;
@@ -95,12 +98,12 @@ static int compare(sqlite3_stmt *a,sqlite3_stmt *b,int keys,int *order,bool *cha
 
 /* A true "closed" column, 0 for none, makes a row count as absent. Restoring
  * an earlier copy then adds a deleted customer instead of only changing one. */
-static int walk(LedgerReview *r,const char *sql,int keys,int closed,ImpactRows *rows,LedgerImpact *money)
+static int walk2(LedgerReview *r,const char *const sql[2],int keys,int closed,ImpactRows *rows,LedgerImpact *money)
 {
     sqlite3_stmt *s[2]={0};
     int rc=DB_ERROR;
     for (int i=0;i<2;i++)
-        if (sqlite3_prepare_v2(r->db[i],sql,-1,s+i,NULL)) goto done;
+        if (sqlite3_prepare_v2(r->db[i],sql[i],-1,s+i,NULL)) goto done;
     int step[]={sqlite3_step(s[0]),sqlite3_step(s[1])};
     while (step[0]!=SQLITE_DONE || step[1]!=SQLITE_DONE) {
         for (int i=0;i<2;i++) if (step[i]!=SQLITE_ROW && step[i]!=SQLITE_DONE) goto done;
@@ -129,19 +132,28 @@ done:
     return rc;
 }
 
-static int optional(LedgerReview *r,const char *name,const char *sql,int keys,ImpactRows *rows)
+static int walk(LedgerReview *r,const char *sql,int keys,int closed,ImpactRows *rows,LedgerImpact *money)
+{
+    const char *const both[]={sql,sql};
+    return walk2(r,both,keys,closed,rows,money);
+}
+
+/* The tables of "late" come with their first entry. Without it they are empty. */
+static int optional(LedgerReview *r,const char *name,const char *sql,int keys,ImpactRows *rows,bool late)
 {
     int present=0;
+    const char *both[]={sql,sql};
     for (int i=0;i<2;i++) {
         sqlite3_stmt *s=NULL;
         if (sqlite3_prepare_v2(r->db[i],"SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
                               -1,&s,NULL)) return DB_ERROR;
         int step=sqlite3_bind_text(s,1,name,-1,SQLITE_STATIC) ? -1 : sqlite3_step(s);
         if (sqlite3_finalize(s) || (step!=SQLITE_ROW && step!=SQLITE_DONE)) return DB_ERROR;
-        present+=step==SQLITE_ROW;
+        if (step==SQLITE_ROW) present++;
+        else both[i]="SELECT 0 WHERE 0";
     }
-    if (present==1) return BAD_INPUT;
-    return present ? walk(r,sql,keys,0,rows,NULL) : OK;
+    if (present==1 && !late) return BAD_INPUT;
+    return present ? walk2(r,both,keys,0,rows,NULL) : OK;
 }
 
 int ledger_review_read(LedgerReview *r,LedgerImpact *out)
@@ -154,10 +166,16 @@ int ledger_review_read(LedgerReview *r,LedgerImpact *out)
     if (!rc) rc=walk(r,"SELECT * FROM device ORDER BY id",1,0,&v.devices,NULL);
     if (!rc) rc=walk(r,"SELECT * FROM ledger ORDER BY id,rev",2,0,&v.ledger,NULL);
     if (!rc) rc=walk(r,"SELECT * FROM audit ORDER BY owner,version",2,0,&v.audit,NULL);
-    if (!rc) rc=optional(r,"payment_note","SELECT * FROM payment_note ORDER BY id,rev",2,&v.notes);
-    if (!rc) rc=optional(r,"customer_rates","SELECT * FROM customer_rates ORDER BY owner,rev",2,&v.rates);
-    if (!rc) rc=optional(r,"portal_settings","SELECT * FROM portal_settings ORDER BY id",1,&v.settings);
-    if (!rc) rc=optional(r,"portal_ack","SELECT * FROM portal_ack ORDER BY owner,paid_through",2,&v.ack);
+    if (!rc) rc=optional(r,"payment_note","SELECT * FROM payment_note ORDER BY id,rev",2,&v.notes,false);
+    if (!rc) rc=optional(r,"customer_rates","SELECT * FROM customer_rates ORDER BY owner,rev",2,&v.rates,false);
+    if (!rc) rc=optional(r,"portal_settings","SELECT * FROM portal_settings ORDER BY id",1,&v.settings,false);
+    if (!rc) rc=optional(r,"portal_ack","SELECT * FROM portal_ack ORDER BY owner,paid_through",2,&v.ack,false);
+    if (!rc) rc=optional(r,"journal","SELECT * FROM journal ORDER BY seq",1,&v.notes,true);
+    if (!rc) rc=optional(r,"receipt_edit","SELECT * FROM receipt_edit ORDER BY seq",1,&v.notes,true);
+    if (!rc) rc=optional(r,"customer_card","SELECT * FROM customer_card ORDER BY seq",1,&v.notes,true);
+    if (!rc) rc=optional(r,"tariff","SELECT * FROM tariff ORDER BY seq",1,&v.settings,true);
+    if (!rc) rc=optional(r,"plan_batch","SELECT * FROM plan_batch ORDER BY batch,owner",2,&v.settings,true);
+    if (!rc) rc=optional(r,"device_label","SELECT * FROM device_label ORDER BY mac",1,&v.settings,true);
     if (!rc) rc=walk(r,"SELECT p.id,p.rev,p.amount,p.day FROM ledger p WHERE p.op IN (1,2) "
                       "AND NOT EXISTS(SELECT 1 FROM ledger n WHERE n.id=p.id AND n.rev=p.rev+1 "
                       "AND n.op IN (2,3)) ORDER BY p.id,p.rev",2,0,&v.receipts,&v);

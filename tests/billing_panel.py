@@ -1788,6 +1788,10 @@ exit $(cat {verdict}.write)
     assert calls == [f"sysupgrade -T {kept}/image.bin", f"sysupgrade {kept}/image.bin"], calls
     assert (kept / "image.bin").stat().st_size > 5 << 20
     shutil.rmtree(kept)  # The file of root, where the test may not remove it later.
+    # The first try saved the records. The later ones found them saved and pushed no older backup out.
+    assert sorted(p.name for p in state.glob("backup-*")) == ["backup-1", "backup-2"]
+    shutil.rmtree(state / "backup-1")
+    (state / "backup-2").rename(state / "backup-1")
 
 
 def previews():
@@ -2147,9 +2151,8 @@ try:
     conn.close()
     # The router makes a copy every day and keeps a list of other routers by itself, whenever it gets to it.
     names = sorted({p.name for p in state.iterdir()} - {"conflicts", "daily-1", "daily-2"})
-    # Backups 2 and 3 are those that both firmware updates save before they write.
-    assert names == [".guard", ".lock", "admin.verifier", "backup-1", "backup-2", "backup-3", "before-restore", "billing.db",
-                     "device.epoch", "imported"], names
+    assert names == [".guard", ".lock", "admin.verifier", "backup-1", "before-restore", "billing.db", "device.epoch",
+                     "imported"], names
     deletions()
     browse("cleanup")
 

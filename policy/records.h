@@ -44,6 +44,8 @@ typedef struct {
 } RecordReview;
 
 void records_clear(RecordReview *review);
+/* The live records as they are now are in backup 1, or get there. */
+int records_saved(sqlite3 *db,const char *path);
 /* Selected receipts. Earlier versions replaced by a selected correction are
  * included, or they would count as collected again. A receipt that can still
  * be corrected or reversed is left out and counted in kept. */

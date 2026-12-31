@@ -182,6 +182,11 @@ static bool current(sqlite3 *db,const char *path)
     return same && !memcmp(&v,&none,sizeof v);
 }
 
+int records_saved(sqlite3 *db,const char *path)
+{
+    return current(db,path) || (!backup_create(db,path) && current(db,path)) ? OK : DB_ERROR;
+}
+
 static CopyState copies(sqlite3 *db,const char *path)
 {
     CopyState s={0};
@@ -338,7 +343,7 @@ static int erase(sqlite3 *db,const RecordReview *r)
 
 static int apply(sqlite3 *db,const RecordReview *r,const char *path)
 {
-    if (!current(db,path) && (backup_create(db,path) || !current(db,path))) return EXISTS;
+    if (records_saved(db,path)) return EXISTS;
     int rc;
     if (r->kind==RECORD_RECEIPTS) rc=erase(db,r);
     else {

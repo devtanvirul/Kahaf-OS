@@ -15,11 +15,12 @@ Asked for by the owner on 2026-12-31, see [docs/MONTHLY.md](docs/MONTHLY.md) and
 - **Requests of customers** carry the payment method and the transaction ID. A transaction ID that was used before is marked.
 - **Overview**: this month, today's tasks and recent activity.
 - **Backups**: the router makes a copy by itself every day and keeps two. The panel says when this stopped and when the last download is long ago.
+- A firmware update that is tried several times saves the records once, so it pushes no older backup out. Notes, corrected receipts, prices by month and device names count when the panel compares a copy with the live records.
 - **Business report** by day, month and customer, with CSV and print, expenses, refunds and discounts.
 - Sign out everywhere, up to four browsers at once, and how many are signed in.
 - The browser keeps the scripts and styles of the panel and asks only whether they changed, so a reload over a slow link sends almost nothing.
 - An upgrade changes no record. New tables come with the first entry that needs them. 0.65.0 and older read the records as before and ignore the new tables.
-- Tests: the SDK download goes on where a slow mirror stopped.
+- Tests: the downloads of the build tools go on where a slow mirror stopped.
 
 ## Phase 12 · Devices at home and of guests 0.65.0-r1
 - Devices has three networks now: Customers, Home and Guest. Home is every device on the owner's own network, by Wi-Fi or cable, Guest every device on the guest Wi-Fi. Asked for by the owner on 2026-12-29.
