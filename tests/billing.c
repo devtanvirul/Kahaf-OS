@@ -5,6 +5,24 @@
 #include <string.h>
 
 /* The bill of the grace period: a thirtieth of the fee for each day since the end. */
+static void monthly_policy(void)
+{
+    Account a={.id=1,.plan={20261230,30,6,250,0,false,false},.monthly_only=true};
+    Receipt r;
+    int64_t due;
+    assert(!billing_total(&a,20261231,1,&due) && due==250);
+    assert(billing_state(&a.plan,20270105)==GRACE && billing_state(&a.plan,20270106)==EXPIRED);
+    assert(!billing_pay(&a,1,20261231,250,DAILY,&r) && a.plan.end==20270130);
+    assert(!billing_pay(&a,2,20270131,250,AUTO,&r) && a.plan.end==20270228);
+    assert(!billing_pay(&a,3,20270301,250,DAILY,&r) && a.plan.end==20270330);
+    a.plan.fee=150;
+    assert(!billing_total(&a,20270331,1,&due) && due==150);
+    assert(!billing_total(&a,20270430,1,&due) && due==150);
+    assert(!billing_total(&a,20270501,1,&due) && due==300);
+    assert(!billing_pay(&a,4,20270501,100,DAILY,&r) && a.plan.credit==100);
+    assert(!billing_total(&a,20270501,1,&due) && due==200);
+    assert(!billing_undo(&a,5,20270501,&r) && !a.plan.credit);
+}
 static void daily(void)
 {
     Account a={.plan={20261031,31,66,500,0,false,false},.id=1},b;
@@ -229,6 +247,7 @@ int main(int argc, char **argv)
     assert(billing_amount(&p,2,&cost)==RANGE_ERROR);
     a.revision=UINT64_MAX;
     assert(billing_pay(&a,9,today,100,AUTO,&r)==RANGE_ERROR);
+    monthly_policy();
     daily();
     later();
     puts("C billing boundary and mutation checks passed");

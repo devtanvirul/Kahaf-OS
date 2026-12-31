@@ -56,6 +56,9 @@ int main(int argc,char **argv)
     assert(!ledger_snapshot(db,"before"));
     assert(ledger_snapshot(writer,"dirty")==BAD_INPUT && access("dirty",F_OK));
     sql(writer,"COMMIT");
+    assert(!store_tariff_save(db,0,0,20261231,2));
+    assert(!ledger_usable(db,"before"));
+    assert(!store_tariff_save(db,0,1,20261231,1));
     Entry e;
     assert(!store_apply(writer,1,0,10,20260131,PAY,1250,AUTO,&e));
     sql(writer,"INSERT INTO payment_note VALUES(1,1,2,'পরীক্ষা');"

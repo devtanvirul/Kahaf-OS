@@ -129,6 +129,7 @@ enum Result billing_quote(const Plan *p, int today, int64_t amount,
 int billing_overdue(const Account *a, int today)
 {
     if (!a || !valid(&a->plan) || !date_ok(today) || !a->plan.fee || billing_promised(&a->plan)) return 0;
+    if (a->monthly_only) return 0;
     if (a->cut && a->cut < today) today = a->cut;
     int n = billing_days(a->plan.end,today);
     if (a->plan.grace >= 0 && n > a->plan.grace) n = a->plan.grace;
@@ -210,7 +211,12 @@ enum Result billing_total(const Account *a, int today, int months, int64_t *amou
     enum Result rc = billing_charge(a,today,&charge);
     if (rc != OK) return rc;
     if (!a->plan.fee || !amount || months<1 || months>120) return BAD_INPUT;
-    if (billing_promised(&a->plan)) months += billing_months(a,today)-1;
+    if (a->monthly_only && !billing_promised(&a->plan)) {
+        /* A full period is owed once its first day arrives. */
+        int periods=1;
+        while (periods<=120 && extend(a->plan.end,periods,a->plan.anchor)<today) periods++;
+        months+=periods-1;
+    } else if (billing_promised(&a->plan)) months += billing_months(a,today)-1;
     if (months>120 || a->plan.fee > (INT64_MAX-charge)/months) return RANGE_ERROR;
     int64_t total = months*a->plan.fee + charge;
     *amount = total > a->plan.credit ? total-a->plan.credit : 0;
@@ -253,6 +259,7 @@ enum Result billing_daily(const Account *a, int today, int64_t amount, Plan *nex
     if (!a->plan.fee || amount < 0 || !next || !months) return BAD_INPUT;
     if (amount > INT64_MAX-a->plan.credit) return RANGE_ERROR;
     if (billing_promised(&a->plan)) return billing_kept(a,today,amount,next,months);
+    if (a->monthly_only) return billing_quote(&a->plan,today,amount,PAID_END,next,months);
     int64_t total = a->plan.credit + amount;
     if (total < charge || total-charge < a->plan.fee) {
         /* Too little for a month. All of it waits as credit, and the days stay due. */
@@ -306,6 +313,8 @@ static enum Result post(Account *a, uint64_t req, int today, Account base,
     Plan next;
     int months;
     enum Result rc;
+    base.monthly_only=a->monthly_only;
+    if (base.monthly_only && basis==AUTO) basis=DAILY;
     if (basis == DAILY && billing_promised(&base.plan)) {
         /* As it was on the day of the payment, also when that is corrected later. */
         rc = billing_daily(&base,used_until,amount,&next,&months);

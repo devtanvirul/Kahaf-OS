@@ -204,6 +204,11 @@ size_t report_request(ReportService *s,unsigned char *in,size_t n,unsigned char 
                 Plan next;
                 int64_t amount=id(in+74);
                 if (!day || day<e.account.last_day) rc=DB_ERROR;
+                else if (e.account.monthly_only && in[83]==AUTO) {
+                    /* Quotes and commits both use the paid-through anchor. */
+                    if (in[82]) rc=amount>120 ? BAD_INPUT : (int)billing_amount(&e.account.plan,(int)amount,&amount);
+                    if (!rc) rc=billing_daily(&e.account,day,amount,&next,&months);
+                }
                 else if (in[82]) rc=amount>120 ? BAD_INPUT : in[83]==DAILY ?
                     (int)billing_total(&e.account,day,(int)amount,&amount) :
                     (int)billing_amount(&e.account.plan,(int)amount,&amount);

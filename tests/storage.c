@@ -99,6 +99,10 @@ int main(int argc, char **argv)
     assert(store_create(db,UINT64_MAX,plan)==BAD_INPUT);
     assert(store_create(db,1,plan)==OK);
     assert(store_create(db,1,plan)==EXISTS);
+    assert(!store_latest(db,1,&e) && !e.account.monthly_only);
+    /* The v1 store has no customer registry. */
+    assert(!store_tariff(db,1,&(Tariff){0}));
+    assert(store_tariff_save(db,0,0,20261231,0)==BAD_INPUT);
     assert(store_latest(db,2,&e)==MISSING);
     sqlite3_commit_hook(db,reject,NULL);
     assert(payment(db)==DB_ERROR);

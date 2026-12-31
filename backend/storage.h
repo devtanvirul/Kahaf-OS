@@ -16,6 +16,13 @@ typedef struct {
     int months;
 } Entry;
 
+/* Append-only tariff changes. Owner zero is the default, 0 inherits,
+ * 1 charges overdue days, 2 bills whole months only. */
+#define TARIFF_SCHEMA "CREATE TABLE tariff(seq INTEGER PRIMARY KEY,owner INTEGER NOT NULL CHECK(owner>=0),day INTEGER NOT NULL,mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 2)) STRICT"
+typedef struct { int64_t seq; int mode, global; } Tariff;
+int store_tariff(sqlite3 *db,int64_t owner,Tariff *out);
+int store_tariff_save(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode);
+
 /* One owned connection per worker. Close with sqlite3_close().
  * Returns billing Result or negative StoreError. Outputs valid only on OK. */
 int store_open(const char *path, bool initialize, sqlite3 **out);

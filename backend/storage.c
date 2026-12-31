@@ -146,10 +146,55 @@ int store_before(sqlite3 *db, uint64_t id, uint64_t before, Entry *out)
     return OK;
 }
 
+int store_tariff(sqlite3 *db,int64_t owner,Tariff *out)
+{
+    if (!db || !out || owner<0) return BAD_INPUT;
+    *out=(Tariff){0,owner ? 0 : 1,1};
+    /* A pre-upgrade database does not need a write just to read a bill. */
+    if (sqlite3_table_column_metadata(db,"main","tariff",NULL,NULL,NULL,NULL,NULL,NULL)!=SQLITE_OK)
+        return single(db,"SELECT count(*) FROM sqlite_schema WHERE name='tariff'","0") ? OK : DB_ERROR;
+    sqlite3_stmt *s=NULL;
+    const char *sql="SELECT coalesce(max(seq),0),"
+        "coalesce((SELECT mode FROM tariff WHERE owner=?1 ORDER BY seq DESC LIMIT 1),0),"
+        "coalesce((SELECT mode FROM tariff WHERE owner=0 ORDER BY seq DESC LIMIT 1),1) FROM tariff";
+    if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return DB_ERROR;
+    int rc=DB_ERROR;
+    if (!sqlite3_bind_int64(s,1,owner) && sqlite3_step(s)==SQLITE_ROW) {
+        *out=(Tariff){sqlite3_column_int64(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2)};
+        if (!owner) out->mode=out->global;
+        if (out->global>=1 && out->global<=2 && out->mode>=0 && out->mode<=2) rc=OK;
+    }
+    return sqlite3_finalize(s) ? DB_ERROR : rc;
+}
+
+int store_tariff_save(sqlite3 *db,int64_t owner,int64_t seq,int day,int mode)
+{
+    if (!db || owner<0 || seq<0 || mode<(!owner) || mode>2 || day<20000101 || day>21991231) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    Tariff t;
+    int rc=store_tariff(db,owner,&t);
+    if (rc || t.seq!=seq || t.mode==mode) return finish(db,rc ? rc : STALE);
+    if (!seq && run(db,TARIFF_SCHEMA)) return finish(db,DB_ERROR);
+    sqlite3_stmt *s=NULL;
+    const char *sql="INSERT INTO tariff(owner,day,mode) SELECT ?1,?2,?3 WHERE ?1=0 OR EXISTS("
+        "SELECT 1 FROM customer WHERE id=?1 AND retired=0)";
+    if (sqlite3_prepare_v2(db,sql,-1,&s,NULL)) return finish(db,DB_ERROR);
+    if (sqlite3_bind_int64(s,1,owner) || sqlite3_bind_int(s,2,day) || sqlite3_bind_int(s,3,mode) ||
+        sqlite3_step(s)!=SQLITE_DONE) rc=DB_ERROR;
+    else if (!sqlite3_changes(db)) rc=MISSING;
+    if (sqlite3_finalize(s)) rc=DB_ERROR;
+    return finish(db,rc);
+}
+
 int store_latest(sqlite3 *db, uint64_t id, Entry *out)
 {
     if (!db || !valid_id(id) || !out) return BAD_INPUT;
-    return read_entry(db,id,INT64_MAX,out);
+    int rc=read_entry(db,id,INT64_MAX,out);
+    if (rc) return rc;
+    Tariff t;
+    rc=store_tariff(db,id,&t);
+    if (!rc) out->account.monthly_only=(t.mode ? t.mode : t.global)==2;
+    return rc;
 }
 
 /* One row is both the immutable event and its resulting account snapshot. */

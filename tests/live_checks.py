@@ -916,6 +916,7 @@ def browse(origin, secret):
         expect(note).to_contain_text("Not enough for a month")
         expect(note).to_contain_text(f"৳{extra} more is needed today.")
         quote.get_by_label("Calculate expiry").select_option("Without overdue days")
+        expect(quote).to_contain_text("Due today ৳700 · Monthly fee ৳700 · No extra charge")
         look()
         expect(note).to_contain_text("Credit ৳0")
         expect(note).not_to_contain_text("verdue days")

@@ -103,6 +103,7 @@ function customerTrip(row) {
     close.className = "sheet-close";
     box.append(block("sheet-head", block("", heading, node("small", top.querySelector("small").textContent), chip(row.state, stateColors[row.state] || "plain")), close), customerTrip(row));
     box.append(...[...article.children].filter(el => el !== top && el !== choose));
+    if (row.fee !== "0") box.append(overviewButton("Billing settings", () => tariffEditor(row.id,title)));
     sheet.hidden = true;
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-modal", "true");

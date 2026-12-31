@@ -37,7 +37,7 @@
 .quote :is(select,input):not([type=checkbox]){display:block;width:100%;margin-top:6px}
 .billing .quote>button{width:100%;margin-top:14px}
 .quote output{display:block;margin-top:10px}
-.month-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.month-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
 .billing .month-options button{margin:0;padding:4px 0;font-size:13px;white-space:nowrap}
 
 /* Receipts. */

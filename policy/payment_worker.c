@@ -445,7 +445,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
+enum { TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44 };
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
 _Static_assert((int)NEARBY_REPLY<=(int)OUTPUT && (int)SEEN_REPLY<=(int)OUTPUT && (int)NAMES_REPLY<=(int)OUTPUT,"device pages fit");
 
@@ -488,7 +488,7 @@ static bool dated(unsigned char op)
     return op==8 || op==PREPARE || op==CONFIRM || op==14 || op==15 || op==17 || op==19 ||
         op==21 || op==23 || op==24 || (op>=49 && op<=52) || op==60 || op==61
 #ifdef BILLING_WRITER
-        || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
+        || op==TARIFF || op==TOLD_REFUSE || op==POSTPONE || op==POSTPONED
 #endif
         ;
 }
@@ -712,6 +712,33 @@ static size_t guest_codes(Writer *w,const unsigned char *in,size_t n,unsigned ch
     out[0]=0;
     out[1]=!rc ? 1 : rc==EXISTS ? 2 : 3;
     return 2;
+}
+
+/* The ticket and clock are checked just as for a plan change. A revision
+ * covers both the customer and the inherited default. 255 reads only. */
+static size_t tariff_request(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
+{
+    out[0]=4;
+    if (n!=83 || number(in+66)<0 || number(in+74)<0) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    bool allowed=admin_authorized(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    int64_t owner=number(in+66);
+    sqlite3 *db=w->service.billing;
+    if (in[82]!=255) {
+        if (narrow()) { out[0]=STATUS_STORAGE; return 1; }
+        int rc=store_tariff_save(db,owner,number(in+74),today,in[82]);
+        if (rc) { out[0]=rc==DB_ERROR ? 5 : 4; return 1; }
+    }
+    Tariff rule;
+    if (store_tariff(db,owner,&rule)) { out[0]=5; return 1; }
+    out[0]=0;
+    encode(out+1,8,rule.seq);
+    out[9]=(unsigned char)rule.mode;
+    out[10]=(unsigned char)rule.global;
+    return 11;
 }
 
 static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now,int today)
@@ -1220,6 +1247,8 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
     if (n>=2 && in[0]==1 && (in[1]==74 || in[1]==75)) return staying(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==WATCH_KEY || in[1]==WATCH_ASK)) return watching(w,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && (in[1]==CODE_READ || in[1]==CODE_SAVE)) return guest_codes(w,in,n,out,now.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==TARIFF)
+        return tariff_request(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && (in[1]==POSTPONE || in[1]==POSTPONED))
         return postponing(w,in,n,out,now.tv_sec,report_day(wall.tv_sec));
     if (n>=2 && in[0]==1 && in[1]>=QR_READ && in[1]<=TOLD_REFUSE)

@@ -15,6 +15,7 @@ typedef struct {
     uint64_t id, revision, last_request;
     int last_day; /* zero only before first operation */
     int cut; /* The day the owner switched the internet off by hand, or 0. Not stored in a row of its own. */
+    bool monthly_only; /* Effective current tariff, not a historical ledger field. */
 } Account;
 
 typedef struct {

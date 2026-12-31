@@ -78,6 +78,13 @@ int main(int argc,char **argv)
     assert(!store_latest(db,1,&e) && e.account.plan.credit==50);
     assert(!registry_upgrade(db) && !registry_upgrade(db));
     assert(scalar(db,"PRAGMA user_version")==2);
+    assert(!store_tariff_save(db,0,0,20261231,2));
+    assert(!store_latest(db,1,&e) && e.account.monthly_only);
+    assert(store_tariff_save(db,1,0,20261231,1)==STALE);
+    assert(!store_tariff_save(db,1,1,20261231,1));
+    assert(!store_latest(db,1,&e) && !e.account.monthly_only);
+    assert(!store_tariff_save(db,1,2,20261231,0));
+    assert(!store_tariff_save(db,0,3,20261231,1));
     assert(!store_apply(db,1,1,2,20260131,CORRECT,600,AUTO,&e) && e.account.plan.credit==100);
     assert(!apply(db,cmd(EDIT,1,0,0,NULL)));
     assert(scalar(db,"SELECT count(*) FROM customer WHERE name='তানভীর''s' AND phone='01700'")==1);
