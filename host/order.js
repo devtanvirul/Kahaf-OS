@@ -286,6 +286,14 @@ new MutationObserver(() => {
 // ---- Long pages of the router in named parts ----
 {
   const restart = taskCard("Restart now", "Everybody loses internet for a few minutes, also you. Saved records and settings stay.", restartNow);
+  // The answer to a restart appears beside its button, the one to a plan beside the plan.
+  const ask = askRestart;
+  askRestart = (action, ...rest) => {
+    if (action === 13) restart.append(restartStatus);
+    else restartForm.after(restartStatus);
+    return ask(action, ...rest);
+  };
+  restart.id = "restartCard";
   const same = () => { if (restart.hidden !== restartBlock.hidden) restart.hidden = restartBlock.hidden; };
   new MutationObserver(same).observe(restartBlock, {attributes:true, attributeFilter:["hidden"]});
   same();
