@@ -48,6 +48,7 @@
 #include "switches.h"
 #include "totals.h"
 #include "device_totals.h"
+#include "drive_state.h"
 #include "hours.h"
 #include "hours_view.h"
 #include "preview.h"
@@ -932,6 +933,28 @@ static size_t batch_request(Writer *w,const unsigned char *in,size_t n,unsigned 
     return 17;
 }
 
+/* How the copies for the owner's Google Drive are doing. drive/ makes them. */
+static size_t copies(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
+{
+    out[0]=4;
+    if (n!=67 || in[66]!=1) return 1;
+    Ticket t;
+    memcpy(&t,in+2,sizeof t);
+    /* The Overview asks by itself. That keeps no session alive. */
+    bool allowed=admin_valid(&w->service.admin,&t,now);
+    OPENSSL_cleanse(&t,sizeof t);
+    if (!allowed) { out[0]=2; return 1; }
+    DriveState s;
+    (void)drive_state_read(&s);
+    out[0]=0;
+    out[1]=s.on==1;
+    out[2]=s.busy==1;
+    out[3]=s.trouble!=0;
+    const int64_t all[]={s.tried,s.last,s.size};
+    for (int i=0;i<3;i++) for (int k=0;k<8;k++) out[4+8*i+k]=(unsigned char)((uint64_t)all[i]>>(56-8*k));
+    return DRIVE_REPLY;
+}
+
 /* Only propose the inverse if the entire last batch is untouched. Never
  * replace a subsequent receipt, a retired customer or a distinct anchor. */
 static size_t last_batch(Writer *w,const unsigned char *in,size_t n,unsigned char *out,int64_t now)
@@ -1688,6 +1711,7 @@ static size_t handle(void *context,unsigned char *in,size_t n,unsigned char *out
         return totals_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==DEVICE_TOTALS)
         return device_totals_request(&s->admin,s->billing,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
+    if (n>=2 && in[0]==1 && in[1]==DRIVE_READ) return copies(w,in,n,out,now.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==HOURS_VIEW)
         return hours_request(&s->admin,open_usage(w) ? s->ledger : NULL,in,n,out,now.tv_sec,wall.tv_sec);
     if (n>=2 && in[0]==1 && in[1]==LIVE)

@@ -179,6 +179,14 @@ if grep -aqE '10\.23\.|lab-|nobody' "$payload/usr/libexec/rpcd/kahaf"; then exit
 cmp "$payload/www/luci-static/resources/view/kahaf/setup.js" "$repo/openwrt/kahaf-admin/files/luci/setup.js"
 cmp "$payload/www/luci-static/resources/kahaf/customer.js" "$repo/openwrt/kahaf-admin/files/luci/customer.js"
 cmp "$payload/www/luci-static/resources/kahaf/remote.js" "$repo/openwrt/kahaf-admin/files/luci/remote.js"
+cmp "$payload/www/luci-static/resources/kahaf/drive.js" "$repo/openwrt/kahaf-admin/files/luci/drive.js"
+cmp "$payload/www/luci-static/resources/kahaf/script.js" "$repo/openwrt/kahaf-admin/files/luci/script.js"
+# The copies for Google Drive speak to two names of Google and to nobody else.
+test -x "$payload/usr/libexec/rpcd/kahaf-drive"
+readelf -h "$payload/usr/libexec/rpcd/kahaf-drive" | grep -E 'Machine:.*AArch64'
+for one in script.google.com script.googleusercontent.com /etc/ssl/certs/ca-certificates.crt /var/run/kahaf-drive; do grep -aqF "$one" "$payload/usr/libexec/rpcd/kahaf-drive"; done
+if grep -aqE 'script\.test|roots\.crt|8445|nobody' "$payload/usr/libexec/rpcd/kahaf-drive"; then exit 1; fi
+cmp "$payload/etc/init.d/kahaf-drive" "$repo/openwrt/kahaf-admin/files/kahaf-drive.init"
 cmp "$payload/usr/share/luci/menu.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/menu.json"
 cmp "$payload/usr/share/rpcd/acl.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/acl.json"
 jq -e '.["kahaf-setup"].read.ubus.kahaf==["status"]' "$payload/usr/share/rpcd/acl.d/kahaf.json"

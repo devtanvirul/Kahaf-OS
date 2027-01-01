@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.68.0
+PKG_VERSION:=0.69.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -37,7 +37,7 @@ define Package/kahaf-admin/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.*
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload 2>/dev/null
-	for one in tunnel luci renewal ports addresses bot; do /etc/init.d/kahaf-$$one enable; done
+	for one in tunnel luci renewal ports addresses bot drive; do /etc/init.d/kahaf-$$one enable; done
 }
 exit 0
 endef
@@ -53,7 +53,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/bot ./src/control ./src/setup $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/bot ./src/control ./src/setup ./src/drive $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -106,6 +106,10 @@ define Build/Compile
 		$(PKG_BUILD_DIR)/bot/*.c $(PKG_BUILD_DIR)/panel/adapter.c \
 		$(addprefix $(PKG_BUILD_DIR)/policy/,bot_link.c) $(PKG_BUILD_DIR)/backend/admin.c \
 		$(TARGET_LDFLAGS) -Wl,--gc-sections -lssl -lcrypto -o $(PKG_BUILD_DIR)/kahaf-bot
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c11 -Wall -Wextra \
+		-Werror=implicit-function-declaration -DKAHAF_VERSION='"$(PKG_VERSION)"' \
+		$(PKG_BUILD_DIR)/drive/*.c $(PKG_BUILD_DIR)/bot/json.c $(PKG_BUILD_DIR)/control/tool.c $(PKG_BUILD_DIR)/policy/drive_state.c \
+		$(TARGET_LDFLAGS) -lsqlite3 -lssl -lcrypto -o $(PKG_BUILD_DIR)/kahaf-drive
 endef
 
 define Package/kahaf-admin/install
@@ -127,6 +131,7 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-luci.init $(1)/etc/init.d/kahaf-luci
 	$(INSTALL_BIN) ./files/kahaf-renewal.init $(1)/etc/init.d/kahaf-renewal
 	$(INSTALL_BIN) ./files/kahaf-bot.init $(1)/etc/init.d/kahaf-bot
+	$(INSTALL_BIN) ./files/kahaf-drive.init $(1)/etc/init.d/kahaf-drive
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf
@@ -145,12 +150,15 @@ define Package/kahaf-admin/install
 	# LuCI setup page. rpcd finds the helper by its place and offers it as "kahaf".
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/luci/menu.d $(1)/usr/share/rpcd/acl.d $(1)/www/luci-static/resources/view/kahaf
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-setup $(1)/usr/libexec/rpcd/kahaf
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/kahaf-drive $(1)/usr/libexec/rpcd/kahaf-drive
 	$(INSTALL_DATA) ./files/luci/menu.json $(1)/usr/share/luci/menu.d/kahaf.json
 	$(INSTALL_DATA) ./files/luci/acl.json $(1)/usr/share/rpcd/acl.d/kahaf.json
 	$(INSTALL_DATA) ./files/luci/setup.js $(1)/www/luci-static/resources/view/kahaf/setup.js
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/kahaf
 	$(INSTALL_DATA) ./files/luci/customer.js $(1)/www/luci-static/resources/kahaf/customer.js
 	$(INSTALL_DATA) ./files/luci/remote.js $(1)/www/luci-static/resources/kahaf/remote.js
+	$(INSTALL_DATA) ./files/luci/drive.js $(1)/www/luci-static/resources/kahaf/drive.js
+	$(INSTALL_DATA) ./files/luci/script.js $(1)/www/luci-static/resources/kahaf/script.js
 endef
 
 $(eval $(call BuildPackage,kahaf-admin))

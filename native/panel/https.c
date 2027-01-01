@@ -381,6 +381,7 @@ static int serve(SSL *tls,const char *origin,Enrollment *gate,int more)
     if (!strcmp(r.line,"POST /api/usage-status HTTP/1.1")) route="/api/usage-status";
     if (!strcmp(r.line,"POST /api/dues-pages HTTP/1.1")) route="/api/dues-pages";
     if (!strcmp(r.line,"POST /api/device-totals HTTP/1.1")) route="/api/device-totals";
+    if (!strcmp(r.line,"POST /api/drive-state HTTP/1.1")) route="/api/drive-state";
     if (!strcmp(r.line,"POST /api/usage-chart HTTP/1.1")) route="/api/usage-chart";
     if (!strcmp(r.line,"POST /api/customer-rows HTTP/1.1")) route="/api/customer-rows";
     if (!strcmp(r.line,"POST /api/access-status HTTP/1.1")) route="/api/access-status";

@@ -28,12 +28,13 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.68.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
+| Package | `kahaf-admin` 0.69.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2027-01-01
 
+- 0.69.0 sends a sealed copy of everything on the router to the owner's Google Drive twice a day and brings a fresh router back from one file. See [docs/DRIVE.md](docs/DRIVE.md). Tested against an imitated Google only.
 - 0.68.0 puts the Overview in the order that the owner gave, shows states of the router only for a fault, and shows today's data of every customer in the list. See [docs/ORDER.md](docs/ORDER.md). Public release [v0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0) on 2027-01-01. Tested with made-up data only.
 - 0.67.0 puts every page of the panel in a new order without a new look, folds the bill on the customer page, shows the counted data of each device, and opens in seconds over a slow link such as ZeroTier on mobile data. See [docs/ORDER.md](docs/ORDER.md). Public release [v0.67.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.67.0) on 2027-01-01. Tested with made-up data only.
 - 0.66.0 brings the points of the owner's audit: monthly bills without an extra charge, billing summary, tabs, groups and notes of a customer, corrected receipts, daily backups, and the firmware update from the panel. See [docs/MONTHLY.md](docs/MONTHLY.md) and [docs/IMAGE.md](docs/IMAGE.md). Public release [v0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) on 2026-12-31. Tested with made-up data only.
@@ -85,6 +86,7 @@ Every feature is off after a fresh installation until the owner turns it on, exc
 | Devices | Who is connected with which address, on the customer network, the own network and the guest Wi-Fi, names of customers, "Approve" for a new device, "Check connection", link to the page of a customer's router |
 | Billing | Payments in taka or months, credit, correction, reversal, receipts, collections of a month, "Collect bill", texts of the customer pages |
 | Backups | Three rotating copies on the router, encrypted download, import, restore after a review of what changes |
+| Copies in Google Drive | The whole router, sealed, twice a day, and back after a reset (LuCI page) |
 | Usage | Upload and download per device and customer by day, week, month and year, in two-hour parts for the last eight days |
 | Network | Customer, guest and personal Wi-Fi, channels, address range, connection to the provider (DHCP, PPPoE, fixed, VLAN), customer routers from outside. A change goes back by itself unless the owner confirms it within two minutes. |
 | System | Services on or off, monitoring settings, planned restart, fair sharing of the line, plain OpenWrt mode |
@@ -117,9 +119,10 @@ The networks on the owner's router: the own network `192.168.1.0/24` with LuCI a
 | `traffic` | `kahaf-traffic` | Counts bytes per device | `traffic/` |
 | `ports` | `kahaf-ports`, `kahaf-addresses` | Stops address servers of other routers, keeps addresses over a restart | `ports/` |
 | `control` | `kahaf-control` | Root helper that can change a few named settings and nothing else | `control/` |
+| `/usr/libexec/rpcd/kahaf-drive` | `kahaf-drive` | Sealed copies for Google Drive and the restore | `drive/` |
 | `/usr/libexec/rpcd/kahaf` | `kahaf-renewal`, `kahaf-tunnel`, `kahaf-luci` | Setup page in LuCI, certificates, ZeroTier | `setup/`, `openwrt/kahaf-admin/files/luci/` |
 
-Files on the router: switches in `/etc/config/kahaf` (each explained in [kahaf.config](openwrt/kahaf-admin/files/kahaf.config)), private data in `/etc/kahaf`. There `state/billing.db` holds customers, devices, the ledger, receipts and texts, `state/usage.db` the daily usage, `state/hours.db` the parts of the day, and `state/admin.verifier` the check value of the owner's password. An upgrade with "Keep settings" keeps them all. **A reset deletes them all**, only a backup kept elsewhere brings them back.
+Files on the router: switches in `/etc/config/kahaf` (each explained in [kahaf.config](openwrt/kahaf-admin/files/kahaf.config)), private data in `/etc/kahaf`. There `state/billing.db` holds customers, devices, the ledger, receipts and texts, `state/usage.db` the daily usage, `state/hours.db` the parts of the day, and `state/admin.verifier` the check value of the owner's password. An upgrade with "Keep settings" keeps them all. **A reset deletes them all**, only a backup kept elsewhere brings them back, best the one in Google Drive (docs/DRIVE.md). `/etc/kahaf-drive` holds its address and key.
 
 Ideas that the code relies on:
 

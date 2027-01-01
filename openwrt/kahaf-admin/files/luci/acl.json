@@ -3,13 +3,19 @@
 		"description": "Set up Kahaf OS and reset its owner password",
 		"read": {
 			"ubus": {
-				"kahaf": [ "status" ]
+				"kahaf": [ "status" ],
+				"kahaf-drive": [ "status" ]
 			},
 			"uci": [ "kahaf", "network", "firewall", "dhcp", "wireless" ]
 		},
 		"write": {
 			"ubus": {
-				"kahaf": [ "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off", "trust", "distrust" ]
+				"kahaf": [ "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off", "trust", "distrust" ],
+				"kahaf-drive": [ "prepare", "save", "now", "off", "inspect", "drop", "restore" ]
+			},
+			"cgi-io": [ "upload" ],
+			"file": {
+				"/var/run/kahaf-drive/upload": [ "write" ]
 			},
 			"uci": [ "kahaf", "network", "firewall", "dhcp", "wireless" ]
 		}

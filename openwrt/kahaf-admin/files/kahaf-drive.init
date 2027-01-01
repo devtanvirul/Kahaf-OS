@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+START=99
+STOP=6
+USE_PROCD=1
+
+# Copies of the whole setup for the owner's Google Drive, twice a day. Runs only
+# after the owner has set it up on the LuCI page. See docs/DRIVE.md.
+start_service() {
+	[ -f /etc/kahaf-drive/config ] || return 0
+	procd_open_instance
+	procd_set_param command /usr/libexec/rpcd/kahaf-drive serve
+	procd_set_param file /usr/libexec/rpcd/kahaf-drive
+	procd_set_param respawn 60 5 5
+	procd_set_param stderr 1
+	procd_set_param limits core="0 0"
+	procd_close_instance
+}

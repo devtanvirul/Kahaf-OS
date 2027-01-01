@@ -809,6 +809,31 @@ def arranged(page, expect, nav):
     expect(page.locator("#database")).to_be_visible()
     page.unroute("**/api/status")
 
+    # Copies in Google Drive: a word on Backups, and a box only when none came for long.
+    def copies(on, failed, last):
+        frame = f"{on:02x}00{failed:02x}" + "".join(f"{n:016x}" for n in (last, last, 4096))
+        page.route("**/api/drive-state", lambda route: route.fulfill(json={"frame": frame}))
+    nav("Overview")
+    late = strip.get_by_role("button", name="Copies in Google Drive")
+    backups = page.get_by_role("dialog", name="Billing backups")
+    moment = int(time.time())
+    for on, failed, last, shown, text in ((0, 0, 0, False, "Google Drive: off"), (1, 0, moment - 3600, False, "whole router: last copy"),
+                                          (1, 1, moment - 3600, False, "The last try did not work"), (1, 1, 0, True, "no copy yet"), (1, 0, moment - 200000, True, "last copy")):
+        copies(on, failed, last)
+        with page.expect_response("**/api/drive-state"):
+            again.click()
+        (expect(late).to_be_visible if shown else expect(late).to_be_hidden)()
+        if shown:
+            late.click()
+        else:
+            page.evaluate("() => backupButton.click()")
+        expect(backups).to_contain_text(text)
+        backups.get_by_role("button", name="Close", exact=True).click()
+        page.unroute("**/api/drive-state")
+    with page.expect_response("**/api/drive-state"):
+        again.click()
+    expect(late).to_be_hidden()
+
     # What each customer used today stands in the list, the same as in the sheet. Not read is not zero.
     nav("Customers")
     first = page.locator("article.customer:visible", has=page.locator(".spent:visible")).first

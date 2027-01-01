@@ -1,3 +1,11 @@
+# Phase 12 · Package 0.69.0, copies of the whole router in Google Drive
+Asked for by the owner on 2027-01-01: everything on the router twice a day to the owner's own Google Drive, by itself, secure, and back after a reset from one file, with a release to install.
+
+- Set-up, security, tests, limits and rollback: docs/DRIVE.md.
+- App 1.4.0 is unchanged.
+- Rollback: **Turn off** in the LuCI line, install 0.68.0. Nothing is stored differently.
+- Not tested: the real Google, the real router, a real phone.
+
 # Phase 12 · Package 0.68.0, the owner's order of the Overview
 Asked for by the owner on 2027-01-01 with a GitHub release: seven parts of the Overview in a given order, without the six boxes for the state of the router, and today's data in every line of the customer list.
 

@@ -15,6 +15,8 @@ python3 tests/landscape.py
 node tests/luci_customer.cjs
 node tests/luci_setup.cjs
 node tests/luci_remote.cjs
+node tests/luci_drive.cjs
+node tests/drive_google.cjs
 cd emulator/v7.3
 node build.cjs
 node test.cjs

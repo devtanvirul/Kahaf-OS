@@ -251,6 +251,19 @@ grep -Fx 'limits core=0 0' "$tmp/calls"
 test "$(service_triggers)" = kahaf
 echo 'PASS Telegram bot: with the billing worker only, its own identity'
 
+# Copies for Google Drive run only after the owner has set them up.
+sh -n "$dir/kahaf-drive.init"
+sed "s|/etc/kahaf-drive|$tmp/drive|g" "$dir/kahaf-drive.init" >"$tmp/drive-init"
+. "$tmp/drive-init"
+test -z "$(start_service)"
+mkdir "$tmp/drive" && touch "$tmp/drive/config"
+start_service >"$tmp/calls"
+grep -Fx 'command /usr/libexec/rpcd/kahaf-drive serve' "$tmp/calls"
+grep -Fx 'file /usr/libexec/rpcd/kahaf-drive' "$tmp/calls"
+grep -Fx 'limits core=0 0' "$tmp/calls"
+grep -Fxq /etc/kahaf-drive "$dir/kahaf.keep"
+echo 'PASS copies for Google Drive: only after the setup, kept by an upgrade'
+
 # The customer portal needs three gates and its own interface and address.
 grep -q "option portal '0'" "$dir/kahaf.config"
 sh -n "$dir/kahaf-portal.init"

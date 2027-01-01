@@ -27,7 +27,7 @@ known() { printf 'const kahafVersion = "%s";\n' "$version"; }
 mkdir -p "$target"/src/{policy,billing}
 for unit in usage rollup collector scheduler usage_store report pages report_service \
     payment payment_worker collection payment_note customer_review rates portal_page portal_settings \
-    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals device_totals hours hours_view foreign live live_state guest_code watch payqr claims told extra bot_link words samples wording; do
+    backups archive clock guard portal leases records nearby probe find switches preview cleanup seen totals device_totals hours hours_view foreign live live_state guest_code watch payqr claims told extra bot_link drive_state words samples wording; do
     cp "policy/$unit.c" "$target/src/policy/"
 done
 cp policy/*.h "$target/src/policy/"
@@ -44,6 +44,9 @@ cp control/{main,tool,lookup,guard,wifi,radio,guest,reach,dhcp,uplink,schedule,s
 # LuCI page for the first setup and its root helper.
 mkdir "$target/src/setup"
 cp setup/main.c "$target/src/setup/"
+# Copies of the whole setup for the owner's Google Drive, and the way back.
+mkdir "$target/src/drive"
+cp drive/{main,pack,post}.c drive/drive.h "$target/src/drive/"
 # Access enforcement. It shares the nft, start-up and store helpers above.
 mkdir "$target/src/enforce"
 cp enforce/{main,gate,share,decide,open}.c enforce/{gate,share,decide,open}.h "$target/src/enforce/"

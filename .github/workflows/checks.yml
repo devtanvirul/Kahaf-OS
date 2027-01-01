@@ -109,6 +109,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends iproute2 libsqlite3-dev
       - name: Every screen of the bot against the packaged worker and an imitated Telegram
         run: bash tests/bot.sh
+  drive-copies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iproute2 libsqlite3-dev busybox-static
+      - name: Sealed copies for Google Drive against an imitated Google, and the restore
+        run: bash tests/drive.sh
   upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
