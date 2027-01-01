@@ -1,15 +1,17 @@
 ## What is new in @VERSION@
 
-- **Overview in the order that the owner asked for**: customers and devices, this month, customer speeds, needs attention, top customers, router health, network ports. The rest follows.
-- **No more boxes for the state of the router while all is well.** One appears at the top only for a fault, and leads to the place where it is solved.
-- **Customers**: every line shows the data that the customer used today.
+- **A copy of the whole router in your own Google Drive, twice a day, by itself.** All settings, customers, payments and passwords, encrypted on the router before it leaves. Set it up once in LuCI, **Services > Kahaf OS > Backup of everything**. [How to](https://github.com/devtanvirul/kahaf-os/blob/main/docs/DRIVE.md)
+- **After a reset one file brings everything back**: install this version, choose the file from your Drive on the same LuCI page, type your passphrase.
+- **Write the passphrase down.** Without it nobody can open a copy. It was tested against an imitated Google only, so look whether the first copy arrives.
+- The Overview warns when no copy has arrived for 36 hours.
+- **From 0.67.0 or older** you also get [the changes of 0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0): the Overview in a new order and the data of today in the customer list.
 - **From 0.66.0 or older** you also get [the changes of 0.67.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.67.0): every page easier to manage, and a much faster start over a slow link.
 - **The look, the billing rules and all records stay.** No table or setting changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
 - **App @APPVERSION@** is the same as before. There is nothing to install if you have it.
 - **From 0.66.0**: the page **Firmware update** in the panel writes this file. It needs the **System page** switched on. **From 0.65.0 or older**: LuCI is needed one last time, and [the changes of 0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) come with it.
-- **Going back**: to 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
+- **Going back**: to 0.68.0, 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
 
-**What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) holds them too.
+**What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) and the copy in Google Drive hold them too.
 
 ## Download
 

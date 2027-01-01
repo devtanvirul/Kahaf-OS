@@ -119,6 +119,7 @@ const faultStrip = block("fault-strip"), faultItems = new Map();
   item("storage", "Storage", () => goTo("Database"));
   item("memory", "Memory", () => seekPart(() => healthPanel));
   item("clock", "Clock", () => seekPart(() => overviewText.get("synced").closest(".panel")));
+  item("drive", "Copies in Google Drive", () => backupButton.click());
   overviewWarning.after(faultStrip);
 }
 function setFault(key, text) {
@@ -162,6 +163,12 @@ function setFault(key, text) {
     mode.traffic = null;
     await readCount();
     if (session === generation && csrf) setFault("traffic", mode.traffic === null ? "Unavailable" : ["", "", "Waits for the clock", "Stopped", "Stopped", "Stopped", ""][mode.traffic]);
+  };
+  const count = readTraffic;
+  readTraffic = async () => {
+    const session = generation;
+    driveCopies().then(copies => { if (session === generation && csrf) setFault("drive", copies.late && copies.text); }).catch(() => {});
+    await count();
   };
   const again = overviewRefresh.onclick;
   overviewRefresh.onclick = () => { again(); readAccess(); readTraffic(); };

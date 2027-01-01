@@ -1,3 +1,13 @@
+## Phase 12 · Copies of the whole router in Google Drive 0.69.0-r1
+
+Asked for by the owner on 2027-01-01: everything on the router twice a day to the owner's own Google Drive, by itself, secure, and back after a reset from one file, with a release to install. See [docs/DRIVE.md](docs/DRIVE.md).
+
+- **LuCI, Services, Kahaf OS, "Backup of everything"**: a script for the owner's own Google account, its address and a passphrase. From then on a sealed copy goes to Drive at 03:10 and 15:10 Dhaka time.
+- The copy holds all settings, customers, payments, usage, customer pages and passwords. It is encrypted on the router. The router cannot read or delete anything in the Drive.
+- **"Restore from a backup file"** brings a fresh router of the same model back to that state and restarts it. It shows first what the file holds. A restore that cannot be finished is taken back.
+- The Overview shows a box when no copy has arrived for 36 hours. Backups names the last one.
+- Off until it is set up. No table, billing rule or customer page changed. Going back to 0.68.0 needs nothing.
+
 ## Phase 12 · The owner's order of the Overview, and today's data in the list 0.68.0-r1
 
 Asked for by the owner on 2027-01-01, see [docs/ORDER.md](docs/ORDER.md).

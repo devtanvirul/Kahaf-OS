@@ -11,6 +11,7 @@ on:
       - 'enforce/**'
       - 'control/**'
       - 'setup/**'
+      - 'drive/**'
       - 'tests/billing_flow.py'
       - 'tests/service.py'
       - 'tests/init.sh'

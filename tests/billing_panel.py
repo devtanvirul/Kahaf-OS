@@ -515,6 +515,27 @@ def usage_hours(records):
     print("PASS usage by two-hour part: one customer or all, missing, foreign and unsafe stores")
 
 
+def drive_copies():
+    """How the copies for Google Drive are doing, read from the file of their service."""
+    file, ticket = build / "drive-state", login()
+
+    def call(body=b"\1", ticket=ticket):
+        return ask(b"\x01\x6f" + ticket + body)
+    assert call() == bytes(28)
+    for text, want in (("1 1 0 1800000000 1799990000 4096\n", (1, 1, 0, 1800000000, 1799990000, 4096)),
+                       ("1 0 5 1800000000 0 0\n", (1, 0, 1, 1800000000, 0, 0))):
+        file.write_text(text)
+        file.chmod(0o644)
+        r = call()
+        assert r[0] == 0 and (*r[1:4], *(int.from_bytes(r[i:i + 8], "big") for i in (4, 12, 20))) == want, r
+    for text in ("", "1 1", "1 0 0 -1 0 0", "x" * 300):
+        file.write_text(text)
+        assert call() == bytes(28), text
+    file.unlink()
+    assert call(b"\2") == call(b"") == b"\4" and call(ticket=bytes(64)) == b"\2"
+    print("PASS copies for Google Drive in the panel: state from their service, nothing from a broken file")
+
+
 def device_totals(records):
     """Counted data of every registered device: a period, and all that is kept."""
     ticket = login()
@@ -2219,6 +2240,7 @@ try:
     browse("totals")
     wire("chart")
     device_totals(records)
+    drive_copies()
     usage_hours(records)
     browse("theme")
     run(build / "fill", runtime, "1", check=True)

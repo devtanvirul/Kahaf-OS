@@ -25,6 +25,16 @@ const backupSaved = {
   read() { try { return Number(localStorage.getItem("kahafBackupSaved")) || 0; } catch { return 0; } },
   write(now) { try { localStorage.setItem("kahafBackupSaved",String(now)); } catch {} },
 };
+// Copies of the whole router in the owner's Google Drive, which the LuCI page
+// sets up. late: none has arrived for a day and a half.
+async function driveCopies() {
+  const {frame} = await post("drive-state", {frame:"01"});
+  if (typeof frame !== "string" || !/^(0[01]){3}[0-9a-f]{48}$/.test(frame)) throw new Error("Invalid copies");
+  const at = place => parseInt(frame.slice(place, place + 16), 16), on = frame[1] === "1", last = at(22);
+  const late = on && (last ? Date.now() / 1000 - last > 36 * 3600 : frame[5] === "1");
+  return {on, busy:frame[3] === "1", failed:frame[5] === "1", last, late,
+    text:!on ? "" : last ? "Last copy " + backupTime(last) : "No copy yet"};
+}
 const backupButton = node("button","Backups");
 portalButton.after(backupButton);
 backupButton.onclick = () => {
@@ -35,7 +45,7 @@ backupButton.onclick = () => {
   editor = modal;
   modal.className = "customer-editor ledger-editor";
   modal.setAttribute("aria-label","Billing backups");
-  const list = node("div",""), summary = node("section",""), automatic = node("p",""), info = node("p","");
+  const list = node("div",""), summary = node("section",""), automatic = node("p",""), drive = node("p",""), info = node("p","");
   // What there is stands first, then the copies, then going back to one of them.
   const latest = node("strong","Checking…"), fetched = node("p",""), choices = node("div","");
   const create = node("button","Create backup"), close = node("button","Close");
@@ -72,6 +82,13 @@ backupButton.onclick = () => {
     automatic.textContent = daily ? (late ? "The automatic backup has not worked since " : "Last automatic backup: ")+backupTime(daily)+
       (late ? ". Free storage may be too low." : ".") : "No automatic backup yet. The router makes the first one by itself soon.";
     automatic.className = late ? "overview-warning" : "";
+    driveCopies().then(copies => {
+      if (current !== editing) return;
+      drive.textContent = !copies.on ? "Google Drive: off. LuCI, Services, Kahaf OS sets up copies of the whole router, twice a day." :
+        "Google Drive, the whole router: " + (copies.last ? "last copy " + backupTime(copies.last) : "no copy yet") + (copies.busy ? ", a new one is on its way." :
+          copies.failed ? ". The last try did not work. LuCI, Services, Kahaf OS says why." : ".");
+      drive.className = copies.late ? "overview-warning" : "";
+    }).catch(() => { drive.textContent = ""; });
     for (const {slot,label,key,saved,bytes} of rows) {
       if (!saved) continue;
       const when = backupTime(saved);
@@ -311,7 +328,7 @@ backupButton.onclick = () => {
     close.click();
   };
   const part = (title,...rest) => { const box = node("section",""); box.className = "backup-part"; box.append(...(title ? [node("h3",title)] : []),...rest); return box; };
-  const facts = part("",node("small","Last successful backup"),latest,automatic,fetched,
+  const facts = part("",node("small","Last successful backup"),latest,automatic,drive,fetched,
     node("p","Where: on this router. A lost or damaged router loses every copy on it too, so download one regularly."),
     node("p","What: customers, devices, plans, speed limits, payments, balances, notes, billing rules, and the network name, phone and messages of the portal."),
     node("p","Traffic data is not included. Neither are the other portal texts, the Bangla QR, the panel password and the network settings. They stay on the router through a firmware update, but are lost with the router."),block("actions",create));

@@ -30,6 +30,8 @@ def refused(page, base):
     """Without a LuCI session the helper answers nobody."""
     body = [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf", name, {}]}
             for name in ("status", "certificate", "renew", "password", "recover", "cancel", "join", "leave", "remote", "luci_on", "luci_off", "trust", "distrust")]
+    body += [{"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "kahaf-drive", name, {}]}
+             for name in ("status", "prepare", "save", "now", "off", "inspect", "drop", "restore")]
     seen = 0
     for path in ("/ubus", "/cgi-bin/luci/admin/ubus"):
         r = page.request.post(base + path, data=json.dumps(body), headers={"Content-Type": "application/json"})
@@ -236,6 +238,35 @@ def outside(page, steps, chrome, root, ip):
     print("PASS panel from outside in LuCI: wrong number refused, zone applied, connected, approved, certificate, running, turned off")
 
 
+def drive_copies(page):
+    """The section for copies in Google Drive, with the real LuCI, rpcd and upload."""
+    part, dialog = page.locator("#kahaf-drive"), page.locator("#modal_overlay .modal")
+    expect(part).to_contain_text("Off. With it", timeout=30000)
+    part.get_by_role("button", name="Set up Google Drive").click()
+    script = page.locator("#kahaf-drive-script")
+    expect(script).to_have_value(re.compile("const KEY = '[0-9a-f]{64}'"))
+    page.locator("#kahaf-drive-url").fill("https://script.google.com/macros/s/AKfycb_made-up-for-this-test/exec")
+    for name in ("pass", "again"):
+        page.locator("#kahaf-drive-" + name).fill("twelve letters or more")
+    dialog.get_by_role("button", name="Save and send the first copy").click()
+    # Google cannot be reached from this machine. The router says so and goes on.
+    expect(part.get_by_role("button", name="Turn off")).to_be_visible(timeout=30000)
+    part.get_by_role("button", name="Turn off").click()
+    dialog.get_by_role("button", name="Turn off").click()
+    expect(part.get_by_role("button", name="Set up Google Drive")).to_be_visible(timeout=30000)
+    # Something else than a copy: uploaded, looked at, refused and gone.
+    part.get_by_role("button", name="Restore from a backup file").click()
+    with page.expect_file_chooser() as chooser:
+        dialog.get_by_role("button", name="Browse").click()
+    chooser.value.set_files({"name": "photo.kahafos", "mimeType": "application/octet-stream", "buffer": b"no copy" * 100})
+    dialog.get_by_role("button", name="Upload").click()
+    page.locator("#kahaf-restore-pass").fill("twelve letters or more")
+    dialog.get_by_role("button", name="Check the file").click()
+    expect(page.locator(".alert-message.warning").filter(has_text="not a backup file of Kahaf OS")).to_be_visible(timeout=30000)
+    page.locator(".alert-message.warning").filter(has_text="not a backup file").get_by_role("button").click()
+    print("PASS copies in Google Drive from LuCI: script with a key, saved, turned off, a wrong file refused after the upload")
+
+
 def run(browser, chrome, ip, root, chosen):
     context = browser.new_context(viewport={"width": 390, "height": 844})
     page = context.new_page()
@@ -309,6 +340,7 @@ def walk(page, chrome, ip, root, chosen):
     expect(fresh.locator("#message")).to_have_text("No customers yet.")
     other.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    drive_copies(page)
     outside(page, steps, chrome, root, ip)
     # The setup page sends the owner there when the panel does not start.
     page.goto(base + "/cgi-bin/luci/admin/status/logs")

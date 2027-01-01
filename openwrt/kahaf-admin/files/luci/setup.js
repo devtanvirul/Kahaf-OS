@@ -7,6 +7,7 @@
 'require view';
 'require kahaf.customer as customers';
 'require kahaf.remote as outside';
+'require kahaf.drive as drive';
 
 /* First setup of Kahaf OS and the owner password. The daily work happens in
  * the panel itself. The helper behind these calls is setup/main.c. */
@@ -374,10 +375,10 @@ return view.extend({
 		this.place = E('div', { 'class': 'cbi-section', 'id': 'kahaf-steps' });
 		this.draw(state);
 		poll.add(() => this.showing ? null : this.refresh(), 10);
-		return map.render().then(node => E('div', {}, [
+		return Promise.all([ map.render(), drive.render() ]).then(([ node, copies ]) => E('div', {}, [
 			E('h2', {}, _('Kahaf OS')),
 			E('div', { 'class': 'cbi-map-descr' }, _('Set up the panel here once. After that you only need this page for the way from outside and to reset the password.')),
-			this.place, node,
+			this.place, copies, node,
 			E('p', { 'id': 'kahaf-author', 'style': 'text-align:center;opacity:.7' }, [ 'Developed by Tanvirul Islam · ',
 				E('a', { 'href': 'https://devtanvirul.com/', 'target': '_blank', 'rel': 'noreferrer noopener' }, 'devtanvirul.com') ])
 		]));

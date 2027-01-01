@@ -21,7 +21,7 @@ check() {
 	say "START $mode"
 	mount | grep -E ' / | /overlay '
 	grep -q '^kahaf:' /etc/passwd && grep -q '^kahaf:' /etc/group || fail account
-	for program in /usr/libexec/kahaf/* /usr/libexec/rpcd/kahaf /usr/bin/zerotier-one /usr/sbin/zerotier-one; do
+	for program in /usr/libexec/kahaf/* /usr/libexec/rpcd/kahaf /usr/libexec/rpcd/kahaf-drive /usr/bin/zerotier-one /usr/sbin/zerotier-one; do
 		[ -x "$program" ] || continue
 		/lib/ld-musl-aarch64.so.1 --list "$program" >/tmp/libs 2>&1 || { cat "$program" /tmp/libs | head -5; fail "libraries $program"; }
 	done
@@ -54,6 +54,8 @@ check() {
 		ready
 		/etc/init.d/kahaf stop
 		sleep 2
+		drive
+		/etc/init.d/kahaf stop
 		sysupgrade -b /tmp/saved.tgz || fail save
 		dd if=/tmp/saved.tgz of="$(other)" bs=64k conv=fsync 2>/dev/null || fail copy
 		say "SAVED $(wc -c </tmp/saved.tgz)"
@@ -70,6 +72,43 @@ check() {
 	say "PASS $mode"
 	sync
 	poweroff -f
+}
+# A sealed copy of everything, a router that lost it all, and back again, with
+# the sysupgrade, tar and rpcd of the system. Google is not reached from here.
+drive() {
+	local pass='twelve letters or more' before
+	# SQLite counts its changes in the first 100 bytes of a database. The copy has
+	# its own count there, and the same records after it.
+	held() {
+		tail -c +101 /etc/kahaf/state/billing.db | sha256sum
+		sha256sum /etc/kahaf/state/admin.verifier /etc/kahaf/tls/server.key /etc/config/system /etc/passwd
+	}
+	ask() { ubus -t 60 call kahaf-drive "$@"; }
+	ask status >/tmp/drive && [ "$(jsonfilter -i /tmp/drive -e '@.on')" = false ] || fail drive_status
+	[ ! -e /var/run/kahaf-drive/state ] && [ -n "$(ask prepare | jsonfilter -e '@.key')" ] || fail drive_prepare
+	ask save "{\"url\":\"https://script.google.com/macros/s/AKfycb_made-up-for-this-test/exec\",\"pass\":\"$pass\"}" >/tmp/drive
+	[ "$(jsonfilter -i /tmp/drive -e '@.on')" = true ] || fail drive_save
+	sleep 7
+	/etc/init.d/kahaf-drive stop
+	sleep 1
+	before="$(held)"
+	/usr/libexec/rpcd/kahaf-drive copy /tmp/copy.kahafos || fail drive_copy
+	say "COPY $(wc -c </tmp/copy.kahafos)"
+	if grep -q kept-name /tmp/copy.kahafos; then fail drive_open; fi
+	rm -rf /etc/kahaf /etc/kahaf-drive
+	uci set system.@system[0].hostname=lost && uci set kahaf.main.billing=0 && uci commit || fail drive_lose
+	cp /tmp/copy.kahafos /var/run/kahaf-drive/upload
+	[ "$(ask inspect '{"pass":"another passphrase"}' | jsonfilter -e '@.error')" = pass ] || fail drive_pass
+	ask inspect "{\"pass\":\"$pass\"}" >/tmp/drive || fail drive_inspect
+	cat /tmp/drive
+	[ "$(jsonfilter -i /tmp/drive -e '@.customers')" = 0 ] || fail drive_customers
+	/usr/libexec/rpcd/kahaf-drive apply || fail drive_apply
+	/usr/libexec/rpcd/kahaf repair
+	[ "$before" = "$(held)" ] || { say "WAS $before NOW $(held)"; fail drive_same; }
+	grep -q '/etc/init.d/kahaf enable' /etc/uci-defaults/10_kahaf_services && sh /etc/uci-defaults/10_kahaf_services || fail drive_services
+	rm -rf /etc/uci-defaults/10_kahaf_services /etc/kahaf-before
+	ask off >/dev/null && [ ! -e /etc/kahaf-drive/config ] || fail drive_off
+	say "DRIVE"
 }
 # The disk that is not the root file system: it has exactly 8 MiB.
 other() {

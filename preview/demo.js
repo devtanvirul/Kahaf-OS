@@ -128,6 +128,7 @@
     }
     if(route==="status")return status();
     if(route==="usage"||route==="usage-chart")return usage(data);
+    if(route==="drive-state")return {frame:"00".repeat(27)};
     if(route==="device-totals"){
       const period=parseInt(frame.slice(0,2),16),hex=(n,size)=>Math.floor(n).toString(16).padStart(size,"0");
       const kept=period===4,span=usage({period:kept?3:period}).summary,rows=phones.map(p=>p.mac.replaceAll(":","").toLowerCase()+

@@ -37,6 +37,7 @@ boot fresh fresh.log $disk
 if ! grep -q KAHAF_IMAGE_START fresh.log; then disk=/dev/vdb; boot fresh fresh.log $disk; fi
 grep -a 'KAHAF_IMAGE' fresh.log || { tail -120 fresh.log; exit 1; }
 grep -aq '^KAHAF_IMAGE_PASS fresh' fresh.log || { tail -120 fresh.log; exit 1; }
+grep -aq '^KAHAF_IMAGE_DRIVE' fresh.log
 size=$(grep -a '^KAHAF_IMAGE_SAVED ' fresh.log | tr -d '\r' | cut -d' ' -f2)
 head -c "$size" saved >test/sysupgrade.tgz
 tar -tzf test/sysupgrade.tgz | grep -E '^etc/kahaf/|^etc/config/kahaf$|^etc/passwd$'
