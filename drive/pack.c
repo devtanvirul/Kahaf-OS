@@ -391,7 +391,8 @@ static enum Trouble collect(const Seal *seal,int64_t made)
     if (!room(RUN_DIR,(uint64_t)bytes*4)) return NO_SPACE;
     if (!step("work folder",folders()) || !step("records",records(&bytes)) || !step("services",services())) return NO_COPY;
     char *const first[]={TAR,"-czf",WORK_DIR "/files.tgz","-C",ROOT "/","-T",WORK_DIR "/list",NULL};
-    char *const second[]={TAR,"-czf",WORK_DIR "/state.tgz","-C",STAGE,"etc",NULL};
+    /* Without the folders above, whose rights would come along to the router. */
+    char *const second[]={TAR,"-czf",WORK_DIR "/state.tgz","-C",STAGE,"etc/kahaf","." LATER,NULL};
     if (!step("settings",run_for(first,NULL,NULL,0,MINUTES)) || !step("archive",run_for(second,NULL,NULL,0,MINUTES))) return NO_COPY;
     i.customers=customers_in(STAGE "/etc/kahaf/state/billing.db");
     wipe(STAGE);
@@ -607,6 +608,8 @@ enum Trouble apply(void)
     Info info;
     if (!staged(&info)) return NO_FILE;
     bool had=there(HOME);
+    /* A folder that is missing here is made for all, as sysupgrade does it. */
+    umask(0022);
     each_service("stop");
     wipe(BEFORE_DIR);
     char *const keep[]={TAR,"-czf",BEFORE_DIR "/settings.tgz","-C",ROOT "/","-T",BEFORE_DIR "/list",NULL};

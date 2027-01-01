@@ -285,6 +285,12 @@ def content(where):
             if one.is_file() and not one.is_symlink()}
 
 
+def open_folders():
+    """Other accounts need to get into these, ubus and DNS for example."""
+    return {str(one.relative_to(root)): stat.S_IMODE(one.stat().st_mode) for one in [root, *root.rglob("*")]
+            if one.is_dir() and not str(one.relative_to(root)).startswith(("etc/kahaf", "etc/dropbear"))}
+
+
 stop()
 mine = content(root)
 customers = sqlite3.connect(root / "etc/kahaf/state/billing.db").execute("SELECT count(*) FROM customer WHERE retired=0").fetchone()[0]
@@ -347,10 +353,14 @@ waits(lambda: call("status")["broken"], "broken")
 back = {name: value for name, value in content(root).items() if not name.startswith("etc/kahaf-before/")}
 assert back == held and "reboot" not in (tmp / "calls").read_text() and (tmp / "calls").read_text().endswith("kahaf-drive start\n"), (set(back) ^ set(held))
 inspect(hand)
+rights = open_folders()
+assert rights["etc"] == 0o755, rights
 (tmp / "calls").write_text("")
 assert call("restore", made=file["made"]) == {"restoring": True}
 waits(lambda: "reboot" in (tmp / "calls").read_text(), "restore")
 assert (tmp / "calls").read_text().splitlines() == ["kahaf-drive stop", "kahaf stop", "reboot"]
+assert open_folders() == rights, open_folders()
+assert stat.S_IMODE((root / "etc/dropbear").stat().st_mode) == 0o755  # Was missing here.
 now = content(root)
 left_out = {name for name in mine if name.startswith(("etc/kahaf/state/backup-1/", "etc/init.d/")) or name in ("etc/kahaf/state/words.new", "etc/openwrt_release")}
 for name in mine.keys() - left_out:
