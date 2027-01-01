@@ -1,5 +1,5 @@
 # Phase 12 · Package 0.70.0, any amount for unpaid months
-Asked for by the owner on 2027-01-01 with a release: months that a customer does not pay pile up, and whatever the customer gives clears the oldest ones, without credit, discount or extra steps.
+Asked for by the owner on 2027-01-01 with a release: months that a customer does not pay pile up, and whatever the customer gives clears the oldest ones, without credit, discount or extra steps. Public release [v0.70.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.70.0) on 2027-01-01 with the .bin, app 1.4.0 and the guide in Bengali.
 
 - Rules, files and rollback: docs/PAY-NEXT-MONTH.md. Cause and repair of the two faults: ARREARS in BUGS.md.
 - App 1.4.0 is unchanged. No table or file changed.
