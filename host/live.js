@@ -363,7 +363,7 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   hero.classList.add("live");
   hero.lastElementChild.append(liveRouter.numbers);
   overviewBar.firstElementChild.after(liveRouter.ranges, pause, settings, block("bar-text", state, time, overviewUpdated));
-  todayPanels.before(block("overview-columns wide", liveBoard));
+  todayBest.parentElement.before(block("overview-columns wide", liveBoard));
   const link = overviewButton("", () => views.find(view => view.section === wifi).tabs[0].click());
   link.className = "hardware";
   link.setAttribute("aria-label", "Network settings");

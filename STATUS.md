@@ -1,3 +1,11 @@
+# Phase 12 · Package 0.68.0, the owner's order of the Overview
+Asked for by the owner on 2027-01-01 with a GitHub release: seven parts of the Overview in a given order, without the six boxes for the state of the router, and today's data in every line of the customer list.
+
+- What changed, tests and rollback: docs/ORDER.md.
+- App 1.4.0 is unchanged.
+- Rollback: install 0.67.0. Nothing is stored differently.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.67.0, the order of the pages and a fast start
 Asked for by the owner on 2026-12-31 with a brief of 17 points: every page of the panel and the customer page easier to manage in the present look, no lost record, faster, then a GitHub release once all checks pass. The same day the owner reported that the panel opens very slowly over ZeroTier on mobile data and that the count boxes of the Overview are too big.
 

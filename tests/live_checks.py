@@ -769,15 +769,54 @@ def office(page, expect, nav, tell, newest, records, today):
 
 
 def arranged(page, expect, nav):
-    """The order of the pages since 0.67.0: states at the top, ways back, named parts, unsaved changes and data of devices."""
-    # The state of the router in one row, each with the way to its page, and the time of the reading.
+    """The order of the pages: the Overview as the owner wants it, data of customers, ways back, named parts, unsaved changes and data of devices."""
+    # The order that the owner chose on 2027-01-01, on a phone and on a computer.
     nav("Overview")
-    strip = page.get_by_role("group", name="Health of the router")
-    expect(strip.get_by_role("button")).to_have_count(6)
-    expect(strip.get_by_role("button", name="Storage")).to_contain_text("% used")
-    expect(page.locator(".health-age")).to_contain_text(re.compile(r"read at \d\d:\d\d:\d\d"))
+    wanted = ["Customers and devices", "This month", "Customer speeds", "Needs attention", "Top customers", "Router health", "Network ports"]
+    size = page.viewport_size
+    for width in (386, 1280):
+        page.set_viewport_size({"width": width, "height": 860})
+        for name in wanted:
+            expect(page.locator("#overview").get_by_role("heading", name=name, exact=True)).to_be_visible(timeout=20000)
+        found = page.evaluate("""() => [...document.querySelectorAll('#overview h2')].filter(el => el.offsetParent)
+            .map(el => [el.textContent, Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().left)])""")
+        found = [name for name, *_ in sorted(found, key=lambda one: one[1:]) if name != "Router" and not name.startswith("Cudy")]
+        assert found[:7] == wanted, (width, found)
+    page.set_viewport_size(size)
+    # No box while all is well. A fault stands above everything and leads to its page.
+    state = {"synced": "1", "storageFree": None}
+
+    def told(route):
+        answer = route.fetch()
+        status = answer.json()
+        status["router"]["synced"] = state["synced"]
+        status["router"]["storageFree"] = state["storageFree"] or status["router"]["storage"]
+        status["router"]["memoryFree"] = status["router"]["memory"]
+        for link in status["links"]:
+            link["state"] = "up"
+        route.fulfill(json=status)
+    page.route("**/api/status", told)
+    strip, again = page.locator(".fault-strip"), page.locator("#overview").get_by_role("button", name="Refresh")
+    again.click()
+    expect(strip.locator("button:visible", has_text=re.compile("Clock|Storage|Memory|Internet"))).to_have_count(0)
+    state.update(synced="0", storageFree="1")
+    again.click()
+    expect(strip).to_contain_text("Not synchronized")
     strip.get_by_role("button", name="Storage").click()
     expect(page.locator("#database")).to_be_visible()
+    page.unroute("**/api/status")
+
+    # What each customer used today stands in the list, the same as in the sheet. Not read is not zero.
+    nav("Customers")
+    first = page.locator("article.customer:visible", has=page.locator(".spent:visible")).first
+    expect(first.locator(".spent b")).to_have_text(re.compile(r"^<?\d+\.\d\d [GT]B$"), timeout=20000)
+    assert first.locator(".spent b").text_content() == first.locator(".today strong").text_content()
+    page.route("**/api/usage-totals", lambda route: route.fulfill(json={"frame": "00"}))
+    page.evaluate("() => readCards(true)")
+    expect(first.locator(".spent b")).to_have_text("—")
+    page.unroute("**/api/usage-totals")
+    page.evaluate("() => readCards(true)")
+    expect(first.locator(".spent b")).not_to_have_text("—")
 
     # A filter, the scroll and the pressed button are still there after a customer was open.
     nav("Customers")
@@ -882,7 +921,7 @@ def arranged(page, expect, nav):
     page.locator("#test .check-steps").get_by_role("button", name="Services").first.click()
     expect(page.locator("#system")).to_be_visible()
     nav("Overview")
-    print("PASS order of the pages: health row, ways back, data of each device, named parts, unsaved edits, test result", flush=True)
+    print("PASS order of the pages: the Overview, faults only, data of each customer, ways back, data of each device, named parts, unsaved edits, test result", flush=True)
 
 
 def telegram(page, expect, lab):

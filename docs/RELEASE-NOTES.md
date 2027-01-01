@@ -1,15 +1,13 @@
 ## What is new in @VERSION@
 
-- **Opens in seconds over a slow link** such as ZeroTier on mobile data. With a made-up link of 200 ms the Overview is complete after 2.6 seconds instead of 28.9. Not measured on a real router yet.
-- **Overview**: health of the router, today's tasks and what needs attention come first, and every box leads to the place where it is solved. The counts are much smaller.
-- **Customers, Billing, Backups, Network, System** and the other pages: what you need every day first, settings and rare steps in parts of their own. The way back leads to the same place in the list.
-- **Data of each device** in a period or since the records began, and usage charts with units, totals and a table.
-- **Edits that are not saved** are named beside Save.
-- **Customer page**: amount and QR in one screen, details fold. Your own texts are unchanged.
+- **Overview in the order that the owner asked for**: customers and devices, this month, customer speeds, needs attention, top customers, router health, network ports. The rest follows.
+- **No more boxes for the state of the router while all is well.** One appears at the top only for a fault, and leads to the place where it is solved.
+- **Customers**: every line shows the data that the customer used today.
+- **From 0.66.0 or older** you also get [the changes of 0.67.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.67.0): every page easier to manage, and a much faster start over a slow link.
 - **The look, the billing rules and all records stay.** No table or setting changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
 - **App @APPVERSION@** is the same as before. There is nothing to install if you have it.
 - **From 0.66.0**: the page **Firmware update** in the panel writes this file. It needs the **System page** switched on. **From 0.65.0 or older**: LuCI is needed one last time, and [the changes of 0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) come with it.
-- **Going back**: to 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
+- **Going back**: to 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
 
 **What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) holds them too.
 

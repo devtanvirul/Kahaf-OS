@@ -1,3 +1,12 @@
+## Phase 12 · The owner's order of the Overview, and today's data in the list 0.68.0-r1
+
+Asked for by the owner on 2027-01-01, see [docs/ORDER.md](docs/ORDER.md).
+
+- **Overview** in the order that the owner gave: customers and devices, this month, customer speeds, needs attention, top customers, router health, network ports. Today's tasks, recent activity, router traffic and the details of the router follow.
+- **The six boxes with the state of the router are gone.** A box appears above everything only for a fault, for example a line that is down or a clock that is not synchronized, and leads to its page.
+- **Customers**: each line shows what the customer used today, from the same reading as the open customer. A line without this reading shows a dash, not zero.
+- No table, file, setting, billing rule or customer page changed. Going back to 0.67.0 needs nothing.
+
 ## Phase 12 · The order of the pages, and a fast start 0.67.0-r1
 
 Asked for by the owner on 2026-12-31, see [docs/ORDER.md](docs/ORDER.md). Colours, picture, billing rules and the owner's words stay.

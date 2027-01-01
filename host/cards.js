@@ -125,13 +125,17 @@ function customerTrip(row) {
     show.className = "open";
     show.setAttribute("aria-label", "Open " + title);
     article.classList.remove("folio");
-    article.append(customerTrip(row), Number(row.devices) ? strip() : block("live-none", "No device"), pay, show, sheet);
+    // What the customer used today, at the free end of the line with the days.
+    const line = customerTrip(row), spent = node("b", ""), today = block("spent", node("small", "Today"), spent);
+    line.append(today);
+    article.append(line, Number(row.devices) ? strip() : block("live-none", "No device"), pay, show, sheet);
     // Saved from its own sheet: the new record stays open.
     if (sheetOwner === row.id) queueMicrotask(() => { if (article.isConnected && sheetOwner === row.id) openSheet(row.id); });
 
     cardPaints.set(article, () => {
       const used = cardsUsed?.get(row.id), online = liveOnline(row.id);
-      amount.textContent = !cardsUsed ? "—" : usageGB(used || 0n);
+      amount.textContent = spent.textContent = !cardsUsed ? "—" : usageGB(used || 0n);
+      today.hidden = !Number(row.devices) && !used;
       state.textContent = !Number(row.devices) ? "No device" : !presence ? "Not checked" : online ? online + " online now" : "Offline";
       state.classList.toggle("on", online > 0);
     });

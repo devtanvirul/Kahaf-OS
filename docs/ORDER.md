@@ -1,10 +1,31 @@
-# The order of the pages · 0.67.0
+# The order of the pages · 0.67.0 and 0.68.0
+
+## 0.68.0: the owner's order of the Overview
+
+Asked for by the owner on 2027-01-01, after seeing 0.67.0.
+
+1. Customers and devices
+2. This month
+3. Customer speeds
+4. Needs attention, with payments to check above it while there are any
+5. Top customers
+6. Router health
+7. Network ports
+
+Today's tasks, recent activity, router traffic, the router and its connections come after these. On a computer, 3 and 4 stand side by side.
+
+- The row with six states of the router is gone. Storage and memory stand in Router health, the line and the clock in Connections and Router, access and counting on the System page. What was good about the row stays for a fault only: a box above the counts when the line is down, access or counting does not work, storage or memory is 85% full, the clock is not synchronized, or the numbers are old. Access or counting that the owner switched off is not a fault and shows no box.
+- Each line of the customer list shows the data that the customer used today. It comes from the reading that the list already makes for the open customer, so there is no further request. Without the reading it shows a dash. A customer without a device and without data shows nothing.
+
+Nothing is stored differently. Rollback: install 0.67.0, or revert the commit.
+
+## 0.67.0
 
 On 2026-12-31 the owner asked for a panel that is easier to manage, page by page, in the look that it has. The same day the owner reported that the panel opens very slowly over ZeroTier on mobile data. Both are in this version. Colours, picture, rules of billing and access, and the owner's words on the customer pages are the same.
 
 ## What moved
 
-- **Overview.** One row with the state of the internet line, access by plan, data counting, storage, memory and clock comes first, with the time of the reading. Then today's tasks and "Needs attention", then the live graph. Each box and each task opens the list or the setting behind it. The counts are smaller boxes, 52 px high on a phone.
+- **Overview.** (Order changed again in 0.68.0, see above.) One row with the state of the internet line, access by plan, data counting, storage, memory and clock comes first, with the time of the reading. Then today's tasks and "Needs attention", then the live graph. Each box and each task opens the list or the setting behind it. The counts are smaller boxes, 52 px high on a phone.
 - **Customers.** Search, filters, sort and groups stand together. Closing a customer leads back to the same line of the same list. The sheet of a customer keeps name, Pay, Edit and Portal in sight, and "Add customer" keeps the place of the device list free while it loads.
 - **Devices.** Search and filters above the list, a link to the customer, and the counted data of each device in the chosen period or since the records began. "No records" and 0 bytes are different words.
 - **Usage charts.** Period, unit, legend, totals and axes together, the whole period at once, the same numbers as a table. Missing, incomplete, coming and zero parts have their own signs.
@@ -52,11 +73,11 @@ No table, file or setting changed. tests/upgrade.sh takes made-up customers from
 ## Tests
 
 - tests/wire.py inside tests/billing_panel.sh: many requests on one connection, the longest waiting one gives way, and the bundled reads against the single ones.
-- `arranged` in tests/live_checks.py inside tests/live_panel.sh: health row, ways back, data of each device, named parts, unsaved edits, result of the router test.
+- `arranged` in tests/live_checks.py inside tests/live_panel.sh: order of the Overview on a phone and a computer, boxes for faults only, data of each customer in the list, ways back, data of each device, named parts, unsaved edits, result of the router test.
 - tests/portal/unit.c: which customer pages may fold the bill.
 
 Not tested: the real router, a real phone, the real ZeroTier link.
 
-## Rollback
+## Rollback of 0.67.0
 
 Install 0.66.0, or revert the commit. Records and settings are the same, nothing has to be changed first.
