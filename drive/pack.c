@@ -177,13 +177,17 @@ static enum Trouble crypt_file(const Seal *s,const unsigned char *head,uint64_t 
 
 /* ---- Collecting ---- */
 
+/* No links among the live records, where another account may write. Our own
+ * folder needs none of that, and SQLite would refuse it: /var is a link there. */
+static int links(const char *path) { return strncmp(path,RUN_DIR "/",strlen(RUN_DIR)+1) ? SQLITE_OPEN_NOFOLLOW : 0; }
+
 /* One consistent copy, while the programs go on writing, checked afterwards. */
 static bool snapshot(const char *from,const char *to)
 {
     sqlite3 *a=NULL,*b=NULL;
     sqlite3_stmt *q=NULL;
-    bool ok=!sqlite3_open_v2(from,&a,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) && !sqlite3_busy_timeout(a,5000) &&
-        !sqlite3_open_v2(to,&b,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|SQLITE_OPEN_NOFOLLOW,NULL);
+    bool ok=!sqlite3_open_v2(from,&a,SQLITE_OPEN_READONLY|links(from),NULL) && !sqlite3_busy_timeout(a,5000) &&
+        !sqlite3_open_v2(to,&b,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|links(to),NULL);
     if (ok) {
         sqlite3_backup *copy=sqlite3_backup_init(b,"main",a,"main");
         int rc=SQLITE_ERROR;
@@ -206,7 +210,7 @@ static int64_t customers_in(const char *path)
     sqlite3 *db=NULL;
     sqlite3_stmt *q=NULL;
     int64_t n=-1;
-    if (there(path) && !sqlite3_open_v2(path,&db,SQLITE_OPEN_READONLY|SQLITE_OPEN_NOFOLLOW,NULL) && !sqlite3_busy_timeout(db,3000) &&
+    if (there(path) && !sqlite3_open_v2(path,&db,SQLITE_OPEN_READONLY|links(path),NULL) && !sqlite3_busy_timeout(db,3000) &&
         !sqlite3_prepare_v2(db,"SELECT count(*) FROM customer WHERE retired=0",-1,&q,NULL) && sqlite3_step(q)==SQLITE_ROW) n=sqlite3_column_int64(q,0);
     sqlite3_finalize(q);
     sqlite3_close(db);
@@ -365,6 +369,13 @@ static bool room(const char *path,uint64_t bytes)
     return !statvfs(path,&fs) && (uint64_t)fs.f_bavail*fs.f_frsize>bytes+1024*1024;
 }
 
+/* Names the step in the system log, which the owner can send. */
+static bool step(const char *name,bool ok)
+{
+    if (!ok) fprintf(stderr,"Copy of everything: %s failed\n",name);
+    return ok;
+}
+
 static enum Trouble collect(const Seal *seal,int64_t made)
 {
     Info i;
@@ -372,16 +383,16 @@ static enum Trouble collect(const Seal *seal,int64_t made)
     unsigned char head[SEAL_HEAD]={0};
     char text[INFO_SIZE]={0};
     about(&i);
-    if (!plain(i.board,",") || !plain(i.release,"")) return NO_COPY;
-    if (!settings(&bytes)) return NO_COPY;
+    if (!step("router model",plain(i.board,",") && plain(i.release,""))) return NO_COPY;
+    if (!step("list of settings",settings(&bytes))) return NO_COPY;
     struct stat st;
     if (!lstat(STATE "/usage.db",&st)) bytes+=st.st_size;
     /* Files, archives, content and sealed file are in memory for a moment. */
     if (!room(RUN_DIR,(uint64_t)bytes*4)) return NO_SPACE;
-    if (!folders() || !records(&bytes) || !services()) return NO_COPY;
+    if (!step("work folder",folders()) || !step("records",records(&bytes)) || !step("services",services())) return NO_COPY;
     char *const first[]={TAR,"-czf",WORK_DIR "/files.tgz","-C",ROOT "/","-T",WORK_DIR "/list",NULL};
     char *const second[]={TAR,"-czf",WORK_DIR "/state.tgz","-C",STAGE,"etc",NULL};
-    if (!run_for(first,NULL,NULL,0,MINUTES) || !run_for(second,NULL,NULL,0,MINUTES)) return NO_COPY;
+    if (!step("settings",run_for(first,NULL,NULL,0,MINUTES)) || !step("archive",run_for(second,NULL,NULL,0,MINUTES))) return NO_COPY;
     i.customers=customers_in(STAGE "/etc/kahaf/state/billing.db");
     wipe(STAGE);
     snprintf(text,sizeof text,"v=1\nmade=%lld\nversion=%s\nrelease=%s\nboard=%s\ncustomers=%lld\nbytes=%lld\n",
