@@ -378,6 +378,8 @@ waits(settled, "copies go on")
 print("PASS drive restore: everything as it was, the old state kept aside and put back after a failure, copies go on")
 
 # Changing the address keeps the passphrase, and off forgets all of it.
+# The imitated Drive keeps one file for a name, and a name holds the second.
+time.sleep(1.1)
 count = len(files())
 assert call("save", url=URL, **{"pass": ""})["on"]
 waits(lambda: len(files()) > count and settled(), "after a change")
