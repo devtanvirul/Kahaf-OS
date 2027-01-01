@@ -2,6 +2,7 @@
 
 - [ ] 12 Copies of the whole router in Google Drive, asked for on 2027-01-01 (0.69.0).
   - [x] Sealed copy twice a day, restore on a fresh router, LuCI page, state in the panel, tests. docs/DRIVE.md.
+  - [x] One image and one public release with app 1.4.0, asked for by the owner: v0.69.0.
   - [ ] The owner sets it up with the real Google account and sees the first copy arrive.
   - [ ] A restore on a real router, best on the second WR3000S V1 while the first one is off.
 - [ ] 12 The owner's order of the Overview and today's data in the customer list, asked for on 2027-01-01 (0.68.0).

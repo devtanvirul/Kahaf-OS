@@ -3,6 +3,7 @@ Asked for by the owner on 2027-01-01: everything on the router twice a day to th
 
 - Set-up, security, tests, limits and rollback: docs/DRIVE.md.
 - App 1.4.0 is unchanged.
+- Public release [v0.69.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.0) on 2027-01-01 (Dhaka) with the .bin and app 1.4.0.
 - Rollback: **Turn off** in the LuCI line, install 0.68.0. Nothing is stored differently.
 - Not tested: the real Google, the real router, a real phone.
 
