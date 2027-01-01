@@ -4,6 +4,7 @@ Seen by the owner on 2027-01-01: after the update to 0.69.0 the browser still sh
 
 - After every new image the browser fetches the LuCI pages again.
 - "Backup of everything" says so when the router does not answer, instead of staying empty.
+- A guide in Bengali from a reset to the running router, docs/SETUP-BN.md and .pdf, asked for by the owner. Every release carries it from now on.
 - Nothing else changed. Going back to 0.69.0 needs nothing.
 
 ## Phase 12 · Copies of the whole router in Google Drive 0.69.0-r1
