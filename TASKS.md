@@ -2,7 +2,7 @@
 
 - [ ] 12 Any amount for unpaid months, asked for by the owner on 2027-01-01 (0.70.0).
   - [x] Router, panel, customer page, bot and guide, tested with made-up data.
-  - [ ] One image and one public release with app 1.4.0 and the guide, asked for by the owner.
+  - [x] One image and one public release with app 1.4.0 and the guide, asked for by the owner: v0.70.0.
   - [ ] On the owner's router: take a part of the bill of one customer and compare it with the customer page.
 - [ ] 12 Copies of the whole router in Google Drive, asked for on 2027-01-01 (0.69.0).
   - [x] Sealed copy twice a day, restore on a fresh router, LuCI page, state in the panel, tests. docs/DRIVE.md.
