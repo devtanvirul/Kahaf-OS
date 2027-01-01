@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.69.1, a new LuCI page after a firmware update
+Reported by the owner on 2027-01-01 after the update of the real router to 0.69.0. Cause, fix and rollback: LUCI-OLD-PAGE in BUGS.md. Not released yet.
+
 # Phase 12 · Package 0.69.0, copies of the whole router in Google Drive
 Asked for by the owner on 2027-01-01: everything on the router twice a day to the owner's own Google Drive, by itself, secure, and back after a reset from one file, with a release to install.
 

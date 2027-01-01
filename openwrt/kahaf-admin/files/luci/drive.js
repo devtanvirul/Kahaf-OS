@@ -216,6 +216,10 @@ return baseclass.extend({
 	render: function() {
 		this.place = E('div', { 'class': 'cbi-section', 'id': 'kahaf-drive' });
 		poll.add(() => this.refresh().catch(() => null), 10);
-		return this.refresh().catch(() => null).then(() => this.place);
+		return this.refresh().catch(() => {
+			/* Never an empty place: the owner would look for the button in vain. */
+			this.place.replaceChildren(E('h3', {}, _('Backup of everything')),
+				E('p', { 'class': 'alert-message warning' }, _('The router did not answer about its backups. Log out of LuCI, sign in again, and open this page once more.')));
+		}).then(() => this.place);
 	}
 });

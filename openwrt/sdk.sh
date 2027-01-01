@@ -186,6 +186,7 @@ test -x "$payload/usr/libexec/rpcd/kahaf-drive"
 readelf -h "$payload/usr/libexec/rpcd/kahaf-drive" | grep -E 'Machine:.*AArch64'
 for one in script.google.com script.googleusercontent.com /etc/ssl/certs/ca-certificates.crt /var/run/kahaf-drive; do grep -aqF "$one" "$payload/usr/libexec/rpcd/kahaf-drive"; done
 if grep -aqE 'script\.test|roots\.crt|8445|nobody' "$payload/usr/libexec/rpcd/kahaf-drive"; then exit 1; fi
+cmp "$payload/etc/uci-defaults/95_kahaf_luci" "$repo/openwrt/kahaf-admin/files/kahaf-luci.defaults"
 cmp "$payload/etc/init.d/kahaf-drive" "$repo/openwrt/kahaf-admin/files/kahaf-drive.init"
 cmp "$payload/usr/share/luci/menu.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/menu.json"
 cmp "$payload/usr/share/rpcd/acl.d/kahaf.json" "$repo/openwrt/kahaf-admin/files/luci/acl.json"

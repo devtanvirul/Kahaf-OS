@@ -14,7 +14,7 @@ new Function(pasted);
 const calls = [], answers = {};
 function page(state) {
 	const all = [], modal = [];
-	const make = (name, attributes, children) => ({ name, attributes: attributes || {}, children, value: '', textContent: '' });
+	const make = (name, attributes, children) => ({ name, attributes: attributes || {}, children, value: '', textContent: '', replaceChildren: (...rows) => make.replaced(rows) });
 	const text = one => Array.isArray(one) ? one.map(text).join('') : typeof one === 'string' ? one : one ? (one.textContent || '') + text(one.children) : '';
 	const find = (one, name) => Array.isArray(one) ? one.flatMap(part => find(part, name)) : one && typeof one === 'object' ? [ ...(one.attributes.id === name || one.name === 'button' && text(one) === name ? [ one ] : []), ...find(one.children, name) ] : [];
 	const drive = new Function('baseclass', 'poll', 'rpc', 'ui', 'script', '_', 'E', read('drive.js'))({ extend: one => one }, { add: () => {} },
@@ -23,7 +23,7 @@ function page(state) {
 			uploadFile: where => { calls.push([ 'upload', where ]); return Promise.resolve({}); } }, script, one => one, make);
 	drive.place = { replaceChildren: (...rows) => { drive.rows = rows; } };
 	drive.draw(state);
-	return { drive, modal, notes: all, says: () => text(drive.rows), asks: () => text(modal), press: name => find([ drive.rows, modal ], name).at(-1).attributes.click(), field: name => find(modal, name)[0], button: name => find([ drive.rows, modal ], name)[0] };
+	return { drive, make, text, modal, notes: all, says: () => text(drive.rows), asks: () => text(modal), press: name => find([ drive.rows, modal ], name).at(-1).attributes.click(), field: name => find(modal, name)[0], button: name => find([ drive.rows, modal ], name)[0] };
 }
 const off = { on: false, busy: false, tried: 0, last: 0, size: 0, trouble: '', broken: false };
 const now = Math.floor(Date.now() / 1000), on = { ...off, on: true, tried: now, last: now - 60, size: 2048 };
@@ -59,9 +59,9 @@ const now = Math.floor(Date.now() / 1000), on = { ...off, on: true, tried: now, 
 	p.field('kahaf-restore-pass').value = 'wrong';
 	await p.press('Check the file');
 	assert.match(p.field('kahaf-restore-info').textContent, /used then/);
-	answers.inspect = { made: now, customers: 48, version: '0.69.0', release: '25.12.6', here: 5 };
+	answers.inspect = { made: now, customers: 48, version: '0.69.1', release: '25.12.6', here: 5 };
 	await p.press('Check the file');
-	assert.match(p.asks(), /with 48 customers, made by Kahaf OS 0\.69\.0.*holds 5 customers now\. They are replaced/);
+	assert.match(p.asks(), /with 48 customers, made by Kahaf OS 0\.69\.1.*holds 5 customers now\. They are replaced/);
 	assert(!calls.some(one => one[0] === 'restore'));
 	answers.restore = { restoring: true };
 	await p.press('Restore and restart');
@@ -73,5 +73,13 @@ const now = Math.floor(Date.now() / 1000), on = { ...off, on: true, tried: now, 
 	await p.press('Restore from a backup file');
 	await p.press('Check the file');
 	assert.match(p.notes.at(-1), /another router model/);
+	// A router that does not answer is named, and the place is never empty.
+	const old = p.drive.refresh;
+	p.drive.refresh = () => Promise.reject(new Error('Access denied'));
+	const shown = new Promise(done => { p.drive.shown = done; });
+	p.make.replaced = rows => p.drive.shown(rows);
+	await p.drive.render();
+	assert.match(p.text(await shown), /Backup of everything.*did not answer.*sign in again/);
+	p.drive.refresh = old;
 	console.log('LuCI copies in Google Drive: set up, trouble in words, and a restore only after the file was shown.');
 })().catch(error => { console.error(error); process.exit(1); });

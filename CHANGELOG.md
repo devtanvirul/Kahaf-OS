@@ -1,3 +1,12 @@
+## Phase 12 · A new LuCI page after a firmware update 0.69.1-r1
+
+Seen by the owner on 2027-01-01: after the update to 0.69.0 the browser still showed the old page under **Services > Kahaf OS**, without "Backup of everything". An Incognito tab showed it.
+
+- After every new image the browser fetches the LuCI pages again.
+- "Backup of everything" says so when the router does not answer, instead of staying empty.
+- A guide in Bengali with pictures, from the cables and the PPPoE line to every switch of the panel, the copies in Google Drive and the way back, docs/SETUP-BN.md and .pdf, asked for by the owner. Every release carries it from now on.
+- Nothing else changed. Going back to 0.69.0 needs nothing.
+
 ## Phase 12 · Copies of the whole router in Google Drive 0.69.0-r1
 
 Asked for by the owner on 2027-01-01: everything on the router twice a day to the owner's own Google Drive, by itself, secure, and back after a reset from one file, with a release to install. See [docs/DRIVE.md](docs/DRIVE.md).
