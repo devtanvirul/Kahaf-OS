@@ -1,6 +1,6 @@
 ## A slow link and the order of the pages
 - bash tests/billing_panel.sh runs tests/wire.py in the management namespace: many requests on one connection, the longest waiting connection gives way, a refused request ends its connection, and each bundled read equals the single reads.
-- bash tests/live_panel.sh calls `arranged` of tests/live_checks.py: health row, ways back, data of each device, named parts, unsaved edits and the result of the router test. All pages at eight widths follow.
+- bash tests/live_panel.sh calls `arranged` of tests/live_checks.py: order of the Overview at 386 and 1280 px, no box without a fault, a box for a clock and a storage that are made up as faulty, data of each customer in the list and a dash without the reading, ways back, data of each device, named parts, unsaved edits and the result of the router test. All pages at eight widths follow.
 - The times in docs/ORDER.md came from a relay with a delay in front of `tests/live_panel.sh serve`. No test compares times, they depend on the computer.
 
 ## The Android app

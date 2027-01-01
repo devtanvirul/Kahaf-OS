@@ -10,7 +10,7 @@ const chartSigns = {future:"–", missing:"?", incomplete:"!", zero:"0"};
 // Round steps for the axis, in the unit that fits the highest bar.
 function chartScale(peak) {
   const [size, unit] = peak >= 1e12 ? [1e12, "TB"] : peak >= 1e8 ? [1e9, "GB"] : [1e6, "MB"];
-  const top = Math.max(peak / size, .001), rough = top / 4, power = 10 ** Math.floor(Math.log10(rough));
+  const top = Math.max(peak / size, .1), rough = top / 4, power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map(n => n * power).find(n => n >= rough * .999), count = Math.ceil(top / step - .001);
   return {unit, size, top:step * count, ticks:Array.from({length:count + 1}, (_, i) => Number((step * i).toPrecision(6)))};
 }

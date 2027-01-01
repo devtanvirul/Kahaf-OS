@@ -96,107 +96,91 @@ function pageParts(section, parts) {
 // A card with a title, what the step does, and its buttons.
 const taskCard = (title, about, ...buttons) => block("panel task-card", node("h3", title), node("p", about), block("actions", ...buttons));
 
-// ---- Overview: the state of the router in one row ----
+// ---- Overview: the order that the owner chose, and a box only for a fault ----
 
-const healthStrip = block("health-strip"), healthItems = new Map(), healthAge = node("p", "");
-const accessMode = {scope:null, traffic:null};
+// The facts behind these stand in Router health, Router and Connections. Here
+// a fault of the router appears above everything, and nothing while all is well.
+const faultStrip = block("fault-strip"), faultItems = new Map();
 {
-  const item = (key, label, look, action) => {
-    const button = overviewButton("", action), state = node("b", "Checking…"), mark = node("i", "");
-    mark.append(icon(look));
-    button.append(mark, block("", node("span", label), state), icon("right"));
-    healthItems.set(key, {button, state});
-    healthStrip.append(button);
+  const item = (key, label, action) => {
+    const button = overviewButton("", action), state = node("b", "");
+    button.append(block("", node("span", label), state), icon("right"));
+    button.hidden = true;
+    faultItems.set(key, {button, state});
+    faultStrip.append(button);
   };
-  healthStrip.setAttribute("role", "group");
-  healthStrip.setAttribute("aria-label", "Health of the router");
-  const health = () => healthPanel;
-  item("wan", "Internet line", "globe", () => goTo("Network", () => byId("uplink")));
-  item("scope", "Access by plan", "lock", () => goTo("System"));
-  item("traffic", "Data counting", "chart", () => goTo("System"));
-  item("storage", "Storage", "drive", () => goTo("Database"));
-  item("memory", "Memory", "ram", () => seekPart(health));
-  item("clock", "Clock", "clock", () => seekPart(() => overviewText.get("synced").closest(".panel")));
-  healthAge.className = "hint health-age";
-  overviewWarning.after(healthStrip, healthAge);
+  faultStrip.setAttribute("role", "group");
+  faultStrip.setAttribute("aria-label", "Faults of the router");
+  faultStrip.hidden = true;
+  item("read", "These numbers are old", () => overviewRefresh.click());
+  item("wan", "Internet line", () => goTo("Network", () => byId("uplink")));
+  item("scope", "Access by plan", () => goTo("System"));
+  item("traffic", "Data counting", () => goTo("System"));
+  item("storage", "Storage", () => goTo("Database"));
+  item("memory", "Memory", () => seekPart(() => healthPanel));
+  item("clock", "Clock", () => seekPart(() => overviewText.get("synced").closest(".panel")));
+  overviewWarning.after(faultStrip);
 }
-function setHealth(key, look, text) {
-  const {button, state} = healthItems.get(key);
-  button.className = look;
-  state.textContent = text;
-}
-let healthRead = "", scopeRead = "";
-function ageHealth(stale) {
-  healthStrip.classList.toggle("stale", stale);
-  healthAge.classList.toggle("overview-warning", stale);
-  healthAge.textContent = !healthRead ? "" : (stale ? "Not current. The last reading was at " + healthRead + ". Press Refresh." : "Line, storage, memory and clock read at " + healthRead + ", again every 30 seconds.") +
-    (scopeRead ? " Access and counting read at " + scopeRead + "." : "");
+function setFault(key, text) {
+  const {button, state} = faultItems.get(key);
+  state.textContent = text || "";
+  button.hidden = !text;
+  faultStrip.hidden = [...faultItems.values()].every(one => one.button.hidden);
 }
 {
   const render = renderOverview, refresh = refreshOverview, access = describeAccess, traffic = describeTraffic, readScope = readAccess, readCount = readTraffic, close = closeOverview;
+  const mode = {scope:null, traffic:null};
+  let readAt = "";
   renderOverview = status => {
     render(status);
     const {router, links} = status, wan = links.find(link => link.role === "wan")?.state;
-    setHealth("wan", {up:"good", down:"bad", missing:"bad", unset:"warn"}[wan] || "plain", {up:"Link up", down:"Link down", missing:"Not found", unset:"No line found"}[wan] || "Unknown");
+    setFault("wan", {down:"Link down", missing:"Not found"}[wan]);
     for (const [key, total, free] of [["storage", router.storage, router.storageFree], ["memory", router.memory, router.memoryFree]]) {
-      const used = total === null || free === null || !Number(total) ? null : Math.round(100 * (1 - Number(free) / Number(total)));
-      setHealth(key, used === null ? "plain" : used >= 85 ? "bad" : used >= 70 ? "warn" : "good", used === null ? "Unavailable" : used + "% used" + (used >= 85 ? ", high" : used >= 70 ? ", busy" : ""));
+      const used = total === null || free === null || !Number(total) ? 0 : Math.round(100 * (1 - Number(free) / Number(total)));
+      setFault(key, used >= 85 && used + "% used, high");
     }
-    setHealth("clock", router.synced === null ? "plain" : router.synced === "1" ? "good" : "warn", router.synced === null ? "Unknown" : router.synced === "1" ? "Synchronized" : "Not synchronized");
-    healthRead = clockNow();
-    ageHealth(false);
+    setFault("clock", router.synced === "0" && "Not synchronized");
+    readAt = clockNow();
+    setFault("read");
   };
   refreshOverview = async manual => {
-    const before = healthRead, session = generation;
+    const session = generation;
     await refresh(manual);
-    if (session === generation && csrf && overviewStatus.textContent.startsWith("Could not")) {
-      if (!before) for (const key of ["wan", "storage", "memory", "clock"]) setHealth(key, "plain", "Unavailable");
-      ageHealth(Boolean(before));
-    }
+    if (session === generation && csrf && overviewStatus.textContent.startsWith("Could not"))
+      setFault("read", readAt ? "Last reading at " + readAt + ". Press to read again" : "The router could not be read. Press to try again");
   };
-  describeAccess = (mode, ...rest) => {
-    accessMode.scope = mode;
-    return access(mode, ...rest);
-  };
-  describeTraffic = (mode, ...rest) => {
-    accessMode.traffic = mode;
-    return traffic(mode, ...rest);
-  };
-  const paint = (key, looks, texts) => {
-    const mode = accessMode[key];
-    setHealth(key, mode === null ? "plain" : looks[mode], mode === null ? "Unavailable" : texts[mode]);
-    scopeRead = clockNow();
-    ageHealth(healthStrip.classList.contains("stale"));
-  };
+  describeAccess = (code, ...rest) => { mode.scope = code; return access(code, ...rest); };
+  describeTraffic = (code, ...rest) => { mode.traffic = code; return traffic(code, ...rest); };
   readAccess = async () => {
     const session = generation;
-    accessMode.scope = null;
+    mode.scope = null;
     await readScope();
-    if (session === generation && csrf) paint("scope", ["warn", "good", "warn", "bad", "bad", "bad", "bad"], ["Switched off", "Enforced", "Enforced, clock unsure", "Not reliable", "Not up to date", "Not correct", "No answer"]);
+    if (session === generation && csrf) setFault("scope", mode.scope === null ? "Unavailable" : ["", "", "Enforced, clock unsure", "Not reliable", "Not up to date", "Not correct", "No answer"][mode.scope]);
   };
   readTraffic = async () => {
     const session = generation;
-    accessMode.traffic = null;
+    mode.traffic = null;
     await readCount();
-    if (session === generation && csrf) paint("traffic", ["warn", "good", "warn", "bad", "bad", "bad", "good"], ["Switched off", "Counting", "Waits for the clock", "Stopped", "Stopped", "Stopped", "On, no devices"]);
+    if (session === generation && csrf) setFault("traffic", mode.traffic === null ? "Unavailable" : ["", "", "Waits for the clock", "Stopped", "Stopped", "Stopped", ""][mode.traffic]);
   };
   const again = overviewRefresh.onclick;
   overviewRefresh.onclick = () => { again(); readAccess(); readTraffic(); };
   closeOverview = () => {
     close();
-    healthRead = scopeRead = "";
-    healthStrip.classList.remove("stale");
-    healthAge.textContent = "";
-    for (const key of healthItems.keys()) setHealth(key, "plain", "Checking…");
+    readAt = "";
+    for (const key of faultItems.keys()) setFault(key);
   };
 
-  // Tasks and the month on the left, the customers to call on the right, then the counts.
-  const [business, columns] = deskPanel.children, [tasks, recent] = columns.children, speeds = liveBoard.parentElement;
-  columns.replaceChildren(block("stack", tasks, business), attention);
-  speeds.append(liveBoard, recent);
-  deskPanel.replaceChildren(columns);
-  overviewTilesBox.before(claims, deskPanel, node("h2", "Customers and devices"));
-  overviewTilesBox.previousElementSibling.className = "tiles-title";
+  // 1 customers and devices, 2 this month, 3 speeds, 4 needs attention, 5 top
+  // customers, 6 health, 7 ports. Then tasks, activity, traffic and the router.
+  const [business, work] = deskPanel.children, people = node("h2", "Customers and devices");
+  const speeds = liveBoard.parentElement, shore = block("quay shore", healthPanel, portPanel);
+  people.className = "tiles-title";
+  overviewTilesBox.before(people);
+  overviewNote.after(business, speeds, todayBest.parentElement, shore, deskPanel, todayTraffic.parentElement);
+  speeds.append(block("stack", claims, attention));
+  deskPanel.replaceChildren(work);
+  deskPanel.setAttribute("aria-label", "Tasks and activity");
   overviewNote.textContent = "Counted for today in Dhaka. Grace: the bill is due and the internet still works. Expired: the internet is off. Needs attention: both together. " +
     "Registered: saved devices, online or not. Unassigned: devices on the network without a customer. Online and Unassigned are read when this page opens and on Refresh.";
 }

@@ -8,13 +8,12 @@ const todayOnline = overviewTile("Online devices", "wifi", "good", () => openDev
 const todayNew = overviewTile("Unassigned", "devices", "warn", () => openDevices("new"), true);
 const todayUsed = iconButton("chart", "", () => openUsage()), todayUsedText = todayUsed.lastElementChild;
 const todayTotal = node("b", ""), todayChart = block("usage"), todayTop = block("top-list"), todayDate = node("span", "");
-const todayTopNote = node("span", ""), todayTabs = block("tabs");
+const todayTopNote = node("span", ""), todayTabs = [block("tabs"), block("tabs")];
 const todayEarlier = iconButton("left", "Previous period", () => moveToday(-1));
 const todayLater = iconButton("right", "Next period", () => moveToday(1));
-const todayPanels = block("overview-columns wide",
-  block("panel", block("panel-head", node("h2", "Router traffic"), linkButton("Report", () => openUsage(todayPeriod, todayBack))),
-    block("panel-head", todayTotal, todayTabs), todayChart, block("panel-head steps", todayEarlier, todayDate, todayLater)),
-  block("panel", block("panel-head", node("h2", "Top customers"), todayTopNote), todayTop));
+const todayTraffic = block("panel", block("panel-head", node("h2", "Router traffic"), linkButton("Report", () => openUsage(todayPeriod, todayBack))),
+    block("panel-head", todayTotal, todayTabs[1]), todayChart, block("panel-head steps", todayEarlier, todayDate, todayLater));
+const todayBest = block("panel", block("panel-head", node("h2", "Top customers"), todayTopNote), todayTabs[0], todayTop);
 
 // A small text link with an arrow, as in the headings of the cards.
 function linkButton(text, action) {
@@ -46,14 +45,17 @@ function openUsage(period = 0, back = 0) {
   todayUsed.classList.add("first");
   heroLinks.append(todayUsed);
   heroLinks.hidden = false;
-  quay.before(todayPanels);
-  todayTabs.setAttribute("role", "group");
-  todayTabs.setAttribute("aria-label", "Period of the traffic");
-  ["Day", "Week", "Month", "Year"].forEach((text, i) => todayTabs.append(overviewButton(text, () => {
-    todayPeriod = i;
-    todayBack = 0;
-    showPeriod();
-  })));
+  quay.before(block("overview-columns", todayBest), block("overview-columns", todayTraffic));
+  // The two cards stand apart and show the same period.
+  todayTabs.forEach((tabs, k) => {
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", k ? "Period of the traffic" : "Period of the top customers");
+    ["Day", "Week", "Month", "Year"].forEach((text, i) => tabs.append(overviewButton(text, () => {
+      todayPeriod = i;
+      todayBack = 0;
+      showPeriod();
+    })));
+  });
   for (const button of [todayEarlier, todayLater]) {
     button.setAttribute("aria-label", button.textContent);
     button.lastChild.remove();
@@ -77,7 +79,7 @@ async function showPeriod() {
 }
 
 function markPeriod() {
-  [...todayTabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === todayPeriod)));
+  for (const tabs of todayTabs) [...tabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === todayPeriod)));
   todayLater.disabled = !todayBack;
 }
 
@@ -112,7 +114,7 @@ async function readToday(session) {
     todayUsedText.textContent = usageGB(total) + " today";
     todayUsed.hidden = !summary.recorded;
   }
-  todayPanels.hidden = false;
+  todayBest.hidden = todayTraffic.hidden = false;
 }
 
 async function loadToday(now) {
@@ -152,7 +154,7 @@ async function loadToday(now) {
 }
 
 function hideToday() {
-  todayPanels.hidden = todayUsed.hidden = true;
+  todayBest.hidden = todayTraffic.hidden = todayUsed.hidden = true;
 }
 
 function closeToday() {
