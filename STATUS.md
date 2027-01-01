@@ -3,6 +3,7 @@ Asked for by the owner on 2027-01-01 with a GitHub release: seven parts of the O
 
 - What changed, tests and rollback: docs/ORDER.md.
 - App 1.4.0 is unchanged.
+- Public release [v0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0) on 2027-01-01 (Dhaka) with the .bin and app 1.4.0.
 - Rollback: install 0.67.0. Nothing is stored differently.
 - Not tested: the real router, a real phone.
 
