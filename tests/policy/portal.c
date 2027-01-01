@@ -138,7 +138,7 @@ static void later(sqlite3 *db)
     Entry e;
     assert(!store_latest(db,2,&e));
     Plan q;
-    assert(!billing_postpone(&e.account,20261228,20270205,&q) && !store_plan(db,2,2,0,20261228,q));
+    assert(!billing_postpone(&e.account,20261228,20270205,false,&q) && !store_plan(db,2,2,0,20261228,q));
     static const struct { int day; enum PortalView view; const char *want[5],*no; } at[]={
         {20270120,PAGE_OPEN,{"</svg>১ মাস বাকি</em>","<h1>আপনার ১ মাসের বিল বাকি</h1><p>05/02/2027 তারিখের মধ্যে বিল পরিশোধ করুন।</p>",
             "মোট বিল<strong>৳500</strong>","<dt>26/12 থেকে 25/01</dt><dd>৳500</dd><dt>বিল দেওয়ার শেষ তারিখ</dt><dd>05/02/2027</dd></dl>","বুঝেছি"},"26/01"},
@@ -172,6 +172,11 @@ static void later(sqlite3 *db)
     /* 02/02: one month paid, one is left with the same last day. 08/02: all paid. */
     assert(!store_apply(db,2,1,2,20270202,PAY,600,DAILY,&e));
     assert(!portal_read(db,&s,20270202,&n) && n.access==ALLOW_GRACE && n.months==1 && n.bill==400 && n.credit==100 && n.due==20270205);
+    /* 100 of 500 are six days of the month: paid up to 31/01, and no line for credit. */
+    f=open_memstream(&body,&size);
+    assert(f && !portal_render(f,&n,&prefs) && !fclose(f));
+    assert(strstr(body,"<dt>01/02 থেকে 25/02</dt><dd>৳400</dd>") && !strstr(body,"জমা আছে"));
+    free(body);
     assert(!store_apply(db,2,2,3,20270208,PAY,400,DAILY,&e));
     assert(!portal_read(db,&s,20270208,&n) && n.access==ALLOW && n.end==20270227 && n.left==19 && n.paid==400 && !n.months);
     Claim claim={.owner=2,.revision=2,.day=20270208,.at=1,.amount=400,.state=CLAIM_WAITS,.name="রহিম",.last="1234"};

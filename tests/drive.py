@@ -340,7 +340,7 @@ fresh()
 ledger(root / "etc/kahaf/state/billing.db", 5)
 call("status")
 file = inspect(hand)
-assert file["customers"] == customers and file["here"] == 4 and file["version"] == "0.69.1", file
+assert file["customers"] == customers and file["here"] == 4 and file["version"] == "0.70.0", file
 assert call("status")["staged"]["made"] == file["made"] and call("restore", made=file["made"] + 1) == {"error": "file"}
 assert "staged" not in call("drop") and call("restore", made=file["made"]) == {"error": "file"}
 # It cannot be written completely: the router goes back to what it had.

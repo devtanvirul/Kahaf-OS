@@ -12,7 +12,7 @@ typedef struct {
     int day;
     enum Change change;
     Binding binding;
-    bool plan_edit,rate_edit;
+    bool plan_edit,postpone,rate_edit;
     Rates rates;
     uint64_t revision;
 } CustomerReview;
@@ -30,7 +30,7 @@ int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite
  * yesterday to end it now, or 0 for the usual grace days. */
 enum { POSTPONE_MOST=366 };
 int postpone_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
-                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until);
+                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until,bool skip);
 int rates_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
                   int64_t now,sqlite3_int64 owner,sqlite3_int64 version,Rates rates);
 int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,

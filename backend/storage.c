@@ -403,7 +403,7 @@ int store_apply(sqlite3 *db, uint64_t id, uint64_t expected, uint64_t request,
 }
 
 static int write_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
-               int day,Plan requested)
+               int day,Plan requested,bool settled)
 {
     if (!db || !valid_id(id) || revision>=INT64_MAX) return BAD_INPUT;
     int rc=active_profile(db,id,profile_version);
@@ -414,8 +414,14 @@ static int write_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t 
     if (a.revision!=revision) return STALE;
     if (a.last_request>=INT64_MAX) return RANGE_ERROR;
     if (day<a.last_day) return CLOCK_BACK;
-    requested.credit=a.plan.credit;
-    requested.anchor=requested.end==a.plan.end ? a.plan.anchor : requested.end%100;
+    if (settled) {
+        /* Credit may only turn into the months that it pays for. */
+        if (requested.fee!=a.plan.fee || requested.credit>a.plan.credit ||
+            (requested.credit!=a.plan.credit && requested.credit!=a.plan.credit%a.plan.fee)) return BAD_INPUT;
+    } else {
+        requested.credit=a.plan.credit;
+        requested.anchor=requested.end==a.plan.end ? a.plan.anchor : requested.end%100;
+    }
     if (billing_state(&requested,day)==INVALID) return BAD_INPUT;
     a.plan=requested;
     a.last_day=day;
@@ -429,7 +435,15 @@ int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revisio
 {
     if (!db) return BAD_INPUT;
     if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
-    return finish(db,write_plan(db,id,profile_version,revision,day,requested));
+    return finish(db,write_plan(db,id,profile_version,revision,day,requested,false));
+}
+
+int store_postpone(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+                   int day,Plan reviewed)
+{
+    if (!db) return BAD_INPUT;
+    if (run(db,"BEGIN IMMEDIATE")) return DB_ERROR;
+    return finish(db,write_plan(db,id,profile_version,revision,day,reviewed,true));
 }
 
 /* All customers are checked again under the same lock. The immutable ledger
@@ -458,7 +472,7 @@ int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day)
             if (rc) break;
             t.seq++;
         }
-        rc=write_plan(db,e->id,e->version,e->revision,day,e->plan);
+        rc=write_plan(db,e->id,e->version,e->revision,day,e->plan,false);
         if (!rc && (sqlite3_bind_int64(q,1,last+1) || sqlite3_bind_int64(q,2,e->id) ||
             sqlite3_bind_int64(q,3,e->revision+1) || sqlite3_bind_int64(q,4,t.seq) ||
             sqlite3_bind_int(q,5,old) || sqlite3_step(q)!=SQLITE_DONE || sqlite3_reset(q))) rc=DB_ERROR;

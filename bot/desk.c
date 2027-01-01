@@ -293,7 +293,7 @@ int desk_save_payment(int64_t id,const Booking *r,Booking *e)
 int desk_later(int64_t id,int64_t revision,int until,Later *l)
 {
     const char *j;
-    uint8_t f[45];
+    uint8_t f[46];
     int rc=ask(&j,"/api/postpone","%016" PRIx64 "%016" PRIx64 "%08x",(uint64_t)id,(uint64_t)revision,(unsigned)until);
     if (rc!=DONE) return rc;
     if (!frame(j,f,sizeof f)) return LOST;
@@ -304,6 +304,7 @@ int desk_later(int64_t id,int64_t revision,int until,Later *l)
     l->due=field(f+25,8);
     l->from=(int)field(f+33,4);
     l->then=field(f+37,8);
+    l->anchor=f[45];
     return DONE;
 }
 

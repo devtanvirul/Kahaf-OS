@@ -13,18 +13,18 @@ static void later(sqlite3 *db,CustomerReview *r,Admin *a,const Ticket *t,int64_t
     Entry e;
     Profile p;
     assert(!registry_profile(db,2,&p));
-    assert(postpone_prepare(r,a,&(Ticket){0},db,now,20261228,2,0,20270205)==FORBIDDEN);
-    assert(postpone_prepare(r,a,t,db,now,20261225,2,0,20270205)==BAD_INPUT);  /* Still paid. */
-    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205)==STALE);
-    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20261226)==BAD_INPUT);  /* Longer ago than yesterday. */
-    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20271230)==BAD_INPUT);  /* More than a year. */
-    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,0)==BAD_INPUT);         /* Nothing to take back. */
-    assert(postpone_prepare(r,a,t,db,now,20270110,2,0,20270109)==BAD_INPUT);  /* Off already. */
-    assert(!postpone_prepare(r,a,t,db,now,20261228,2,0,20270205));
+    assert(postpone_prepare(r,a,&(Ticket){0},db,now,20261228,2,0,20270205,false)==FORBIDDEN);
+    assert(postpone_prepare(r,a,t,db,now,20261225,2,0,20270205,false)==BAD_INPUT);  /* Still paid. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205,false)==STALE);
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20261226,false)==BAD_INPUT);  /* Longer ago than yesterday. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,20271230,false)==BAD_INPUT);  /* More than a year. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,0,0,false)==BAD_INPUT);         /* Nothing to take back. */
+    assert(postpone_prepare(r,a,t,db,now,20270110,2,0,20270109,false)==BAD_INPUT);  /* Off already. */
+    assert(!postpone_prepare(r,a,t,db,now,20261228,2,0,20270205,false));
     assert(!customer_confirm(r,a,t,db,now,20261228,2,r->token));
     assert(!store_latest(db,2,&e) && e.op==POLICY && e.account.revision==1 && e.account.plan.end==20261225);
     assert(billing_grace_end(&e.account.plan)==20270205 && billing_usual(&e.account.plan)==5);
-    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205)==BAD_INPUT);  /* The same day again. */
+    assert(postpone_prepare(r,a,t,db,now,20261228,2,1,20270205,false)==BAD_INPUT);  /* The same day again. */
     /* An edited fee or edited grace days keep the promised day, another end takes it away. */
     Plan plan=e.account.plan;
     plan.grace=5;
@@ -35,21 +35,29 @@ static void later(sqlite3 *db,CustomerReview *r,Admin *a,const Ticket *t,int64_t
     plan.end=20270125;
     assert(!plan_prepare(r,a,t,db,now,20261228,2,p.version,1,plan) && r->plan.grace==7);
     /* A payment in between makes the approval stale. */
-    assert(!postpone_prepare(r,a,t,db,now,20270126,2,1,20270210));
+    assert(!postpone_prepare(r,a,t,db,now,20270126,2,1,20270210,false));
     assert(!store_apply(db,2,1,2,20270126,PAY,500,DAILY,&e) && e.months==1 && billing_promised(&e.account.plan));
     assert(customer_confirm(r,a,t,db,now,20270126,2,r->token)==STALE);
     /* Off now, on again on a later day without paying for the days between, and back. */
-    assert(!postpone_prepare(r,a,t,db,now,20270130,2,2,20270129) && !customer_confirm(r,a,t,db,now,20270130,2,r->token));
+    assert(!postpone_prepare(r,a,t,db,now,20270130,2,2,20270129,false) && !customer_confirm(r,a,t,db,now,20270130,2,r->token));
     assert(!store_latest(db,2,&e) && billing_state(&e.account.plan,20270130)==EXPIRED);
-    assert(!postpone_prepare(r,a,t,db,now,20270204,2,3,20270210) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
+    assert(!postpone_prepare(r,a,t,db,now,20270204,2,3,20270210,true) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
     assert(!store_latest(db,2,&e) && e.account.plan.end==20270130 && e.account.plan.anchor==30 &&
         billing_state(&e.account.plan,20270210)==GRACE);
-    assert(!postpone_prepare(r,a,t,db,now,20270204,2,4,0) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
+    assert(!postpone_prepare(r,a,t,db,now,20270204,2,4,0,false) && !customer_confirm(r,a,t,db,now,20270204,2,r->token));
     assert(!store_latest(db,2,&e) && e.account.plan.grace==5);
     /* Switched off by hand counts as a day without internet, and a promise turns it on. */
     assert(!store_policy(db,2,5,6,20270204,false,true));
-    assert(!postpone_prepare(r,a,t,db,now,20270207,2,6,20270215) && !customer_confirm(r,a,t,db,now,20270207,2,r->token));
+    assert(!postpone_prepare(r,a,t,db,now,20270207,2,6,20270215,false) && !customer_confirm(r,a,t,db,now,20270207,2,r->token));
     assert(!store_latest(db,2,&e) && !e.account.plan.forced && billing_state(&e.account.plan,20270207)==GRACE);
+    /* Credit worth a month clears the oldest one, and is spent by that. */
+    Journal extra={.id=2,.version=p.version,.rev=(int64_t)e.account.revision,.day=20270207,.kind=1,.amount=700,.memo="test"};
+    assert(!store_journal(db,&extra,false) && !store_journal(db,&extra,true) && !store_latest(db,2,&e));
+    Plan had=e.account.plan;
+    assert(had.credit==700 && !postpone_prepare(r,a,t,db,now,20270320,2,e.account.revision,20270325,false));
+    assert(!customer_confirm(r,a,t,db,now,20270320,2,r->token) && !store_latest(db,2,&e));
+    assert(e.account.plan.credit==200 && e.account.plan.end>had.end && e.account.plan.anchor==had.anchor &&
+        billing_grace_end(&e.account.plan)==20270325);
     puts("PASS pay next month: limits, approval, plan edit, partial payment, off, on again and back");
 }
 

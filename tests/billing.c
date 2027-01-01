@@ -106,18 +106,18 @@ static void later(void)
     Plan q;
     int from,to;
     int64_t v;
-    assert(billing_postpone(&a,20261225,20270205,&q)==BAD_INPUT);
-    assert(billing_postpone(&a,20261228,0,&q)==BAD_INPUT);
-    assert(billing_postpone(&a,20261228,20261224,&q)==BAD_INPUT);
-    assert(billing_postpone(&a,20261228,20270231,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261225,20270205,false,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,0,false,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,20261224,false,&q)==BAD_INPUT);
+    assert(billing_postpone(&a,20261228,20270231,false,&q)==BAD_INPUT);
     assert(!billing_months(&a,20261228) && !billing_promised(&a.plan) && billing_usual(&a.plan)==5);
     b=a;
     b.plan.blocked=true;
-    assert(billing_postpone(&b,20261228,20270205,&q)==BAD_INPUT);
+    assert(billing_postpone(&b,20261228,20270205,false,&q)==BAD_INPUT);
     b=a;
     b.plan.fee=0;
-    assert(billing_postpone(&b,20261228,20270205,&q)==BAD_INPUT);
-    assert(!billing_postpone(&a,20261228,20270205,&q));
+    assert(billing_postpone(&b,20261228,20270205,false,&q)==BAD_INPUT);
+    assert(!billing_postpone(&a,20261228,20270205,false,&q));
     assert(billing_promised(&q) && billing_usual(&q)==5 && q.end==20261225 && billing_grace_end(&q)==20270205);
     a.plan=q;
     /* Each month begun is due as a whole. No day is charged. */
@@ -152,24 +152,25 @@ static void later(void)
     b=a;
     assert(!billing_pay(&b,1,20270216,500,DAILY,&r) && r.months==1 && b.plan.end==20270125);
     assert(billing_state(&b.plan,20270216)==EXPIRED && billing_months(&b,20270216)==1);
-    /* On again after that: the days off move the end. */
-    assert(!billing_postpone(&a,20270216,20270228,&q) && q.end==20270104 && q.anchor==4 && billing_grace_end(&q)==20270228);
+    /* On again after that: the days off stay due, or move the end if the owner says so. */
+    assert(!billing_postpone(&a,20270216,20270228,false,&q) && q.end==20261225 && billing_grace_end(&q)==20270228);
+    assert(!billing_postpone(&a,20270216,20270228,true,&q) && q.end==20270104 && q.anchor==4 && billing_grace_end(&q)==20270228);
     b=a;
     b.plan=q;
     assert(billing_months(&b,20270216)==2);
     /* Off now, another day, and back to the usual days. */
-    assert(!billing_postpone(&a,20270115,20270114,&q) && billing_state(&q,20270115)==EXPIRED && q.end==a.plan.end);
-    assert(!billing_postpone(&a,20270115,20270301,&q) && billing_grace_end(&q)==20270301 && q.end==a.plan.end);
-    assert(!billing_postpone(&a,20270115,0,&q) && q.grace==5);
+    assert(!billing_postpone(&a,20270115,20270114,false,&q) && billing_state(&q,20270115)==EXPIRED && q.end==a.plan.end);
+    assert(!billing_postpone(&a,20270115,20270301,false,&q) && billing_grace_end(&q)==20270301 && q.end==a.plan.end);
+    assert(!billing_postpone(&a,20270115,0,false,&q) && q.grace==5);
     /* An unlimited grace period comes back as such. */
     a.plan.grace=-1;
-    assert(!billing_postpone(&a,20270115,20270201,&q) && billing_promised(&q) && billing_usual(&q)==-1);
+    assert(!billing_postpone(&a,20270115,20270201,false,&q) && billing_promised(&q) && billing_usual(&q)==-1);
     a.plan=q;
     assert(billing_state(&a.plan,20270202)==EXPIRED);
     assert(!billing_pay(&a,1,20270120,500,DAILY,&r) && a.plan.grace==-1);
     /* The last day of each month stays the last. */
     a=(Account){.plan={20270131,31,3,300,0,false,false},.id=1};
-    assert(!billing_postpone(&a,20270201,20270410,&q));
+    assert(!billing_postpone(&a,20270201,20270410,false,&q));
     a.plan=q;
     billing_month(&a.plan,2,&from,&to);
     assert(from==20270301 && to==20270331);
@@ -178,10 +179,61 @@ static void later(void)
     for (int day=1;day<=58;day++) {
         a=(Account){.plan={20270131,31,3,300,0,false,false},.id=1};
         int today=day<=28 ? 20270200+day : 20270300+day-28;
-        assert(!billing_postpone(&a,20270201,20270320,&a.plan));
+        assert(!billing_postpone(&a,20270201,20270320,false,&a.plan));
         assert(!billing_total(&a,today,1,&v) && !billing_daily(&a,today,v,&q,&to));
         assert(billing_state(&q,today)==ACTIVE && !q.credit && !billing_promised(&q));
         assert(!billing_daily(&a,today,v-1,&q,&to) && billing_state(&q,today)!=ACTIVE);
+    }
+}
+
+/* What the owner asked for: months pile up, any amount clears the oldest ones. */
+static void arrears(void)
+{
+    Account a={.plan={20261130,30,5,200,0,false,false},.id=1},b;
+    Receipt r;
+    Plan q;
+    int64_t v;
+    /* Off since 6 December. Two months are due, and 200 leaves one. */
+    assert(!billing_postpone(&a,20270101,20270107,false,&a.plan));
+    assert(a.plan.end==20261130 && billing_state(&a.plan,20270107)==GRACE && billing_state(&a.plan,20270108)==EXPIRED);
+    assert(billing_months(&a,20270101)==2 && !billing_total(&a,20270101,1,&v) && v==400);
+    assert(!billing_pay(&a,1,20270101,200,DAILY,&r) && r.months==1 && a.plan.end==20261230 && !a.plan.credit);
+    assert(billing_months(&a,20270101)==1 && !billing_total(&a,20270101,1,&v) && v==200 && billing_grace_end(&a.plan)==20270107);
+    /* The same money waited as credit before the day was set. */
+    a=(Account){.plan={20261130,30,5,200,200,false,false},.id=1};
+    assert(!billing_postpone(&a,20270101,20270107,false,&q) && q.end==20261230 && !q.credit && billing_grace_end(&q)==20270107);
+    b=a;
+    b.plan=q;
+    assert(billing_months(&b,20270101)==1);
+    /* A promise of 0.69 still holds such credit. Shown as paid, stored as it was. */
+    a.plan.grace=PROMISE*7+38;
+    b=a;
+    assert(billing_months(&b,20270101)==2);
+    billing_settled(&b,20270101);
+    assert(billing_months(&b,20270101)==1 && !b.plan.credit && billing_grace_end(&b.plan)==20270107 && b.revision==a.revision);
+    assert(!billing_total(&b,20270101,1,&v) && v==200 && !billing_total(&a,20270101,1,&v) && v==200);
+    /* Credit for everything ends the agreement, and is never only shown. */
+    a.plan.credit=450;
+    b=a;
+    billing_settled(&b,20270101);
+    assert(b.plan.credit==450 && b.plan.end==20261130);
+    assert(!billing_postpone(&a,20270101,20270107,false,&q) && q.end==20270130 && q.credit==50 && !billing_promised(&q));
+    /* 350 of 600, and any other amount, for up to 24 unpaid months. */
+    a=(Account){.plan={20260831,31,5,150,0,false,false},.id=1};
+    assert(!billing_postpone(&a,20261215,20261231,false,&a.plan) && billing_months(&a,20261215)==4);
+    assert(!billing_pay(&a,1,20261215,350,DAILY,&r) && r.months==2 && a.plan.end==20261031 && a.plan.credit==50);
+    assert(billing_months(&a,20261215)==2 && !billing_total(&a,20261215,1,&v) && v==250 && billing_grace_end(&a.plan)==20261231);
+    for (int n=1;n<=24;n++) for (int pay=1;pay<=150*n;pay+=7) {
+        int today=20261115,end=billing_shift(today,-30*n);
+        a=(Account){.plan={end,end%100,5,150,0,false,false},.id=1};
+        assert(!billing_postpone(&a,today,20261130,false,&a.plan));
+        int due=billing_months(&a,today);
+        int64_t before,after;
+        assert(due>=n-1 && !billing_total(&a,today,1,&before) && before==150*due);
+        assert(!billing_pay(&a,1,today,pay,DAILY,&r) && r.months==pay/150 && a.plan.credit==pay%150);
+        if (pay>=before) { assert(a.plan.end>=today); continue; }
+        assert(billing_months(&a,today)==due-pay/150 && !billing_total(&a,today,1,&after) && after==before-pay);
+        assert(billing_grace_end(&a.plan)==20261130);
     }
 }
 
@@ -259,6 +311,7 @@ int main(int argc, char **argv)
     monthly_policy();
     daily();
     later();
+    arrears();
     puts("C billing boundary and mutation checks passed");
     return 0;
 }

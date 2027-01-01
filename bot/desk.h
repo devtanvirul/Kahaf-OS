@@ -52,7 +52,7 @@ int desk_review_payment(int64_t id,int64_t revision,int64_t amount,int op,bool w
 int desk_save_payment(int64_t id,const Booking *review,Booking *out);
 
 /* Pay next month. last 0 means the usual grace days. */
-typedef struct { char token[TOKEN_HEX]; int end,last,months,from; int64_t due,then; } Later;
+typedef struct { char token[TOKEN_HEX]; int end,last,months,from,anchor; int64_t due,then; } Later;
 int desk_later(int64_t id,int64_t revision,int until,Later *out);
 typedef struct { int64_t id,revision,fee,due; int end,last,months,anchor; bool on; } Promise;
 int desk_promise(int64_t id,Promise *out); /* GONE without one */

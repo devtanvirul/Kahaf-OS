@@ -149,7 +149,7 @@ int plan_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite
 }
 
 int postpone_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sqlite3 *db,
-                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until)
+                     int64_t now,int today,sqlite3_int64 owner,uint64_t revision,int until,bool skip)
 {
     if (!review || !db) return BAD_INPUT;
     if (!admin_authorized(admin,ticket,now)) return FORBIDDEN;
@@ -164,15 +164,16 @@ int postpone_prepare(CustomerReview *review,Admin *admin,const Ticket *ticket,sq
     if (a->revision!=revision) return STALE;
     if (today<a->last_day) return CLOCK_BACK;
     if (a->last_request>=INT64_MAX) return RANGE_ERROR;
-    rc=billing_postpone(a,today,until,&plan);
+    rc=billing_postpone(a,today,until,skip,&plan);
     if (rc) return rc;
     if (until && (billing_days(today,until)>POSTPONE_MOST || billing_days(today,until)< -1 ||
         /* Only what is on can be switched off. */
         (until<today && billing_state(&a->plan,today)!=GRACE))) return BAD_INPUT;
-    if (plan.grace==a->plan.grace && plan.end==a->plan.end && plan.forced==a->plan.forced) return BAD_INPUT;
+    if (plan.grace==a->plan.grace && plan.credit==a->plan.credit && plan.end==a->plan.end && plan.forced==a->plan.forced) return BAD_INPUT;
     review->plan=plan;
     review->revision=revision;
     review->plan_edit=true;
+    review->postpone=true;
     return issue(review,ticket,now,today,&p);
 }
 
@@ -205,6 +206,7 @@ int customer_confirm(CustomerReview *review,Admin *admin,const Ticket *ticket,sq
     int rc=STALE;
     if (today==review->day) {
         if (review->rate_edit) rc=rates_append(db,owner,p->version,&review->rates);
+        else if (review->postpone) rc=store_postpone(db,owner,p->version,review->revision,today,review->plan);
         else if (review->plan_edit) rc=store_plan(db,owner,p->version,review->revision,today,review->plan);
         else rc=registry_change(db,&change);
     }
