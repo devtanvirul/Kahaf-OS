@@ -3,6 +3,7 @@ Asked for by the owner on 2026-12-31 with a brief of 17 points: every page of th
 
 - What changed, cause of the slow start, measurements, tests and rollback: docs/ORDER.md.
 - App 1.4.0 is unchanged.
+- Public release [v0.67.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.67.0) on 2027-01-01 (Dhaka) with the .bin and app 1.4.0.
 - Rollback: install 0.66.0. Nothing is stored differently.
 - Not tested: the real router, a real phone, the real ZeroTier link.
 
