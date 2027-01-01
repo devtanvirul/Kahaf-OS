@@ -472,7 +472,7 @@ static bool open_ledger(Writer *w)
  * 1 if there are more, day (4), then rows of customer, revision, fee, due (8
  * each), end, last day (4 each), unpaid months, day of renewal, 1 if the
  * internet is on, length of the name (1 each), name. The rest is zero. */
-enum { FIRMWARE=105, JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=46, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
+enum { FIRMWARE=105, JOURNAL=102, STATEMENT=103, LAST_BATCH=101, PLAN_BATCH=100, DUES=99, TARIFF=98, POSTPONE=86, POSTPONED=87, POSTPONE_REPLY=47, POSTPONED_REPLY=1611, POSTPONED_ROW=44,
        DUES_ROW=212, DUES_PAGE=18, DUES_REPLY=3855 };
 _Static_assert(15+DUES_ROW*DUES_PAGE<=(int)DUES_REPLY && (int)DUES_REPLY<=(int)OUTPUT && (int)BOOK_REPLY<=(int)OUTPUT,"a collection page fits");
 enum { STATUS_CLOCK=6, STATUS_STORAGE=7, ROOM=256*1024 };
@@ -832,6 +832,7 @@ static size_t dues_request(Writer *w,const unsigned char *in,size_t n,unsigned c
         const unsigned char *name=sqlite3_column_text(q,1);
         int size=sqlite3_column_bytes(q,1);
         if (!name || size>128 || store_latest(db,sqlite3_column_int64(q,0),&e)) break;
+        billing_settled(&e.account,today);
         const Account *a=&e.account;
         const Plan *p=&a->plan;
         enum State state=billing_state(p,today);
@@ -1155,15 +1156,19 @@ static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned cha
     memcpy(&t,in+2,sizeof t);
     int rc=admin_authorized(&w->service.admin,&t,now) ? OK : FORBIDDEN;
     if (!rc && in[1]==POSTPONE) {
-        int until=(int)decode32(in+82);
-        rc=until<0 || number(in+74)<0 ? (int)BAD_INPUT :
-            postpone_prepare(&w->customer,&w->service.admin,&t,db,now,today,number(in+66),(uint64_t)number(in+74),until);
+        /* The highest bit asks to leave out the days without internet. */
+        uint32_t asked=(uint32_t)decode32(in+82);
+        bool skip=asked>>31;
+        int until=(int)(asked&INT32_MAX);
+        rc=number(in+74)<0 ? (int)BAD_INPUT :
+            postpone_prepare(&w->customer,&w->service.admin,&t,db,now,today,number(in+66),(uint64_t)number(in+74),until,skip);
         Account a={.plan=w->customer.plan};
         int64_t due=0,later=0;
         int months=0,from=0,to;
         if (!rc) {
             months=billing_months(&a,today);
-            rc=billing_total(&a,today,1,&due);
+            /* Credit can pay it all. Then nothing is due. */
+            if (a.plan.end<today) rc=billing_total(&a,today,1,&due);
             if (!rc && months) {
                 billing_month(&a.plan,months+1,&from,&to);
                 if (from>until || billing_total(&a,from,1,&later)) from=0,later=0;
@@ -1178,6 +1183,7 @@ static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned cha
             encode(out+26,8,(uint64_t)due);
             encode(out+34,4,(uint64_t)from);
             encode(out+38,8,(uint64_t)later);
+            out[46]=(unsigned char)a.plan.anchor;
         }
     } else if (!rc) {
         sqlite3_stmt *q=NULL;
@@ -1193,6 +1199,7 @@ static size_t postponing(Writer *w,const unsigned char *in,size_t n,unsigned cha
             const char *name=(const char *)sqlite3_column_text(q,1);
             size_t size=name ? strlen(name) : 0;
             if (size>128 || store_latest(db,(uint64_t)sqlite3_column_int64(q,0),&e)) { step=SQLITE_ERROR; break; }
+            billing_settled(&e.account,today);
             const Account *a=&e.account;
             enum State is=billing_state(&a->plan,today);
             if (!billing_promised(&a->plan) || (is!=GRACE && is!=EXPIRED) || billing_total(a,today,1,&due)) continue;

@@ -53,13 +53,20 @@ on:
       - 'host/telegram.js'
       - 'bot/**'
       - '.github/workflows/sdk.yml'
+  # Fills the cache of main: a pull request can use that one, not the one of
+  # another pull request. Without it each one waits for the OpenWrt server.
+  push:
+    branches: [main]
+    paths:
+      - 'openwrt/**'
+      - '.github/workflows/sdk.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   filogic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -79,7 +86,7 @@ jobs:
         run: bash openwrt/sdk.sh
   clean-install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:

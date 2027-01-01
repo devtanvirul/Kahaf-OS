@@ -606,3 +606,11 @@ body:has(>dialog.paper)>:not(dialog.paper){display:none!important}
 dialog.paper{position:static;width:auto;max-width:none;max-height:none;margin:0;padding:0;overflow:visible;color:#000;background:#fff;border:0}
 dialog.paper button,dialog.paper input{display:none!important}
 }
+
+/* Collecting unpaid months: what is due in large figures, then the amounts to press. */
+.collect>button.link{margin-inline:0}
+.collect .collect-total{margin:0;font-size:17px;color:var(--ink)}
+.collect .collect-total strong{font-size:28px;font-weight:760;letter-spacing:-.02em}
+.collect .day-options{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.collect .day-options button{display:grid;gap:2px;min-height:56px;padding:6px 8px;font-size:13px}
+.collect .day-options b{font-size:17px}

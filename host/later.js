@@ -47,14 +47,22 @@ function laterLine(name, value) {
 }
 
 // Every unpaid month and the total, on the card of the Overview.
+// Part of a month pays for its first days, a thirtieth of the fee each.
+function paidUpTo(row, months, credit) {
+  const end = months ? laterEnd(row.end, months, row.anchor) : row.end, next = laterEnd(row.end, months + 1, row.anchor);
+  const days = Number(credit * 30n / row.fee), day = laterNext(end, days);
+  return {days, day:day < next ? day : laterNext(next, -1)};
+}
+const laterCredit = row => row.fee * BigInt(row.months) - row.due;
+
 function laterSums(row) {
-  const list = document.createElement("dl"), shown = Math.min(row.months, 6);
+  const list = document.createElement("dl"), shown = Math.min(row.months, 6), credit = laterCredit(row), part = credit > 0n && credit < row.fee;
   list.className = "sums";
   for (let i = 1; i <= shown; i++)
-    list.append(...laterLine(recordDate(laterNext(i > 1 ? laterEnd(row.end, i - 1, row.anchor) : row.end, 1)) + " – " + recordDate(laterEnd(row.end, i, row.anchor)), taka(row.fee)));
+    list.append(...laterLine(recordDate(laterNext(i > 1 ? laterEnd(row.end, i - 1, row.anchor) : part ? paidUpTo(row, 0, credit).day : row.end, 1)) + " – " + recordDate(laterEnd(row.end, i, row.anchor)),
+      taka(i === 1 && part ? row.fee - credit : row.fee)));
   if (row.months > shown) list.append(...laterLine(laterMonths(row.months - shown) + " more", taka(row.fee * BigInt(row.months - shown))));
-  const credit = row.fee * BigInt(row.months) - row.due;
-  if (credit) list.append(...laterLine("Credit", "− " + taka(credit)));
+  if (credit && !part) list.append(...laterLine("Credit", "− " + taka(credit)));
   const total = laterLine("Total due", taka(row.due));
   for (const el of total) el.className = "sum";
   list.append(...total);
@@ -87,12 +95,19 @@ async function openLater(id, name, stop = false, paidDays = 0) {
   yes.className = "primary";
   back.className = "link";
   back.hidden = !had || stop;
+  // Only for somebody who is without internet now.
+  const skip = document.createElement("input"), skipLabel = node("label", ""), usualDays = Number(plan.graceCode) - 1;
+  skip.type = "checkbox";
+  skip.onchange = () => { touched = true; look(); };
+  skipLabel.append(skip, node("span", "Do not charge the days without internet"));
+  skipLabel.hidden = stop || (had ? had.on : plan.forced !== "1" && (usualDays < 0 || laterNext(plan.end, usualDays) >= today));
   let serial = 0, wait, review = null, reviewed = 0, busy = false, touched = false, usual = false, chosen = "";
   const wanted = () => stop ? laterNext(today, -1) : usual ? "0" : laterPlain(day.value);
   // The end of the month that runs now, and the end of that calendar month.
   function options(end, months, anchor) {
+    // Day 5 of the next month comes first: until then the owner gives time for the bill.
     const first = laterEnd(end, Math.max(months, 1), anchor), second = laterEnd(first.slice(0, 6) + "01", 0, 31);
-    const known = [...new Set([first, second])].filter(value => value >= today && laterDashed(value) <= day.max);
+    const known = [...new Set([laterEnd(today.slice(0, 6) + "01", 1, 5), first, second])].filter(value => value >= today && laterDashed(value) <= day.max);
     const other = overviewButton("Other date", () => { day.focus(); day.showPicker?.(); });
     days.replaceChildren(...known.map(value => {
       const quick = overviewButton(recordDate(value).slice(0, 5), () => { day.value = laterDashed(value); touched = true; usual = false; look(); });
@@ -105,13 +120,7 @@ async function openLater(id, name, stop = false, paidDays = 0) {
   function mark() {
     for (const quick of days.children) quick.setAttribute("aria-pressed", String(!usual && (quick.dataset.day ? quick.dataset.day === chosen : ![...days.children].some(el => el.dataset.day === chosen))));
   }
-  const hex = (value, size) => BigInt(value).toString(16).padStart(2 * size, "0");
-  async function ask(until) {
-    const {frame} = await post("postpone", {frame:hex(id, 8) + hex(plan.revision, 8) + hex(until, 4)});
-    if (typeof frame !== "string" || !/^[0-9a-f]{90}$/.test(frame)) throw new Error("Invalid review");
-    const n = (at, size) => BigInt("0x" + frame.slice(2 * at, 2 * (at + size)));
-    return {approval:frame.slice(0, 32), sums:frame.slice(32), end:String(n(16, 4)), last:String(n(20, 4)), months:Number(n(24, 1)), due:n(25, 8), from:String(n(33, 4)), then:n(37, 8)};
-  }
+  const ask = until => laterReview(id, plan.revision, until, until !== "0" && !stop && skip.checked);
   const failed = error => refused(error) ? error.message : [400, 404].includes(error.status) ?
     "The router did not accept this. Choose another day. If that fails, the account changed meanwhile: close and open this again." : "The router did not answer. Try again.";
   async function look() {
@@ -131,9 +140,9 @@ async function openLater(id, name, stop = false, paidDays = 0) {
     try {
       const result = await ask(chosen);
       if (attempt !== serial || !alive()) return;
-      // A customer who was off until now begins anew, so the end of the month moved.
-      if (!touched && !stop && !usual && result.end !== plan.end) {
-        const best = options(result.end, 1, Number(result.end.slice(6)));
+      // The router counts the months. The proposed days follow that count.
+      if (!touched && !stop && !usual && result.months && (result.end !== plan.end || result.months !== (had ? had.months : 1))) {
+        const best = options(result.end, result.months, result.anchor);
         touched = true;
         if (best && best !== chosen) { day.value = laterDashed(best); return look(); }
       }
@@ -194,7 +203,7 @@ async function openLater(id, name, stop = false, paidDays = 0) {
   modal.oncancel = event => { event.preventDefault(); if (!busy) closeEditor(); };
   modal.append(node("h2", title), node("p", stop ? name + ". The internet goes off now. The customer page asks for the bill, and a payment turns it on again." :
     name + ". The internet stays on until the day you choose."));
-  if (!stop) modal.append(label, days);
+  if (!stop) modal.append(label, days, skipLabel);
   modal.append(list);
   if (!stop) {
     const note = node("p", "The payment page opens each time a phone joins the Wi-Fi, as in the grace period.");
@@ -258,7 +267,8 @@ async function loadLater() {
     article.querySelector(".plan").after(block("guest-code later-strip", block("", small, text), change));
     laterPaints.set(article, () => {
       const now = laterRows?.get(row.id);
-      text.textContent = now ? laterWords(now) + " · " + (now.on ? "off after " : "off since ") + recordDate(now.on ? now.last : laterNext(now.last, 1)) : laterRows ? "Not agreed" : "—";
+      const credit = now ? laterCredit(now) : 0n;
+      text.textContent = now ? laterWords(now) + (credit > 0n && credit < now.fee ? " · paid up to " + recordDate(paidUpTo(now, 0, credit).day) : "") + " · " + (now.on ? "off after " : "off since ") + recordDate(now.on ? now.last : laterNext(now.last, 1)) : laterRows ? "Not agreed" : "—";
       change.textContent = now ? "Change date" : "Choose a day";
     });
     laterPaints.get(article)();

@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.70.0, any amount for unpaid months
+Asked for by the owner on 2027-01-01 with a release: months that a customer does not pay pile up, and whatever the customer gives clears the oldest ones, without credit, discount or extra steps.
+
+- Rules, files and rollback: docs/PAY-NEXT-MONTH.md. Cause and repair of the two faults: ARREARS in BUGS.md.
+- App 1.4.0 is unchanged. No table or file changed.
+- Not tested: the real router, a real phone.
+
 # Phase 12 · Package 0.69.1, a new LuCI page after a firmware update
 Reported by the owner on 2027-01-01 after the update of the real router to 0.69.0. Cause, fix and rollback: LUCI-OLD-PAGE in BUGS.md. Public release [v0.69.1](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.1) on 2027-01-01 (Dhaka) with the .bin, app 1.4.0 and the setup guide in Bengali as a PDF.
 

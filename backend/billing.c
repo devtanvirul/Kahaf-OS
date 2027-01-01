@@ -166,7 +166,7 @@ void billing_month(const Plan *p, int n, int *from, int *to)
     *to=extend(p->end,n,p->anchor);
 }
 
-enum Result billing_postpone(const Account *a, int today, int until, Plan *next)
+enum Result billing_postpone(const Account *a, int today, int until, bool skip, Plan *next)
 {
     if (!a || !valid(&a->plan) || !date_ok(today) || !next) return BAD_INPUT;
     Plan q=a->plan;
@@ -180,7 +180,7 @@ enum Result billing_postpone(const Account *a, int today, int until, Plan *next)
     if (!date_ok(until) || until<q.end) return BAD_INPUT;
     int last=last_day(a);
     if (until>=today) {
-        if (last && today>last) {
+        if (skip && last && today>last) {
             int gone=billing_days(last,today)-1;
             if (gone) {
                 q.end=shift(q.end,gone);
@@ -188,6 +188,18 @@ enum Result billing_postpone(const Account *a, int today, int until, Plan *next)
             }
         }
         q.forced=false;
+        if (q.credit>=q.fee) {
+            if (q.credit/q.fee>120) return RANGE_ERROR;
+            q.end=extend(q.end,(int)(q.credit/q.fee),q.anchor);
+            if (!date_ok(q.end)) return RANGE_ERROR;
+            q.credit%=q.fee;
+            if (q.end>=today) {
+                /* The credit pays everything, so there is nothing to agree on. */
+                q.grace=billing_usual(&q);
+                *next=q;
+                return OK;
+            }
+        }
     }
     int left=billing_days(q.end,until);
     if (left>=PROMISE || billing_usual(&q)>=PROMISE) return RANGE_ERROR;
@@ -256,6 +268,15 @@ static enum Result billing_kept(const Account *a, int today, int64_t amount, Pla
     *next=q;
     *months=n;
     return OK;
+}
+
+void billing_settled(Account *a,int today)
+{
+    Plan q;
+    int n;
+    if (!a || !billing_promised(&a->plan) || !a->plan.fee || a->plan.credit<a->plan.fee ||
+        billing_kept(a,today,0,&q,&n) || !n || q.end>=today || !billing_promised(&q)) return;
+    a->plan=q;
 }
 
 enum Result billing_daily(const Account *a, int today, int64_t amount, Plan *next, int *months)

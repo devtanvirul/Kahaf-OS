@@ -611,13 +611,14 @@ static void draw_later(void)
     int today=d.profile.today,first=0,second=0,rc;
     bool usual=!d.until,stop=d.until && d.until<today,same=d.promised && d.promise.on && d.until==d.promise.last;
     rc=same ? DONE : desk_later(d.owner,d.old.revision,d.until,&d.later);
-    /* Who was off until now begins anew, so the end of the month moved. */
-    if (rc==DONE && !same && !usual && !stop && d.later.end!=d.old.end && !d.touched) {
+    /* The router counts the months since the end. The first proposal follows that count. */
+    if (rc==DONE && !same && !usual && !stop && !d.touched && d.later.months &&
+        (d.later.end!=d.promise.end || d.later.months!=(d.promise.months ? d.promise.months : 1))) {
         d.touched=true;
         d.promise.end=d.later.end;
-        d.promise.months=1;
-        d.promise.anchor=d.later.end%100;
-        d.until=later_end(d.later.end,1,d.promise.anchor);
+        d.promise.months=d.later.months;
+        d.promise.anchor=d.later.anchor;
+        if (!(d.promised && d.promise.on)) d.until=later_end(d.later.end,d.later.months,d.later.anchor);
         rc=desk_later(d.owner,d.old.revision,d.until,&d.later);
     }
     if (rc==LOCKED) { failed(rc,0); return; }

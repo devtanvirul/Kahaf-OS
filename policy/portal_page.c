@@ -412,6 +412,9 @@ static void later(FILE *f,const Notice *n,const PortalPrefs *p,const char *date)
     else count(f,p,n->left ? W_LATER_DAYS : W_LATER_TODAY,n->left);
 }
 
+/* Credit that already counts toward the oldest unpaid month. */
+static bool part(const Notice *n) { return n->months && n->credit>0 && n->credit<n->fee; }
+
 enum { MONTH_ROWS=12 };
 static void months(FILE *f,const Notice *n,const PortalPrefs *p)
 {
@@ -419,12 +422,19 @@ static void months(FILE *f,const Notice *n,const PortalPrefs *p)
     for (int i=1;i<=rows;i++) {
         int from,to;
         char first[24],last[24];
+        int64_t sum=n->fee;
         billing_month(&n->plan,i,&from,&to);
+        if (i==1 && part(n)) {
+            /* A part of a month pays for its first days, a thirtieth of the fee each. */
+            int paid=billing_shift(from,(int)(n->credit*30/n->fee));
+            from=paid<to ? paid : to;
+            sum-=n->credit;
+        }
         snprintf(first,sizeof first,"%02d/%02d",from%100,from/100%100);
         snprintf(last,sizeof last,"%02d/%02d",to%100,to/100%100);
         fputs("</dd><dt>",f);
         say2(f,p,W_MONTH_ROW,"{from}",first,"{to}",last);
-        fprintf(f,"</dt><dd>৳%" PRId64,n->fee);
+        fprintf(f,"</dt><dd>৳%" PRId64,sum);
     }
     if (rows==n->months) return;
     fputs("</dd><dt>",f);
@@ -581,6 +591,7 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     else if (n->periods>1) {
         Notice item=*n;
         item.months=n->periods;
+        item.credit=0;  /* It has a line of its own here. */
         months(f,&item,p);
     }
     else if (n->bill!=n->fee) { line(f,p,W_BILL_MONTH); fprintf(f,"৳%" PRId64,n->fee); }
@@ -589,7 +600,7 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
         count(f,p,W_EXTRA,n->extra_days);
         fprintf(f,"</dt><dd>৳%" PRId64,n->extra);
     }
-    if (!n->months || n->credit) { line(f,p,W_CREDIT); fprintf(f,"৳%" PRId64,n->credit); }
+    if (!n->months || (n->credit && !part(n))) { line(f,p,W_CREDIT); fprintf(f,"৳%" PRId64,n->credit); }
     line(f,p,n->months ? (grace ? W_LATER_LAST : W_LATER_WAS) : grace ? W_LAST_TIME : W_ENDED_ON);
     fprintf(f,"%s</dd></dl>%s",date,folds ? "</details>" : "");
     if (!pays) fputs("</article>",f);

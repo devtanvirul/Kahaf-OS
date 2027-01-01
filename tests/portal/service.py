@@ -198,6 +198,23 @@ if sys.argv[1] == "phone":  # Child in a customer station. The sign-in window of
             s.connect((site, 80))
             s.sendall(f"GET {path} HTTP/1.1\r\nHost: {site}\r\n\r\n".encode())
             assert s.recv(64).startswith(b"HTTP/1." if path == "/again" else b"HTTP/1.1 302"), site
+    # The portal may still wait out the last connection of a source port, and the kernel then answers a new one
+    # with the mark of the old answer. That says nothing about the new address: the check still gets the page.
+    # How the kernel takes such a connection is random, so there are several. Nobody lives at these addresses.
+    begin = 20 * int(sites[1].rsplit(".", 1)[1])  # Others for each time it joins: it may reach the last ones directly.
+    for last in range(begin, begin + 20):
+        port = 0
+        for site, path, want in ((f"192.0.2.{last}", "/app", b"307"), (sites[0], check, b"302")):
+            with socket.socket() as s:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                s.bind(("0.0.0.0", port))
+                port = s.getsockname()[1]
+                s.settimeout(8)
+                s.connect((site, 80))
+                s.sendall(f"GET {path} HTTP/1.1\r\nHost: {site}\r\n\r\n".encode())
+                first = s.recv(1000)
+                assert first.split()[1:2] == [want], (last, site, first)
+                assert s.recv(1000) == b""  # Closed by the portal first, so the portal is the one that waits.
     with sync_playwright() as pw:
         chrome = pw.chromium.launch(executable_path=shutil.which("google-chrome"), chromium_sandbox=False,
                                     args=["--no-proxy-server"])

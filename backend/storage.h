@@ -56,6 +56,9 @@ int store_batch(sqlite3 *db,const PlanEdit *edits,int count,int day);
 /* Reviewed policy changes append an immutable revision. Never accept credit from the caller. */
 int store_plan(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
                int day,Plan requested);
+/* The plan that billing_postpone made from this revision, with its credit. */
+int store_postpone(sqlite3 *db,uint64_t id,uint64_t profile_version,uint64_t revision,
+                   int day,Plan reviewed);
 /* current->cut and the cut of a preview: the last day that counts for the bill
  * of this payment, or 0. */
 int store_preview(sqlite3 *db, const Account *current, int day, enum Operation op,

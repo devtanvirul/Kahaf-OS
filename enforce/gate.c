@@ -271,6 +271,10 @@ size_t gate_create(const Gate *next,char *out,size_t size)
     nft_text(&t," meta protocol { ip, ip6 } drop\n}\n");
     /* After the collector, which must see the router as the sender. */
     if (notice) nft_text(&t,"chain answer {\n type filter hook egress device \"%s\" priority 10; policy accept;\n",next->device);
+    /* Only an answer or its end carries a sign. While the portal waits out an old
+     * connection, the kernel answers a new one from the same source port with a
+     * bare ACK that still has the sign of the old answer. */
+    if (remind) nft_text(&t," ip saddr %s tcp sport %u tcp flags & (fin | psh | rst) == 0 ip dscp set 0\n",page,next->port);
     if (remind) nft_text(&t," ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 delete @remind { ether daddr }\n"
         " ip saddr %s tcp sport %u tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }\n"
         " ip saddr %s tcp sport %u ip dscp %d ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout %ds }\n",

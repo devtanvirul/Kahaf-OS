@@ -44,6 +44,7 @@ static int snapshot(sqlite3 *db,const Station *s,int today,Notice *n,PortalSetti
     else if (today<sqlite3_column_int(q,0)) rc=CLOCK_BACK;
     if (sqlite3_finalize(q)) return DB_ERROR;
     if (rc) return rc;
+    billing_settled(&e.account,today);
     Plan plan=e.account.plan;
     enum State state=billing_state(&plan,today);
     if (state==INVALID) return BAD_INPUT;

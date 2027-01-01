@@ -46,9 +46,13 @@ int billing_periods(const Account *a,int today);
 int billing_months(const Account *a, int today);
 /* First and last day of the nth unpaid month, from 1. */
 void billing_month(const Plan *plan, int n, int *from, int *to);
-/* Internet until this day, or back to the usual grace days with 0. Days that
- * the customer spent without internet so far move the end, so nobody pays them. */
-enum Result billing_postpone(const Account *a, int today, int until, Plan *next);
+/* Internet until this day, or back to the usual grace days with 0. Every month
+ * since the end stays due. With skip the days without internet so far move the
+ * end, so nobody pays them. Credit that is worth whole months clears the oldest. */
+enum Result billing_postpone(const Account *a, int today, int until, bool skip, Plan *next);
+/* For showing a promise: credit worth whole months counts as paid for the oldest
+ * ones. Nothing is stored, the next payment or date does the same for good. */
+void billing_settled(Account *a,int today);
 /* 0 unlimited, -1 invalid or beyond year 9999. */
 int billing_grace_end(const Plan *plan);
 /* Full days from one valid date to another. */

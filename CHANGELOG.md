@@ -1,3 +1,18 @@
+## Phase 12 · Any amount for unpaid months 0.70.0-r1
+
+Asked for by the owner on 2027-01-01, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md).
+
+- **Pay** and **Collect** open one short form when whole months are due: type what the customer gave, for example 375 of 800. It shows up to which day that pays, what stays due and the last day with internet, and saves all of it with one press. For any number of months.
+- The last day is filled in: the day agreed on, else the next 5th. It can be changed.
+- **Changed rule:** months without internet stay due when the owner chooses a day with "Pay next month", in the panel and in the Telegram bot. Before, those days were left out without a question. A tick in the panel still does that.
+- Credit worth whole months clears the oldest ones at once. Before, a customer with two months and one of them paid as credit still saw "2 months due".
+- Part of a month shows as days on the customer page and in the panel, 30 days to a month.
+- The line "Pay next month" on a customer follows every change of the plan.
+- The guide in Bengali has a part about taking bills.
+- In the grace period a phone sometimes did not get the notice page when it joined. Fixed.
+- Tests: the OpenWrt build tools are kept for every pull request, and a slow server gets 35 minutes instead of 25.
+- No table, file or saved payment changed. Before going back to an older version see "Rollback" in docs/PAY-NEXT-MONTH.md.
+
 ## Phase 12 · A new LuCI page after a firmware update 0.69.1-r1
 
 Seen by the owner on 2027-01-01: after the update to 0.69.0 the browser still showed the old page under **Services > Kahaf OS**, without "Backup of everything". An Incognito tab showed it.
