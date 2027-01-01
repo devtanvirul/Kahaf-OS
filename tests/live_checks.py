@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import base64
 import datetime
+import json
 import os
 import re
 import signal
@@ -784,11 +785,13 @@ def arranged(page, expect, nav):
         assert found[:7] == wanted, (width, found)
     page.set_viewport_size(size)
     # No box while all is well. A fault stands above everything and leads to its page.
-    state = {"synced": "1", "storageFree": None}
+    state, again = {"synced": "1", "storageFree": None}, page.locator("#overview").get_by_role("button", name="Refresh")
+    with page.expect_response("**/api/status") as real:
+        again.click()
+    real = real.value.json()
 
     def told(route):
-        answer = route.fetch()
-        status = answer.json()
+        status = json.loads(json.dumps(real))
         status["router"]["synced"] = state["synced"]
         status["router"]["storageFree"] = state["storageFree"] or status["router"]["storage"]
         status["router"]["memoryFree"] = status["router"]["memory"]
@@ -796,7 +799,7 @@ def arranged(page, expect, nav):
             link["state"] = "up"
         route.fulfill(json=status)
     page.route("**/api/status", told)
-    strip, again = page.locator(".fault-strip"), page.locator("#overview").get_by_role("button", name="Refresh")
+    strip = page.locator(".fault-strip")
     again.click()
     expect(strip.locator("button:visible", has_text=re.compile("Clock|Storage|Memory|Internet"))).to_have_count(0)
     state.update(synced="0", storageFree="1")
