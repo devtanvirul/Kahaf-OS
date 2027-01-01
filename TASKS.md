@@ -2,7 +2,7 @@
 
 - [ ] 12 The order of the pages and a fast start over a slow link, asked for by the owner on 2026-12-31 (0.67.0).
   - [x] Panel, customer page and router, tested with made-up data and from 0.54.0 and back.
-  - [ ] One image and one public release with app 1.4.0, asked for by the owner.
+  - [x] One image and one public release with app 1.4.0, asked for by the owner: v0.67.0.
   - [ ] On the owner's router: open the panel over ZeroTier on mobile data, look at the data of one device, a customer page and the Backups page.
 
 - [ ] 12 The owner's audit and the firmware update from the panel, asked for on 2026-12-31 (0.66.0).
