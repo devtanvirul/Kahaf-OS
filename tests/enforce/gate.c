@@ -196,6 +196,9 @@ int main(void)
     assert(far && far<ask);
     assert(gate_behind(63) && gate_behind(127) && gate_behind(254) && gate_behind(62) &&
         !gate_behind(64) && !gate_behind(128) && !gate_behind(255));
+    /* A bare ACK loses its sign before any rule could act on it. */
+    assert(strstr(text," ip saddr 10.66.0.1 tcp sport 8080 tcp flags & (fin | psh | rst) == 0 ip dscp set 0\n"
+        " ip saddr 10.66.0.1 tcp sport 8080 ip dscp 1 "));
     assert(strstr(text,"add element netdev kahaf_policy grace { 02:00:00:00:00:02 }\n") &&
         strstr(text,"set remind { type ether_addr; size 2048; flags dynamic,timeout; timeout 60s; }\n"));
     g.port=0;

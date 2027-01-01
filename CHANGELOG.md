@@ -9,6 +9,7 @@ Asked for by the owner on 2027-01-01, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT
 - Part of a month shows as days on the customer page and in the panel, 30 days to a month.
 - The line "Pay next month" on a customer follows every change of the plan.
 - The guide in Bengali has a part about taking bills.
+- In the grace period a phone sometimes did not get the notice page when it joined. Fixed.
 - Tests: the OpenWrt build tools are kept for every pull request, and a slow server gets 35 minutes instead of 25.
 - No table, file or saved payment changed. Before going back to an older version see "Rollback" in docs/PAY-NEXT-MONTH.md.
 

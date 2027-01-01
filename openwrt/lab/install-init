@@ -537,6 +537,7 @@ table netdev kahaf_try {
 	}
 	chain answer {
 		type filter hook egress device "eth1" priority 11; policy accept;
+		ip saddr 10.23.2.1 tcp sport 8080 tcp flags & (fin | psh | rst) == 0 ip dscp set 0
 		ip saddr 10.23.2.1 tcp sport 8080 ip dscp 1 ip dscp set 0 delete @remind { ether daddr }
 		ip saddr 10.23.2.1 tcp sport 8080 tcp flags & (rst | ack) == (rst | ack) tcp sequence 0 delete @remind { ether daddr }
 		ip saddr 10.23.2.1 tcp sport 8080 ip dscp 2 ip dscp set 0 ether daddr @remind update @remind { ether daddr timeout 75s }
