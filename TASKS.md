@@ -2,7 +2,7 @@
 
 - [ ] 12 The owner's order of the Overview and today's data in the customer list, asked for on 2027-01-01 (0.68.0).
   - [x] Panel, tested with made-up data.
-  - [ ] One image and one public release with app 1.4.0, asked for by the owner.
+  - [x] One image and one public release with app 1.4.0, asked for by the owner: v0.68.0.
   - [ ] On the owner's router: compare the data of one customer in the list with the open customer.
 
 - [ ] 12 The order of the pages and a fast start over a slow link, asked for by the owner on 2026-12-31 (0.67.0).
