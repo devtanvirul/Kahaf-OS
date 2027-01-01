@@ -72,7 +72,8 @@ jobs:
           guide=Kahaf-OS-$version-setup-guide-bangla.pdf
           cp "$GITHUB_WORKSPACE/docs/SETUP-BN.pdf" "$guide"
           { printf '\n<details>\n<summary><b>রিসেটের পর সেটআপ: পুরো বাংলা গাইড</b></summary>\n\n'
-            cat "$GITHUB_WORKSPACE/docs/SETUP-BN.md"
+            # Its pictures lie beside it in the repository, at the commit of this release.
+            sed "s|](setup/|](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$commit/docs/setup/|" "$GITHUB_WORKSPACE/docs/SETUP-BN.md"
             printf '\n</details>\n'; } >>"$RUNNER_TEMP/notes.md"
           # An existing release is never replaced: this fails then.
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$commit" \

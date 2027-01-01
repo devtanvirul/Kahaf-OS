@@ -1,6 +1,6 @@
 ## What is new in @VERSION@
 
-- **A setup guide in Bengali**, from a reset to the last switch: the PDF under **Assets**, and the same text at the end of this page.
+- **A setup guide in Bengali with pictures**, from the cables and the PPPoE line to the last switch, with the copies in Google Drive and the way back: the PDF under **Assets**, and the same text at the end of this page.
 - **After a firmware update the browser shows the new LuCI page.** Before, it could go on with the old one, without "Backup of everything".
 - **From 0.68.0 or older** you also get [the changes of 0.69.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.0): a sealed copy of the whole router in your own Google Drive, twice a day, and one file that brings everything back. [How to](https://github.com/devtanvirul/kahaf-os/blob/main/docs/DRIVE.md)
 - **From 0.67.0 or older** you also get [the changes of 0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0): the Overview in a new order and the data of today in the customer list.
