@@ -1,0 +1,7 @@
+#!/bin/sh
+# LuCI puts the time of this file into the address of its scripts, so that
+# browsers fetch them again after an update. In an image it has the time of the
+# OpenWrt release, the same for every version of Kahaf OS, and a browser would
+# go on with the page from before. Runs once after every new image.
+touch /lib/apk/db/installed
+exit 0

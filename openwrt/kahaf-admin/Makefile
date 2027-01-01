@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.69.0
+PKG_VERSION:=0.69.1
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -132,6 +132,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_BIN) ./files/kahaf-renewal.init $(1)/etc/init.d/kahaf-renewal
 	$(INSTALL_BIN) ./files/kahaf-bot.init $(1)/etc/init.d/kahaf-bot
 	$(INSTALL_BIN) ./files/kahaf-drive.init $(1)/etc/init.d/kahaf-drive
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_DATA) ./files/kahaf-luci.defaults $(1)/etc/uci-defaults/95_kahaf_luci
 	$(INSTALL_CONF) ./files/kahaf.config $(1)/etc/config/kahaf
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/kahaf.keep $(1)/lib/upgrade/keep.d/kahaf

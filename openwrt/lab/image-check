@@ -39,6 +39,8 @@ check() {
 		sleep 1
 	done
 	cmp /tmp/setup.js /www/luci-static/resources/view/kahaf/setup.js || fail luci
+	# A browser that knows the page of an older image has to fetch the new one.
+	[ /lib/apk/db/installed -nt /bin/busybox ] && [ ! -e /etc/uci-defaults/95_kahaf_luci ] || fail luci_address
 	if pidof zerotier-one; then fail zerotier_running; fi
 	if [ "$mode" = fresh ]; then
 		for one in enabled https remote remote_luci billing portal traffic policy control network; do
