@@ -34,12 +34,10 @@ const healthMbps = value => value.toFixed(value < 10 ? 2 : 1) + " Mbps";
 
 // A socket with a plug in it or without one.
 function socketArt(plug) {
-  return drawing("svg", {class:"socket", viewBox:"0 0 120 92", "aria-hidden":"true"},
-    drawing("path", {fill:plug ? "#dfeaf1" : "#5d7488", d:"M10 0h100a10 10 0 0 1 10 10v72a10 10 0 0 1-10 10H10A10 10 0 0 1 0 82V10A10 10 0 0 1 10 0z"}),
-    drawing("path", {fill:"#0a1a2b", d:"M18 18h84v54H78v10H42V72H18z"}),
-    ...(plug ? [drawing("path", {fill:"#ff9347", d:"M34 40h52v32H78v20H42V72h-8z"}), drawing("path", {fill:"#d96f28", d:"M42 72h36v20H42z"})] : []),
-    drawing("path", {fill:"#e4b13f", d:"M34 22h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4z"}),
-    drawing("circle", {cx:9, cy:9, r:4, class:"lamp"}));
+  return drawing("svg", {class:plug ? "socket in" : "socket", viewBox:"0 0 48 40", "aria-hidden":"true"},
+    drawing("path", {class:"case", d:"M8 1h32a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7H8a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7z"}),
+    drawing("path", {class:"jack", d:"M12 10h24a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4v3a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2v-3h-4a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2z"}),
+    drawing("path", {class:"pins", d:"M16 14v4M20 14v4M24 14v4M28 14v4M32 14v4"}));
 }
 
 // The sockets of the router with the speed that both ends of the cable agreed on.

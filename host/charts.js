@@ -15,22 +15,37 @@ function chartScale(peak) {
   return {unit, size, top:step * count, ticks:Array.from({length:count + 1}, (_, i) => Number((step * i).toPrecision(6)))};
 }
 
+// One line of the box that opens over a graph: a sign of the series, its name, its value.
+function plotLine(look, name, value) {
+  const line = block("tip-line", node("i", ""), node("span", name), node("b", value));
+  line.firstChild.className = look;
+  return line;
+}
+
 const chartSizes = new ResizeObserver(list => { for (const {target} of list) target.drawChart?.(); });
 
 trafficChart = function usageChart(rows, period, partial, dates, mark = 0) {
   const figure = document.createElement("figure"), chart = drawing("svg", {role:"img", tabindex:"0"});
-  const reading = node("p", ""), names = {1:["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], 3:["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]};
+  const reading = node("p", ""), tip = block("tip"), names = {1:["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], 3:["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]};
   const label = "Download and upload · full period", peak = rows.reduce((most, b) => b.recorded ? Math.max(most, Number(b.total)) : most, 0);
   const {unit, size, top, ticks} = chartScale(peak), states = new Set(rows.map(chartState).filter(Boolean));
   const name = b => b.label || dates(b);
-  let chosen = -1, width = 0;
+  let chosen = -1, width = 0, spot = () => 0;
   chart.setAttribute("aria-label", label + ", " + rows.length + (rows.length === 1 ? " part" : " parts") + ". Arrow keys read one part.");
   figure.className = "usage-chart";
+  tip.hidden = true;
   reading.className = "chart-reading";
   function read(i) {
     chosen = i;
     chart.querySelectorAll("g").forEach((g, at) => g.classList.toggle("here", at === i));
     const b = rows[i], state = b && chartState(b);
+    figure.classList.toggle("reading", Boolean(b));
+    tip.hidden = !b;
+    if (b) {
+      tip.replaceChildren(node("small", name(b)), ...(b.recorded ? [plotLine("down", "Download", usageGB(b.down)), plotLine("up", "Upload", usageGB(b.up)), plotLine("", "Total", usageGB(b.total))] : []),
+        ...(state && state !== "zero" ? [node("small", chartWords[state])] : []));
+      tip.style.left = Math.max(0, Math.min(width - tip.offsetWidth, spot(i) - tip.offsetWidth / 2)) + "px";
+    }
     reading.textContent = !b ? "Point at a bar or use the arrow keys to read it." : name(b) + ": " + (b.recorded ? usageGB(b.total) + " · ↓ " + usageGB(b.down) + " · ↑ " + usageGB(b.up) +
       (state === "incomplete" ? " · " + chartWords.incomplete : "") : chartWords[state]);
   }
@@ -46,7 +61,8 @@ trafficChart = function usageChart(rows, period, partial, dates, mark = 0) {
     if (box === width) return;
     width = box;
     const high = box < 480 ? 190 : 230, left = 44, right = box - 6, ground = high - 26, roof = 22, dx = (right - left) / rows.length;
-    const y = value => ground - (ground - roof) * value / top, bar = Math.min(26, Math.max(4, dx * .62));
+    spot = i => left + dx * (i + .5);
+    const y = value => ground - (ground - roof) * value / top, bar = Math.min(22, Math.max(4, dx * .56));
     const parts = [drawing("text", {x:left - 8, y:roof - 10, class:"axis end"})];
     parts[0].append(unit);
     for (const tick of ticks) {
@@ -67,6 +83,12 @@ trafficChart = function usageChart(rows, period, partial, dates, mark = 0) {
           Math.min(round, from - to) + "h" + (bar - 2 * round) + "q" + round + " 0 " + round + " " + Math.min(round, from - to) + "V" + from + "z"})); };
         block(ground, middle, "down");
         block(Number(b.down) ? middle - 2 : ground, end, "up");
+      }
+      // Only the highest bar carries its number. The others tell it on a touch.
+      if (!state && peak && Number(b.total) === peak && rows.length > 1) {
+        const most = drawing("text", {class:"most", x:Math.max(left + 24, Math.min(right - 24, x)), y:y(Number(b.total) / size) - 6});
+        most.append(usageGB(b.total));
+        g.append(most);
       }
       if (state) {
         const sign = drawing("text", {class:"sign " + state, x, y:state === "incomplete" ? Math.max(roof + 2, y(Number(b.total) / size) - 6) : ground - 6});
@@ -92,7 +114,7 @@ trafficChart = function usageChart(rows, period, partial, dates, mark = 0) {
   for (const state of ["zero", "missing", "incomplete", "future"]) if (states.has(state)) key(state, chartWords[state].split(",")[0]);
   const caption = document.createElement("figcaption");
   caption.append(legend, reading);
-  figure.append(chart, caption);
+  figure.append(chart, tip, caption);
   read(-1);
   figure.drawChart();
   chartSizes.observe(figure);

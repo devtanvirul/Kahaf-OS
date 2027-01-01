@@ -74,6 +74,8 @@ const taka = value => "৳" + BigInt(value).toLocaleString("en-GB");
 function node(tag, text) {
   const el = document.createElement(tag);
   el.textContent = text;
+  // The ways out of a dialog never look like its main step.
+  if (tag === "button" && /^(Close|Cancel|Back)$/.test(text)) el.className = "quiet";
   return el;
 }
 

@@ -1,6 +1,5 @@
 #include "portal_settings.h"
 #include "payment_note.h"
-#include "landscape.h"
 #include <inttypes.h>
 #include <string.h>
 #include <time.h>
@@ -13,10 +12,10 @@
 #define STOP "<path d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5.600 5.600l12.800 12.800'/>"
 #define WALLET "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M20 8V5H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h16V9H5M22 12h-7v5h7z'/></svg>"
 /* The colour of the state in the corner. */
-#define GOOD "em{color:#08734a}"
-#define WARN "em{color:#8a4a00}"
-#define BAD "em{color:#b82436}"
-/* A line where the ticket is torn off. */
+#define GOOD ":root{--s:#0a7650;--t:#e7f6ee}@media(prefers-color-scheme:dark){:root{--s:#5bd3a0;--t:#11291f}}"
+#define WARN ":root{--s:#8f5607;--t:#fdf4e2}@media(prefers-color-scheme:dark){:root{--s:#e9b565;--t:#2a2213}}"
+#define BAD ":root{--s:#bd2b3e;--t:#fdeef0}@media(prefers-color-scheme:dark){:root{--s:#ff8e99;--t:#341b20}}"
+/* A hairline between two parts of the card. */
 #define CUT "<hr>"
 #define PHONE "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2.5" \
     "A14 14 0 0 1 7.500 10L10 8z'/></svg>"
@@ -212,11 +211,11 @@ int portal_render(FILE *f,const Notice *n,const PortalPrefs *p)
     return portal_render_page(f,n,p,PAGE_PREVIEW,NULL);
 }
 
-/* One look for every page, the river in flat colours: the picture up to the top
- * edge, below it the bill as a boat ticket. Phones show some of these pages in a
- * little window over the connection check, so nothing is loaded: the picture is
- * part of the page. chip is the word in the corner, or W_NONE. With a title the page is
- * about no customer and has no picture. */
+/* One look for every page: a quiet card in the light or dark colours of the phone,
+ * thin type and one accent. Phones show some of these pages in a little window over
+ * the connection check, so nothing is loaded. The panel's preview repeats the look,
+ * host/premium.css. chip is the word in the corner, or W_NONE. With a title the page
+ * is about no customer and has no corner. */
 static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *head,const char *style,const char *sign,enum Word chip,int months)
 {
     const char *brand=title ? NULL : p->brand;
@@ -225,54 +224,60 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
     fprintf(f,"<!doctype html><html lang=bn><meta charset=utf-8>"
           "<meta name=viewport content='width=device-width, initial-scale=1'>%s<title>",head);
     text(f,title ? word(p,title) : own ? brand : "ইন্টারনেট");
-    fputs("</title><style>*{box-sizing:border-box}"
-          "body{margin:0;overflow-x:hidden;background:var(--deep);color:#0b2239;"
-          "font:16px/1.6 Inter,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
-          "main{max-width:430px;margin:0 auto;padding:0 14px 24px;overflow-wrap:anywhere}"
-          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:196px;"
-          "padding:16px 4px;color:var(--on);font-size:21px;font-weight:750;line-height:1.35}"
-          "header>.sky{position:absolute;z-index:-1;top:0;left:50%;width:100vw;height:272px;transform:translateX(-50%);stroke:none}"
-          "header>span{min-width:0;padding-top:2px}"
-          "em{display:flex;flex:none;align-items:center;gap:7px;min-height:34px;padding:4px 13px;border-radius:99px;background:#fff;"
-          "font-size:14px;font-style:normal;font-weight:700}em svg{width:17px;height:17px;stroke-width:2.2}"
-          "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
-          "article{position:relative;margin-bottom:12px;padding:18px 20px;border-radius:22px;background:#fff}"
-          "h1{margin:0;font-size:24px;font-weight:750;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}"
-          "h1+p{margin:4px 0 0;font-size:15.5px;line-height:1.55;color:#3d5165;white-space:pre-wrap;text-wrap:pretty}"
-          "hr{position:relative;height:0;margin:15px 4px;border:0;border-top:3px dotted #b9c8d3;overflow:visible}"
-          "hr:before,hr:after{content:'';position:absolute;top:-14px;left:-37px;width:26px;height:26px;border-radius:50%;background:var(--deep)}"
-          "hr:after{left:auto;right:-37px}"
-          "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;"
-          "margin-top:10px;padding:10px 16px;border:2px solid #ffffff80;border-radius:15px;background:none;color:#fff;font:inherit;"
-          "font-size:17px;font-weight:680;line-height:1.35;text-align:center;text-decoration:none;cursor:pointer}"
-          "main>.info,button,summary{border-color:#ff9347;background:#ff9347;color:#0b2239}"
-          "main>a:active,button:active,summary:active{transform:scale(.98)}"
-          ":focus-visible{outline:3px solid #7fd3e8;outline-offset:2px}"
-          "main>a>svg,summary>svg{width:20px;height:20px}"
-          "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;font-size:15px}"
-          "dt,dd{margin:0;padding:7px 0;border-top:1px solid #dbe5eb;color:#3d5165}"
+    fputs("</title><style>"
+          ":root{color-scheme:light dark;--b:#f5f6f8;--c:#fff;--i:#111922;--m:#5f6b7b;--l:#e7eaef;--n:#f2f4f7;--a:#0b7590;--o:#fff;--k:#0a6e87;--w:#e7f"
+          "4f8;--e:#c6ced8}"
+          "@media(prefers-color-scheme:dark){:root{--b:#0a0d12;--c:#12161e;--i:#e9edf3;--m:#98a3b2;--l:#222936;--n:#1a1f29;--a:#4bb4d0;--o:#04161d;--k:"
+          "#74cbe0;--w:#11303a;--e:#384252}}"
+          "*{box-sizing:border-box}"
+          "body{margin:0;background:var(--b);color:var(--i);font:400 15px/1.65 Geist,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:"
+          "100%;-webkit-font-smoothing:antialiased}"
+          "b{font-weight:500}"
+          "main{max-width:430px;margin:0 auto;padding:0 16px 28px;overflow-wrap:anywhere}"
+          "header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px;padding:14px 4px;font-size:17px;font-weight:50"
+          "0;line-height:1.35}"
+          "header>span{display:flex;align-items:center;gap:10px;min-width:0}"
+          "header>span>svg{width:36px;height:36px;padding:9px;border-radius:11px;background:var(--w);color:var(--k)}"
+          "em{display:flex;flex:none;align-items:center;gap:6px;min-height:30px;padding:3px 12px;border-radius:99px;background:var(--t);color:var(--s);"
+          "font-size:13px;font-style:normal;font-weight:500}"
+          "em svg{width:14px;height:14px;stroke-width:1.8}"
+          "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}"
+          "article,form{margin-bottom:12px;padding:22px 20px;border:1px solid var(--l);border-radius:20px;background:var(--c);box-shadow:0 1px 2px #101"
+          "82808,0 12px 32px -16px #1018281f}"
+          "article form{margin:0;padding:0;border:0;background:none;box-shadow:none}"
+          "h1{margin:0;font-size:21px;font-weight:500;line-height:1.4;letter-spacing:-.01em;text-wrap:balance}"
+          "h1+p{margin:6px 0 0;font-size:14.5px;line-height:1.65;color:var(--m);white-space:pre-wrap;text-wrap:pretty}"
+          "hr{height:0;margin:18px 0;border:0;border-top:1px solid var(--l)}"
+          "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:50px;margin-top:10px;padding:10px"
+          " 16px;border:1px solid var(--l);border-radius:14px;background:var(--c);color:var(--i);font:inherit;font-size:15px;line-height:1.4;text-align"
+          ":center;text-decoration:none;cursor:pointer}"
+          "main>.info,button,summary{border-color:transparent;background:var(--a);color:var(--o);font-weight:500}"
+          "main>a:active,button:active,summary:active{transform:scale(.985)}"
+          ":focus-visible{outline:2px solid var(--k);outline-offset:2px}"
+          "main>a>svg,summary>svg{width:18px;height:18px}"
+          "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;font-size:14px}"
+          "dt,dd{margin:0;padding:9px 0;border-top:1px solid var(--l);color:var(--m)}"
           "dt:first-child,dt:first-child+dd{border:0}"
-          "dd{padding-left:14px;text-align:right;font-weight:650;color:#0b2239}"
-          /* The next step stays in reach at the lower edge while the page is longer than the phone,
-           * but not on a low screen, where it would cover the QR in a screenshot. */
-          "@media(min-height:700px){main>.info{position:sticky;z-index:2;bottom:10px;box-shadow:0 0 0 3px var(--deep)}}"
-          "article>details{margin-top:12px;border-top:1px solid #dbe5eb}"
-          "article>details>summary{min-height:48px;margin:0 0 -8px;padding:8px 0 0;border:0;background:none;color:#0a667e;font-size:15px}"
-          "article>details>summary:after{content:'';width:8px;height:8px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
-          "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:12px}"
-          /* On a wide screen the steps stand beside the ticket. */
-          "@media(min-width:860px){main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
-          "grid-template-rows:auto repeat(12,max-content) 1fr;gap:0 24px;align-items:start}main:has(>a,>form)>*{grid-column:2}"
-          "main:has(>a,>form)>header{grid-column:1/-1}main:has(>a,>form)>article{grid-column:1;grid-row:2/span 13}}"
-          "footer{padding-top:18px;text-align:center;font-size:14px;color:#e3ecf3}footer a{color:inherit;text-decoration:none}",f);
-    /* One colour set per response. No client script or extra request. */
-    time_t now=time(NULL);
-    int hour=now<0 ? 0 : (int)((now/3600+6)%24);
-    fprintf(f,"%s%s</style><main>",river_palette(hour),style);
+          "dd{padding-left:14px;text-align:right;color:var(--i);font-variant-numeric:tabular-nums}"
+          /* The next step stays in reach at the lower edge while the page is longer than the phone, but not on a low screen, where it would cover the QR in a screenshot. */
+          "@media(min-height:700px){main>.info{position:sticky;z-index:2;bottom:12px;box-shadow:0 0 0 4px var(--b)}}"
+          "article>details{margin-top:14px;border-top:1px solid var(--l)}"
+          "article>details>summary{min-height:44px;margin:0 0 -10px;padding:8px 0 0;background:none;color:var(--k);font-size:14px;font-weight:400}"
+          "article>details>summary:after{content:'';width:6px;height:6px;margin:-3px 0 0 2px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate"
+          "(45deg)}"
+          "article>details[open]>summary:after{margin-top:3px;transform:rotate(225deg)}"
+          "article>details>dl{padding-top:12px}"
+          /* On a wide screen the steps stand beside the card. */
+          "@media(min-width:860px){main:has(>a,>form){display:grid;max-width:860px;grid-template-columns:430px minmax(0,1fr);grid-template-rows:auto re"
+          "peat(12,max-content) 1fr;gap:0 20px;align-items:start}main:has(>a,>form)>*{grid-column:2}main:has(>a,>form)>header{grid-column:1/-1}main:has"
+          "(>a,>form)>article{grid-column:1;grid-row:2/span 13}main>header+article+*{margin-top:0}}"
+          "footer{padding-top:20px;text-align:center;font-size:12.5px;color:var(--m)}"
+          "footer b{font-weight:400}"
+          "footer a{color:inherit;text-decoration:none}",f);
+    fprintf(f,"%s</style><main>",style);
     if (!brand) return;
     fputs("<header>",f);
-    for (size_t i=0;i<sizeof landscape/sizeof *landscape;i++) fputs(landscape[i],f);
-    fputs("<span>",f);
+    fputs("<span><svg viewBox='0 0 24 24' aria-hidden=true>" WAVES "</svg>",f);
     if (own) text(f,brand);
     fputs("</span>",f);
     if (!chip) return;
@@ -476,17 +481,18 @@ static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
 }
 
 /* The bill in large figures. */
-#define BILL ".amt,section{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;font-weight:650}" \
-    "strong{font-size:48px;font-weight:780;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}"
+#define BILL ".amt,section{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;font-size:14px;color:var(--m)}" \
+    "strong{font-size:42px;font-weight:400;line-height:1.1;letter-spacing:-.045em;color:var(--i);font-variant-numeric:tabular-nums}"
 
-#define PAY_STYLE ".qr{display:block;width:100%%;max-width:%dpx;margin:12px auto 6px;stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
-    ".to{text-align:center}ol{margin:0;padding:0;font-size:15px;line-height:1.5;color:#3d5165;" \
-    "list-style:none;counter-reset:n}li{position:relative;padding-left:42px;counter-increment:n}li+li{margin-top:14px}" \
-    "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%%;background:var(--deep);color:#fff;" \
-    "font-weight:700;line-height:30px;text-align:center}li b{font-size:16px;color:#0b2239}" \
-    "summary{border-color:#ffffff80;background:none;color:#fff}details dl{margin-top:10px;padding:8px 20px;border-radius:18px;background:#fff}" \
-    ".open{padding:16px 0 4px;font-weight:600;text-align:center;color:#fff}" \
-    ".open i{display:inline-block;margin:6px 4px 0;padding:2px 13px;border:1.5px solid #ffffff80;border-radius:99px;font-style:normal}"
+#define PAY_STYLE ".qr{display:block;width:100%%;max-width:%dpx;margin:14px auto 8px;padding:6px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--l);" \
+    "stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
+    ".to{text-align:center;color:var(--m)}ol{margin:0;padding:0;font-size:14px;line-height:1.6;color:var(--m);" \
+    "list-style:none;counter-reset:n}li{position:relative;padding-left:40px;counter-increment:n}li+li{margin-top:14px}" \
+    "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:27px;height:27px;border-radius:50%%;background:var(--w);color:var(--k);" \
+    "font-size:13.5px;line-height:27px;text-align:center}li b{font-size:14.5px;color:var(--i)}" \
+    "main>details>summary{border-color:var(--l);background:var(--c);color:var(--i);font-weight:400}main>details dl{margin-top:10px;padding:8px 20px;border:1px solid var(--l);border-radius:16px;background:var(--c)}" \
+    ".open{padding:16px 0 4px;font-size:13.5px;text-align:center;color:var(--m)}" \
+    ".open i{display:inline-block;margin:6px 3px 0;padding:2px 12px;border:1px solid var(--l);border-radius:99px;background:var(--c);color:var(--i);font-style:normal}"
 
 /* What is left of the time as a ring that empties: green, orange in the last
  * three days and red on the last one. */
@@ -513,12 +519,11 @@ static void month(FILE *f,const Notice *n,const PortalPrefs *p)
     day(date,n->end);
     ring(f,p,n->left<30 ? 30-n->left : 0,n->left,W_UNTIL,date);
 }
-#define TRIP ".trip{--part:#1fa971;--rest:#e0f4eb;position:relative;display:flex;align-items:center;gap:16px;margin-top:14px;color:#08734a}" \
-    ".soon{--part:#f0a31e;--rest:#fdf0d6;color:#8a4a00}.last{--part:#d64545;--rest:#f6bcbc;color:#b82436}" \
-    ".trip svg{width:96px;height:96px;stroke:var(--rest);stroke-width:13}circle+circle{stroke:var(--part)}" \
-    ".trip p{position:absolute;left:0;width:96px;margin:0;font-size:13px;font-weight:650;line-height:1.15;text-align:center}" \
-    ".trip p b{display:block;font-size:33px;font-weight:780;line-height:1.05}" \
-    ".trip div{display:grid;min-width:0;font-size:14px;color:#3d5165}.trip div b{font-size:18px;color:#0b2239}"
+#define TRIP ".trip{--part:#1fa971;position:relative;display:flex;align-items:center;gap:16px;margin-top:18px}" \
+    ".soon{--part:#f0a31e}.last{--part:#dc4055}.trip svg{width:88px;height:88px;stroke:var(--l);stroke-width:8}circle+circle{stroke:var(--part)}" \
+    ".trip p{position:absolute;left:0;width:88px;margin:0;font-size:12px;line-height:1.2;text-align:center;color:var(--m)}" \
+    ".trip p b{display:block;font-size:28px;font-weight:400;line-height:1.1;color:var(--i)}" \
+    ".trip div{display:grid;min-width:0;font-size:13.5px;color:var(--m)}.trip div b{font-size:16px;color:var(--i)}"
 
 /* A same-origin referrer lets browsers send a usable Origin with the form.
  * With no-referrer they send "Origin: null" instead. */
@@ -542,11 +547,11 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
              token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     /* The line in the corner runs out with the seconds. */
     if (view==PAGE_TIMED) snprintf(timer,sizeof timer,
-        "header div{position:relative;flex:none;padding:6px 13px 8px;border-radius:12px;overflow:hidden;background:#fff;font-size:14px;font-weight:600;color:#8a4a00}"
+        "header div{position:relative;flex:none;padding:5px 13px 7px;border-radius:11px;overflow:hidden;background:var(--t);font-size:13.5px;color:var(--s)}"
         "div u{display:inline-block;height:1.35em;overflow:hidden;"
-        "vertical-align:bottom;text-decoration:none;font-weight:750}"
+        "vertical-align:bottom;text-decoration:none;font-weight:500}"
         "div u i{display:block;font-style:normal;text-align:right;animation:n %ds steps(%d) forwards}"
-        "s{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ff9347;transform-origin:left;"
+        "s{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--s);transform-origin:left;"
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
@@ -558,7 +563,7 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     if (pays) snprintf(code,sizeof code,PAY_STYLE,p->qr->side>45 ? 300 : 260);
     snprintf(style,sizeof style,"%s" BILL TRIP
           "summary{list-style:none}summary::-webkit-details-marker{display:none}"
-          "details p{margin:0;padding:12px 6px 4px;color:#fff;white-space:pre-wrap}form{margin:0}%s%s",
+          "details p{margin:0;padding:12px 4px 4px;font-size:14px;color:var(--m);white-space:pre-wrap}main>form{margin:0;padding:0;border:0;background:none;box-shadow:none}%s%s",
           grace ? WARN : BAD,timer,code);
     open_page(f,p,W_NONE,head,style,grace ? SIGN(CLOCK) : SIGN(LOCK),view==PAGE_TIMED ? W_NONE : chip(n),n->months);
     if (view==PAGE_TIMED) countdown(f,p,p->seconds);
@@ -666,11 +671,11 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
     static const Typed none;
     if (!typed) typed=&none;
     open_page(f,p,W_NONE,"",BAD BILL
-          "label{display:block;margin-top:16px;font-weight:650}"
-          "input,select{display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:2px solid #8ba0b1;border-radius:13px;"
-          "background:#fff;color:#0b2239;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif}#tx{text-transform:uppercase}"
+          "label{display:block;margin-top:16px;font-size:14px;color:var(--m)}"
+          "input,select{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid var(--e);border-radius:13px;"
+          "background:var(--c);color:var(--i);font:400 16px Geist,system-ui,'Noto Sans Bengali',sans-serif}#tx{text-transform:uppercase}"
           "#last{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3em}"
-          "form b{display:block;margin-top:14px;padding:10px 14px;border-radius:12px;background:#fde4e7;color:#b82436;font-size:15px;line-height:1.5}"
+          "form b{display:block;margin-top:14px;padding:10px 14px;border-radius:12px;background:#dc40551f;color:var(--i);font-size:13.5px;font-weight:400;line-height:1.5}"
           "button{margin-top:20px}",SIGN(LOCK),chip(n),n->months);
     fputs("</header><article>",f);
     heads(f,p,W_TELL,W_TELL_TEXT);
@@ -726,11 +731,11 @@ int portal_render_claim(FILE *f,const Notice *n,const PortalPrefs *p,const Claim
     static const enum Word chips[]={W_CHIP_WAIT,W_CHIP_ON,W_CHIP_MISSED};
     char style[1536];
     snprintf(style,sizeof style,"%s%s",looks[view],view!=CLAIM_LOOKING ? TRIP :
-          "ol{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;list-style:none;text-align:center;font-size:14px;font-weight:650;line-height:1.35}"
-          "li{position:relative;padding-top:44px}li:before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:4px;background:#dcebf0}"
-          "li:first-child:before{display:none}li:nth-child(2):before{background:#08734a}"
-          "li svg{position:absolute;z-index:1;top:0;left:calc(50% - 17px);width:34px;height:34px;padding:7px;border-radius:50%;background:#dcebf0;"
-          "color:#4a5f74;stroke-width:2.4}li:first-child svg{background:#08734a;color:#fff}li:nth-child(2) svg{background:#ff9347;color:#0b2239}");
+          "ol{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;list-style:none;text-align:center;font-size:13px;line-height:1.45;color:var(--m)}"
+          "li{position:relative;padding-top:42px}li:before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:2px;background:var(--l)}"
+          "li:first-child:before{display:none}li:nth-child(2):before{background:#1fa971}"
+          "li svg{position:absolute;z-index:1;top:0;left:calc(50% - 16px);width:32px;height:32px;padding:8px;border-radius:50%;background:var(--n);"
+          "color:var(--m);stroke-width:1.8;box-shadow:0 0 0 4px var(--c)}li:first-child svg{background:#1fa971;color:#fff}li:nth-child(2) svg{background:var(--t);color:var(--s)}");
     open_page(f,p,W_NONE,"",style,signs[view],chips[view],0);
     fputs("</header><article>",f);
     if (view==CLAIM_FOUND) {
@@ -835,18 +840,18 @@ int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const u
     if (blocked && guest) return BAD_INPUT;
     char style[2048];
     snprintf(style,sizeof style,"%s%s",
-          BAD "article>div,section{color:#3d5165;text-align:center}section{margin-top:18px}"
-          "code,strong{display:block;font-size:22px;line-height:1.5;font-weight:700;color:#0b2239;white-space:nowrap}"
-          "code{font-family:ui-monospace,Menlo,monospace;font-size:21px;letter-spacing:-.02em}"
-          "div b{display:inline-block;margin-top:4px;padding:2px 12px;border-radius:99px;background:#dff1f3;color:#0a667e;"
-          "font-size:14px;font-weight:650}.private b{background:#ffe7c7;color:#7a4100}",guest==GUEST_NONE ? "" :
-          "form{margin-top:12px;padding:20px;border-radius:22px;background:#fff}"
-          "label{display:block;font-weight:650}"
-          "input{display:block;width:100%;height:56px;margin-top:8px;padding:0 10px;border:2px solid #8ba0b1;border-radius:13px;"
-          "background:#fff;color:#0b2239;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
-          "text-transform:uppercase}[aria-invalid]{border-color:#b82436}"
-          "form b{display:block;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fde4e7;color:#b82436;font-size:15px;"
-          "line-height:1.5}button{margin-top:14px}");
+          BAD "article>div,section{font-size:14px;color:var(--m);text-align:center}section{margin-top:18px}"
+          "code,strong{display:block;font-size:20px;line-height:1.6;font-weight:400;color:var(--i);white-space:nowrap}"
+          "code{font-family:ui-monospace,Menlo,monospace;font-size:19px;letter-spacing:-.01em}"
+          "div b{display:inline-block;margin-top:4px;padding:2px 12px;border-radius:99px;background:var(--w);color:var(--k);"
+          "font-size:13px;font-weight:400}.private b{background:#f0a31e26;color:var(--i)}",guest==GUEST_NONE ? "" :
+          "form{margin-top:12px}"
+          "label{display:block;font-size:14px;color:var(--m)}"
+          "input{display:block;width:100%;height:52px;margin-top:8px;padding:0 10px;border:1px solid var(--e);border-radius:13px;"
+          "background:var(--c);color:var(--i);font:400 20px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
+          "text-transform:uppercase}[aria-invalid]{border-color:var(--s)}"
+          "form b{display:block;margin-top:12px;padding:10px 14px;border-radius:12px;background:#dc40551f;color:var(--i);font-size:13.5px;"
+          "font-weight:400;line-height:1.5}button{margin-top:14px}");
     open_page(f,p,W_NONE,"",style,blocked ? SIGN(STOP) : SIGN(WAVES "<path d='M3 3l18 18'/>"),blocked ? W_CHIP_BLOCKED : W_CHIP_NEW,0);
     fputs("</header><article>",f);
     if (blocked) heads(f,p,W_BLOCKED,W_BLOCKED_TEXT);

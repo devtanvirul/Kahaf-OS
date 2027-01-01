@@ -96,7 +96,7 @@ function topRow({owner, up, down, name}, most) {
 
 async function readToday(session) {
   const period = todayPeriod, back = todayBack;
-  const [{series, summary}, shares] = await Promise.all([readTotals(period, back), readShares(period, back, 0, 5)]);
+  const [{series, summary}, shares] = await Promise.all([readTotals(period, back), readShares(period, back, 0, 8)]);
   const hourly = period ? null : await usageHours("0", -back, summary);
   if (session !== generation || period !== todayPeriod || back !== todayBack) return;
   const total = BigInt(summary.total), legend = block("legend",

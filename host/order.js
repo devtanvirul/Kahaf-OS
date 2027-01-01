@@ -184,8 +184,12 @@ function setFault(key, text) {
   const speeds = liveBoard.parentElement, shore = block("quay shore", healthPanel, portPanel);
   people.className = "tiles-title";
   overviewTilesBox.before(people);
-  overviewNote.after(business, speeds, todayBest.parentElement, shore, deskPanel, todayTraffic.parentElement);
-  speeds.append(block("stack", claims, attention));
+  const best = todayBest.parentElement;
+  overviewNote.after(business, speeds, shore, deskPanel, todayTraffic.parentElement);
+  // On a wide window the top customers stand under the speeds, beside the list that is longer.
+  speeds.classList.add("speeds-row");
+  speeds.append(block("stack", claims, attention), todayBest);
+  best.remove();
   deskPanel.replaceChildren(work);
   deskPanel.setAttribute("aria-label", "Tasks and activity");
   overviewNote.textContent = "Counted for today in Dhaka. Grace: the bill is due and the internet still works. Expired: the internet is off. Needs attention: both together. " +

@@ -8,6 +8,13 @@ function businessTile(label, value, note, action) {
 }
 const businessSum = (rows, of) => rows.reduce((sum, row) => sum + of(row), 0n);
 
+// How much of the month is in, as one line.
+function businessRate(cash, expected) {
+  const share = expected ? Math.min(100, Number(cash * 1000n / expected) / 10) : 0, bar = node("i", ""), text = node("span", taka(cash) + " of " + taka(expected) + " collected"), line = block("rate", text, node("b", expected ? share.toFixed(0) + "%" : "—"), block("rate-bar", bar));
+  bar.style.width = share + "%";
+  return line;
+}
+
 // What came in belongs to the chosen month. What is open is as of now.
 async function businessTiles(month) {
   const today = folioToday(), first = month.replace("-", "") + "01", end = laterEnd(first, 0, 31), now = month === today.slice(0, 7);
@@ -18,7 +25,7 @@ async function businessTiles(month) {
   const people = (count, text) => count + (count === 1 ? " customer" : " customers") + text;
   const due = rows.filter(row => row.due), credit = rows.filter(row => row.credit);
   const discount = page.sums[4] + page.sums[5];
-  return {month:[
+  return {rate:businessRate(page.cash, page.expected), month:[
     businessTile("Collected", taka(page.cash), page.ways.reduce((sum, way) => sum + way.count, 0) + " payments", report),
     businessTile("Expected", taka(page.expected), people(page.accounts, " with a bill"), open("All customers")),
     businessTile("Collection rate", page.expected ? (Number(page.cash * 1000n / page.expected) / 10).toFixed(1) + "%" : "—", "Collected of expected", report),
@@ -48,7 +55,7 @@ const businessPanel = document.createElement("section");
     try {
       const tiles = await businessTiles(month.value);
       if (attempt !== businessTurn || session !== generation) return;
-      into.replaceChildren(...tiles.month);
+      into.replaceChildren(tiles.rate, ...tiles.month);
       now.replaceChildren(...tiles.now);
       nowTitle.hidden = false;
       status.textContent = "";
@@ -103,7 +110,7 @@ async function loadDesk(session) {
     // All at once: over a phone line each question costs a round trip. A part
     // that cannot be read leaves only its own place empty.
     const [{rows}, copies, flash, names, recent] = await Promise.all([businessTiles(folioToday().slice(0, 7)).then(tiles => {
-      if (alive()) deskTiles.replaceChildren(tiles.month[0], tiles.now[0], tiles.now[1], tiles.now[3]);
+      if (alive()) deskTiles.replaceChildren(tiles.rate, tiles.month[0], tiles.now[0], tiles.now[1], tiles.now[3]);
       return readDues();
     }), quiet(post("ledger-list", {frame:"01"}).then(({frame}) => backupRows(frame))), quiet(readForeign()), quiet(readNames()),
       quiet(readBook({first:laterPlain(shiftDate(folioToday(), -31)), last:today, what:1}, 1)), todayReady]);

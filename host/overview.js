@@ -21,13 +21,10 @@ const overviewWarning = node("p", "");
 overviewWarning.className = "overview-warning";
 overviewWarning.hidden = true;
 const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(true));
-// The river at the top and the bar below it. Other files add their links to
-// the bar, and live.js makes the water from the measured speed.
+// The bar with the title at the top, the card with the live speed below it.
+// Other files add their links to the bar, and live.js adds the graph.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
-const heroSun = (width, height) => width > 700 ? [width * .68, height * .25, 54] : [width * .9, height * .445, 24];
-const heroPicture = scenery((width, height) => riverScene(width, height, {far:height * .56, sun:heroSun(width, height), town:width * (width > 700 ? .6 : .5),
-  clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : [], friends:width > 1000 ? [1.25, 26] : width > 700 ? [.92, 26] : [Math.min(.72, width / 540), 0]}));
-const hero = block("hero", heroPicture, block("hero-text", block("hub-state", heroState, heroName, heroNote)));
+const heroText = block("hero-text", block("hub-state", heroState, heroName, heroNote)), hero = block("hero", heroText);
 const overviewBar = block("bar", heroLinks, overviewRefresh), quay = block("quay");
 // One box for each count: accounts by state, then devices.
 const overviewAccounts = block("accounts"), overviewFacts = block("facts");
@@ -111,7 +108,7 @@ function overviewPanel(title, note, ...rows) {
   overviewBar.prepend(title);
   overviewBar.append(overviewUpdated);
   quay.append(portPanel, healthPanel, columns);
-  overview.append(hero, overviewBar, overviewStatus, overviewWarning, tiles, overviewNote, quay);
+  overview.append(overviewBar, hero, overviewStatus, overviewWarning, tiles, overviewNote, quay);
   byId("directory").before(overview);
 }
 // The customers in one state, as every number on the Overview opens them.

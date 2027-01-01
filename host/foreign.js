@@ -87,7 +87,7 @@ function renderForeign({mode, rows}) {
   for (const note of foreignNotes) {
     note.hidden = !rows.length && mode !== 3;
     if (note.hidden) { note.replaceChildren(); continue; }
-    const list = document.createElement("ul"), server = rows.some(row => row.kind === 1);
+    const more = document.createElement("details"), actions = block("actions"), list = document.createElement("ul"), server = rows.some(row => row.kind === 1);
     for (const row of rows) {
       const known = (presence || []).find(device => device.mac === row.mac);
       const name = known ? deviceTitle(known) : "";
@@ -96,16 +96,18 @@ function renderForeign({mode, rows}) {
       list.append(item);
     }
     note.replaceChildren(node("strong", rows.length ? "Another router disturbs the customer network" : "Protection against other routers is not working"));
-    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), overviewButton("Check conflicts again",loadForeign), overviewButton("History",showConflicts));
+    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), actions);
+    actions.append(overviewButton("Check conflicts again",loadForeign), overviewButton("History",showConflicts));
     // Two routers that give out addresses are solved beside this router's own addresses.
-    if (server && !note.closest("#wifi")) note.append(overviewButton("Address settings", () => goTo("Network", () => byId("dhcpStatus"))));
-    note.append(node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
+    if (server && !note.closest("#wifi")) actions.append(overviewButton("Address settings", () => goTo("Network", () => byId("dhcpStatus"))));
+    more.append(node("summary", "What this means"), node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
         "A device that still has a wrong address gets the right one when its Wi-Fi is turned off and on." :
       mode === 2 ? "It is not blocked, because this router does not give out the addresses here itself, or the network shares its sockets with another one." :
       "The rules could not be installed. The router tries again by itself. If this stays, restart the router."));
-    if (server) note.append(node("p", "Devices that are connected to that other router itself can get a wrong address and no internet while it does this. " +
+    if (server) more.append(node("p", "Devices that are connected to that other router itself can get a wrong address and no internet while it does this. " +
       "Some access points, for example of TP-Link, do it only while they hear no answer from this router, and stop by themselves. " +
       "If it keeps coming back, turn off the DHCP server of that router. A router that needs its own DHCP server belongs with its WAN socket on this cable."));
+    note.append(more);
   }
 }
 
