@@ -34,6 +34,7 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 
 ## 2. State on 2027-01-01
 
+- docs/SETUP-BN.md, and the same as a PDF, is the owner's own guide from a reset to the last switch, asked for on 2027-01-01. Keep both in step with the buttons of the pages.
 - 0.69.1 makes browsers fetch the LuCI pages again after a firmware update. Not released yet.
 - 0.69.0 sends a sealed copy of everything on the router to the owner's Google Drive twice a day and brings a fresh router back from one file. See [docs/DRIVE.md](docs/DRIVE.md). Public release [v0.69.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.0) on 2027-01-01. Tested against an imitated Google only.
 - 0.68.0 puts the Overview in the order that the owner gave, shows states of the router only for a fault, and shows today's data of every customer in the list. See [docs/ORDER.md](docs/ORDER.md). Public release [v0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0) on 2027-01-01. Tested with made-up data only.

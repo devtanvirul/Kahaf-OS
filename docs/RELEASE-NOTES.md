@@ -13,6 +13,8 @@
 
 **What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) and the copy in Google Drive hold them too.
 
+**Setting up after a reset, step by step in Bengali:** [read it here](https://github.com/devtanvirul/kahaf-os/blob/main/docs/SETUP-BN.md) or [as a PDF](https://github.com/devtanvirul/kahaf-os/raw/main/docs/SETUP-BN.pdf).
+
 ## Download
 
 Take `@FILE@` from **Assets** below.
