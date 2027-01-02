@@ -554,22 +554,39 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 .portal-page p{font-size:15.5px;line-height:1.65;color:#40546c}
 .portal-page .trip{gap:18px;margin-top:18px;padding:14px;background:#f0f7fb;border-radius:20px!important}
 @layer river{.portal-page .trip.trip{background:#eefaf5!important}.portal-page .trip.trip.soon{background:#fff7e8!important}.portal-page .trip.trip.last{background:#fff0f2!important}}
-.portal-page .trip>.ring{width:92px;height:92px;stroke-width:11}
-.portal-page .trip>p{left:14px;width:92px;font-weight:550}
+.portal-page .trip{color:#067a52}
+.portal-page .trip.soon{--part:#f5a524;color:#8a4a00}
+.portal-page .trip.last{--part:#e5405b;color:#bd2340}
+.portal-page .trip>.ring{width:92px;height:92px;stroke:#d3f0e3;stroke-width:11}
+.portal-page .trip.soon>.ring{stroke:#fde9c4}
+.portal-page .trip.last>.ring{stroke:#f9c9d1}
+.portal-page .trip>p{left:14px;width:92px;font-size:13px;font-weight:550;line-height:1.15;color:inherit}
 .trip>p b{font-size:31px;font-weight:600}
 .portal-page .trip>div b{font-size:17px;font-weight:600;color:#0a1a30}
 .portal-page :is(section,.amt){font-weight:600}
 .portal-page :is(section,.amt) strong{font-size:46px;font-weight:620;letter-spacing:-.045em;color:transparent;background:linear-gradient(120deg,#0a1a30 20%,#0c7fa3);-webkit-background-clip:text;background-clip:text}
 .portal-page :is(dt,dd){padding:9px 0;color:#56697f;border-top:1px solid #e3ebf2}
-.portal-page dd{font-weight:550;color:#0a1a30}
+.portal-page dd{padding-left:14px;font-weight:550;color:#0a1a30}
+.portal-page :is(dt:first-child,dt:first-child+dd){border:0}
 .portal-page :is(summary,.preview-info,.preview-link){min-height:54px;margin-top:12px;font-size:16px;font-weight:600;border:1px solid #ffffff3d;border-radius:17px;background:#ffffff1a}
 .portal-page :is(summary,.preview-info){color:#2a1002;background:var(--sunrise);border-color:transparent;box-shadow:0 1px 0 #ffffff80 inset,0 16px 28px -14px #ff7a2fcc}
 .portal-page .preview-info~details summary{color:#fff;background:#ffffff1a;border-color:#ffffff3d;box-shadow:none}
 .portal-page .ticket summary{min-height:46px;margin:4px 0 -10px;font-size:14.5px;color:#0a6a88;background:none;border:0;box-shadow:none}
 .portal-page .ticket details{border-top:1px solid #e3ebf2}
 .portal-page li::before{font-weight:600;background:var(--river)}
-.portal-page .preview-author{color:#d6e3ef}
+.portal-page .preview-way li::before{background:#dcebf0}
+.portal-page .preview-way li:nth-child(2)::before{background:#08734a}
+.portal-page .preview-author{font-size:13.5px;color:#d6e3ef}
+.portal-page .preview-label{font-size:16px;font-weight:600;color:#0a1a30}
+.preview-alert{font-weight:600}
 .preview-input{font-size:16px;border:1px solid #b5c5d5;border-radius:15px}
-.portal-page :is(.preview-mac,.preview-number) strong,.portal-page li b{font-weight:600}
+.portal-page .preview-number{font-weight:400}
+.portal-page :is(.preview-mac,.preview-number) strong{font-size:22px;font-weight:600;line-height:1.5;letter-spacing:0;color:#0b2239;background:none}
+.portal-page .preview-mac strong{font-size:21px;letter-spacing:-.02em}
+.portal-page .preview-mac b{display:inline-block;margin-top:4px;padding:2px 12px;font-size:14px;font-weight:600;color:#0a667e;background:#dff1f3;border-radius:99px}
+.portal-page .preview-mac.private b{color:#7a4100;background:#ffe7c7}
+.portal-page .preview-way{font-weight:600;color:#0a1a30}
+.portal-page li b{font-weight:600}
+.portal-page .preview-link.preview-link{color:#fff}
 .portal-page :is(button,a).preview-link:is(:disabled,[aria-disabled=true]){color:#ffffffb8;opacity:1}
 @media(max-width:340px){button.tile,.tile{gap:8px;padding:10px 9px}}

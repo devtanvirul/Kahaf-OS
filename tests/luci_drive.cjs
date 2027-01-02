@@ -59,9 +59,9 @@ const now = Math.floor(Date.now() / 1000), on = { ...off, on: true, tried: now, 
 	p.field('kahaf-restore-pass').value = 'wrong';
 	await p.press('Check the file');
 	assert.match(p.field('kahaf-restore-info').textContent, /used then/);
-	answers.inspect = { made: now, customers: 48, version: '0.71.0', release: '25.12.6', here: 5 };
+	answers.inspect = { made: now, customers: 48, version: '0.71.1', release: '25.12.6', here: 5 };
 	await p.press('Check the file');
-	assert.match(p.asks(), /with 48 customers, made by Kahaf OS 0\.71\.0.*holds 5 customers now\. They are replaced/);
+	assert.match(p.asks(), /with 48 customers, made by Kahaf OS 0\.71\.1.*holds 5 customers now\. They are replaced/);
 	assert(!calls.some(one => one[0] === 'restore'));
 	answers.restore = { restoring: true };
 	await p.press('Restore and restart');

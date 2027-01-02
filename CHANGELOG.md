@@ -1,3 +1,10 @@
+## Phase 12 · The customer page inside the panel in its right colours 0.71.1-r1
+
+Reported by the owner on 2027-01-02, see PREVIEW-LOOKS in [BUGS.md](BUGS.md).
+
+- **Portal preview** and **Portal texts** in the panel show the customer page as customers see it: white letters on the dark buttons, the contact number in its normal size, a light ring behind the days that are left, the coloured label of a MAC address.
+- The pages that customers see did not have these faults and are unchanged. No table, setting or rule changed.
+
 ## Phase 12 · A new look for the panel and the customer page 0.71.0-r1
 
 Asked for by the owner on 2027-01-02 after an emulator of it, see [docs/PREMIUM.md](docs/PREMIUM.md).

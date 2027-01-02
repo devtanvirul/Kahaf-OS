@@ -34,7 +34,7 @@ function previewCopy(from, to) {
       const el = document.createElement(previewTags[child.nodeName]), is = name => child.classList.contains(name);
       el.className = previewLooks[child.nodeName] || "";
       if (child.nodeName === "A") el.className = is("info") ? "preview-info" : "preview-link";
-      if (child.nodeName === "DIV") el.className = child.querySelector("code") ? "preview-mac" : previewParts.find(is) || "";
+      if (child.nodeName === "DIV") el.className = child.querySelector("code") ? is("private") ? "preview-mac private" : "preview-mac" : previewParts.find(is) || "";
       if (is("soon") || is("last")) el.classList.add(is("soon") ? "soon" : "last");
       if (child.nodeName === "OL" && child.querySelector("svg")) el.className = "preview-way";
       if (child.nodeName === "INPUT") el.textContent = child.getAttribute("value") || child.getAttribute("placeholder") || "";

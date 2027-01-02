@@ -2158,6 +2158,51 @@ def restart(page, origin, password):
     print("PASS restart plan and reviewed restart")
 
 
+# Every text below root and every ring, with what the eye sees of it.
+LOOKS = """root => {
+  const out = [], seen = e => e.checkVisibility(), px = text => parseFloat(text) || 0;
+  root.querySelectorAll("details").forEach(one => one.open = true);
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.data.trim(), at = walk.currentNode.parentElement;
+    if (!text || at.closest("header, .preview-head, style, select, button, input") || !seen(at)) continue;
+    const s = getComputedStyle(at);
+    out.push([text, px(s.fontSize), s.fontWeight, s.color, at.closest("dt, dd") ? s.borderTopWidth : ""]);
+  }
+  for (const one of root.querySelectorAll(".trip circle")) {
+    const s = getComputedStyle(one);
+    out.push([`ring ${out.filter(row => row[0].startsWith("ring")).length}`, px(s.strokeWidth), s.fill, s.stroke, ""]);
+  }
+  return out;
+}"""
+
+
+def twin(page):
+    """The panel draws the customer pages with its own styles: each text has the size, weight and colour of the real page."""
+    count = 0
+    with page.context.browser.new_context(viewport={"width": 390, "height": 900}, bypass_csp=True) as context:
+        real = context.new_page()
+        for sample in range(25):
+            html = page.evaluate("sample => readSample(sample, false)", sample)
+            real.set_content(re.sub(r"<meta http-equiv=.?refresh[^>]*>", "", html), wait_until="commit")
+            want = real.locator("main").evaluate(LOOKS)
+            box = page.evaluate_handle("""html => {
+              const box = document.createElement("div");
+              box.append(portalCopy(portalMain(html)));
+              return document.body.appendChild(box);
+            }""", html)
+            shown = box.evaluate(LOOKS)
+            box.evaluate("box => box.remove()")
+            have = {}
+            for text, *look in shown:
+                have.setdefault(text, []).append(look)
+            for text, *look in want:
+                close = [one for one in have.get(text, []) if abs(one[0] - look[0]) <= 1 and one[1:] == look[1:]]
+                assert close, (sample, text, look, have.get(text))
+                count += 1
+    assert count > 200, count
+
+
 def preview(page, origin, password):
     """The owner reads the customer's page. Text stays text."""
     sign_in(page, origin, password, 1)
@@ -2180,8 +2225,9 @@ def preview(page, origin, password):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     box.get_by_role("button", name="Close").click()
     expect(box).to_have_count(0)
+    twin(page)
     sign_out(page)
-    print("PASS portal preview in the panel")
+    print("PASS portal preview in the panel, each text with the looks of the real page")
 
 
 def console(page, origin, password):
