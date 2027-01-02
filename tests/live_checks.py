@@ -262,7 +262,7 @@ def wording(page, expect, state, nav):
     panel.get_by_label("Button to WhatsApp").fill("আমাকে লিখুন")
     pill("Name & phone")
     panel.get_by_label("Network name").fill("আলোর নেট")
-    expect(paper.locator(".preview-head b")).to_have_text("আলোর নেট")
+    expect(paper.locator(".preview-head > b")).to_have_text("আলোর নেট")
     save()
     expect(info).to_have_text("Saved. Customers see it at once.")
     stored = (state / "words").read_bytes()
@@ -383,7 +383,9 @@ def payments(page, expect, state, nav):
     assert len(modules(drawn)) > 200 and modules(paper.locator("svg.qr path").get_attribute("d")) == modules(drawn)
     expect(paper).to_contain_text("৳617 লিখে টাকা পাঠান")
     expect(paper).to_contain_text("Tanvir <Net>")
-    expect(paper.locator(".open i")).to_have_text(["বিকাশ", "WhatsApp লেখা"])
+    # Which sites stay open without a plan is not told, by wish of the owner (2027-01-02).
+    expect(paper.locator(".open")).to_have_count(0)
+    expect(paper).not_to_contain_text("WhatsApp লেখা")
     assert "Kahaf" not in paper.inner_text()
     if SHOTS:
         paper.screenshot(path=f"{SHOTS}/sample.png")
@@ -984,7 +986,7 @@ def arranged(page, expect, nav):
     nav("Usage")
     totals = page.locator("#totals")
     expect(totals.locator("figure svg > g")).not_to_have_count(0)
-    expect(totals.locator("figure")).to_contain_text(re.compile("GB|MB"))
+    expect(totals.locator("figure.usage-chart")).to_contain_text(re.compile("GB|MB"))
     table = totals.locator(".usage-table")
     totals.get_by_role("button", name="← Previous period").click()  # A whole month, whatever day it is.
     expect(table.locator("tbody tr")).to_have_count(10)
@@ -1414,8 +1416,11 @@ def browse(origin, secret):
                     for one in names:
                         text = text.replace(one, "")
                     assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
-                    assert not page.evaluate("""[...document.querySelectorAll('*')].filter(e =>
-                        /gradient/.test(getComputedStyle(e).backgroundImage) || /Gradient$/.test(e.tagName)).length"""), name
+        # The pictures and letters came from the router itself. Gradients are part of the look since 0.71.0.
+        look = page.evaluate("""performance.getEntriesByType('resource').filter(e => e.initiatorType === 'css').map(e => [e.name, e.responseStatus])""")
+        assert all(url.startswith(page.url.split("/", 3)[0] + "//" + page.url.split("/", 3)[2] + "/look/") and status == 200 for url, status in look), look
+        assert {url.rsplit(".", 1)[1] for url, _ in look} == {"webp", "woff2"}, look
+        assert page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').length") >= 2
         # The counters before the first answer: a longer word than any number.
         nav_js = "n => [...document.querySelectorAll('#views .nav-group button')].find(b => b.textContent.startsWith(n)).click()"
         page.evaluate(nav_js, "Overview")
@@ -1423,7 +1428,7 @@ def browse(origin, secret):
         wide = page.evaluate("""() => { for (const b of document.querySelectorAll('.tile b')) { b.textContent = 'Checking…'; b.className = 'missing'; }
             return document.documentElement.scrollWidth - innerWidth; }""")
         assert wide <= 0, wide
-        print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, no gradient", flush=True)
+        print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, pictures and letters from the router", flush=True)
         assert not broken, broken
 
 

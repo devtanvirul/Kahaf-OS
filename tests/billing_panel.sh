@@ -18,12 +18,12 @@ paths=(-DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"")
     -DCLOCK_TEST_STATUS="\"$tmp/lab/clock-test\"" -DTRANSFER_IDLE=8 -DCONTROL_DIR="\"$tmp/control\"" -DNEARBY_LEASES="\"$tmp/leases\"" -DDRIVE_STATE_FILE="\"$tmp/drive-state\"" -DPROBE_ROUTES="\"$tmp/uplink-routes\"" -DNEARBY_RADIO="\"$tmp/radio/%s\"" \
     "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c \
     "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/billing" &
-"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DASSETS="\"$src/panel/\"" \
+"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${paths[@]}" -DLOOK="\"$src/look\"" -DASSETS="\"$src/panel/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd" &
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/{billing,storage,registry}.c \
     "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state}.c tests/traffic/fill.c \
     "${SQLITE_LIB:--lsqlite3}" -o "$tmp/fill" &
-"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DASSETS="\"$tmp/assets/\"" \
+"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY -DPANEL_BILLING "${paths[@]}" -DLOOK="\"$src/look\"" -DASSETS="\"$tmp/assets/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd-billing" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
     -DSESSION_EDITS="\"$tmp/luci/uci-\"" -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \

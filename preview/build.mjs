@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
-import { drawPages } from "./draw.mjs";
+import { drawPages, withLook } from "./draw.mjs";
 const __dirname = fileURLToPath(new URL(".",import.meta.url));
 const read = file => fs.readFileSync(__dirname + "/../" + file,"utf8");
 const stage = read("openwrt/stage.sh").split("\n").find(line=>line.startsWith("{ cat native/panel/") && line.endsWith('/billing/app.js"'));
@@ -18,14 +18,14 @@ const version = config.match(/^PKG_VERSION:=(.*)/m)[1]+"-r"+config.match(/^PKG_R
 const main = read("host/index.html").split("defer></script>")[1].split("</html>")[0];
 const lean = code => code.split("\n").map(row=>row.trimStart()).filter(row=>row && !row.startsWith("//")).join("\n");
 const production = lean('const kahafVersion="'+version+'";\n'+source.map(read).join("\n"));
-const css = read("host/style.css")+read("host/reports.css")+read("host/order.css");
+const css = "@layer river{"+read("host/style.css")+read("host/reports.css")+read("host/order.css")+"}"+withLook(read("host/lux.css"));
 // What the router would send for the page of texts. The picture is drawn by the panel.
 const work = fs.mkdtempSync(path.join(os.tmpdir(),"kahaf-demo-"));
 drawPages(work,"words");
 const file = name => fs.readFileSync(path.join(work,name),"utf8");
 const samples = [];
 for (let i=0;fs.existsSync(path.join(work,"sample-"+i+".html"));i++)
-  samples.push(file("sample-"+i+".html").replace(/^[^]*?<main/,"<main").replace(/<svg class=sky[^]*?<\/svg>(?=<span>)/,""));
+  samples.push(file("sample-"+i+".html").replace(/^[^]*?<main/,"<main").replace(/<figure class='?sky[^]*?<\/figure>/,""));
 const words = [null,...file("words.tsv").trimEnd().split("\n").map(line => {
   const [,group,sample,hides,letters,label,standard=""] = line.split("\t");
   return {group:+group,sample:+sample,hides:hides==="1",letters:+letters,label,standard,own:null};
@@ -47,7 +47,7 @@ const packed = spawnSync("python3",["-c","import sys,zopfli.gzip;sys.stdout.buff
 const payload = packed.status===0 ? packed.stdout : gzip(original);
 if (!z.gunzipSync(payload).equals(original)) throw Error("Preview compression failed");
 const offline = `<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
-<meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta http-equiv=Content-Security-Policy content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>Kahaf OS · ${version} · Offline demo</title>
 <body><p id=waiting style="margin:15vh auto;text-align:center;font:16px system-ui">Kahaf OS · Open this file in a recent Chrome, Edge, Safari or Firefox browser.</p>
 <script>

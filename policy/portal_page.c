@@ -1,6 +1,5 @@
 #include "portal_settings.h"
 #include "payment_note.h"
-#include "landscape.h"
 #include <inttypes.h>
 #include <string.h>
 #include <time.h>
@@ -15,6 +14,7 @@
 /* The colour of the state in the corner. */
 #define GOOD "em{color:#08734a}"
 #define WARN "em{color:#8a4a00}"
+#include "beam.h"
 #define BAD "em{color:#b82436}"
 /* A line where the ticket is torn off. */
 #define CUT "<hr>"
@@ -226,52 +226,61 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           "<meta name=viewport content='width=device-width, initial-scale=1'>%s<title>",head);
     text(f,title ? word(p,title) : own ? brand : "ইন্টারনেট");
     fputs("</title><style>*{box-sizing:border-box}"
-          "body{margin:0;overflow-x:hidden;background:var(--deep);color:#0b2239;"
-          "font:16px/1.6 Inter,system-ui,'Noto Sans Bengali',sans-serif;-webkit-text-size-adjust:100%}"
-          "main{max-width:430px;margin:0 auto;padding:0 14px 24px;overflow-wrap:anywhere}"
-          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:196px;"
-          "padding:16px 4px;color:var(--on);font-size:21px;font-weight:750;line-height:1.35}"
-          "header>.sky{position:absolute;z-index:-1;top:0;left:50%;width:100vw;height:272px;transform:translateX(-50%);stroke:none}"
-          "header>span{min-width:0;padding-top:2px}"
-          "em{display:flex;flex:none;align-items:center;gap:7px;min-height:34px;padding:4px 13px;border-radius:99px;background:#fff;"
-          "font-size:14px;font-style:normal;font-weight:700}em svg{width:17px;height:17px;stroke-width:2.2}"
-          "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}"
-          "article{position:relative;margin-bottom:12px;padding:18px 20px;border-radius:22px;background:#fff}"
-          "h1{margin:0;font-size:24px;font-weight:750;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}"
-          "h1+p{margin:4px 0 0;font-size:15.5px;line-height:1.55;color:#3d5165;white-space:pre-wrap;text-wrap:pretty}"
-          "hr{position:relative;height:0;margin:15px 4px;border:0;border-top:3px dotted #b9c8d3;overflow:visible}"
-          "hr:before,hr:after{content:'';position:absolute;top:-14px;left:-37px;width:26px;height:26px;border-radius:50%;background:var(--deep)}"
+          "body{margin:0;overflow-x:hidden;background:var(--fade);color:#0a1a30;"
+          "font:400 16px/1.6 'River Sans','River Taka','River Bangla',system-ui,'Noto Sans Bengali',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}"
+          "b,strong{font-weight:600}"
+          "main{max-width:430px;margin:0 auto;padding:0 16px 28px;overflow-wrap:anywhere}"
+          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:300px;"
+          "padding:18px 2px;color:#fff;font-size:20px;font-weight:600;line-height:1.4}"
+          "header>.sky{position:absolute;margin:0;z-index:-1;top:0;left:50%;width:100vw;height:392px;overflow:hidden;transform:translateX(-50%)}",f);
+    fputs(SIGNAL_STYLE,f);
+    fputs("main>a,main>form,main>details,footer{position:relative}header>span{min-width:0;padding-top:3px;text-shadow:0 1px 12px #04102480}"
+          "em{display:flex;flex:none;align-items:center;gap:7px;min-height:36px;padding:4px 14px;border-radius:99px;background:#fffffff2;"
+          "box-shadow:0 10px 24px -12px #000a;font-size:13.5px;font-style:normal;font-weight:600}em svg{width:17px;height:17px;stroke-width:2.1}"
+          "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",f);
+    fputs("article{position:relative;margin-bottom:14px;padding:22px 20px;border-radius:26px;background:linear-gradient(180deg,#fff,#f8fbfe);box-shadow:0 30px 50px -28px #000b}"
+          "h1{margin:0;font-size:22.5px;font-weight:600;line-height:1.4;letter-spacing:-.005em;text-wrap:balance}"
+          "h1+p{margin:6px 0 0;font-size:15.5px;line-height:1.65;color:#40546c;white-space:pre-wrap;text-wrap:pretty}"
+          "hr{position:relative;height:0;margin:18px 4px;border:0;border-top:2px dashed #cfdbe6;overflow:visible}"
+          "hr:before,hr:after{content:'';position:absolute;top:-14px;left:-37px;width:26px;height:26px;border-radius:50%;background:var(--fade)}"
           "hr:after{left:auto;right:-37px}"
           "main>a,button,summary{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;"
-          "margin-top:10px;padding:10px 16px;border:2px solid #ffffff80;border-radius:15px;background:none;color:#fff;font:inherit;"
-          "font-size:17px;font-weight:680;line-height:1.35;text-align:center;text-decoration:none;cursor:pointer}"
-          "main>.info,button,summary{border-color:#ff9347;background:#ff9347;color:#0b2239}"
+          "margin-top:12px;padding:10px 18px;border:1px solid #ffffff3d;border-radius:17px;background:#ffffff1a;color:#fff;font:inherit;"
+          "font-size:16px;font-weight:600;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer;transition:transform .15s}"
+          "main>.info,button,summary{border-color:transparent;background:linear-gradient(135deg,#ffb661,#ff8a3c 55%,#ff7530);color:#2a1002;"
+          "box-shadow:0 1px 0 #ffffff80 inset,0 16px 28px -14px #ff7a2fcc}"
           "main>a:active,button:active,summary:active{transform:scale(.98)}"
-          ":focus-visible{outline:3px solid #7fd3e8;outline-offset:2px}"
+          ".info~form[action='/ack'] button{border-color:#ffffff3d;background:#ffffff1a;color:#fff;box-shadow:none}"
+          ":focus-visible{outline:3px solid #7fdcf2;outline-offset:2px}"
           "main>a>svg,summary>svg{width:20px;height:20px}"
           "dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;font-size:15px}"
-          "dt,dd{margin:0;padding:7px 0;border-top:1px solid #dbe5eb;color:#3d5165}"
+          "dt,dd{margin:0;padding:9px 0;border-top:1px solid #e3ebf2;color:#56697f}"
           "dt:first-child,dt:first-child+dd{border:0}"
-          "dd{padding-left:14px;text-align:right;font-weight:650;color:#0b2239}"
+          "dd{padding-left:14px;text-align:right;font-weight:550;color:#0a1a30}"
           /* The next step stays in reach at the lower edge while the page is longer than the phone,
            * but not on a low screen, where it would cover the QR in a screenshot. */
-          "@media(min-height:700px){main>.info{position:sticky;z-index:2;bottom:10px;box-shadow:0 0 0 3px var(--deep)}}"
-          "article>details{margin-top:12px;border-top:1px solid #dbe5eb}"
-          "article>details>summary{min-height:48px;margin:0 0 -8px;padding:8px 0 0;border:0;background:none;color:#0a667e;font-size:15px}"
-          "article>details>summary:after{content:'';width:8px;height:8px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
-          "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:12px}"
+          "@media(min-height:700px){main>.info{position:sticky;z-index:2;bottom:12px}}"
+          "article>details{margin-top:14px;border-top:1px solid #e3ebf2}"
+          "article>details>summary{min-height:46px;margin:4px 0 -10px;padding:8px 0 0;border:0;background:none;box-shadow:none;color:#0a6a88;font-size:14.5px}"
+          "article>details>summary:after{content:'';width:7px;height:7px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
+          "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:14px}"
           /* On a wide screen the steps stand beside the ticket. */
-          "@media(min-width:860px){main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
+          "@media(min-width:860px){header{height:372px}header>.sky{height:470px}.sky>i{background-size:max(100%,1786px) auto;background-position:0 50%}.sky b{width:520px;height:460px}.sky b i:first-child{-webkit-mask:linear-gradient(90deg,#0000,#0008 7%,#000 17%,#000 88%,#0008 95%,#0000);mask:linear-gradient(90deg,#0000,#0008 7%,#000 17%,#000 88%,#0008 95%,#0000)}"
+          "main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
           "grid-template-rows:auto repeat(12,max-content) 1fr;gap:0 24px;align-items:start}main:has(>a,>form)>*{grid-column:2}"
           "main:has(>a,>form)>header{grid-column:1/-1}main:has(>a,>form)>article{grid-column:1;grid-row:2/span 13}}"
-          "footer{padding-top:18px;text-align:center;font-size:14px;color:#e3ecf3}footer a{color:inherit;text-decoration:none}",f);
+          "@media(prefers-reduced-motion:reduce){.sky *{animation:none!important}.wave:nth-of-type(n+4){opacity:.9}.wave:nth-of-type(4){transform:translateX(50px) scale(.9)}.wave:nth-of-type(5){transform:translateX(80px) scale(1.300)}.wave:nth-of-type(6){transform:translateX(112px) scale(1.700)}}"
+          "footer{padding-top:22px;text-align:center;font-size:13.5px;color:#d6e3ef}footer a{color:inherit;text-decoration:none}",f);
     /* One colour set per response. No client script or extra request. */
     time_t now=time(NULL);
     int hour=now<0 ? 0 : (int)((now/3600+6)%24);
-    fprintf(f,"%s%s</style><main>",river_palette(hour),style);
+    const char *now_=sky_name(hour);
+    fprintf(f,":root{--air:url(/look/sky-%s.webp);--home:url(/look/home-%s.webp);--sat:url(/look/sat.webp);--sig:%s;--fade:%s}%s</style><main>",
+        now_,now_,*now_=='m' ? "#0a83ab" : *now_=='a' ? "#d9fffa" : "#8ff6ea",
+        *now_=='m' ? "#0b4468" : *now_=='a' ? "#3b2145" : "#06142a",style);
     if (!brand) return;
     fputs("<header>",f);
-    for (size_t i=0;i<sizeof landscape/sizeof *landscape;i++) fputs(landscape[i],f);
+    fprintf(f,"<figure class='sky%s' aria-hidden=true>" SIGNAL "</figure>",chip==W_CHIP_ENDED || chip==W_CHIP_BLOCKED || chip==W_CHIP_NEW ? " off" : "");
     fputs("<span>",f);
     if (own) text(f,brand);
     fputs("</span>",f);
@@ -476,17 +485,17 @@ static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
 }
 
 /* The bill in large figures. */
-#define BILL ".amt,section{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;font-weight:650}" \
-    "strong{font-size:48px;font-weight:780;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}"
+#define BILL ".amt,section{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 12px;font-weight:600}" \
+    "strong{font-size:46px;font-weight:620;line-height:1.1;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:transparent;" \
+    "background:linear-gradient(120deg,#0a1a30,#0c7fa3);-webkit-background-clip:text;background-clip:text}"
 
 #define PAY_STYLE ".qr{display:block;width:100%%;max-width:%dpx;margin:12px auto 6px;stroke:#000;stroke-width:1;stroke-linecap:butt;shape-rendering:crispEdges}" \
     ".to{text-align:center}ol{margin:0;padding:0;font-size:15px;line-height:1.5;color:#3d5165;" \
     "list-style:none;counter-reset:n}li{position:relative;padding-left:42px;counter-increment:n}li+li{margin-top:14px}" \
-    "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%%;background:var(--deep);color:#fff;" \
-    "font-weight:700;line-height:30px;text-align:center}li b{font-size:16px;color:#0b2239}" \
-    "summary{border-color:#ffffff80;background:none;color:#fff}details dl{margin-top:10px;padding:8px 20px;border-radius:18px;background:#fff}" \
-    ".open{padding:16px 0 4px;font-weight:600;text-align:center;color:#fff}" \
-    ".open i{display:inline-block;margin:6px 4px 0;padding:2px 13px;border:1.5px solid #ffffff80;border-radius:99px;font-style:normal}"
+    "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%%;background:linear-gradient(135deg,#0f7f9f,#0b4a78);color:#fff;" \
+    "font-weight:600;line-height:30px;text-align:center}li b{font-size:16px;color:#0b2239}" \
+    "summary{border-color:#ffffff3d;background:#ffffff1a;color:#fff;box-shadow:none}details dl{margin-top:10px;padding:8px 20px;border-radius:18px;background:#fff}" \
+    ".open{padding:16px 0 4px;font-weight:600;text-align:center;color:#fff}"
 
 /* What is left of the time as a ring that empties: green, orange in the last
  * three days and red on the last one. */
@@ -513,12 +522,12 @@ static void month(FILE *f,const Notice *n,const PortalPrefs *p)
     day(date,n->end);
     ring(f,p,n->left<30 ? 30-n->left : 0,n->left,W_UNTIL,date);
 }
-#define TRIP ".trip{--part:#1fa971;--rest:#e0f4eb;position:relative;display:flex;align-items:center;gap:16px;margin-top:14px;color:#08734a}" \
-    ".soon{--part:#f0a31e;--rest:#fdf0d6;color:#8a4a00}.last{--part:#d64545;--rest:#f6bcbc;color:#b82436}" \
-    ".trip svg{width:96px;height:96px;stroke:var(--rest);stroke-width:13}circle+circle{stroke:var(--part)}" \
-    ".trip p{position:absolute;left:0;width:96px;margin:0;font-size:13px;font-weight:650;line-height:1.15;text-align:center}" \
-    ".trip p b{display:block;font-size:33px;font-weight:780;line-height:1.05}" \
-    ".trip div{display:grid;min-width:0;font-size:14px;color:#3d5165}.trip div b{font-size:18px;color:#0b2239}"
+#define TRIP ".trip{--part:#1fa971;--rest:#d3f0e3;position:relative;display:flex;align-items:center;gap:18px;margin-top:18px;padding:14px;border-radius:20px;background:#eefaf5;color:#067a52}" \
+    ".soon{--part:#f5a524;--rest:#fde9c4;background:#fff7e8;color:#8a4a00}.last{--part:#e5405b;--rest:#f9c9d1;background:#fff0f2;color:#bd2340}" \
+    ".trip svg{width:92px;height:92px;stroke:var(--rest);stroke-width:11}circle+circle{stroke:var(--part)}" \
+    ".trip p{position:absolute;left:14px;width:92px;margin:0;font-size:13px;font-weight:550;line-height:1.15;text-align:center}" \
+    ".trip p b{display:block;font-size:31px;font-weight:600;line-height:1.05}" \
+    ".trip div{display:grid;min-width:0;font-size:14px;color:#3d5165}.trip div b{font-size:17px;color:#0a1a30}"
 
 /* A same-origin referrer lets browsers send a usable Origin with the form.
  * With no-referrer they send "Origin: null" instead. */
@@ -536,17 +545,17 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     if (n->due) day(date,n->due);
     if ((!grace && view==PAGE_TIMED) || (view==PAGE_BRIEF && (grace || !n->months))) return BAD_INPUT;
     bool button=grace && view!=PAGE_PREVIEW;
-    char head[256],timer[768]="";
+    char head[288],timer[768]="";
     snprintf(head,sizeof head,"<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
-             "style-src 'unsafe-inline'; form-action %s; base-uri 'none'\"><meta name=referrer content=%s>",
+             "style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action %s; base-uri 'none'\"><meta name=referrer content=%s>",
              token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     /* The line in the corner runs out with the seconds. */
     if (view==PAGE_TIMED) snprintf(timer,sizeof timer,
-        "header div{position:relative;flex:none;padding:6px 13px 8px;border-radius:12px;overflow:hidden;background:#fff;font-size:14px;font-weight:600;color:#8a4a00}"
+        "header [role=timer]{position:relative;flex:none;padding:6px 14px 9px;border-radius:13px;overflow:hidden;background:#fffffff5;box-shadow:0 10px 24px -12px #000a;font-size:13.5px;font-weight:600;color:#8a4a00}"
         "div u{display:inline-block;height:1.35em;overflow:hidden;"
-        "vertical-align:bottom;text-decoration:none;font-weight:750}"
+        "vertical-align:bottom;text-decoration:none;font-weight:600}"
         "div u i{display:block;font-style:normal;text-align:right;animation:n %ds steps(%d) forwards}"
-        "s{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ff9347;transform-origin:left;"
+        "s{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff8a3c;transform-origin:left;"
         "animation:s %ds linear forwards}@keyframes n{to{transform:translateY(-%.4f%%)}}"
         "@keyframes s{to{transform:scaleX(0)}}",p->seconds-1,p->seconds-1,p->seconds,
         100.0*(p->seconds-1)/p->seconds);
@@ -611,14 +620,6 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     } else if (pays) {
         if (*p->contact) { fputs("<p>",f); fill(f,p->contact,n,date); fputs("</p>",f); }
         fputs("</details>",f);
-        static const struct { int bit; enum Word name; } apps[]={{OPEN_BKASH,W_APP_BKASH},{OPEN_NAGAD,W_APP_NAGAD},{OPEN_WHATSAPP,W_APP_WHATSAPP}};
-        if (!grace && p->qr->open&OPEN_ON && p->qr->open&(OPEN_BKASH|OPEN_NAGAD|OPEN_WHATSAPP)) {
-            fputs("<div class=open>",f);
-            say(f,p,W_STAYS);
-            fputs("<br>",f);
-            for (size_t i=0;i<3;i++) if (p->qr->open&apps[i].bit) { fputs("<i>",f); say(f,p,apps[i].name); fputs("</i>",f); }
-            fputs("</div>",f);
-        }
     } else {
         fprintf(f,"<details%s><summary>" WALLET,button ? " open" : "");
         say(f,p,W_BTN_INFO);
@@ -666,9 +667,9 @@ int portal_render_tell(FILE *f,const Notice *n,const PortalPrefs *p,const Typed 
     static const Typed none;
     if (!typed) typed=&none;
     open_page(f,p,W_NONE,"",BAD BILL
-          "label{display:block;margin-top:16px;font-weight:650}"
-          "input,select{display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:2px solid #8ba0b1;border-radius:13px;"
-          "background:#fff;color:#0b2239;font:600 18px Inter,system-ui,'Noto Sans Bengali',sans-serif}#tx{text-transform:uppercase}"
+          "label{display:block;margin-top:16px;font-weight:600}"
+          "input,select{display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:1px solid #b5c5d5;border-radius:15px;"
+          "background:#fff;color:#0b2239;font:600 18px 'River Sans','River Taka','River Bangla',system-ui,'Noto Sans Bengali',sans-serif}#tx{text-transform:uppercase}"
           "#last{font-family:ui-monospace,Menlo,monospace;letter-spacing:.3em}"
           "form b{display:block;margin-top:14px;padding:10px 14px;border-radius:12px;background:#fde4e7;color:#b82436;font-size:15px;line-height:1.5}"
           "button{margin-top:20px}",SIGN(LOCK),chip(n),n->months);
@@ -726,11 +727,11 @@ int portal_render_claim(FILE *f,const Notice *n,const PortalPrefs *p,const Claim
     static const enum Word chips[]={W_CHIP_WAIT,W_CHIP_ON,W_CHIP_MISSED};
     char style[1536];
     snprintf(style,sizeof style,"%s%s",looks[view],view!=CLAIM_LOOKING ? TRIP :
-          "ol{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;list-style:none;text-align:center;font-size:14px;font-weight:650;line-height:1.35}"
+          "ol{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;list-style:none;text-align:center;font-size:14px;font-weight:600;line-height:1.35}"
           "li{position:relative;padding-top:44px}li:before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:4px;background:#dcebf0}"
           "li:first-child:before{display:none}li:nth-child(2):before{background:#08734a}"
           "li svg{position:absolute;z-index:1;top:0;left:calc(50% - 17px);width:34px;height:34px;padding:7px;border-radius:50%;background:#dcebf0;"
-          "color:#4a5f74;stroke-width:2.4}li:first-child svg{background:#08734a;color:#fff}li:nth-child(2) svg{background:#ff9347;color:#0b2239}");
+          "color:#4a5f74;stroke-width:2.4}li:first-child svg{background:#08734a;color:#fff}li:nth-child(2) svg{background:linear-gradient(135deg,#ffb661,#ff7530);color:#0b2239}");
     open_page(f,p,W_NONE,"",style,signs[view],chips[view],0);
     fputs("</header><article>",f);
     if (view==CLAIM_FOUND) {
@@ -836,13 +837,13 @@ int portal_render_off(FILE *f,const PortalPrefs *p,const Notice *blocked,const u
     char style[2048];
     snprintf(style,sizeof style,"%s%s",
           BAD "article>div,section{color:#3d5165;text-align:center}section{margin-top:18px}"
-          "code,strong{display:block;font-size:22px;line-height:1.5;font-weight:700;color:#0b2239;white-space:nowrap}"
+          "code,strong{display:block;font-size:22px;line-height:1.5;font-weight:600;color:#0b2239;white-space:nowrap}"
           "code{font-family:ui-monospace,Menlo,monospace;font-size:21px;letter-spacing:-.02em}"
-          "div b{display:inline-block;margin-top:4px;padding:2px 12px;border-radius:99px;background:#dff1f3;color:#0a667e;"
-          "font-size:14px;font-weight:650}.private b{background:#ffe7c7;color:#7a4100}",guest==GUEST_NONE ? "" :
+          "article div b{display:inline-block;margin-top:4px;padding:2px 12px;border-radius:99px;background:#dff1f3;color:#0a667e;"
+          "font-size:14px;font-weight:600}article .private b{background:#ffe7c7;color:#7a4100}",guest==GUEST_NONE ? "" :
           "form{margin-top:12px;padding:20px;border-radius:22px;background:#fff}"
-          "label{display:block;font-weight:650}"
-          "input{display:block;width:100%;height:56px;margin-top:8px;padding:0 10px;border:2px solid #8ba0b1;border-radius:13px;"
+          "label{display:block;font-weight:600}"
+          "input{display:block;width:100%;height:56px;margin-top:8px;padding:0 10px;border:1px solid #b5c5d5;border-radius:15px;"
           "background:#fff;color:#0b2239;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.28em;text-align:center;"
           "text-transform:uppercase}[aria-invalid]{border-color:#b82436}"
           "form b{display:block;margin-top:12px;padding:10px 14px;border-radius:12px;background:#fde4e7;color:#b82436;font-size:15px;"

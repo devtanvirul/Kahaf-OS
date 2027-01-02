@@ -35,11 +35,11 @@ const healthMbps = value => value.toFixed(value < 10 ? 2 : 1) + " Mbps";
 // A socket with a plug in it or without one.
 function socketArt(plug) {
   return drawing("svg", {class:"socket", viewBox:"0 0 120 92", "aria-hidden":"true"},
-    drawing("path", {fill:plug ? "#dfeaf1" : "#5d7488", d:"M10 0h100a10 10 0 0 1 10 10v72a10 10 0 0 1-10 10H10A10 10 0 0 1 0 82V10A10 10 0 0 1 10 0z"}),
-    drawing("path", {fill:"#0a1a2b", d:"M18 18h84v54H78v10H42V72H18z"}),
-    ...(plug ? [drawing("path", {fill:"#ff9347", d:"M34 40h52v32H78v20H42V72h-8z"}), drawing("path", {fill:"#d96f28", d:"M42 72h36v20H42z"})] : []),
-    drawing("path", {fill:"#e4b13f", d:"M34 22h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4z"}),
-    drawing("circle", {cx:9, cy:9, r:4, class:"lamp"}));
+    drawing("path", {fill:plug ? "url(#kl-c)" : "url(#kl-e)", d:"M14 0h92a14 14 0 0 1 14 14v64a14 14 0 0 1-14 14H14A14 14 0 0 1 0 78V14A14 14 0 0 1 14 0z"}),
+    drawing("path", {fill:"#050f1e", d:"M22 17h76a4 4 0 0 1 4 4v50a4 4 0 0 1-4 4H79v5a3 3 0 0 1-3 3H44a3 3 0 0 1-3-3v-5H22a4 4 0 0 1-4-4V21a4 4 0 0 1 4-4z"}),
+    ...(plug ? [drawing("path", {fill:"url(#kl-d)", d:"M36 38h48a3 3 0 0 1 3 3v28a3 3 0 0 1-3 3h-6v19H42V72h-6a3 3 0 0 1-3-3V41a3 3 0 0 1 3-3z"}), drawing("path", {fill:"#ffffff40", d:"M36 38h48a3 3 0 0 1 3 3v3H33v-3a3 3 0 0 1 3-3z"}), drawing("path", {fill:"#0000002e", d:"M42 72h36v5H42z"})] : []),
+    drawing("path", {stroke:"#f2c25a", "stroke-width":3.4, "stroke-linecap":"round", d:"M36 23v8m8-8v8m8-8v8m8-8v8m8-8v8m8-8v8m8-8v8"}),
+    drawing("circle", {cx:11, cy:11, r:4, class:"lamp"}));
 }
 
 // The sockets of the router with the speed that both ends of the cable agreed on.

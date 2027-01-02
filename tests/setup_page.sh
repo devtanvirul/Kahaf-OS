@@ -12,7 +12,7 @@ mkdir "$tmp/programs"
 flags=(-std=c11 -Wall -Wextra -Werror -pedantic)
 place=(-DHOME_DIR="\"$tmp/private\"" -DADMIN="\"$tmp/programs/admin\"")
 "${CC:-cc}" "${flags[@]}" -O2 "$src"/backend/*.c "$src"/native/*.c "${SQLITE_LIB:--lsqlite3}" -lcrypto -o "$tmp/programs/admin" &
-"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${place[@]}" -DTLS_DIR="\"$tmp/private/tls/\"" -DREMOTE_TLS_DIR="\"$tmp/private/remote/tls/\"" -DASSETS="\"$src/panel/\"" -DAUTHORITY_FILE="\"$tmp/private/ca/server.crt\"" \
+"${CC:-cc}" "${flags[@]}" -O2 -DPANEL_LIBRARY "${place[@]}" -DTLS_DIR="\"$tmp/private/tls/\"" -DREMOTE_TLS_DIR="\"$tmp/private/remote/tls/\"" -DLOOK="\"$src/look\"" -DASSETS="\"$src/panel/\"" -DAUTHORITY_FILE="\"$tmp/private/ca/server.crt\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/programs/httpsd" &
 "${CC:-cc}" "${flags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie "${place[@]}" \
     -DACCOUNT='"nobody"' -DPROGRAMS="\"$tmp/programs/\"" -DSERVICES="\"$tmp/services/\"" \

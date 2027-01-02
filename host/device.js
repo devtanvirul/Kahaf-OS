@@ -126,7 +126,7 @@ const sessionsPanel=block("panel");
       status.textContent=n===1 ? "Only this browser is signed in." : n+" browsers are signed in now.";
     } catch { status.textContent="Could not read the sessions."; }
   });
-  sessionsPanel.append(node("h3","Browser sessions"),node("p","Who is signed in to this panel. “Sign out everywhere” ends every browser, this one too, and forgets all trusted devices."),block("actions",count,enable,revoke),status);
+  sessionsPanel.append(cardTop("lock","plain",node("h3","Browser sessions")),node("p","Who is signed in to this panel. “Sign out everywhere” ends every browser, this one too, and forgets all trusted devices."),block("actions",count,enable,revoke),status);
   byId("billing").append(sessionsPanel);
   const clear=clearSession;
   clearSession=function clearSharing(text) {

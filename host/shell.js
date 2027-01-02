@@ -47,9 +47,7 @@ dock.append(moreTab);
   exit.replaceChildren(icon("exit"), node("span", "Sign out"));
 
   // The sign-in card stands in front of the whole river.
-  const entry = block("entry", scenery((width, height) => width > 900 ?
-    riverScene(width, height, {far:height * .5, sun:[width * .62, height * .24, 60], town:width * .7, clouds:[[width * .8, height * .12, 1.3], [width * .47, height * .1, .9]], friends:[2, 40]}) :
-    riverScene(width, height, {far:height * .4, sun:[width * .72, 78, 34], town:width * .5, clouds:[[width * .1, 60, .7]]})));
+  const entry = block("entry", signalView());
   login.querySelector("small").textContent = "Welcome back";
   login.prepend(block("brand", brandMark(), node("b", "Kahaf OS")));
   login.append(node("small", location.hostname + " · private connection"));
@@ -119,11 +117,7 @@ function pageHead(section, title, note, ...actions) {
   heading.id = section.id + "Title";
   section.setAttribute("aria-labelledby", heading.id);
   // The river stands behind the title, the buttons of the page below it.
-  return block("page-head", block("page-sky", scenery((width, height) => {
-    const wide = width > 700;
-    return riverScene(width, height, wide ? {far:height * .6, sun:[width * .53, 92, 30], town:width * .66, clear:true, clouds:[[width * .42, 34, .9]], friends:[.8, 26]} :
-      {far:height * .8, sun:[width * .58, 128, 14], town:-600, clear:true, size:.68, friends:[.56, 0]});
-  }), text), block("actions", ...actions));
+  return block("page-head", block("page-sky", signalView(), text), block("actions", ...actions));
 }
 
 const chipIcons = {Active:"check", Grace:"clock", Expired:"lock", Free:"gift", Blocked:"ban"};
@@ -134,11 +128,15 @@ function chip(text, look) {
   return el;
 }
 
+// The colour of a part of the router. Style sheets use it where no state has to show.
+const hues = {wifi:"sky", users:"rose", globe:"indigo", port:"teal", pulse:"amber", chart:"sky", phone:"green", lock:"orange", db:"indigo", drive:"teal",
+  trash:"red", clock:"amber", refresh:"amber", wallet:"rose", gear:"indigo", devices:"teal", update:"green"};
 // First line of a card: picture or initial, title with a small line, state.
 function cardTop(look, color, title, state, small) {
   const badge = node("i", ""), text = block("", title);
   badge.className = "badge " + color;
   badge.setAttribute("aria-hidden", "true");
+  if (look in hues) badge.dataset.hue = hues[look];
   badge.append(look in iconPaths ? icon(look) : look);
   if (small) text.append(small);
   return block("card-top", badge, text, ...(state ? [state] : []));

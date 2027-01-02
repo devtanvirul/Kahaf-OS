@@ -212,25 +212,25 @@ function liveGraph(scope, key, title, river) {
 
 // ---- The river ----
 
-// The water stands as high as the measured download, its deep part as high as
-// the upload. A ring marks the newest reading. The far water shows where
-// a reading is missing. The curve goes through every reading and never above
+// The line of the download and below it the one of the upload, on a pane of
+// glass over the river. A ring marks the newest reading. A gap is a missing one. The curve goes through every reading and never above
 // or below its neighbours.
 function liveRiver() {
   const layer = name => drawing("g", {class:name}), path = name => drawing("path", {class:name});
   const area = path("area"), down = path("rx"), deep = path("deep"), up = path("tx"), water = drawing("g", {}, area, down, deep, up);
-  const bed = path("bed"), grid = layer("grid"), mark = drawing("g", {class:"now"}, drawing("circle", {r:15}), drawing("circle", {r:7})), bank = layer("bank"), cross = layer("cross"), tip = block("tip");
-  const svg = drawing("svg", {role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."}, water, bed, grid, mark, bank, cross);
+  const grid = layer("grid"), mark = drawing("g", {class:"now"}, drawing("circle", {r:13}), drawing("circle", {r:5.5})), cross = layer("cross"), tip = block("tip");
+  const svg = drawing("svg", {role:"img", "aria-label":"Download and upload in Mbps over time. The numbers stand beside it."}, grid, water, mark, cross);
   const box = block("live-plot river-plot", svg, tip), calm = matchMedia("(prefers-reduced-motion:reduce)");
   let state = null, pointer = null, seen = 0;
   tip.hidden = true;
   const n = value => +value.toFixed(1);
 
+  const frame = (width, height) => ({left:44, right:Math.round(width - 30), floor:height - 36, high:30});
+
   function draw() {
     const {width, height} = svg.getBoundingClientRect();
     if (!width || !height || !state) return;
-    const {points, now, span, top, on} = state, wide = width > 700, far = height * .56, floor = height - 34, high = far + 26;
-    const left = wide ? 64 : 42, right = Math.round(width * (width > 1000 ? .72 : wide ? .64 : .6));
+    const {points, now, span, top, on} = state, {left, right, floor, high} = frame(width, height);
     const x = at => n(left + (right - left) * (1 - (now - at) / span)), y = value => n(floor - (floor - high) * Math.min(1, value / (top || 1)));
     const parts = [];
     for (const point of points) {
@@ -243,16 +243,11 @@ function liveRiver() {
       const before = part[i - 1], middle = n((x(before.at) + at) / 2);
       return "C" + middle + " " + y(before[key]) + " " + middle + " " + level + " " + at + " " + level;
     }).join("")).filter(Boolean);
-    // After the newest reading the river only flows on to the bank.
-    const fill = key => line(key).map((one, i) => {
-      const part = parts[i], end = part.at(-1), flows = on && i === parts.length - 1;
-      return one.replace("h.1", "") + (flows ? "Q" + n(right + width * .08) + " " + n(y(end[key]) - 6) + " " + (width + 90) + " " + n(y(end[key]) + 6) + "V" + height : "V" + height) + "H" + x(part[0].at) + "Z";
-    }).join("");
+    const fill = key => line(key).map((one, i) => one.replace("h.1", "") + "V" + floor + "H" + x(parts[i][0].at) + "Z").join("");
     down.setAttribute("d", line("down").join(""));
     up.setAttribute("d", line("up").join(""));
     area.setAttribute("d", fill("down"));
     deep.setAttribute("d", fill("up"));
-    bed.setAttribute("d", "M0 " + floor + "H" + width + "V" + height + "H0Z");
     const label = (text, at, level, anchor) => { const el = drawing("text", {class:anchor === "end" ? "level" : "ago", x:n(at), y:n(level), "text-anchor":anchor}); el.textContent = text; return el; };
     const ago = part => part ? "−" + (span < 180000 ? span * part / 1000 + " s" : +(span * part / 60000).toFixed(1) + " min") : "Now";
     grid.replaceChildren(...[0, 1, 2, 3, 4].flatMap(i => [drawing("path", {d:"M" + left + " " + n(floor - (floor - high) * i / 4) + "H" + right}),
@@ -261,12 +256,6 @@ function liveRiver() {
     const last = points.at(-1);
     mark.style.display = on ? "" : "none";
     if (on) mark.style.transform = "translate(" + right + "px," + y(last.down) + "px)";
-    const size = width > 1000 ? 1.25 : wide ? .92 : Math.min(.72, width / 540), side = wide ? 26 : 0, start = width - side - 713 * size;
-    if (bank.dataset.size !== width + "," + height) {
-      bank.dataset.size = width + "," + height;
-      bank.replaceChildren(riverShape("var(--bank)", "M" + n(start + 470 * size) + " " + height + "Q" + n(start + 530 * size) + " " + n(height - 32 * size) + " " + n(start + 610 * size) + " " + n(height - 34 * size) +
-        "L" + width + " " + n(height - 42 * size) + "V" + height + "Z"), riverFriends(width, height, size, side));
-    }
     if (on && seen && last.at > seen && !calm.matches && last.at - seen < span / 4)
       water.animate([{transform:"translateX(" + n((right - left) * (last.at - seen) / span) + "px)"}, {transform:"none"}], {duration:600, easing:"ease-out"});
     seen = last?.at || 0;
@@ -275,11 +264,10 @@ function liveRiver() {
 
   // The reading under the pointer.
   function point() {
-    const {width, height} = svg.getBoundingClientRect(), wide = width > 700, left = wide ? 64 : 42, right = Math.round(width * (width > 1000 ? .72 : wide ? .64 : .6));
-    const far = height * .56, floor = height - 34, high = far + 26;
+    const {width, height} = svg.getBoundingClientRect(), {left, right, floor, high} = frame(width, height);
     tip.hidden = true;
     cross.replaceChildren();
-    if (!pointer || !state?.points.length || pointer.x < left - 8 || pointer.x > right + 12 || pointer.y < far) return;
+    if (!pointer || !state?.points.length || pointer.x < left - 8 || pointer.x > right + 12 || pointer.y < 0) return;
     const at = state.now - state.span * (1 - (pointer.x - left) / (right - left));
     const near = state.points.reduce((best, one) => Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best);
     const x = n(left + (right - left) * (1 - (state.now - near.at) / state.span)), y = value => n(floor - (floor - high) * Math.min(1, value / (state.top || 1)));
@@ -287,7 +275,7 @@ function liveRiver() {
     tip.replaceChildren(node("small", liveTime(near.at)), node("span", "Download " + liveNumber(near.down) + " Mbps"), node("span", "Upload " + liveNumber(near.up) + " Mbps"));
     tip.hidden = false;
     tip.style.left = Math.max(8, Math.min(width - 190, x + 12)) + "px";
-    tip.style.top = high - 74 + "px";
+    tip.style.top = "-34px";
   }
   box.onpointermove = box.onpointerdown = event => {
     const {left, top} = svg.getBoundingClientRect();
@@ -357,11 +345,10 @@ const liveOrders = [["down","Download"], ["up","Upload"], ["both","Combined"], [
   for (const name of ["pointermove", "pointerdown", "wheel", "touchstart", "focusin"])
     liveList.addEventListener(name, () => { liveTouched = performance.now(); }, {passive:true});
   // The picture gives its own water and bank to the graph.
-  const [state, time, pause, settings] = liveRouter.foot, sky = scenery((width, height) => riverSky(width, height, height * .56, {sun:heroSun(width, height), town:width * (width > 700 ? .6 : .34),
-    clouds:width > 700 ? [[width * .8, 96, 1.3], [width * .5, 128, .9]] : []}));
-  heroPicture.replaceWith(sky, liveWater.box);
+  const [state, time, pause, settings] = liveRouter.foot;
+  hero.append(liveWater.box);
   hero.classList.add("live");
-  hero.lastElementChild.append(liveRouter.numbers);
+  hero.querySelector(".hero-text").append(liveRouter.numbers);
   overviewBar.firstElementChild.after(liveRouter.ranges, pause, settings, block("bar-text", state, time, overviewUpdated));
   todayBest.parentElement.before(block("overview-columns wide", liveBoard));
   const link = overviewButton("", () => views.find(view => view.section === wifi).tabs[0].click());

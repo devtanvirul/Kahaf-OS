@@ -8,7 +8,7 @@
 #include "../../policy/portal_settings.h"
 #include "../../policy/claims.h"
 #include "../../policy/payqr.h"
-#include "../../policy/landscape.h"
+#include "../../policy/beam.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -103,6 +103,11 @@ static void requests(void)
         {403,POST SAME SIZE "\r\n"},{403,POST SAME SIZE "Content-Type: text/plain\r\n\r\n"},
         {403,POST SAME FORM SIZE "Sec-Fetch-Site: cross-site\r\n\r\n"},
         {404,"GET /app.js HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {200,"GET /look/sat.webp HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{200,"GET /look/taka.woff2 HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"GET /look/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET /look/../state HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"GET /look/sat.webp? HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET /look/sat.web HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
+        {404,"HEAD /look/sat.webp HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{400,"GET /look/sat.webp HTTP/1.1\r\nHost: " HOST "\r\n" SIZE "\r\n"},
+        {302,"GET /look/sat.webp HTTP/1.1\r\nHost: example.net\r\n\r\n"},
         {404,"POST /api/login HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},
         {404,"GET http://" HOST "/ HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{404,"GET\r\nHost: " HOST "\r\n\r\n"},
         {405,"PUT / HTTP/1.1\r\nHost: " HOST "\r\n\r\n"},{405,"GET /ack HTTP/1.1\r\nHost: " HOST "\r\n\r\n"}
@@ -316,7 +321,7 @@ static void page(void)
         assert(f && !portal_render_page(f,&n,&p,i ? PAGE_OPEN : PAGE_PREVIEW,i ? token : NULL) && !fclose(f));
         /* The panel previews this page, so only the portal may ask for a refresh. */
         assert(!strcasestr(text[i],"refresh"));
-        assert(strstr(text[i],":root{--sky:") && strstr(text[i],landscape[0]) && strstr(text[i],"var(--bridge)"));
+        assert(strstr(text[i],":root{--air:url(/look/sky-") && strstr(text[i],"<figure class='sky"));
     }
     /* A page that stays folds what the bill is made of. The amount itself is always in sight. */
     for (int i=0;i<2;i++) assert(strstr(text[i],"৳500</strong></section><details><summary>বিলের হিসাব দেখুন</summary><dl><dt>") &&
@@ -458,7 +463,8 @@ static void payments(void)
     drawn(portal_render_page(f,&n,&p,PAGE_OPEN,NULL),f,&text);
     assert(strstr(text,"<svg class=qr viewBox='-4 -4 29 29'") && strstr(text,"d='M0 0.5h1m1 0h1M20 20.5h1'") && strstr(text,"প্রাপক: <b>Tanvir &lt;Net&gt;</b>") &&
            strstr(text,"যেকোনো ব্যাংকের অ্যাপে QR স্ক্যান খুলুন") && strstr(text,"৳617 লিখে টাকা পাঠান") && strstr(text,"href=/paid>") &&
-           strstr(text,"<i>বিকাশ</i><i>WhatsApp লেখা</i>") && !strstr(text,"<i>নগদ</i>") && strstr(text,"whatsapp://send?phone=8801700000000\"") &&
+           /* What stays open works without a word about it. */
+           !strstr(text,"মেয়াদ শেষেও এগুলো খোলা") && !strstr(text,"<i>বিকাশ</i>") && strstr(text,"<figure class='sky off'") && strstr(text,"whatsapp://send?phone=8801700000000\"") &&
            strstr(text,"tel:01700000000") && strstr(text,"<title>ইন্টারনেট</title>"));
     free(text);
     n.spent=true;
@@ -539,9 +545,9 @@ static void payments(void)
 
 int main(int argc,char **argv)
 {
-    assert(!strcmp(river_palette(0),river_palette(5)) && !strcmp(river_palette(5),river_palette(19)));
-    assert(!strcmp(river_palette(6),river_palette(15)) && !strcmp(river_palette(16),river_palette(18)));
-    assert(strcmp(river_palette(5),river_palette(6)) && strcmp(river_palette(15),river_palette(16)) && strcmp(river_palette(18),river_palette(19)));
+    assert(!strcmp(sky_name(0),sky_name(5)) && !strcmp(sky_name(5),sky_name(19)));
+    assert(!strcmp(sky_name(6),sky_name(15)) && !strcmp(sky_name(16),sky_name(18)));
+    assert(strcmp(sky_name(5),sky_name(6)) && strcmp(sky_name(15),sky_name(16)) && strcmp(sky_name(18),sky_name(19)));
     assert(argc==2 && !chdir(argv[1]));
     umask(022);
     requests();

@@ -1,3 +1,10 @@
+# Phase 12 · Package 0.71.0, a new look for the panel and the customer page
+Asked for by the owner on 2027-01-02 with a release: the panel and the customer page like the emulator of the same evening, with the moving picture of the customer page on the Overview too, and nothing else added.
+
+- What is where, limits and rollback: docs/PREMIUM.md.
+- App 1.4.0 is unchanged, chosen by the owner. No table, file or rule changed.
+- Not tested: the real router, a real phone and its sign-in window.
+
 # Phase 12 · Package 0.70.0, any amount for unpaid months
 Asked for by the owner on 2027-01-01 with a release: months that a customer does not pay pile up, and whatever the customer gives clears the oldest ones, without credit, discount or extra steps. Public release [v0.70.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.70.0) on 2027-01-01 with the .bin, app 1.4.0 and the guide in Bengali.
 

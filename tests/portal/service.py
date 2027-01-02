@@ -27,6 +27,8 @@ DUE = "বিল পরিশোধের সময় হয়েছে"
 OVER = "ইন্টারনেট চালু আছে, এই পাতাটি বন্ধ করতে পারেন।"
 START, BLOCKED = "আপনার ইন্টারনেট এখনও সচল হয়নি", "সংযোগ বন্ধ আছে"
 
+LOOK = {"/look/" + f.name: f.read_bytes() for f in (Path(__file__).parents[2] / "host/look").glob("*.w*")}
+
 if sys.argv[1] == "browse":  # Child in a customer station.
     from playwright.sync_api import sync_playwright, expect
     import shutil
@@ -159,7 +161,7 @@ if sys.argv[1] == "browse":  # Child in a customer station.
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         expect(page.get_by_role("link", name="devtanvirul.com")).to_have_attribute("href", "https://devtanvirul.com/")
         assert page.locator("script,img,iframe").count() == 0 and not page.context.cookies()
-        assert {u.split("#")[0] for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/guest", "/welcome", "/paid", "/sent", "/favicon.ico")}, asked
+        assert {u.split("#")[0] for u in asked} <= {ORIGIN + path for path in ("/", "/ack", "/done", "/bill", "/guest", "/welcome", "/paid", "/sent", "/favicon.ico")} | {ORIGIN + path for path in LOOK}, asked
         assert not broken, broken
         chrome.close()
     sys.exit()
@@ -385,6 +387,12 @@ class Station:
         self.head = head
         self.again = (re.findall(r"\r\nRefresh: ([^\r]*)", head) or [None])[0]
         return int(head.split()[1]), body.decode()
+
+    def picture(self, path, host=HOST):
+        with self.lock:
+            self.http.stdin.write(f"GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n".encode().hex()+"\n")
+            self.http.stdin.flush()
+            return bytes.fromhex(self.http.stdout.readline())
 
     def get(self, extra="", host=HOST, path="/"):
         return self.raw(f"GET {path} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n".encode())
@@ -702,6 +710,22 @@ try:
         assert station.raw(b"GET /a HTTP/1.1\r\nHost: site.example\r\n\r\n") == (302, "")
         assert station.raw(b"HEAD /a HTTP/1.1\r\nHost: site.example\r\n\r\n") == (302, "")
     # A page of another site only gets the address of the notice, nothing about a customer.
+    # The pictures and fonts of the page, also for a device without internet. No other file.
+    assert len(LOOK) == 11
+    for path, data in LOOK.items():
+        for host in (HOST, "site.example"):
+            reply = one.picture(path, host)
+            if host != HOST:
+                assert reply.startswith((b"HTTP/1.1 302 ", b"HTTP/1.1 307 ")), (path, reply[:80])
+                continue
+            head, body = reply.split(b"\r\n\r\n", 1)
+            kind = b"image/webp" if path.endswith("webp") else b"font/woff2"
+            assert head.startswith(b"HTTP/1.1 200 OK\r\nContent-Type: " + kind + b"\r\n"), (path, head)
+            assert b"Content-Length: %d\r\n" % len(data) in head and body == data, (path, len(body))
+            assert b"immutable" in head and b"nosniff" in head and b"Set-Cookie" not in head, head
+    for path in ("/look/", "/look/none.webp", "/look/../portal", "/look/sat.webp.gz", "/look/OFL.txt"):
+        assert one.picture(path).startswith((b"HTTP/1.1 404 ", b"HTTP/1.1 400 ")), path
+    print("PASS pictures and fonts of the page byte for byte, and no other file")
     reply = one.raw(b"GET /generate_204 HTTP/1.1\r\nHost: evil.example\r\n\r\n")
     assert reply == (302, "") and f"\r\nLocation: http://{HOST}/\r\n" in one.head + "\r\n", one.head
     apple = one.raw(b"GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\nConnection: close\r\n"
@@ -909,7 +933,9 @@ try:
     assert admin.op(83, b"\0\1\1" + bytes(9))[0] == 4 and admin.qr(shown=9) == 4 and admin.qr(hosts="10.0.0.1") == 4
     assert admin.qr(opened=11) == 0 and (state / "payqr").stat().st_mode & 0o777 == 0o600
     status, body = two.get()
-    assert status == 200 and "class=qr" in body and "Kahaf" not in body and "<i>বিকাশ</i>" in body and two.again == "4; url=/"
+    assert status == 200 and "class=qr" in body and "Kahaf" not in body and two.again == "4; url=/"
+    # Which sites stay open without a plan is not told, by wish of the owner (2027-01-02).
+    assert "<i>বিকাশ</i>" not in body and "WhatsApp লেখা" not in body and "মেয়াদ শেষেও" not in body
     assert "QR দিয়ে বিল দিন" in one.get()[1] and "class=qr" not in one.get()[1] and "class=qr" in one.get(path="/bill")[1]
     for station in (free, unknown):
         assert "class=qr" not in station.get()[1] and station.went(station.get(path="/paid"), "/")

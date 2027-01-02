@@ -76,37 +76,56 @@ async function readForeign() {
   return {mode:Number(frame[1]), rows};
 }
 
+const foreignAge = age => age < 120 ? "now" : age < 7200 ? Math.floor(age / 60) + " minutes ago" : Math.floor(age / 3600) + " hours ago";
+
 function foreignText({kind, via, mac, address, age, port}) {
   const what = kind === 1 ? "Router " + address + " gives out addresses of its own" :
     kind === 2 ? "A device announces itself as an IPv6 router" : "A device uses this router's address " + address;
-  return what + " · " + (via === 2 ? "Wi-Fi " : via === 1 ? "cable " : "") + port + " · MAC " + mac + " · " +
-    (age < 120 ? "now" : age < 7200 ? Math.floor(age / 60) + " minutes ago" : Math.floor(age / 3600) + " hours ago");
+  return what + " · " + (via === 2 ? "Wi-Fi " : via === 1 ? "cable " : "") + port + " · MAC " + mac + " · " + foreignAge(age);
 }
 
 function renderForeign({mode, rows}) {
   for (const note of foreignNotes) {
     note.hidden = !rows.length && mode !== 3;
     if (note.hidden) { note.replaceChildren(); continue; }
-    const list = document.createElement("ul"), server = rows.some(row => row.kind === 1);
+    const list = document.createElement("ul"), server = rows.some(row => row.kind === 1), names = [], open = note.querySelector("details")?.open;
     for (const row of rows) {
       const known = (presence || []).find(device => device.mac === row.mac);
       const name = known ? deviceTitle(known) : "";
       const item = node("li", (name ? name + " · " : "") + foreignText(row));
       if (known && known.owner !== "0") item.append(" ", overviewButton("Open "+customerId(known.owner),()=>showCustomer(known.owner)));
+      names.push(name || row.mac);
       list.append(item);
     }
-    note.replaceChildren(node("strong", rows.length ? "Another router disturbs the customer network" : "Protection against other routers is not working"));
-    if (rows.length) note.append(list, node("small","These are last detections. An older event does not prove a conflict is still active."), overviewButton("Check conflicts again",loadForeign), overviewButton("History",showConflicts));
-    // Two routers that give out addresses are solved beside this router's own addresses.
-    if (server && !note.closest("#wifi")) note.append(overviewButton("Address settings", () => goTo("Network", () => byId("dhcpStatus"))));
-    note.append(node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
+    // One line that says it all. What to do about it opens on a tap.
+    const fold = document.createElement("details"), head = document.createElement("summary"), mark = node("i", ""), more = block("foreign-more");
+    mark.append(icon("alert"));
+    head.append(mark, block("", node("strong", rows.length ? "Another router on the network" : "Protection against other routers is not working"),
+      node("small", rows.length ? (mode === 1 ? "Blocked" : "Not blocked") + " · " + foreignAge(Math.min(...rows.map(row => row.age))) + " · " + [...new Set(names)].join(", ") : "Tap for what to do")), icon("right"));
+    if (rows.length) {
+      const acts = block("actions", overviewButton("Check conflicts again",loadForeign), overviewButton("History",showConflicts));
+      // Two routers that give out addresses are solved beside this router's own addresses.
+      if (server && !note.closest("#wifi")) acts.append(overviewButton("Address settings", () => goTo("Network", () => byId("dhcpStatus"))));
+      more.append(list, acts, node("p","These are last detections. An older event does not prove a conflict is still active."));
+    }
+    more.append(node("p", mode === 1 ? "This router blocks it. Devices on its own Wi-Fi and on other sockets are safe. " +
         "A device that still has a wrong address gets the right one when its Wi-Fi is turned off and on." :
       mode === 2 ? "It is not blocked, because this router does not give out the addresses here itself, or the network shares its sockets with another one." :
       "The rules could not be installed. The router tries again by itself. If this stays, restart the router."));
-    if (server) note.append(node("p", "Devices that are connected to that other router itself can get a wrong address and no internet while it does this. " +
+    if (server) more.append(node("p", "Devices that are connected to that other router itself can get a wrong address and no internet while it does this. " +
       "Some access points, for example of TP-Link, do it only while they hear no answer from this router, and stop by themselves. " +
       "If it keeps coming back, turn off the DHCP server of that router. A router that needs its own DHCP server belongs with its WAN socket on this cable."));
+    fold.open = Boolean(open);
+    fold.append(head, more);
+    note.replaceChildren(fold);
   }
+}
+
+// From a task of the Overview: to the note, and open.
+function showForeign() {
+  const note = foreignNotes[0], fold = note.querySelector("details");
+  if (fold) fold.open = true;
+  note.scrollIntoView({block:"center"});
 }
 
 async function loadForeign() {

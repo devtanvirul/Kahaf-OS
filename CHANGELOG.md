@@ -1,3 +1,17 @@
+## Phase 12 · A new look for the panel and the customer page 0.71.0-r1
+
+Asked for by the owner on 2027-01-02 after an emulator of it, see [docs/PREMIUM.md](docs/PREMIUM.md).
+
+- **New look of every page of the panel and of every customer page**, light and dark, on a phone and on a computer. Pages, buttons, rules and data are the same as before.
+- **One moving picture for both**: a satellite sends the internet to a dish, a line brings it to a house. It follows the time of day. Without internet the waves turn red and are lost.
+- Each sum and each part of the router has its own colour. Lighter English letters, a Bengali font that is the same on every phone.
+- The warning about another router on the customer network is one line that opens on a tap, not half a page.
+- The customer page no longer says which sites stay open after expiry. They stay open as before.
+- The router itself gives out the pictures and fonts, about 580 KB in the image. Nothing is loaded from elsewhere, so the customer page is complete without internet.
+- The customer page serves twice as many connections at a time.
+- App 1.4.0 is unchanged. It opens the panel of the router, so the new look shows there by itself.
+- No table, setting, file or saved payment changed. Going back to 0.70.0 needs nothing.
+
 ## Phase 12 · Any amount for unpaid months 0.70.0-r1
 
 Asked for by the owner on 2027-01-01, see [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md).

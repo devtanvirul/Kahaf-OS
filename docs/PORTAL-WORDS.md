@@ -16,7 +16,7 @@ In the panel: **Portal texts**. The list is sorted by page: Bill due, Expired, I
 
 Enter a phone number, 8 to 15 digits with or without `+`, or a link that begins with `https://`, for example a WhatsApp group or business link. A number opens the chat with it. If the field is empty, the support phone is used. Choose the pages that show the button: bill due, expired, internet on, money sent, new device, blocked. It can be changed at any time.
 
-As long as no page is chosen, the button shows only where it was before: beside the apps that stay open on the expired pages.
+As long as no page is chosen, the button shows only where it was before: on the expired pages while WhatsApp stays open.
 
 A customer whose line is off can open the link only through mobile data, or when **Open after expiry** is on, see [PAYMENT-QR.md](PAYMENT-QR.md).
 

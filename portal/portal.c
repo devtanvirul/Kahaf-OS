@@ -10,10 +10,12 @@
 #include "guest_code.h"
 #include "../enforce/gate.h"
 #include "management.h"
+#include "look.h"
 #include "portal_settings.h"
 #include "payment_note.h"
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <net/if.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -24,13 +26,14 @@
 #include <sys/prctl.h>
 #include <sys/random.h>
 #include <sys/resource.h>
+#include <sys/sendfile.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
 #define STORE "billing.db"
-enum { CLIENTS=48, PER_PEER=8, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
+enum { CLIENTS=96, PER_PEER=16, PAGES=64, PAGES_PER_PEER=4, BODY_MAX=65536,
        REQUEST_MS=5000, TOTAL_MS=10000, PAGE_MS=600000 };
 #define BUSY_AGAIN 30 /* seconds */
 #ifndef SENT_AGAIN /* While the owner looks for a payment. Shorter only in tests. */
@@ -48,6 +51,8 @@ typedef struct {
     enum { READING, SENDING, CLOSING } state;
     size_t used,sent,size;
     char *out;
+    int file;       /* A picture that follows the head, while rest counts. */
+    size_t rest;
     char in[HEAD_MAX+FORM_BYTES+1];
 } Client;
 
@@ -107,7 +112,7 @@ static void head(FILE *f,int status,const char *reason,size_t size,int again,con
 {
     fprintf(f,"HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\n"
         "Connection: close\r\nCache-Control: no-store\r\n"
-        "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+        "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\n"
         "X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n",status,reason,size);
     if (again) fprintf(f,"Refresh: %d; url=%s\r\n",again,to);
@@ -637,8 +642,38 @@ static int tell(Client *c,const char *body,size_t size)
     return result;
 }
 
+/* A picture or font from the list in look.h. It is the same for everybody, so
+ * nobody is looked up, and it says nothing to the rules about the reminder. */
+static int picture(Client *c,int which)
+{
+    char name[sizeof LOOK+32];
+    struct stat st;
+    snprintf(name,sizeof name,LOOK "%s",look_files[which].path+5);
+    int fd=open(name,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+    if (fd<0) return 404;
+    FILE *f=!fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size>0 ? open_memstream(&c->out,&c->size) : NULL;
+    if (!f) { close(fd); return 503; }
+    fprintf(f,"HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lld\r\nConnection: close\r\n" LOOK_KEEP
+        "X-Content-Type-Options: nosniff\r\n\r\n",look_files[which].type,(long long)st.st_size);
+    if (fclose(f)) {
+        free(c->out);
+        c->out=NULL;
+        c->size=0;
+        close(fd);
+        return 503;
+    }
+    c->file=fd;
+    c->rest=(size_t)st.st_size;
+    c->state=SENDING;
+    return 0;
+}
+
 static void answer(Client *c,int status,const Ask *ask)
 {
+    if (status==200 && ask->route==PICTURE) {
+        if ((status=picture(c,ask->file))) plainly(c,status);
+        return;
+    }
     if (status==200) {
         const char *body=c->in+c->used-ask->body;
         status=ask->route==ACK ? acknowledge(c,body) : ask->route==JOIN ? join(c,body,ask->body) :
@@ -656,6 +691,7 @@ static void answer(Client *c,int status,const Ask *ask)
 static void drop(Client *c)
 {
     close(c->fd);
+    if (c->rest) close(c->file);
     free(c->out);
     memset(c,0,sizeof *c);
     c->fd=-1;
@@ -684,6 +720,14 @@ static void transmit(Client *c)
     if (n<0) { drop(c); return; }
     c->sent+=(size_t)n;
     if (c->sent<c->size) return;
+    if (c->rest) {
+        ssize_t part=sendfile(c->fd,c->file,NULL,c->rest);
+        if (part<0 && (errno==EAGAIN || errno==EINTR)) return;
+        if (part<=0) { drop(c); return; }
+        c->rest-=(size_t)part;
+        if (c->rest) return;
+        close(c->file);
+    }
     free(c->out);
     c->out=NULL;
     /* Wait briefly for the peer to close so unread input cannot reset it. */
@@ -833,6 +877,7 @@ int main(int argc,char **argv)
     struct stat st;
     struct sigaction sa={.sa_handler=stop};
     sigemptyset(&sa.sa_mask);
+    signal(SIGPIPE,SIG_IGN); /* sendfile has no flag for a browser that left. */
     umask(0077);
     if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0) || prctl(PR_SET_DUMPABLE,0,0,0,0) ||
         setrlimit(RLIMIT_CORE,&(struct rlimit){0}) || !private_store(&st) ||

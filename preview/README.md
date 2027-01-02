@@ -1,6 +1,6 @@
-# Offline samples of the river design
+# Offline samples of the design
 
-Two files for a browser, to look at the design without a router. Everything in them is made up. Nothing of this folder is staged for the package: openwrt/stage.sh names its files one by one, and tests/landscape.py checks that this folder is not among them. The design itself, its sizes and its tests: [docs/RIVER.md](../docs/RIVER.md). The older reference in `emulator/` stays as it is.
+Two files for a browser, to look at the design without a router. Everything in them is made up. Nothing of this folder is staged for the package: openwrt/stage.sh names its files one by one, and tests/scene.py checks that this folder is not among them. The design itself, its sizes and its tests: [docs/PREMIUM.md](../docs/PREMIUM.md). The older reference in `emulator/` stays as it is.
 
 ```sh
 bash openwrt/pack/install.sh

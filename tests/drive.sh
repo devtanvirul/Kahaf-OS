@@ -15,7 +15,7 @@ ln -s . "$tmp/var"
 bash openwrt/stage.sh "$tmp/pkg"
 src="$tmp/pkg/src"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie \
-    -DKAHAF_VERSION='"0.70.0"' -DROOT="\"$tmp/root\"" -DRUN_DIR="\"$tmp/var/run\"" -DDRIVE_STATE_FILE="\"$tmp/run/state\"" -DACCOUNT='"nobody"' \
+    -DKAHAF_VERSION='"0.71.0"' -DROOT="\"$tmp/root\"" -DRUN_DIR="\"$tmp/var/run\"" -DDRIVE_STATE_FILE="\"$tmp/run/state\"" -DACCOUNT='"nobody"' \
     -DSYSUPGRADE="\"$tmp/tools/sysupgrade\"" -DTAR="\"$tmp/tools/tar\"" -DREBOOT="\"$tmp/tools/reboot\"" -DSERVICE="\"$tmp/tools/service\"" \
     -DBOARD_FILE="\"$tmp/board\"" -DTICK=1 -DREST_FIRST=6 -DREST_SOON=1 -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex \
     -DDRIVE_HOST='"script.test"' -DDRIVE_ANSWERS='"answers.test"' -DDRIVE_PORT='"8445"' -DDRIVE_ROOTS="\"$tmp/roots.crt\"" \

@@ -18,8 +18,6 @@ jobs:
         with:
           node-version: '22'
       - run: bash tests/check.sh
-      - name: One landscape for the panel and the customer portal
-        run: python3 tests/landscape.py
       - name: Browser regression checks
         run: bash tests/browser.sh
   https:

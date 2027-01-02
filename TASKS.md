@@ -1,5 +1,9 @@
 # Roadmap and acceptance gates
 
+- [ ] 12 A new look for the panel and the customer page, asked for by the owner on 2027-01-02 (0.71.0).
+  - [x] Look, moving picture, pictures and fonts from the router, tests with made-up data. docs/PREMIUM.md.
+  - [ ] One image and one public release with app 1.4.0 and the guide, asked for by the owner.
+  - [ ] On the owner's router: open the panel and the page of a customer in the sign-in window of a phone without internet.
 - [ ] 12 Any amount for unpaid months, asked for by the owner on 2027-01-01 (0.70.0).
   - [x] Router, panel, customer page, bot and guide, tested with made-up data.
   - [x] One image and one public release with app 1.4.0 and the guide, asked for by the owner: v0.70.0.

@@ -28,13 +28,14 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.70.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
+| Package | `kahaf-admin` 0.71.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
-## 2. State on 2027-01-01
+## 2. State on 2027-01-02
 
 - docs/SETUP-BN.md, and the same as a PDF, is the owner's own guide from a reset to the last switch, asked for on 2027-01-01. Keep both in step with the buttons of the pages. Its pictures (docs/setup) come from the official OpenWrt 25.12.6 x86-64 root file system in a container with the sources of this package, setup/collect.png from tests/live_panel.sh serve with a made-up customer, never from the owner's router: the owner asked that nothing of theirs is used.
+- 0.71.0 has a new look for the panel and the customer pages, with a moving picture and fonts that the router gives out itself. Everything else is as in 0.70.0. See [docs/PREMIUM.md](docs/PREMIUM.md).
 - 0.70.0 takes any amount for unpaid months: the oldest are cleared, the rest stays due, the last day is filled in. See [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). Public release [v0.70.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.70.0) on 2027-01-01. Tested with made-up data only.
 - 0.69.1 makes browsers fetch the LuCI pages again after a firmware update. Public release [v0.69.1](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.1) on 2027-01-01, with the setup guide in Bengali as a PDF.
 - 0.69.0 sends a sealed copy of everything on the router to the owner's Google Drive twice a day and brings a fresh router back from one file. See [docs/DRIVE.md](docs/DRIVE.md). Public release [v0.69.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.0) on 2027-01-01. Tested against an imitated Google only.
@@ -69,7 +70,7 @@ These come from the owner and hold until the owner changes them. [AGENTS.md](AGE
 
 - Everything written on GitHub is in English: release notes, install steps, documents, pull requests. Asked for by the owner on 2026-12-29. Only quoted texts of the customer page are Bengali.
 - Write to the owner in Bengali, short, one step at a time with the exact names of the buttons. The owner uses a browser only: no terminal, no SSH.
-- The admin panel stays English, the customer pages stay Bengali. The design is the river that the owner approved on 2026-12-29 (docs/RIVER.md): flat colours, no gradients. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
+- The admin panel stays English, the customer pages stay Bengali. The design is the one that the owner approved on 2027-01-02 (docs/PREMIUM.md): rendered pictures instead of flat ones, a colour for each thing, calm, no big warnings, no heavy English letters. It replaces the flat river of 2026-12-29. The older emulator v7.3 in `emulator/` stays frozen, never change that folder.
 - **The router: ask before every single step** that touches it or its network: installing, flashing, restart, reset, bootloader, partitions, LAN4. A yes for one step is none for the next. Find and repair faults here first, no trial and error on the router. Never suggest deleting records.
 - Never use or build a file with `ubootmod` in its name, and never tick "Force upgrade". Cudy's recovery cannot bring back a changed bootloader.
 - Never ask for passwords, keys, tokens, serial numbers, raw backups or customer data, and never put them in this public repository.

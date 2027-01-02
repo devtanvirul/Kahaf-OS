@@ -1,5 +1,7 @@
 # The Ridge look and live speeds · 0.55.0
 
+> History. Since 0.71.0 the panel and the customer page have the look of [PREMIUM.md](PREMIUM.md). The drawn picture, policy/landscape.h and tests/landscape.py are gone, git has them.
+
 The owner approved the file Kahaf-OS-Ridge.html and a picture of the customer page on 2026-12-26. The file is a demo that runs in the browser with invented data. This page says what became of every part of it, that nothing of 0.54.0 was lost, and what was measured.
 
 ## Features

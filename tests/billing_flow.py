@@ -1086,9 +1086,9 @@ def hours(page, origin, password):
     go(page, "Usage")
     panel = page.locator("#totals")
     panel.locator("select").select_option("Daily")
-    expect(panel.locator("figure")).not_to_contain_text("Two-hour parts")  # None today.
+    expect(panel.locator("figure.usage-chart")).not_to_contain_text("Two-hour parts")  # None today.
     panel.get_by_role("button", name="← Previous period").click()
-    figure = panel.locator("figure")
+    figure = panel.locator("figure.usage-chart")
     expect(figure).to_contain_text("Two-hour parts, Dhaka time.")
     expect(figure).to_contain_text("so 9.88 GB of this day is not in a part.")
     parts = figure.locator("svg > g")
@@ -1150,7 +1150,7 @@ def totals(page, origin, password, up=1234567890, down=9876543210):
     go(page, "Usage")
     panel = page.locator("#totals")
     expect(panel.locator("select")).to_have_value("Monthly")
-    expect(panel.locator("figure svg")).to_be_visible()
+    expect(panel.locator("figure.usage-chart svg")).to_be_visible()
     panel.locator("select").select_option("Daily")
     expect(panel).to_contain_text("In progress")
     expect(panel.get_by_role("button", name="Next period →")).to_be_disabled()
@@ -1189,36 +1189,74 @@ def totals(page, origin, password, up=1234567890, down=9876543210):
     print("PASS usage of all customers: exact totals, shares and customer link")
 
 
-CONTRAST = """() => {
-    const parse = text => (text.match(/[\\d.]+/g) || []).map(Number);
-    const light = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-        .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
-    const bad = [];
+# Every visible text with its colour and its place. Then the page without its letters, measured where they stood:
+# a picture or a gradient counts as it is drawn.
+SPOTS = """() => {
+    const numbers = text => (text.match(/[\\d.]+/g) || []).map((n, i) => text.startsWith('color(srgb') && i < 3 ? n * 255 : +n), found = [];
+    const dock = document.querySelector('#dock'), bar = dock?.checkVisibility() ? dock.getBoundingClientRect() : null;
     const walk = document.createTreeWalker(document.querySelector('dialog') || document.body, NodeFilter.SHOW_TEXT);
     for (let text; (text = walk.nextNode());) {
-        const el = text.parentElement;
-        if (!text.data.trim() || !el.checkVisibility() || el.closest('button:disabled,option,.logo')) continue;
-        let back = el;
-        while (back && parse(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
-        // Over the picture there is no background of its own: the colour that is drawn there counts.
-        const drawn = el.matches('.river-plot .level') ? '--far' : el.matches('.river-plot .ago') ? '--bed' :
-            el.closest('body:has(.entry)>header,.preview-head') && (!back || !el.closest('header,.preview-head').contains(back)) ? '--sky' :
-            el.closest('main:has(>.entry #login:not([hidden]))+footer') ? '--deep' : '';
-        const style = getComputedStyle(el);
-        const a = light(parse(el instanceof SVGElement ? style.fill : style.color));
-        const hex = getComputedStyle(el).getPropertyValue(drawn || '--none').trim();
-        const b = light(drawn ? hex.match(/[0-9a-f]{2}/gi).map(one => parseInt(one, 16)) : parse(getComputedStyle(back || document.body).backgroundColor));
-        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-        if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + text.data.trim().slice(0, 30));
+        const el = text.parentElement, style = getComputedStyle(el), range = document.createRange();
+        if (!text.data.trim() || !el.checkVisibility() || style.clipPath === 'inset(50%)' || el.closest('button:disabled,option,.logo')) continue;
+        range.selectNodeContents(text);
+        for (const box of range.getClientRects()) {
+            const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            // Not what scrolls out of sight or lies under something else, or in the shadow of the bar of a phone.
+            if (box.width < 2 || !top || !(el.contains(top) || top.contains(el))) continue;
+            if (bar && !dock.contains(el) && box.bottom > bar.top - 60 && box.top < bar.bottom + 60) continue;
+            found.push({word:text.data.trim().slice(0, 30), color:numbers(el instanceof SVGElement ? style.fill : style.color),
+                box:[box.left, box.top, box.width, box.height].map(Math.round)});
+        }
     }
-    return bad;
+    return found;
 }"""
+BARE = """on => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('*,*::before,*::after{color:transparent!important;transition:none!important;animation:none!important}svg text{fill:transparent!important}');
+    document.adoptedStyleSheets = on ? [sheet] : [];
+}"""
+CONTRAST = """async ([png, spots]) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), one => one.charCodeAt(0))], {type:'image/png'}));
+    const paper = new OffscreenCanvas(image.width, image.height).getContext('2d', {willReadFrequently:true});
+    paper.drawImage(image, 0, 0);
+    const light = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const bad = [];
+    let seen = 0;
+    for (const {word, color, box:[x, y, w, h]} of spots) {
+        if (x < 0 || y < 0 || x + w > image.width || y + h > image.height) continue;
+        const data = paper.getImageData(x, y, w || 1, h || 1).data, sum = [0, 0, 0];
+        data.forEach((v, i) => { if (i % 4 < 3) sum[i % 4] += v; });
+        const back = sum.map(v => v / (data.length / 4)), part = color[3] ?? 1;
+        const a = light(back.map((v, i) => color[i] * part + v * (1 - part))), b = light(back);
+        const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        seen++;
+        if (ratio < 4.5) bad.push(ratio.toFixed(2) + ' ' + word);
+    }
+    return [seen, bad];
+}"""
+
+
+def contrast(page):
+    """Texts that are hard to read: less than 4.5 to 1 against what is behind them."""
+    size = page.viewport_size
+    page.set_viewport_size({"width": size["width"], "height": page.evaluate("Math.max(innerHeight, document.documentElement.scrollHeight)")})
+    page.evaluate("scrollTo(0, 0)")
+    page.wait_for_timeout(400)  # Until pictures, letters and transitions are in place.
+    spots = page.evaluate(SPOTS)
+    page.evaluate(BARE, True)
+    shot = base64.b64encode(page.screenshot()).decode()
+    page.evaluate(BARE, False)
+    page.set_viewport_size(size)
+    seen, bad = page.evaluate(CONTRAST, [shot, spots])
+    assert seen > 5, seen
+    return bad
 
 
 def theme(page, origin, password):
     """System, light and dark on every screen. The choice stays in the browser."""
     back = "getComputedStyle(document.body).backgroundColor"
-    light, dark = "rgb(255, 255, 255)", "rgb(7, 23, 42)"
+    light, dark = "rgb(242, 246, 250)", "rgb(5, 13, 26)"
     page.emulate_media(color_scheme="light")
     page.goto(origin)
     choice = lambda name: page.get_by_role("group", name="Theme").get_by_role("button", name=name + " theme")
@@ -1249,7 +1287,7 @@ def theme(page, origin, password):
 
         def check(place):
             assert page.evaluate(back) == (light if name == "light" else dark), place
-            assert not (bad := page.evaluate(CONTRAST)), (name, place, bad)
+            assert not (bad := contrast(page)), (name, place, bad)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), place
 
         check("sign in")
@@ -1390,7 +1428,7 @@ def disturbance(page, origin, password, title, *texts):
 
 
 def disturbed(page, origin, password):
-    disturbance(page, origin, password, "Another router disturbs the customer network",
+    disturbance(page, origin, password, "Another router on the network",
                 "Router 192.168.0.50 gives out addresses of its own · cable lan2 · MAC 02:00:00:00:00:50 · now",
                 "A device announces itself as an IPv6 router · Wi-Fi phy0-ap1 · MAC 02:00:00:00:00:51 · 2 hours ago",
                 "A device uses this router's address 10.66.0.1 · cable lan3 · MAC 02:00:00:00:00:52 · 10 minutes ago",
@@ -1398,7 +1436,7 @@ def disturbed(page, origin, password):
 
 
 def disturbance_watched(page, origin, password):
-    disturbance(page, origin, password, "Another router disturbs the customer network", "It is not blocked")
+    disturbance(page, origin, password, "Another router on the network", "It is not blocked")
 
 
 def disturbance_failed(page, origin, password):
@@ -2135,8 +2173,8 @@ def preview(page, origin, password):
     expect(shown.locator("dd").first).to_be_visible()
     expect(shown.locator("dd").first).to_have_text(NAME)
     expect(shown.locator(".preview-author")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
-    # The approved picture, drawn and not loaded.
-    expect(shown.locator(".preview-head .ridge")).to_be_visible()
+    # The picture of the page, as shapes and backgrounds.
+    expect(shown.locator(".preview-head .sky")).to_be_visible()
     shown.locator(":scope > details > summary").click()
     assert not shown.locator("a, form, button, input, script, style, img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

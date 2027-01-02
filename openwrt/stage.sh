@@ -10,7 +10,9 @@ cp backend/*.{c,h} "$target/src/backend/"
 cp native/{bootstrap.c,identity.c,credentials.c,credentials.h,refuse.h,service.c,service.h,status.c,status.h,worker.c} "$target/src/native/"
 cp -R openwrt/kahaf-admin/files "$target/"
 mkdir -p "$target/src/panel"
-cp native/management.{c,h} native/refuse.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,firmware.h,bundle.h,stay.h,watch.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/style.css host/theme.js "$target/src/panel/"
+cp native/management.{c,h} native/{refuse,look}.h native/panel/{adapter.c,panel.h,overview.h,usage.h,transfer.h,firmware.h,bundle.h,stay.h,watch.h,https.c,enroll.c,enroll.h,enroll.html,enroll.js} host/theme.js "$target/src/panel/"
+# The older styles lie in a layer, so a rule of lux.css wins.
+{ echo '@layer river{'; cat host/style.css; echo '}'; cat host/lux.css; } > "$target/src/panel/style.css"
 sed 's|^<script src="/app.js" defer>|<script src="/theme.js"></script>\n&|' host/index.html > "$target/src/panel/index.html"
 grep -qF '<script src="/theme.js"></script>' "$target/src/panel/index.html"
 # The pages name the version of the package that they came with.
@@ -33,7 +35,10 @@ done
 cp policy/*.h "$target/src/policy/"
 # Customer portal. No panel, session or credential source belongs here.
 mkdir -p "$target/src/portal"
-cp portal/*.{c,h} native/management.{c,h} "$target/src/portal/"
+cp portal/*.{c,h} native/management.{c,h} native/look.h "$target/src/portal/"
+# Pictures and fonts of both, see native/look.h.
+mkdir "$target/src/look"
+cp host/look/*.{webp,woff2} host/look/OFL.txt "$target/src/look/"
 # Traffic collector. A separate program, so it stays out of the billing build.
 cp policy/{traffic_state,live_state}.c "$target/src/policy/"
 mkdir "$target/src/traffic"
@@ -58,7 +63,7 @@ cp bot/{main,screens,page,desk,telegram,json}.c bot/{screens,page,desk,telegram,
 mkdir "$target/src/ports"
 cp ports/{main,rules,addresses}.c ports/{rules,addresses}.h "$target/src/ports/"
 { cat native/panel/{billing,transport,usage}.js; known; cat host/{app,reports,payments,find,clock,backups,records,art,phone,shell,health,overview,preview,foreign,nearby,check,totals,hours,today,wifi,home,radio,guest,reach,dhcp,uplink,system,restart,keep,database,line,console,telegram}.js native/panel/{traffic,access}.js host/{arrange,live,cards,attention,claims,later,tariff,collect,dues,batch,journal,book,folio,summary,voucher,monitor,tools,flash,scan,payqr,words,quick,stay,device,pocket,charts,order}.js; } | lean > "$target/src/billing/app.js"
-cat host/{style,reports,order}.css > "$target/src/billing/style.css"
+{ echo '@layer river{'; cat host/{style,reports,order}.css; echo '}'; cat host/lux.css; } > "$target/src/billing/style.css"
 cp host/theme.js "$target/src/billing/"
 # A style needs no comments either. The second line refuses one that is left.
 for style in "$target"/src/{panel,billing}/style.css; do
