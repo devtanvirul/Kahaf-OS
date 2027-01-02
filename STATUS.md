@@ -1,5 +1,5 @@
 # Phase 12 · Package 0.71.0, a new look for the panel and the customer page
-Asked for by the owner on 2027-01-02 with a release: the panel and the customer page like the emulator of the same evening, with the moving picture of the customer page on the Overview too, and nothing else added.
+Asked for by the owner on 2027-01-02 with a release: the panel and the customer page like the emulator of the same evening, with the moving picture of the customer page on the Overview too, and nothing else added. Public release [v0.71.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.71.0) on 2027-01-02 with the .bin, app 1.4.0 and the guide in Bengali.
 
 - What is where, limits and rollback: docs/PREMIUM.md.
 - App 1.4.0 is unchanged, chosen by the owner. No table, file or rule changed.
