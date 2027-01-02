@@ -316,7 +316,7 @@ static void page(void)
         assert(f && !portal_render_page(f,&n,&p,i ? PAGE_OPEN : PAGE_PREVIEW,i ? token : NULL) && !fclose(f));
         /* The panel previews this page, so only the portal may ask for a refresh. */
         assert(!strcasestr(text[i],"refresh"));
-        assert(strstr(text[i],":root{--sky:") && strstr(text[i],landscape[0]) && strstr(text[i],"var(--bridge)"));
+        assert(strstr(text[i],":root{--far:url(/scene/far-") && strstr(text[i],"<figure class=sky"));
     }
     /* A page that stays folds what the bill is made of. The amount itself is always in sight. */
     for (int i=0;i<2;i++) assert(strstr(text[i],"৳500</strong></section><details><summary>বিলের হিসাব দেখুন</summary><dl><dt>") &&

@@ -194,7 +194,7 @@ static void ring(void)
         n.left=days[i].left;
         assert(f && !portal_render_on(f,&n,&prefs,false) && !fclose(f));
         assert(strstr(text,days[i].look) && strstr(text,days[i].part) && !strstr(text,"আজই শেষ দিন")==(days[i].left>0));
-        assert(strstr(text,"--part:#1fa971") && strstr(text,".soon{--part:#f0a31e") && strstr(text,".last{--part:#d64545"));
+        assert(strstr(text,"--part:#1fa971") && strstr(text,".soon{--part:#f5a524") && strstr(text,".last{--part:#e5405b"));
         free(text);
     }
     puts("PASS days left: green, orange in the last three days, red on the last one");
