@@ -30,3 +30,5 @@ Not tested: the real router, a real phone and its sign-in window, many real phon
 
 ## Going back
 0.70.0 reads the same records. Nothing has to be done first.
+
+A ring always has a light tone of its own colour as its track, never grey or black: asked for by the owner on 2027-01-02.

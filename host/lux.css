@@ -304,7 +304,7 @@ footer a{font-weight:500}
 .card-top small,.card-line{font-size:12.5px;line-height:1.5}
 .trip>.trip-text{font-size:12.5px}.trip>.trip-text b{font-size:14px;font-weight:550}
 .trip>.spent small{font-size:12.5px}.trip>.spent b{font-size:14px;font-weight:550}
-.ring{stroke:var(--inset);stroke-width:13}
+.ring{stroke:color-mix(in srgb,var(--part) 24%,var(--surface));stroke-width:13}
 .trip>.ring{width:42px;height:42px}
 #nearby .nearby-list,#totals .nearby-list{overflow:hidden;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--card)}
 #nearby .nearby-list>article,#totals .nearby-list>article{padding:16px 20px;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
