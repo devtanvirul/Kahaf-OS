@@ -14,8 +14,8 @@
 _Static_assert(S_SOON==0 && S_ENDED==2 && S_WAIT==7 && S_ON==11 && S_NEW==15 && S_BLOCKED==19 && S_COUNT==31,"pages of the panel");
 _Static_assert(W_MOBILE==35 && W_BTN_WHATSAPP==99 && W_WHATSAPP_TO==113 && W_WHATSAPP_ON==114 && W_TELL_WAY==115 && W_COUNT==120,"words are stored by number");
 
-static const struct { const char *name; int letters; bool hides; enum Sample sample; } list[]={{"",0,false,0},
-#define WORD(name,letters,hides,group,sample,label,text) {#name,letters,hides,sample},
+static const struct { const char *name; int letters; bool hides; enum Sample sample; enum WordGroup group; } list[]={{"",0,false,0,0},
+#define WORD(name,letters,hides,group,sample,label,text) {#name,letters,hides,sample,group},
     WORDS(WORD)
 #undef WORD
 };
@@ -95,6 +95,8 @@ static void everywhere(void)
     sample_marks(&sample,&marks);
     int shown=0;
     for (int i=1;i<W_WHATSAPP_TO;i++) {
+        /* Kept for its number alone. */
+        if (list[i].group==G_GONE) continue;
         PortalPrefs p=prefs;
         p.qr=&qr;
         char text[40];

@@ -94,7 +94,9 @@ function pageParts(section, parts) {
   return all.map(({part}) => part);
 }
 // A card with a title, what the step does, and its buttons.
-const taskCard = (title, about, ...buttons) => block("panel task-card", node("h3", title), node("p", about), block("actions", ...buttons));
+const taskLooks = {"Business report":"chart", Expense:"wallet", "Billing rules":"gear", "Undo the last plan change":"refresh", "Delete receipts":"trash", "Customer pages and backups":"phone"};
+const taskHead = (title, look) => look ? cardTop(look, "plain", node("h3", title)) : node("h3", title);
+const taskCard = (title, about, ...buttons) => block("panel task-card", taskHead(title, taskLooks[title]), node("p", about), block("actions", ...buttons));
 
 // ---- Overview: the order that the owner chose, and a box only for a fault ----
 

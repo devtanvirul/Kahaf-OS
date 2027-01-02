@@ -141,6 +141,22 @@ function riverView(...layers) {
   return view;
 }
 
+// The picture of the customer page. The same one as SIGNAL in policy/beam.h.
+function signalView(off) {
+  const figure = document.createElement("figure"), stage = node("b", ""), parts = [];
+  const path = (name, d) => drawing("path", {class:name, d});
+  const wave = () => path("wave", "M0-11A17 17 0 0 1 0 11"), ping = () => drawing("circle", {class:"ping", cx:126, cy:164, r:9}), line = "M156 243C186 262 218 266 262 257";
+  parts.push(drawing("defs", {}, drawing("linearGradient", {id:"sg"}, drawing("stop", {offset:0, "stop-color":"#8ff6ea", "stop-opacity":.6}), drawing("stop", {offset:1, "stop-color":"#8ff6ea", "stop-opacity":.06}))));
+  parts.push(drawing("g", {transform:"translate(262 108) rotate(157)"}, path("cone", "M6-3L140-36V36L6 3z"), path("rain", "M8-2Q70-20 138-20M10 0H138M8 2Q70 20 138 20"), wave(), wave(), wave(), wave()));
+  parts.push(ping(), ping(), path("line", line), path("line go", line));
+  parts.push(drawing("g", {class:"wifi"}, drawing("circle", {cx:345, cy:141, r:3.5}), drawing("path", {d:"M336 133A12.700 12.700 0 0 1 354 133"}), drawing("path", {d:"M329 126A22.600 22.600 0 0 1 361 126"}), drawing("path", {d:"M322 119A32.500 32.500 0 0 1 368 119"})));
+  stage.append(node("i", ""), node("i", ""), drawing("svg", {viewBox:"0 0 430 380"}, ...parts));
+  figure.className = "sky" + (off ? " off" : "");
+  figure.setAttribute("aria-hidden", "true");
+  figure.append(node("i", ""), stage);
+  return figure;
+}
+
 // The days left as a ring that empties, and the mark of Kahaf OS.
 const daysRing = share => drawing("svg", {class:"ring", viewBox:"0 0 120 120", "aria-hidden":"true"}, drawing("circle", {cx:60, cy:60, r:50}),
   ...(share === null ? [] : [drawing("circle", {cx:60, cy:60, r:50, pathLength:100, "stroke-dasharray":Math.max(.1, share) + " 100", transform:"rotate(-90 60 60)"})]));

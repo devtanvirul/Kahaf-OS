@@ -1,9 +1,11 @@
 // Packaged billing only. The month in numbers on Billing and Overview, and what
 // waits for the owner today. Every number opens the list behind it.
 let businessTurn = 0;
-function businessTile(label, value, note, action) {
-  const tile = overviewButton("", action);
-  tile.append(node("span", label), node("b", value), node("small", note));
+function businessTile(label, value, note, action, hue, sign) {
+  const tile = overviewButton("", action), mark = node("i", "");
+  mark.append(icon(sign));
+  tile.dataset.hue = hue;
+  tile.append(node("span", label), node("b", value), node("small", note), mark);
   return tile;
 }
 const businessSum = (rows, of) => rows.reduce((sum, row) => sum + of(row), 0n);
@@ -19,14 +21,14 @@ async function businessTiles(month) {
   const due = rows.filter(row => row.due), credit = rows.filter(row => row.credit);
   const discount = page.sums[4] + page.sums[5];
   return {month:[
-    businessTile("Collected", taka(page.cash), page.ways.reduce((sum, way) => sum + way.count, 0) + " payments", report),
-    businessTile("Expected", taka(page.expected), people(page.accounts, " with a bill"), open("All customers")),
-    businessTile("Collection rate", page.expected ? (Number(page.cash * 1000n / page.expected) / 10).toFixed(1) + "%" : "—", "Collected of expected", report),
-    businessTile("Discounts", taka(discount), "Discounts and waived dues", report)], now:[
-    businessTile("Outstanding", taka(businessSum(due, row => row.due)), people(due.length, ""), open("Unpaid")),
-    businessTile("Previous dues", taka(previous), "Part of outstanding, from earlier months", open("Previous dues")),
-    businessTile("Promised", taka(businessSum(promised, row => row.due)), "Part of outstanding, " + people(promised.length, ""), open("Pay next month")),
-    businessTile("Advance balance", taka(businessSum(credit, row => row.credit)), people(credit.length, " with credit"), open("With credit"))]};
+    businessTile("Collected", taka(page.cash), page.ways.reduce((sum, way) => sum + way.count, 0) + " payments", report, "green", "check"),
+    businessTile("Expected", taka(page.expected), people(page.accounts, " with a bill"), open("All customers"), "indigo", "wallet"),
+    businessTile("Collection rate", page.expected ? (Number(page.cash * 1000n / page.expected) / 10).toFixed(1) + "%" : "—", "Collected of expected", report, "sky", "chart"),
+    businessTile("Discounts", taka(discount), "Discounts and waived dues", report, "rose", "gift")], now:[
+    businessTile("Outstanding", taka(businessSum(due, row => row.due)), people(due.length, ""), open("Unpaid"), "orange", "bell"),
+    businessTile("Previous dues", taka(previous), "Part of outstanding, from earlier months", open("Previous dues"), "red", "clock"),
+    businessTile("Promised", taka(businessSum(promised, row => row.due)), "Part of outstanding, " + people(promised.length, ""), open("Pay next month"), "amber", "users"),
+    businessTile("Advance balance", taka(businessSum(credit, row => row.credit)), people(credit.length, " with credit"), open("With credit"), "teal", "plus")]};
 }
 
 const businessPanel = document.createElement("section");
@@ -116,7 +118,7 @@ async function loadDesk(session) {
     add(rows.filter(row => row.promised && row.last < today && row.due).length, "promise to pay was missed", "promises to pay were missed", "bad", list("Pay next month"));
     add(rows.filter(row => row.fee && row.end === today).length, "bill is due today", "bills are due today", "warn", list("Due today"));
     add((presence || []).filter(row => row.owner === "0").length, "device without a customer", "devices without a customer", "warn", () => openDevices("new"));
-    add(flash?.rows.length || 0, "warning on the customer network", "warnings on the customer network", "bad", () => foreignNotes[0].scrollIntoView({block:"center"}));
+    add(flash?.rows.length || 0, "warning on the customer network", "warnings on the customer network", "bad", () => showForeign());
     if (copies) {
       const daily = Math.max(copies[5].saved, copies[6].saved), saved = backupSaved.read(), days = Math.floor((Date.now() - saved) / 86400000);
       if (daily && Date.now() / 1000 - daily > 2 * 86400) tasks.push(deskTask("!", "The automatic backup does not work", "bad", () => backupButton.click()));

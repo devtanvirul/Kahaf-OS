@@ -316,7 +316,7 @@ static void page(void)
         assert(f && !portal_render_page(f,&n,&p,i ? PAGE_OPEN : PAGE_PREVIEW,i ? token : NULL) && !fclose(f));
         /* The panel previews this page, so only the portal may ask for a refresh. */
         assert(!strcasestr(text[i],"refresh"));
-        assert(strstr(text[i],":root{--far:url(/scene/far-") && strstr(text[i],"<figure class=sky"));
+        assert(strstr(text[i],":root{--air:url(/scene/sky-") && strstr(text[i],"<figure class='sky"));
     }
     /* A page that stays folds what the bill is made of. The amount itself is always in sight. */
     for (int i=0;i<2;i++) assert(strstr(text[i],"৳500</strong></section><details><summary>বিলের হিসাব দেখুন</summary><dl><dt>") &&
@@ -458,7 +458,8 @@ static void payments(void)
     drawn(portal_render_page(f,&n,&p,PAGE_OPEN,NULL),f,&text);
     assert(strstr(text,"<svg class=qr viewBox='-4 -4 29 29'") && strstr(text,"d='M0 0.5h1m1 0h1M20 20.5h1'") && strstr(text,"প্রাপক: <b>Tanvir &lt;Net&gt;</b>") &&
            strstr(text,"যেকোনো ব্যাংকের অ্যাপে QR স্ক্যান খুলুন") && strstr(text,"৳617 লিখে টাকা পাঠান") && strstr(text,"href=/paid>") &&
-           strstr(text,"<i>বিকাশ</i><i>WhatsApp লেখা</i>") && !strstr(text,"<i>নগদ</i>") && strstr(text,"whatsapp://send?phone=8801700000000\"") &&
+           /* What stays open works without a word about it. */
+           !strstr(text,"মেয়াদ শেষেও এগুলো খোলা") && !strstr(text,"<i>বিকাশ</i>") && strstr(text,"<figure class='sky off'") && strstr(text,"whatsapp://send?phone=8801700000000\"") &&
            strstr(text,"tel:01700000000") && strstr(text,"<title>ইন্টারনেট</title>"));
     free(text);
     n.spent=true;

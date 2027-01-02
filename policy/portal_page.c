@@ -14,6 +14,7 @@
 /* The colour of the state in the corner. */
 #define GOOD "em{color:#08734a}"
 #define WARN "em{color:#8a4a00}"
+#include "beam.h"
 #define BAD "em{color:#b82436}"
 /* A line where the ticket is torn off. */
 #define CUT "<hr>"
@@ -229,16 +230,11 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           "font:400 16px/1.6 'River Sans','River Taka','River Bangla',system-ui,'Noto Sans Bengali',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}"
           "b,strong{font-weight:600}"
           "main{max-width:430px;margin:0 auto;padding:0 16px 28px;overflow-wrap:anywhere}"
-          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:252px;"
+          "header{position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;height:300px;"
           "padding:18px 2px;color:#fff;font-size:20px;font-weight:600;line-height:1.4}"
-          "header>.sky{position:absolute;margin:0;z-index:-1;top:0;left:50%;width:100vw;height:340px;overflow:hidden;transform:translateX(-50%)}"
-          ".sky i{position:absolute;background:no-repeat}"
-          ".sky i:first-child{inset:0;background-image:var(--far);background-size:cover;background-position:96% 50%}"
-          ".sky i:nth-child(2){left:max(18px,calc(50% - 300px));bottom:104px;width:80px;height:82px;background-image:var(--boat);background-size:100% 100%;"
-          "animation:w 7s ease-in-out infinite;transform-origin:50% 72%}@keyframes w{50%{transform:translateY(2px) rotate(1.1deg)}}"
-          ".sky i:nth-child(3){right:max(-40px,calc(50% - 300px));bottom:56px;z-index:1;width:300px;height:252px;-webkit-mask:linear-gradient(#000 84%,#0000 98%);mask:linear-gradient(#000 84%,#0000 98%);background-image:var(--near);background-size:100% 100%}"
-          ".sky:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 20px,transparent 130px),linear-gradient(180deg,#04102480,transparent 96px)}"
-          "header>span{min-width:0;padding-top:3px;text-shadow:0 1px 12px #04102480}"
+          "header>.sky{position:absolute;margin:0;z-index:-1;top:0;left:50%;width:100vw;height:392px;overflow:hidden;transform:translateX(-50%)}",f);
+    fputs(SIGNAL_STYLE,f);
+    fputs("main>a,main>form,main>details,footer{position:relative}header>span{min-width:0;padding-top:3px;text-shadow:0 1px 12px #04102480}"
           "em{display:flex;flex:none;align-items:center;gap:7px;min-height:36px;padding:4px 14px;border-radius:99px;background:#fffffff2;"
           "box-shadow:0 10px 24px -12px #000a;font-size:13.5px;font-style:normal;font-weight:600}em svg{width:17px;height:17px;stroke-width:2.1}"
           "svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",f);
@@ -269,21 +265,22 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           "article>details>summary:after{content:'';width:7px;height:7px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
           "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:14px}"
           /* On a wide screen the steps stand beside the ticket. */
-          "@media(min-width:860px){header{height:330px}header>.sky{height:440px}.sky i:nth-child(3){width:400px;height:336px;right:calc(50% - 460px)}.sky i:nth-child(2){left:calc(50% - 300px);width:110px;height:112px;bottom:150px}.sky i:first-child{background-position:50% 88%}"
+          "@media(min-width:860px){header{height:372px}header>.sky{height:470px}.sky>i{background-size:max(100%,1786px) auto;background-position:0 50%}.sky b{width:520px;height:460px}"
           "main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
           "grid-template-rows:auto repeat(12,max-content) 1fr;gap:0 24px;align-items:start}main:has(>a,>form)>*{grid-column:2}"
           "main:has(>a,>form)>header{grid-column:1/-1}main:has(>a,>form)>article{grid-column:1;grid-row:2/span 13}}"
-          "@media(prefers-reduced-motion:reduce){.sky i{animation:none!important}}"
+          "@media(prefers-reduced-motion:reduce){.sky *{animation:none!important}.wave:nth-of-type(n+4){opacity:.9}.wave:nth-of-type(4){transform:translateX(50px) scale(.9)}.wave:nth-of-type(5){transform:translateX(80px) scale(1.300)}.wave:nth-of-type(6){transform:translateX(112px) scale(1.700)}}"
           "footer{padding-top:22px;text-align:center;font-size:13.5px;color:#d6e3ef}footer a{color:inherit;text-decoration:none}",f);
     /* One colour set per response. No client script or extra request. */
     time_t now=time(NULL);
     int hour=now<0 ? 0 : (int)((now/3600+6)%24);
     const char *now_=hour>=6 && hour<16 ? "morning" : hour>=16 && hour<19 ? "afternoon" : "night";
-    fprintf(f,":root{--far:url(/scene/far-%s.webp);--near:url(/scene/near-%s.webp);--boat:url(/scene/boat-%s.webp);--fade:%s}%s</style><main>",
-        now_,now_,now_,*now_=='m' ? "#0b4468" : *now_=='a' ? "#3b2145" : "#06142a",style);
+    fprintf(f,":root{--air:url(/scene/sky-%s.webp);--home:url(/scene/home-%s.webp);--sat:url(/scene/sat.webp);--sig:%s;--fade:%s}%s</style><main>",
+        now_,now_,*now_=='m' ? "#0a83ab" : *now_=='a' ? "#d9fffa" : "#8ff6ea",
+        *now_=='m' ? "#0b4468" : *now_=='a' ? "#3b2145" : "#06142a",style);
     if (!brand) return;
     fputs("<header>",f);
-    fputs("<figure class=sky aria-hidden=true><i></i><i></i><i></i></figure>",f);
+    fprintf(f,"<figure class='sky%s' aria-hidden=true>" SIGNAL "</figure>",chip==W_CHIP_ENDED || chip==W_CHIP_BLOCKED || chip==W_CHIP_NEW ? " off" : "");
     fputs("<span>",f);
     if (own) text(f,brand);
     fputs("</span>",f);
@@ -498,8 +495,7 @@ static void pay(FILE *f,const Notice *n,const PortalPrefs *p,bool link)
     "li:before{content:counter(n,bengali);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%%;background:linear-gradient(135deg,#0f7f9f,#0b4a78);color:#fff;" \
     "font-weight:600;line-height:30px;text-align:center}li b{font-size:16px;color:#0b2239}" \
     "summary{border-color:#ffffff3d;background:#ffffff1a;color:#fff;box-shadow:none}details dl{margin-top:10px;padding:8px 20px;border-radius:18px;background:#fff}" \
-    ".open{padding:16px 0 4px;font-weight:600;text-align:center;color:#fff}" \
-    ".open i{display:inline-block;margin:6px 4px 0;padding:2px 13px;border:1px solid #ffffff4d;border-radius:99px;font-style:normal}"
+    ".open{padding:16px 0 4px;font-weight:600;text-align:center;color:#fff}"
 
 /* What is left of the time as a ring that empties: green, orange in the last
  * three days and red on the last one. */
@@ -624,14 +620,6 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     } else if (pays) {
         if (*p->contact) { fputs("<p>",f); fill(f,p->contact,n,date); fputs("</p>",f); }
         fputs("</details>",f);
-        static const struct { int bit; enum Word name; } apps[]={{OPEN_BKASH,W_APP_BKASH},{OPEN_NAGAD,W_APP_NAGAD},{OPEN_WHATSAPP,W_APP_WHATSAPP}};
-        if (!grace && p->qr->open&OPEN_ON && p->qr->open&(OPEN_BKASH|OPEN_NAGAD|OPEN_WHATSAPP)) {
-            fputs("<div class=open>",f);
-            say(f,p,W_STAYS);
-            fputs("<br>",f);
-            for (size_t i=0;i<3;i++) if (p->qr->open&apps[i].bit) { fputs("<i>",f); say(f,p,apps[i].name); fputs("</i>",f); }
-            fputs("</div>",f);
-        }
     } else {
         fprintf(f,"<details%s><summary>" WALLET,button ? " open" : "");
         say(f,p,W_BTN_INFO);

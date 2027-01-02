@@ -31,10 +31,10 @@ WORD(STEP3,90,0,G_ENDED,S_ENDED,"Step 3","{bill} লিখে টাকা প�
 WORD(STEP3_MORE,140,1,G_ENDED,S_ENDED,"Step 3, small line","আগে প্রাপকের নাম মিলিয়ে নিন।") \
 WORD(BTN_SENT,40,0,G_ENDED,S_ENDED,"Button after the payment","টাকা পাঠিয়েছি") \
 WORD(BTN_BILL,40,0,G_ENDED,S_ENDED,"Button to the parts of the bill","বিলের হিসাব দেখুন") \
-WORD(STAYS,90,0,G_ENDED,S_ENDED,"Above the apps that stay open","মেয়াদ শেষেও এগুলো খোলা") \
-WORD(APP_BKASH,24,0,G_ENDED,S_ENDED,"bKash in that list","বিকাশ") \
-WORD(APP_NAGAD,24,0,G_ENDED,S_ENDED,"Nagad in that list","নগদ") \
-WORD(APP_WHATSAPP,24,0,G_ENDED,S_ENDED,"WhatsApp in that list","WhatsApp লেখা") \
+WORD(STAYS,90,0,G_GONE,S_ENDED,"Not shown any more","মেয়াদ শেষেও এগুলো খোলা") \
+WORD(APP_BKASH,24,0,G_SENT,S_FORM,"How: bKash","বিকাশ") \
+WORD(APP_NAGAD,24,0,G_SENT,S_FORM,"How: Nagad","নগদ") \
+WORD(APP_WHATSAPP,24,0,G_GONE,S_ENDED,"Not shown any more","WhatsApp লেখা") \
 WORD(LEFT_DAYS,16,0,G_ON,S_ON,"Under the number of days","দিন") \
 WORD(LEFT,40,1,G_ON,S_ON,"Beside the ring","বাকি আছে") \
 WORD(LEFT_NONE,40,0,G_ON,S_LAST,"Beside the ring on the last day","আজই শেষ দিন") \

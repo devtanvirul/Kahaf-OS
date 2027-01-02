@@ -5,7 +5,7 @@
 @font-face{font-family:"River Bangla";font-weight:600;font-display:swap;src:url(/font/bangla-700.woff2) format("woff2");unicode-range:U+951-952,U+964-965,U+980-9F2,U+9F4-9FF,U+200C-200D,U+25CC}
 @font-face{font-family:"River Taka";font-weight:400 660;font-display:swap;src:url(/font/taka.woff2) format("woff2");unicode-range:U+9F3}
 :root{
---scene-far-night:url(/scene/far-night.webp);--scene-far-morning:url(/scene/far-morning.webp);--scene-far-afternoon:url(/scene/far-afternoon.webp);
+--scene-sky-night:url(/scene/sky-night.webp);--scene-home-night:url(/scene/home-night.webp);--scene-far-night:url(/scene/far-night.webp);--scene-sky-morning:url(/scene/sky-morning.webp);--scene-home-morning:url(/scene/home-morning.webp);--scene-far-morning:url(/scene/far-morning.webp);--scene-sky-afternoon:url(/scene/sky-afternoon.webp);--scene-home-afternoon:url(/scene/home-afternoon.webp);--scene-far-afternoon:url(/scene/far-afternoon.webp);
 --scene-near-night:url(/scene/near-night.webp);--scene-near-morning:url(/scene/near-morning.webp);--scene-near-afternoon:url(/scene/near-afternoon.webp);
 --scene-boat-night:url(/scene/boat-night.webp);--scene-boat-morning:url(/scene/boat-morning.webp);--scene-boat-afternoon:url(/scene/boat-afternoon.webp);
 --sans:"River Sans","River Taka","River Bangla",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;
@@ -23,9 +23,9 @@
 --green:#58e0ac;--mint:#0c3329;--amber:#ffc56c;--sand:#392a12;--blue:#aab8ff;--ice:#1d2a57;--error:#ff93a5;--blush:#431a26;--upload:#ff9a5e;--focus:#7fdcf2;--shade:#01060ecc;--off:#7488a0;
 --card:0 1px 0 #ffffff0a inset,0 18px 40px -28px #000;--lift:0 1px 0 #ffffff12 inset,0 24px 48px -24px #000}
 /* The pictures of this hour. --fade is the water at the lower edge. */
-:root{--far:var(--scene-far-night);--near:var(--scene-near-night);--boat:var(--scene-boat-night);--fade:#06142a;--veil:#04102499}
-:root[data-sky=morning]{--far:var(--scene-far-morning);--near:var(--scene-near-morning);--boat:var(--scene-boat-morning);--fade:#0b4468;--veil:#053050b3}
-:root[data-sky=afternoon]{--far:var(--scene-far-afternoon);--near:var(--scene-near-afternoon);--boat:var(--scene-boat-afternoon);--fade:#3b2145;--veil:#2a1238a6}
+:root{--scene-sat:url(/scene/sat.webp);--sat:var(--scene-sat);--sig:#8ff6ea;--air:var(--scene-sky-night);--home:var(--scene-home-night);--far:var(--scene-far-night);--near:var(--scene-near-night);--boat:var(--scene-boat-night);--fade:#06142a;--veil:#04102499}
+:root[data-sky=morning]{--sig:#0a83ab;--air:var(--scene-sky-morning);--home:var(--scene-home-morning);--far:var(--scene-far-morning);--near:var(--scene-near-morning);--boat:var(--scene-boat-morning);--fade:#0b4468;--veil:#053050b3}
+:root[data-sky=afternoon]{--sig:#d9fffa;--air:var(--scene-sky-afternoon);--home:var(--scene-home-afternoon);--far:var(--scene-far-afternoon);--near:var(--scene-near-afternoon);--boat:var(--scene-boat-afternoon);--fade:#3b2145;--veil:#2a1238a6}
 
 @layer river{
 body{font:400 15px/1.5 var(--sans);font-optical-sizing:auto;background:var(--base)}
@@ -167,23 +167,43 @@ button.tile:hover{border-color:var(--edge);box-shadow:var(--lift);transform:tran
 #overview>.business{margin:26px 0 0;padding:22px}
 #overview .business-tiles{gap:12px;margin:14px 0 0}
 .business-tiles{gap:12px}
-.business-tiles button,#overview .business-tiles button{gap:4px;padding:16px 18px;background:var(--inset);border:1px solid transparent;border-radius:16px;box-shadow:none}
-.business-tiles button:hover{border-color:var(--softline)}
-.business>h3{margin:20px 0 0}
-.business-tiles span{font-size:13px;font-weight:450}
+.business-tiles button,#overview .business-tiles button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-content:start;padding:15px 16px;color:var(--ink);background:linear-gradient(150deg,color-mix(in srgb,var(--t) 21%,var(--surface)),color-mix(in srgb,var(--t) 7%,var(--surface)) 78%);border:1px solid color-mix(in srgb,var(--t) 28%,var(--surface));border-radius:18px;box-shadow:none}
+.business-tiles button:hover,#overview .business-tiles button:hover{border-color:color-mix(in srgb,var(--t) 50%,var(--surface));box-shadow:0 14px 26px -18px var(--t)}
+.business-tiles i{display:grid;grid-area:1/2/3/3;place-items:center;width:36px;height:36px;color:#fff;background:linear-gradient(145deg,var(--u),var(--t));border-radius:11px;box-shadow:0 1px 0 #ffffff66 inset,0 8px 14px -8px var(--t)}
+.business-tiles i .icon{width:18px;height:18px}
+.business-tiles span{align-self:center;font-size:13px;font-weight:500;color:color-mix(in srgb,var(--t) 62%,var(--ink))}
 .business-tiles b,#overview .business-tiles b{font-size:25px;font-weight:600;line-height:1.3;letter-spacing:-.03em}
-.business-tiles small{font-size:12.5px;font-weight:400;line-height:1.45}
-.business-tiles button:first-child,#overview .business-tiles button:first-child{--gray:#d3ebf6;color:#fff;background:radial-gradient(120% 140% at 100% 0,#2cc0d8b3,transparent 60%),linear-gradient(135deg,#0f7397,#0a3b66);box-shadow:0 1px 0 #ffffff33 inset,0 16px 28px -18px #0a5f8f}
-.business-tiles button:first-child:hover{border-color:#ffffff40}
-.business-tiles~.business-tiles button:first-child{background:radial-gradient(120% 140% at 100% 0,#ffc46699,transparent 62%),linear-gradient(135deg,#d9622a,#8c2c2c);--gray:#ffe6d6;box-shadow:0 1px 0 #ffffff33 inset,0 16px 28px -18px #b5431f}
-
+.business-tiles small{grid-column:1/-1;font-size:12.5px;font-weight:400;line-height:1.45}
+[data-hue=indigo]{--t:#4b62d8;--u:#8ea0ff}
+[data-hue=green]{--t:#0c9c6c;--u:#3ddba0}
+[data-hue=sky]{--t:#0f86ad;--u:#3cc4e6}
+[data-hue=rose]{--t:#b8447f;--u:#ee8dbb}
+[data-hue=orange]{--t:#e0662a;--u:#ffab68}
+[data-hue=red]{--t:#d0364f;--u:#ff8697}
+[data-hue=amber]{--t:#c98413;--u:#ffcb63}
+[data-hue=teal]{--t:#108a8a;--u:#4fd6cf}
+.business>h3{margin:20px 0 0}
+/* Parts of the router and tasks in their own colour. What is off stays gray. */
+:is(#wifi,#system) .badge[data-hue]:not(.plain,.warn),:is(#database,#billing) .badge[data-hue]{color:#fff;background:linear-gradient(145deg,var(--u),var(--t));box-shadow:0 1px 0 #ffffff66 inset,0 10px 16px -10px var(--t)}
+:is(.task-card,.task-cards) .card-top{align-items:center}:is(.task-card,.task-cards) .card-top h3{margin:0}
 .overview-warning,.foreign-warning{padding:18px 20px;background:linear-gradient(120deg,var(--sand),color-mix(in srgb,var(--sand) 55%,var(--surface)));border:1px solid color-mix(in srgb,var(--caution) 35%,transparent);border-radius:20px}
-.foreign-warning :is(p,li){font-size:13.5px;line-height:1.6}
-.foreign-warning ul{display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}
-.foreign-warning li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:8px 8px 8px 14px;color:var(--ink);background:color-mix(in srgb,var(--surface) 70%,transparent);border-radius:13px}
-.foreign-warning button{min-height:36px;margin:4px 8px 4px 0;padding:5px 13px;font-size:13px}
-.foreign-warning li button{margin:0}
-.foreign-warning>:last-child{margin-bottom:0}
+.foreign-warning{padding:0;overflow:hidden}
+.foreign-warning summary{display:grid;grid-template-columns:34px minmax(0,1fr) 18px;gap:12px;align-items:center;min-height:58px;padding:9px 14px 9px 12px;cursor:pointer;list-style:none}
+.foreign-warning summary::-webkit-details-marker{display:none}
+.foreign-warning summary i{display:grid;place-items:center;width:34px;height:34px;color:#fff;background:linear-gradient(145deg,#ffc65c,#f08a1d);border-radius:11px;box-shadow:0 1px 0 #ffffff66 inset}
+.foreign-warning summary i .icon{width:18px;height:18px}
+.foreign-warning summary>.icon{width:18px;height:18px;color:var(--gray);transition:transform .2s}
+.foreign-warning [open] summary>.icon{transform:rotate(90deg)}
+.foreign-warning strong,.foreign-warning summary small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foreign-warning strong{font-size:14px;line-height:1.4}
+.foreign-warning summary small{font-size:12.5px;color:var(--gray)}
+.foreign-more{padding:2px 14px 14px}
+.foreign-more :is(p,li){font-size:13px;line-height:1.55}
+.foreign-more>p{margin:10px 0 0;color:var(--gray)}
+.foreign-more ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.foreign-more li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:8px 8px 8px 14px;color:var(--ink);background:color-mix(in srgb,var(--surface) 70%,transparent);border-radius:13px}
+.foreign-more .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.foreign-more button{min-height:36px;margin:0;padding:5px 13px;font-size:13px}
 .overview-columns,#overview .overview-columns{gap:20px;margin-top:20px}
 #overview .desk{margin:20px 0 0}
 #overview .overview-columns:not(.quay *)>.panel,#overview .stack>.panel,#overview .attention{padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--card)}
@@ -242,6 +262,7 @@ meter::-moz-meter-bar{background:linear-gradient(90deg,#1a8fd0,#3fd3dd);border-r
 .quay .panel+.panel{margin-top:30px}
 .meters{gap:16px;margin-top:16px}
 .meters>div{--state:#5fe6d0;padding:18px;background:linear-gradient(160deg,#ffffff14,#ffffff08);border:1px solid #ffffff1c;border-radius:20px;box-shadow:0 1px 0 #ffffff1c inset}
+.meters>:nth-child(2){--state:#a9b4ff}.meters>:nth-child(3){--state:#63cdfb}.meters>:nth-child(4){--state:#8ce99a}
 .meters>.busy{--state:#ffc15e}.meters>.high{--state:#ff8fa0}
 .meter-top h3{font-size:14px;font-weight:500}
 .meters b{font-size:28px;font-weight:600}
@@ -308,6 +329,8 @@ footer a{font-weight:500}
 .collection-stats strong+div b{font-size:clamp(36px,4vw,52px)}
 .collection-stats{margin-bottom:16px;padding:22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--card)}
 .collection-stats strong{font-weight:600}
+.collection-stats div+div{--t:#e0662a;padding-left:14px;border-left:3px solid color-mix(in srgb,var(--t) 75%,var(--surface));border-radius:3px}
+.collection-stats div+div+div{--t:#4b62d8}.collection-stats div+div+div+div{--t:#108a8a}
 .later-list button{border-radius:0;box-shadow:none}.later-list button>:nth-child(even){text-align:right}
 .day-options button{border-radius:14px;box-shadow:none}.day-options button:hover{border-color:var(--accent)}
 .customer-editor .day-options button[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#1a9cbf,#115389);border-color:transparent}
@@ -447,7 +470,10 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 #overview .stack .panel.due{padding:16px 0}
 #overview>.business{margin-top:20px}
 #overview .business-tiles{gap:10px}
-#overview .business-tiles button,.business-tiles button{padding:13px 14px}
+#overview .business-tiles button,.business-tiles button{padding:12px 12px 13px 14px}
+/* The name gets the whole width, so that all sums of a row stand on one line. */
+.business-tiles span{grid-column:1/-1;white-space:nowrap}
+.business-tiles i{grid-area:2/2;width:30px;height:30px;border-radius:10px}
 #overview .business-tiles b,.business-tiles b{font-size:20px}
 .business-tiles small{font-size:12px}
 .overview-columns,#overview .overview-columns,#overview .desk{gap:16px;margin-top:16px}
@@ -482,17 +508,52 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 .entry .view::after{background:linear-gradient(0deg,var(--fade) calc(100% - 440px),transparent calc(100% - 300px)),linear-gradient(180deg,#04102459,transparent 120px)}
 .entry form{padding:24px 20px;border-radius:26px}
 }
-@media(prefers-reduced-motion:reduce){.view .boat{animation:none}button.tile:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.view .boat,.sky *{animation:none!important}.sky .wave:nth-of-type(n+4){opacity:.9}.sky .wave:nth-of-type(4){transform:translateX(50px) scale(.9)}.sky .wave:nth-of-type(5){transform:translateX(80px) scale(1.300)}.sky .wave:nth-of-type(6){transform:translateX(112px) scale(1.700)}button.tile:hover{transform:none}}
 
 /* The customer page as the panel shows it, like policy/portal_page.c. */
 .portal-page{font:400 16px/1.6 var(--sans);color:#0a1a30;background:var(--fade);border-radius:30px;box-shadow:0 30px 60px -34px #000a}
-.preview-head{height:252px;padding:18px 4px;font-size:20px;line-height:1.35;color:#fff}
-.preview-head>.view{inset:0 0 auto;height:340px;background:none}
-.preview-head .far,.portal-page .view .far{background-position:96% 50%}
-.preview-head .near{right:-40px;bottom:56px;width:296px;-webkit-mask:linear-gradient(#000 84%,#0000 98%);mask:linear-gradient(#000 84%,#0000 98%)}
-.preview-head .boat{left:20px;bottom:104px;width:80px}
-.preview-head .view::after{background:linear-gradient(0deg,var(--fade) 20px,transparent 130px),linear-gradient(180deg,#04102480,transparent 96px)}
-.preview-head b{font-weight:600;text-shadow:0 1px 12px #04102480}
+.preview-head{height:300px;padding:18px 4px;font-size:20px;line-height:1.35;color:#fff}
+.preview-head>.sky{position:absolute;inset:0 0 auto;z-index:-1;height:392px;margin:0;overflow:hidden}
+/* The same as SIGNAL_STYLE in policy/beam.h. */
+.sky i,.sky b,.sky svg{position:absolute;background:no-repeat}
+.sky>i{inset:0 -34px;background-image:var(--air);background-size:auto 118%;background-position:84% 100%;animation:drift 38s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(-30px)}}
+.sky b{left:50%;bottom:0;width:430px;height:380px;transform:translateX(-50%)}
+.sky svg{inset:0;width:100%;height:100%;overflow:visible}
+.sky b i:first-child{inset:0;background-image:var(--home);background-size:100% 100%;-webkit-mask:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000);mask:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000)}
+.sky b i:nth-child(2){left:46.500%;top:12.400%;width:28%;aspect-ratio:1/.62;background-image:var(--sat);background-size:100% 100%;animation:hover 6s ease-in-out infinite}
+@keyframes hover{50%{transform:translateY(-4px) rotate(1.4deg)}}
+.sky .cone{fill:url(#sg);stroke:#fff;stroke-width:1;stroke-opacity:.28;animation:glow 2.400s ease-in-out infinite}
+@keyframes glow{50%{opacity:.5}}
+.sky .rain,.sky .wave,.sky .line,.sky .wifi path,.sky .ping{fill:none;stroke:var(--sig);stroke-linecap:round}
+.sky .rain{stroke:#fff;stroke-width:3.400;stroke-dasharray:.1 17;animation:fall 1.100s linear infinite}
+@keyframes fall{to{stroke-dashoffset:-34.200}}
+.sky .wave{stroke-width:3;opacity:0;animation:send 2.800s linear infinite}
+.sky .wave:nth-of-type(4){animation-delay:-.700s}
+.sky .wave:nth-of-type(5){animation-delay:-1.400s}
+.sky .wave:nth-of-type(6){animation-delay:-2.100s}
+@keyframes send{0%{opacity:0;transform:translateX(10px) scale(.45)}16%,80%{opacity:1}100%{opacity:0;transform:translateX(132px) scale(2)}}
+.sky .ping{stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 2.800s ease-out infinite}
+.sky .ping+.ping{animation-delay:-1.400s}
+@keyframes ping{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(3.200)}}
+.sky .line{stroke-width:3.500;opacity:.35}
+.sky .go{stroke:#fff;stroke-width:4;opacity:1;stroke-dasharray:.1 22;animation:run 1.300s linear infinite}
+@keyframes run{to{stroke-dashoffset:-22.100}}
+.sky .wifi circle{fill:var(--sig)}
+.sky .wifi path{stroke-width:4;animation:bars 2.100s infinite}
+.sky .wifi path:nth-of-type(2){animation-delay:.300s}
+.sky .wifi path:nth-of-type(3){animation-delay:.600s}
+@keyframes bars{0%,8%{opacity:.18}26%,78%{opacity:1}100%{opacity:.18}}
+.sky.off{--sig:#ff8f9b}
+.sky.off .rain,.sky.off .ping,.sky.off .go{display:none}
+.sky.off .cone{opacity:.25;animation:none}
+.sky.off .wave{animation-name:lost}
+@keyframes lost{0%{opacity:0;transform:translateX(10px) scale(.45)}14%,34%{opacity:1}62%,100%{opacity:0;transform:translateX(84px) scale(1.350)}}
+.sky.off .line{stroke:#fff;opacity:.3;stroke-dasharray:5 8}
+.sky.off .wifi{opacity:.75}
+.sky.off .wifi path{opacity:.35;animation:none}
+.sky:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 14px,transparent 110px),linear-gradient(180deg,#04102480,transparent 90px)}
+.preview-head>b{font-weight:600;text-shadow:0 1px 12px #04102480}
 .portal-page .preview-head :is(em,small){min-height:34px;padding:4px 13px;font-size:13.5px;font-weight:600;background:#fffffff2;box-shadow:0 10px 24px -12px #000a}
 .ticket{margin-bottom:14px;padding:22px 20px;background:linear-gradient(180deg,#fff,#f8fbfe);border-radius:26px;box-shadow:0 1px 0 #fff inset,0 30px 50px -28px #000b}
 .portal-page hr{margin:18px 4px;border-top:2px dashed #cfdbe6}

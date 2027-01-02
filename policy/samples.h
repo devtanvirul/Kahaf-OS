@@ -4,7 +4,7 @@
 
 /* Where a word of the portal stands in the panel, and the page that shows it.
  * host/words.js has the names of the groups. */
-enum WordGroup { G_DUE, G_ENDED, G_ON, G_SENT, G_NEW, G_BLOCKED, G_LATER, G_BUTTONS, G_NOTES, G_LINK };
+enum WordGroup { G_DUE, G_ENDED, G_ON, G_SENT, G_NEW, G_BLOCKED, G_LATER, G_BUTTONS, G_NOTES, G_LINK, G_GONE };
 enum Sample { S_SOON, S_GRACE, S_ENDED, S_FORM, S_FORM_NAME, S_FORM_AMOUNT, S_FORM_LAST, S_WAIT, S_WAIT_ON, S_MISSED, S_PAID,
     S_ON, S_LAST, S_WELCOME, S_DONE, S_NEW, S_GUEST, S_GUEST_FULL, S_GUEST_WAIT, S_BLOCKED,
     S_MONTHS, S_MONTHS_FAR, S_MONTHS_LAST, S_MONTHS_MANY, S_MONTHS_ENDED,

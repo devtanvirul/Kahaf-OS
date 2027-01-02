@@ -66,7 +66,7 @@ function portalCopy(main) {
   }
   header.remove();
   previewCopy(main, page);
-  const head = portalHead(header.querySelector("span").textContent, state?.textContent || "", sign, small);
+  const head = portalHead(header.querySelector("span").textContent, state?.textContent || "", sign, small, header.querySelector(".sky")?.classList.contains("off"));
   (small || head.querySelector("em")).classList.toggle("lit", Boolean((timer || state).dataset.lit));
   return portalPaper(look, head, ...page.childNodes);
 }

@@ -1,7 +1,7 @@
 // Writable panels only. The parts that every portal page has, drawn like policy/portal_page.c.
-function portalHead(brand, chipText, sign, extra) {
+function portalHead(brand, chipText, sign, extra, off) {
   // The name of this system says nothing to a customer. An own name is shown.
-  const head = block("preview-head", riverView(), node("b", brand === "Kahaf OS" ? "" : brand));
+  const head = block("preview-head", signalView(off), node("b", brand === "Kahaf OS" ? "" : brand));
   if (chipText) {
     const state = node("em", chipText);
     if (sign) state.prepend(portalSign(sign));
