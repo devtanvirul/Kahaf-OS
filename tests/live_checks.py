@@ -1416,8 +1416,11 @@ def browse(origin, secret):
                     for one in names:
                         text = text.replace(one, "")
                     assert not BENGALI.search(text), (name, BENGALI.findall(text)[:20])
-                    assert not page.evaluate("""[...document.querySelectorAll('*')].filter(e =>
-                        /gradient/.test(getComputedStyle(e).backgroundImage) || /Gradient$/.test(e.tagName)).length"""), name
+        # The pictures and letters came from the router itself. Gradients are part of the look since 0.71.0.
+        look = page.evaluate("""performance.getEntriesByType('resource').filter(e => e.initiatorType === 'css').map(e => [e.name, e.responseStatus])""")
+        assert all(url.startswith(page.url.split("/", 3)[0] + "//" + page.url.split("/", 3)[2] + "/look/") and status == 200 for url, status in look), look
+        assert {url.rsplit(".", 1)[1] for url, _ in look} == {"webp", "woff2"}, look
+        assert page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').length") >= 2
         # The counters before the first answer: a longer word than any number.
         nav_js = "n => [...document.querySelectorAll('#views .nav-group button')].find(b => b.textContent.startsWith(n)).click()"
         page.evaluate(nav_js, "Overview")
@@ -1425,7 +1428,7 @@ def browse(origin, secret):
         wide = page.evaluate("""() => { for (const b of document.querySelectorAll('.tile b')) { b.textContent = 'Checking…'; b.className = 'missing'; }
             return document.documentElement.scrollWidth - innerWidth; }""")
         assert wide <= 0, wide
-        print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, no gradient", flush=True)
+        print(f"PASS {len(pages) - 1} pages in English at 320 to 1440 px, nothing wider than the screen, pictures and letters from the router", flush=True)
         assert not broken, broken
 
 

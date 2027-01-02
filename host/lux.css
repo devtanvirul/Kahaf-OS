@@ -151,6 +151,7 @@ button.tile:hover{border-color:var(--edge);box-shadow:var(--lift);transform:tran
 .tile [data-count=total] i,.tile[data-count=total] i{--a:#3cc4e6;--b:#0f78a8}
 .tile i .icon{width:20px;height:20px}
 .tile b{font-size:23px;font-weight:600;line-height:1.2;letter-spacing:-.025em}
+.tile b.missing{font-size:14px;letter-spacing:0}
 .tile>.icon{width:14px;height:14px;opacity:.55}
 .tiles+p{margin:14px 2px 0;font-size:12.5px;line-height:1.6}
 
@@ -570,3 +571,4 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 .preview-input{font-size:16px;border:1px solid #b5c5d5;border-radius:15px}
 .portal-page :is(.preview-mac,.preview-number) strong,.portal-page li b{font-weight:600}
 .portal-page :is(button,a).preview-link:is(:disabled,[aria-disabled=true]){color:#ffffffb8;opacity:1}
+@media(max-width:340px){button.tile,.tile{gap:8px;padding:10px 9px}}

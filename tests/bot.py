@@ -737,7 +737,7 @@ def used():
     has("160.90 GB")
     chat.press("Year")
     chat.press("‹ Earlier")
-    if today.month == today.day == 1:
+    if today.month == 1 and today.day <= 2:  # The first reading is of 23:00 two days ago, see tests/traffic/fill.c.
         chat.press("‹ Earlier")
     has("Nothing was counted")
     chat.press("Later ›")
