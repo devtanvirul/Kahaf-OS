@@ -49,6 +49,7 @@ assert theirs and all(ours.get(k) == v for k, v in theirs.items()), "the movemen
 names = re.findall(r'"/look/([\w.-]+)"', (root / "native/look.h").read_text())
 folder = sorted(p.name for p in (root / "host/look").iterdir() if p.suffix in (".webp", ".woff2"))
 assert sorted(names) == folder, "native/look.h and host/look differ"
+assert "data:" not in lux, "the panel refuses pictures inside the style, see GUARDS in native/panel/panel.h"
 used = set(re.findall(r"url\(/look/([\w.-]+)\)", lux))
 assert used == set(names), f"lux.css and native/look.h differ: {used ^ set(names)}"
 for name in re.findall(r"url\(/look/([\w.%-]+)\)", page):
