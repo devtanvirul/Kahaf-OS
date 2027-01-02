@@ -53,6 +53,16 @@ def one_connection():
     line.request("GET", path, headers={"Host": where.netloc, "If-None-Match": mark, **keep})
     reply = line.getresponse()
     assert (reply.status, reply.read(), reply.getheader("Connection")) == (304, b"", "keep-alive")
+    # The pictures and fonts, as they lie in the source, over the same connection.
+    look = sorted((Path(__file__).parents[1] / "host/look").glob("*.w*"))
+    assert len(look) == 11
+    for file in look:
+        line.request("GET", "/look/" + file.name, headers={"Host": where.netloc, **keep})
+        reply = line.getresponse()
+        assert reply.status == 200 and reply.read() == file.read_bytes(), file.name
+        assert reply.getheader("Content-Type") == ("image/webp" if file.suffix == ".webp" else "font/woff2")
+        assert "immutable" in reply.getheader("Cache-Control") and reply.getheader("Content-Encoding") is None
+        assert reply.getheader("Connection") == "keep-alive"
     assert ask(line, "customers", "0")[1] == "keep-alive"
     # A refusal by the session check says so and stays. A malformed request ends it.
     assert ask(line, "customers", "0", 403, {"X-Kahaf-CSRF": "0" * 64})[1] == "keep-alive"
@@ -70,6 +80,7 @@ def one_connection():
     assert b"\r\nConnection: close\r\n" in whole and whole.startswith(b"HTTP/1.1 200")
     for bad in ("GET / HTTP/1.1\r\nHost: other\r\nConnection: keep-alive\r\n\r\n",
                 f"GET /none HTTP/1.1\r\nHost: {where.netloc}\r\nConnection: keep-alive\r\n\r\n",
+                *(f"GET /look/{name} HTTP/1.1\r\nHost: {where.netloc}\r\n\r\n" for name in ("", "none.webp", "../app.js", "OFL.txt", "sat.webp?a")),
                 f"GET / HTTP/1.1\r\nHost: {where.netloc}\r\nConnection: keep-alive\r\nConnection: close\r\n\r\n",
                 # The second request of a pair in one piece is refused, never guessed at.
                 f"GET / HTTP/1.1\r\nHost: {where.netloc}\r\nConnection: keep-alive\r\n\r\nGET / HTTP/1.1\r\n\r\n"):

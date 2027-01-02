@@ -47,7 +47,7 @@ dock.append(moreTab);
   exit.replaceChildren(icon("exit"), node("span", "Sign out"));
 
   // The sign-in card stands in front of the whole river.
-  const entry = block("entry", riverView());
+  const entry = block("entry", signalView());
   login.querySelector("small").textContent = "Welcome back";
   login.prepend(block("brand", brandMark(), node("b", "Kahaf OS")));
   login.append(node("small", location.hostname + " · private connection"));
@@ -117,7 +117,7 @@ function pageHead(section, title, note, ...actions) {
   heading.id = section.id + "Title";
   section.setAttribute("aria-labelledby", heading.id);
   // The river stands behind the title, the buttons of the page below it.
-  return block("page-head", block("page-sky", riverView(), text), block("actions", ...actions));
+  return block("page-head", block("page-sky", signalView(), text), block("actions", ...actions));
 }
 
 const chipIcons = {Active:"check", Grace:"clock", Expired:"lock", Free:"gift", Blocked:"ban"};

@@ -1,17 +1,20 @@
 ## What is new in @VERSION@
 
-- **Take any amount for unpaid months.** **Pay** and **Collect** open one short form: type what the customer gave, for example 375 of 800. It shows up to which day that pays, what stays due and the last day with internet (the next 5th, or your own day). One press saves it. [The rules](https://github.com/devtanvirul/kahaf-os/blob/main/docs/PAY-NEXT-MONTH.md)
-- **One rule changed:** when you choose a day with **Pay next month**, the months without internet stay due. To leave those days out, tick **Do not charge the days without internet**.
-- **Money that waited as credit clears the oldest month** as soon as it is enough for one, also on the customer page.
-- **The setup guide in Bengali** has a new part about taking bills: the PDF under **Assets**, and the same text at the end of this page.
+- **A new look for the whole panel and for the customer pages**, light and dark, on a phone and on a computer. Every page, button, rule and number is where it was. [More about it](https://github.com/devtanvirul/kahaf-os/blob/main/docs/PREMIUM.md)
+- **A moving picture** on the Overview and on the customer pages: a satellite sends the internet to a dish, a line brings it to a house. It follows the time of day. Without internet the waves turn red.
+- **The customer page no longer says which sites stay open after expiry.** They stay open as before.
+- **The warning about another router** on the customer network is one line that opens on a tap.
+- The router gives out the pictures and fonts itself. The customer page is complete without internet.
+- **The setup guide in Bengali** is the PDF under **Assets**, and the same text is at the end of this page. Its pictures of the panel still show the look of 0.70.0. The buttons have the same names.
+- **From 0.69.1 or older** you also get [the changes of 0.70.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.70.0): **Pay** and **Collect** take any amount for unpaid months. One rule changed there: with **Pay next month** the months without internet stay due.
 - **From 0.69.0 or older**: after the update the browser shows the new LuCI page by itself.
 - **From 0.68.0 or older** you also get [the changes of 0.69.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.0): a sealed copy of the whole router in your own Google Drive, twice a day, and one file that brings everything back. [How to](https://github.com/devtanvirul/kahaf-os/blob/main/docs/DRIVE.md)
 - **From 0.67.0 or older** you also get [the changes of 0.68.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.68.0): the Overview in a new order and the data of today in the customer list.
 - **From 0.66.0 or older** you also get [the changes of 0.67.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.67.0): every page easier to manage, and a much faster start over a slow link.
-- **The look and all records stay.** No table, setting or saved payment changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
-- **App @APPVERSION@** is the same as before. There is nothing to install if you have it.
+- **All records stay.** No table, setting or saved payment changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
+- **App @APPVERSION@** is the same as before. There is nothing to install if you have it: it shows the new look by itself after the router has this version.
 - **From 0.66.0**: the page **Firmware update** in the panel writes this file. It needs the **System page** switched on. **From 0.65.0 or older**: LuCI is needed one last time, and [the changes of 0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) come with it.
-- **Going back**: to 0.69.1, 0.69.0, 0.68.0, 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
+- **Going back**: to 0.70.0, 0.69.1, 0.69.0, 0.68.0, 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
 
 **What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) and the copy in Google Drive hold them too.
 

@@ -11,7 +11,7 @@ node tests/policy/report_chart.cjs
 node tests/scan.cjs
 node tests/dues.cjs
 node tests/river.cjs
-python3 tests/landscape.py
+python3 tests/scene.py
 node tests/luci_customer.cjs
 node tests/luci_setup.cjs
 node tests/luci_remote.cjs

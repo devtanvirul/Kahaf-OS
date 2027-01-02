@@ -24,7 +24,7 @@ const overviewRefresh = iconButton("refresh", "Refresh", () => refreshOverview(t
 // The river at the top and the bar below it. Other files add their links to
 // the bar, and live.js makes the water from the measured speed.
 const heroState = chip("", "plain"), heroName = node("h2", "Router"), heroNote = node("p", ""), heroLinks = block("hero-links");
-const heroPicture = riverView();
+const heroPicture = signalView();
 const hero = block("hero", heroPicture, block("hero-text", block("hub-state", heroState, heroName, heroNote)));
 const overviewBar = block("bar", heroLinks, overviewRefresh), quay = block("quay");
 // One box for each count: accounts by state, then devices.
@@ -183,6 +183,7 @@ function renderOverview({router, links, ports = [], customers}) {
     unset:"No internet line found"}[wan] || "WAN unknown";
   if (line?.startsWith("pppoe-")) heroState.textContent += " · PPPoE";
   heroState.className = "chip " + ({up:"good", down:"bad", missing:"bad"}[wan] || "plain");
+  heroPicture.classList.toggle("off", wan === "down" || wan === "missing");
   heroName.textContent = router.model || "Router";
   heroNote.textContent = [router.release, location.hostname].filter(Boolean).join(" · ");
   customers = {...customers, attention:customers.grace === null || customers.expired === null ? null :
@@ -221,6 +222,7 @@ function blankOverview(text) {
   for (const bar of overviewMeters.values()) bar.hidden = true;
   heroState.textContent = "WAN unknown";
   heroState.className = "chip plain";
+  heroPicture.classList.remove("off");
   heroName.textContent = "Router";
   heroNote.textContent = location.hostname;
 }

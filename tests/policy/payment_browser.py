@@ -403,7 +403,7 @@ def verify(folder, secret, native):
             expect(portal).to_contain_text("Check text and phone")
             phone.fill("+৮৮০ ১৭০০ ০০০০০০")
             show.click()
-            shown = portal.locator("figure")
+            shown = portal.locator("figure:not(.sky)")
             expect(shown).to_have_count(3)
             expect(shown.first).to_contain_text("নতুন বার্তা <img>\nরহিম উদ্দিন · ৳567", use_inner_text=True)
             expect(shown.first).to_contain_text("১০ সেকেন্ড পরে বন্ধ হবে")

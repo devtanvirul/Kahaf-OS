@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=kahaf-admin
-PKG_VERSION:=0.70.0
+PKG_VERSION:=0.71.0
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -53,7 +53,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/bot ./src/control ./src/setup ./src/drive $(PKG_BUILD_DIR)/
+	$(CP) ./src/backend ./src/native ./src/policy ./src/panel ./src/billing ./src/portal ./src/traffic ./src/enforce ./src/ports ./src/bot ./src/control ./src/setup ./src/drive ./src/look $(PKG_BUILD_DIR)/
 endef
 
 define Build/Compile
@@ -118,6 +118,8 @@ define Package/kahaf-admin/install
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/*.gz $(1)/usr/share/kahaf/panel/
 	$(INSTALL_DIR) $(1)/usr/share/kahaf/billing
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/panel/index.html.gz $(PKG_BUILD_DIR)/billing/*.gz $(1)/usr/share/kahaf/billing/
+	$(INSTALL_DIR) $(1)/usr/share/kahaf/look
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/look/* $(1)/usr/share/kahaf/look/
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
 	$(INSTALL_BIN) ./files/kahaf.init $(1)/etc/init.d/kahaf
 	$(INSTALL_BIN) ./files/kahaf-https.init $(1)/etc/init.d/kahaf-https

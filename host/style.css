@@ -341,7 +341,7 @@ dialog[open],.sheet-box{animation:rise .18s ease-out}
 @keyframes slide{from{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* These three sets are also read by tests/landscape.py for the portal. */
+/* The three times of day. */
 :root[data-sky=morning]{--sky:#8ad4ff;--haze:#aee3ff;--mist:#d3f1ff;--sun:#ffd64f;--halo:#c4ebff;--cloud:#ffffff;--city:#5b9fc4;--lit:#d9f5ff;--far:#4cc4d6;--glint:#a5e8ee;--wave:#0b7f9b;--deep:#0b4666;--bed:#08263f;--bridge:#fff6dc;--bank:#175a74;--on:#0b2239;--star:#0000;--moon:#0000}
 :root[data-sky=afternoon]{--sky:#ffb27d;--haze:#ffc58f;--mist:#ffdcab;--sun:#ff6b3d;--halo:#ffa36b;--cloud:#ffe6c4;--city:#a2557a;--lit:#ffd27a;--far:#ee8a6c;--glint:#ffc39b;--wave:#a8416f;--deep:#642a68;--bed:#36123f;--bridge:#fff0cb;--bank:#7a3166;--on:#2c0f33;--star:#0000;--moon:#0000}
 :root[data-sky=night]{--sky:#0d1f45;--haze:#13305f;--mist:#1b4176;--sun:#ffe6a8;--halo:#17386b;--cloud:#24497f;--city:#071634;--lit:#ffc765;--far:#1d4d80;--glint:#5f93c4;--wave:#2873a6;--deep:#0f4170;--bed:#061630;--bridge:#ffcf7a;--bank:#1c4a78;--on:#ffffff;--star:#dcebff;--moon:#13305f}

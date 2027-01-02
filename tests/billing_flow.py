@@ -2135,8 +2135,8 @@ def preview(page, origin, password):
     expect(shown.locator("dd").first).to_be_visible()
     expect(shown.locator("dd").first).to_have_text(NAME)
     expect(shown.locator(".preview-author")).to_have_text("Developed by Tanvirul Islamdevtanvirul.com")
-    # The approved picture, drawn and not loaded.
-    expect(shown.locator(".preview-head .ridge")).to_be_visible()
+    # The picture of the page, as shapes and backgrounds.
+    expect(shown.locator(".preview-head .sky")).to_be_visible()
     shown.locator(":scope > details > summary").click()
     assert not shown.locator("a, form, button, input, script, style, img").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

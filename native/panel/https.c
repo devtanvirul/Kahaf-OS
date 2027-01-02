@@ -6,6 +6,7 @@
 #include "panel.h"
 #include "management.h"
 #include "refuse.h"
+#include "look.h"
 #include "enroll.h"
 #include <sys/mman.h>
 #include <arpa/inet.h>
@@ -102,7 +103,8 @@ static int mark(FILE *file,char out[37])
     return 1;
 }
 
-/* 1 if the whole answer is out and the connection can go on. */
+/* 1 if the whole answer is out and the connection can go on. Pictures and
+ * fonts are packed already and never change under their name (look.h). */
 static int asset(SSL *tls,const char *path,const char *type,int packed,const char *known,const char *link)
 {
     char buf[4096];
@@ -120,8 +122,10 @@ static int asset(SSL *tls,const char *path,const char *type,int packed,const cha
     }
     if (!file) { reject(tls); return 0; }
     if (fstat(fileno(file),&st)) { fclose(file); reject(tls); return 0; }
+    const int text=strncmp(type,"image/",6) && strncmp(type,"font/",5);
     char tag[37],keep[96]="Cache-Control: no-store\r\n";
-    if (known && mark(file,tag)) {
+    if (!text) snprintf(keep,sizeof keep,LOOK_KEEP);
+    else if (known && mark(file,tag)) {
         snprintf(keep,sizeof keep,"Cache-Control: private, no-cache\r\nETag: %s\r\n",tag);
         if (!strcmp(known,tag)) {
             int n=snprintf(buf,sizeof buf,"HTTP/1.1 304 Not Modified\r\n" GUARDS "%s%s\r\n",link,keep);
@@ -311,6 +315,13 @@ static int serve(SSL *tls,const char *origin,Enrollment *gate,int more)
         if (!strcmp(r.line,"GET /app.js HTTP/1.1")) return asset(tls,gate?ASSETS "enroll.js":ASSETS "app.js","text/javascript",packed,r.known,link) && stay;
         if (!strcmp(r.line,"GET /style.css HTTP/1.1")) return asset(tls,ASSETS "style.css","text/css",packed,r.known,link) && stay;
         if (!gate && !strcmp(r.line,"GET /theme.js HTTP/1.1")) return asset(tls,ASSETS "theme.js","text/javascript",packed,r.known,link) && stay;
+        const size_t path=strcspn(r.line+4," ");
+        for (int i=0;i<LOOKS;i++) {
+            if (strlen(look_files[i].path)!=path || strncmp(r.line+4,look_files[i].path,path) || strcmp(r.line+4+path," HTTP/1.1")) continue;
+            char name[sizeof LOOK+32];
+            snprintf(name,sizeof name,LOOK "%s",look_files[i].path+5);
+            return asset(tls,name,look_files[i].type,0,NULL,link) && stay;
+        }
         if (!gate && !strcmp(r.line,AUTHORITY_LINE)) return asset(tls,AUTHORITY_FILE,"application/x-x509-ca-cert",0,NULL,link) && stay;
         if (gate && !strcmp(r.line,"GET /mode HTTP/1.1")) {
             const char *mode=gate->recovery?"recover":"setup";

@@ -1,6 +1,12 @@
 #ifndef KAHAF_BEAM_H
 #define KAHAF_BEAM_H
 
+/* The picture for an hour in Dhaka. Keep the hours of riverTime() in host/art.js. */
+static inline const char *sky_name(int hour)
+{
+    return hour>=6 && hour<16 ? "morning" : hour>=16 && hour<19 ? "afternoon" : "night";
+}
+
 /* The picture over every customer page: a satellite sends the internet to a
  * dish, a line carries it to the house, and the house fills with Wi-Fi. Without
  * internet the waves are lost on the way. Pictures from /scene, movement from

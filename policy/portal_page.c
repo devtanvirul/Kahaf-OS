@@ -265,7 +265,7 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
           "article>details>summary:after{content:'';width:7px;height:7px;margin:-4px 0 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}"
           "article>details[open]>summary:after{margin-top:4px;transform:rotate(225deg)}article>details>dl{padding-top:14px}"
           /* On a wide screen the steps stand beside the ticket. */
-          "@media(min-width:860px){header{height:372px}header>.sky{height:470px}.sky>i{background-size:max(100%,1786px) auto;background-position:0 50%}.sky b{width:520px;height:460px}"
+          "@media(min-width:860px){header{height:372px}header>.sky{height:470px}.sky>i{background-size:max(100%,1786px) auto;background-position:0 50%}.sky b{width:520px;height:460px}.sky b i:first-child{-webkit-mask:linear-gradient(90deg,#0000,#0008 7%,#000 17%,#000 88%,#0008 95%,#0000);mask:linear-gradient(90deg,#0000,#0008 7%,#000 17%,#000 88%,#0008 95%,#0000)}"
           "main:has(>a,>form){display:grid;max-width:880px;grid-template-columns:430px minmax(0,1fr);"
           "grid-template-rows:auto repeat(12,max-content) 1fr;gap:0 24px;align-items:start}main:has(>a,>form)>*{grid-column:2}"
           "main:has(>a,>form)>header{grid-column:1/-1}main:has(>a,>form)>article{grid-column:1;grid-row:2/span 13}}"
@@ -274,8 +274,8 @@ static void open_page(FILE *f,const PortalPrefs *p,enum Word title,const char *h
     /* One colour set per response. No client script or extra request. */
     time_t now=time(NULL);
     int hour=now<0 ? 0 : (int)((now/3600+6)%24);
-    const char *now_=hour>=6 && hour<16 ? "morning" : hour>=16 && hour<19 ? "afternoon" : "night";
-    fprintf(f,":root{--air:url(/scene/sky-%s.webp);--home:url(/scene/home-%s.webp);--sat:url(/scene/sat.webp);--sig:%s;--fade:%s}%s</style><main>",
+    const char *now_=sky_name(hour);
+    fprintf(f,":root{--air:url(/look/sky-%s.webp);--home:url(/look/home-%s.webp);--sat:url(/look/sat.webp);--sig:%s;--fade:%s}%s</style><main>",
         now_,now_,*now_=='m' ? "#0a83ab" : *now_=='a' ? "#d9fffa" : "#8ff6ea",
         *now_=='m' ? "#0b4468" : *now_=='a' ? "#3b2145" : "#06142a",style);
     if (!brand) return;
@@ -545,9 +545,9 @@ int portal_render_page(FILE *f,const Notice *n,const PortalPrefs *p,enum PortalV
     if (n->due) day(date,n->due);
     if ((!grace && view==PAGE_TIMED) || (view==PAGE_BRIEF && (grace || !n->months))) return BAD_INPUT;
     bool button=grace && view!=PAGE_PREVIEW;
-    char head[256],timer[768]="";
+    char head[288],timer[768]="";
     snprintf(head,sizeof head,"<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; "
-             "style-src 'unsafe-inline'; form-action %s; base-uri 'none'\"><meta name=referrer content=%s>",
+             "style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action %s; base-uri 'none'\"><meta name=referrer content=%s>",
              token ? "'self'" : "'none'",token ? "same-origin" : "no-referrer");
     /* The line in the corner runs out with the seconds. */
     if (view==PAGE_TIMED) snprintf(timer,sizeof timer,

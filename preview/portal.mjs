@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {drawPages} from "./draw.mjs";
+import {drawPages, withLook} from "./draw.mjs";
 const root = path.join(import.meta.dirname, ".."), work = fs.mkdtempSync(path.join(os.tmpdir(), "kahaf-pages-"));
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 const version = read("openwrt/kahaf-admin/Makefile").match(/^PKG_VERSION:=(.*)/m)[1];
@@ -12,18 +12,21 @@ try {
   const states = [["grace", "বিল বাকি"], ["soon", "বিল বাকি, নিজে বন্ধ হয়"], ["expired", "মেয়াদ শেষ, QR সহ"], ["form", "টাকা পাঠানোর পর"], ["wait", "যাচাই চলছে"],
     ["missed", "টাকা পাওয়া যায়নি"], ["paid", "বিল পাওয়া গেছে"], ["on", "ইন্টারনেট চালু"], ["last", "শেষ দিন"], ["blocked", "সংযোগ বন্ধ"], ["new", "নতুন ডিভাইস"],
     ["guest", "ভুল গেস্ট কোড"], ["done", "সেটিংস বদলেছে"], ["note", "অনেক অনুরোধ"]];
-  // The page takes the colours of the hour from the router. Here they are chosen.
-  const palettes = [...read("policy/landscape.h").split("river_palette")[1].split("landscape")[0].matchAll(/"(:root\{.*?\})"/g)].map(one => one[1]);
-  if (palettes.length !== 3) throw Error("Expected three colour sets");
+  // The router chooses the sky of the hour. Here it is a choice, and every picture goes in once.
+  const hours = ["morning", "afternoon", "night"], look = {};
+  for (const hour of hours) look[hour] = withLook(`--air:url(/look/sky-${hour}.webp);--home:url(/look/home-${hour}.webp);`);
+  const sat = withLook("url(/look/sat.webp)"), fonts = [];
   const pages = states.map(([name]) => {
-    const text = fs.readFileSync(path.join(work, name + ".html"), "utf8"), used = palettes.find(one => text.includes(one));
-    if (!used) throw Error("No colours in " + name);
-    return text.replace(used, "PALETTE").replace(/<meta http-equiv=refresh[^>]*>/, "").replace(/<meta http-equiv=Content-Security-Policy[^>]*>/, "");
+    const text = fs.readFileSync(path.join(work, name + ".html"), "utf8").replace(/<meta http-equiv=refresh[^>]*>/, "").replace(/<meta http-equiv=Content-Security-Policy[^>]*>/, "");
+    const plainly = text.replace(/--air:url\(\/look\/sky-\w+\.webp\);--home:url\(\/look\/home-\w+\.webp\);/, "HOUR").replace("url(/look/sat.webp)", "SAT")
+      .replace(/url\(\/look\/[\w.-]+\)/g, one => "FONT" + (fonts.includes(one) ? fonts.indexOf(one) : fonts.push(one) - 1) + ";");
+    if (!plainly.includes("HOUR") || plainly.includes("/look/")) throw Error("Unexpected pictures in " + name);
+    return plainly;
   });
   const art = read("host/art.js"), clock = art.slice(art.indexOf("function riverTime"), art.indexOf("function setRiverTime"));
   const plain = value => JSON.stringify(value).replaceAll("<", "\\u003c");
   const file = `<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'unsafe-inline'; frame-src 'self'; form-action 'none'; base-uri 'none'">
 <title>গ্রাহক পোর্টাল · নমুনা</title><style>
 *{box-sizing:border-box}html,body{height:100%}body{display:flex;flex-direction:column;margin:0;background:#0b2239;color:#fff;font:14px system-ui,sans-serif}
 nav{display:flex;gap:8px;width:100%;max-width:560px;margin:0 auto;padding:10px 14px}
@@ -35,14 +38,14 @@ p{margin:0;padding:0 14px 8px;text-align:center;font-size:13px;color:#d5e0e6}</s
 <p>নমুনা · সংস্করণ ${version} · বানানো তথ্য, কোনো বোতাম টাকা বা অনুরোধ পাঠায় না</p>
 <iframe id="page" title="গ্রাহকের পাতা" sandbox="allow-same-origin"></iframe>
 <script>
-const pages = ${plain(pages)}, palettes = ${plain(palettes)};
+const pages = ${plain(pages)}, look = ${plain(look)}, sat = ${plain(sat)}, fonts = ${plain(fonts.map(withLook))};
 ${clock}
 const el = id => document.getElementById(id), page = el("page");
 let shown = "";
 // Links of the page lead to the state that follows, as on the router.
 const next = {"/bill":3, "/done":12, "/guest#guest":11};
 function show() {
-  const hour = el("time").value || riverTime(), text = pages[el("pick").selectedIndex].replace("PALETTE", palettes[["morning", "afternoon", "night"].indexOf(hour)]);
+  const hour = el("time").value || riverTime(), text = pages[el("pick").selectedIndex].replace("HOUR", look[hour]).replace("SAT", sat).replace(/FONT(\\d+);/g, (_, at) => fonts[at]);
   if (text === shown) return;
   shown = page.srcdoc = text;
 }

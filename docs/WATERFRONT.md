@@ -1,5 +1,7 @@
 # The waterfront look · 0.62.0
 
+> History. Since 0.71.0 the panel and the customer page have the look of [PREMIUM.md](PREMIUM.md). The drawn picture, policy/landscape.h and tests/landscape.py are gone, git has them.
+
 Never published. Its layout was replaced by [RIVER.md](RIVER.md) in 0.63.0. The picture, the three times and the packing described here are still in use.
 
 The owner supplied this design on 2026-12-29 as a patch on 0.61.0 with two samples for a browser. It replaces the colours and the picture of [RIDGE.md](RIDGE.md). No feature, request, billing rule or record changed. The frozen emulator v7.3 is untouched.

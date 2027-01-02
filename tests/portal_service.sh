@@ -26,7 +26,7 @@ ASAN_OPTIONS=detect_leaks=1 "$tmp/unit-test" "$tmp/unit"
 mkdir -m 700 "$tmp/words"
 ASAN_OPTIONS=detect_leaks=1 "$tmp/words-test" "$tmp/words"
 portal=("${CC:-cc}" "${flags[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c
-        -DAFTER_PAGE=4000 -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex)
+        -DLOOK="\"$src/look\"" -DAFTER_PAGE=4000 -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex)
 "${portal[@]}" -O2 "$sqlite" -o "$tmp/portal" &
 "${portal[@]}" "${sanitize[@]}" -DNOTICE_AGAIN=4 -DSENT_AGAIN=3 "$sqlite" -o "$tmp/portal-sanitized" &
 "${CC:-cc}" "${flags[@]}" "${sanitize[@]}" -DBILLING_WRITER -DCLOCK_TEST_STATUS="\"$tmp/clock-test\"" "$src"/backend/*.c "$src"/policy/*.c \

@@ -143,7 +143,8 @@ for asset in billing/{app.js,style.css,theme.js} panel/{index.html,app.js,style.
   gzip -dc "$payload/usr/share/kahaf/$asset.gz" | cmp - "package/kahaf-admin/src/$asset"
 done
 gzip -dc "$payload/usr/share/kahaf/billing/index.html.gz" | cmp - package/kahaf-admin/src/panel/index.html
-if find "$payload/usr/share/kahaf" -type f ! -name '*.gz' | grep -q .; then exit 1; fi
+diff -r "$payload/usr/share/kahaf/look" package/kahaf-admin/src/look
+if find "$payload/usr/share/kahaf" -path '*/look' -prune -o -type f ! -name '*.gz' -print | grep -q .; then exit 1; fi
 # The Telegram bot: one address, the certificates of the router, no lab server.
 test -x "$payload/usr/libexec/kahaf/bot"
 readelf -h "$payload/usr/libexec/kahaf/bot" | grep -E 'Machine:.*AArch64'

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "http.h"
+#include "look.h"
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -84,6 +85,12 @@ int http_head(char *data,size_t used,const char *host,Ask *out)
         if (strlen(pages[i])!=get-4 || strncmp(pages[i],data+4,get-4) ||
             (strcmp(data+get," HTTP/1.1") && strcmp(data+get," HTTP/1.0"))) continue;
         out->route=(enum Route)i;
+        return length || head!=used ? 400 : 200;
+    }
+    for (int i=0;get && i<LOOKS;i++) {
+        if (strlen(look_files[i].path)!=get-4 || strncmp(look_files[i].path,data+4,get-4) || strcmp(data+get," HTTP/1.1")) continue;
+        out->route=PICTURE;
+        out->file=i;
         return length || head!=used ? 400 : 200;
     }
     bool ack=!strcmp(data,"POST /ack HTTP/1.1");

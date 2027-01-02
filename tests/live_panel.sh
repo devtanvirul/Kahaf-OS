@@ -24,12 +24,12 @@ done
 "${cc[@]}" "$src"/backend/*.c "$src"/native/*.c "$sql" -lcrypto -o "$tmp/admin" &
 "${cc[@]}" -DBILLING_WRITER -DCLOCK_TEST_STATUS="\"$tmp/clock-test\"" -DCONTROL_DIR="\"$tmp/control\"" -DNEARBY_LEASES="\"$tmp/leases\"" \
     -DSTATUS_ROOT="\"$tmp/root\"" "$src"/backend/*.c "$src"/policy/*.c "$src"/native/{credentials,service,status}.c "$sql" -lcrypto -o "$tmp/billing" &
-"${cc[@]}" -DPANEL_LIBRARY -DPANEL_BILLING -DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"" -DASSETS="\"$tmp/assets/\"" \
+"${cc[@]}" -DPANEL_LIBRARY -DPANEL_BILLING -DRUNTIME="\"$tmp/lab/run\"" -DTLS_DIR="\"$tmp/lab/tls/\"" -DLOOK="\"$src/look\"" -DASSETS="\"$tmp/assets/\"" \
     "$src"/panel/*.c -lssl -lcrypto -o "$tmp/httpsd" &
 "${cc[@]}" -DLOCK="\"$tmp/lock\"" -Wl,--wrap=adjtimex -DTRAFFIC_PERIOD=4 -DTRAFFIC_SETTLE=1 -DTRAFFIC_VERIFY=2 \
     "$src"/traffic/*.c "$src"/policy/{usage,rollup,collector,scheduler,usage_store,traffic_state,hours,live_state}.c \
     tests/traffic/clock.c "$sql" -o "$tmp/traffic" &
-"${cc[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex "$sql" -o "$tmp/portal" &
+"${cc[@]}" -I"$src/policy" "$src"/portal/*.c "${units[@]}" tests/portal/clock.c -DLOOK="\"$src/look\"" -DCLOCK_MARK="\"$tmp/clock\"" -Wl,--wrap=adjtimex "$sql" -o "$tmp/portal" &
 "${cc[@]}" -DSESSION_EDITS="\"$tmp/luci/uci-\"" -DCONTROL_DIR="\"$tmp/control\"" -DUCI="\"$tmp/uci\"" -DINIT_DIR="\"$tmp/init\"" \
     -DCONFIG_DIR="\"$tmp/uci-root/config\"" -DKEEP_DIR="\"$tmp/keep\"" -DWIFI_TOOL="\"$tmp/wifi\"" -DDHCP_TOOL="\"$tmp/init/dnsmasq\"" \
     -DFIREWALL_TOOL="\"$tmp/init/firewall\"" -DNETWORK_TOOL="\"$tmp/init/network\"" -DPORTS_TOOL="\"$tmp/init/kahaf-ports\"" \

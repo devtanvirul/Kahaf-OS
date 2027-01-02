@@ -36,7 +36,7 @@
 /* One sealed backup part as hex, with its transfer handle and number. */
 #define TRANSFER_LIMIT 8264
 #define SECURITY "Cache-Control: no-store\r\n" GUARDS
-#define GUARDS "Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'\r\n" \
+#define GUARDS "Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'\r\n" \
     "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
 
 
