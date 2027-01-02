@@ -4,9 +4,9 @@ const previewKinds = ["Everything is in order. The portal opens only when this c
   "This customer has no registered device, so the portal does not recognize them.",
   "This customer is blocked. The portal shows no bill, only that access is not available.",
   "The router clock is behind the saved records, so the portal shows no page."];
-const previewTags = {H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary", FORM:"div", LABEL:"p", INPUT:"div", BUTTON:"p",
+const previewTags = {H1:"h3", P:"p", SECTION:"section", STRONG:"strong", DETAILS:"details", SUMMARY:"summary", FORM:"div", LABEL:"p", INPUT:"div", SELECT:"div", BUTTON:"p",
   BR:"br", A:"p", DL:"dl", DT:"dt", DD:"dd", SPAN:"span", DIV:"div", ARTICLE:"div", HR:"hr", OL:"ol", LI:"li", B:"b", I:"i", CODE:"strong"};
-const previewLooks = {FORM:"preview-form", LABEL:"preview-label", INPUT:"preview-input", BUTTON:"preview-info", ARTICLE:"ticket"}, previewParts = ["pay", "amt", "to", "open", "trip"];
+const previewLooks = {FORM:"preview-form", LABEL:"preview-label", INPUT:"preview-input", SELECT:"preview-input", BUTTON:"preview-info", ARTICLE:"ticket"}, previewParts = ["pay", "amt", "to", "open", "trip"];
 
 async function readPreview(customer) {
   const id = BigInt(customer).toString(16).padStart(16, "0");
@@ -38,6 +38,7 @@ function previewCopy(from, to) {
       if (is("soon") || is("last")) el.classList.add(is("soon") ? "soon" : "last");
       if (child.nodeName === "OL" && child.querySelector("svg")) el.className = "preview-way";
       if (child.nodeName === "INPUT") el.textContent = child.getAttribute("value") || child.getAttribute("placeholder") || "";
+      if (child.nodeName === "SELECT") el.textContent = child.selectedOptions[0]?.textContent || "";
       // A bill in large figures, or the number to call.
       if (child.nodeName === "SECTION" && !child.querySelector("strong")?.textContent.startsWith("৳")) el.className = "preview-number";
       if (child.getAttribute("role") === "alert") el.className = "preview-alert";

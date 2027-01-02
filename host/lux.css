@@ -587,6 +587,7 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 .portal-page .preview-mac.private b{color:#7a4100;background:#ffe7c7}
 .portal-page .preview-way{font-weight:600;color:#0a1a30}
 .portal-page li b{font-weight:600}
+.portal-page details p{font-size:16px;color:#fff}
 .portal-page .preview-link.preview-link{color:#fff}
 .portal-page :is(button,a).preview-link:is(:disabled,[aria-disabled=true]){color:#ffffffb8;opacity:1}
 @media(max-width:340px){button.tile,.tile{gap:8px;padding:10px 9px}}

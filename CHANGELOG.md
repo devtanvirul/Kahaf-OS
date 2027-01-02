@@ -2,7 +2,7 @@
 
 Reported by the owner on 2027-01-02, see PREVIEW-LOOKS in [BUGS.md](BUGS.md).
 
-- **Portal preview** and **Portal texts** in the panel show the customer page as customers see it: white letters on the dark buttons, the contact number in its normal size, a light ring behind the days that are left, the coloured label of a MAC address.
+- **Portal preview** and **Portal texts** in the panel show the customer page as customers see it: white letters on the dark buttons, the contact number in its normal size, a light ring behind the days that are left, the coloured label of a MAC address, every field of the payment form.
 - The pages that customers see did not have these faults and are unchanged. No table, setting or rule changed.
 
 ## Phase 12 · A new look for the panel and the customer page 0.71.0-r1
