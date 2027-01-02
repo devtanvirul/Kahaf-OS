@@ -1,5 +1,7 @@
 ## What is new in @VERSION@
 
+- **Portal preview** and **Portal texts** in the panel show the customer page in its right colours and sizes. The page that customers see was right before and is the same.
+- **From 0.70.0 or older** you also get [the changes of 0.71.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.71.0):
 - **A new look for the whole panel and for the customer pages**, light and dark, on a phone and on a computer. Every page, button, rule and number is where it was. [More about it](https://github.com/devtanvirul/kahaf-os/blob/main/docs/PREMIUM.md)
 - **A moving picture** on the Overview and on the customer pages: a satellite sends the internet to a dish, a line brings it to a house. It follows the time of day. Without internet the waves turn red.
 - **The customer page no longer says which sites stay open after expiry.** They stay open as before.
@@ -14,7 +16,7 @@
 - **All records stay.** No table, setting or saved payment changed, tested with made-up customers from 0.54.0 to @VERSION@ and back.
 - **App @APPVERSION@** is the same as before. There is nothing to install if you have it: it shows the new look by itself after the router has this version.
 - **From 0.66.0**: the page **Firmware update** in the panel writes this file. It needs the **System page** switched on. **From 0.65.0 or older**: LuCI is needed one last time, and [the changes of 0.66.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.66.0) come with it.
-- **Going back**: to 0.70.0, 0.69.1, 0.69.0, 0.68.0, 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
+- **Going back**: to 0.71.0, 0.70.0, 0.69.1, 0.69.0, 0.68.0, 0.67.0 or 0.66.0 nothing has to be done first. For 0.65.0 see the notes of 0.66.0.
 
 **What a billing backup does not hold:** the usage history, your texts of the customer pages, the Bangla QR, the password and the network settings. They stay on the router while **Keep settings** is on. The archive from LuCI (step 1 below) and the copy in Google Drive hold them too.
 

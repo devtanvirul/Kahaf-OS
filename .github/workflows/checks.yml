@@ -149,6 +149,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends nftables iproute2 libsqlite3-dev
       - name: Packaged customer portal with kernel neighbours and restores
         run: bash tests/portal_service.sh
+      - name: The customer pages inside the panel look like the real ones
+        run: python3 tests/twin.py
   traffic-collector:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

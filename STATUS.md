@@ -1,3 +1,6 @@
+# Phase 12 · Package 0.71.1, the customer page inside the panel in its right colours
+Reported by the owner on 2027-01-02 with pictures of the panel. Cause, fix, test and rollback: PREVIEW-LOOKS in BUGS.md. Only the previews in the panel change.
+
 # Phase 12 · Package 0.71.0, a new look for the panel and the customer page
 Asked for by the owner on 2027-01-02 with a release: the panel and the customer page like the emulator of the same evening, with the moving picture of the customer page on the Overview too, and nothing else added. Public release [v0.71.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.71.0) on 2027-01-02 with the .bin, app 1.4.0 and the guide in Bengali.
 

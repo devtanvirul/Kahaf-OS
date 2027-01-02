@@ -201,7 +201,6 @@
 .ticket>*+.preview-number{margin-top:18px}
 .portal-page :is(.preview-mac,.preview-number) strong{display:block;font-size:22px;font-weight:700;line-height:1.5;letter-spacing:0;color:#0b2239}
 .portal-page .preview-mac strong{font:700 21px/1.5 ui-monospace,Menlo,monospace}
-.preview-mac span{display:inline-block;margin-top:4px;padding:2px 12px;font-size:14px;font-weight:650;color:#7a4100;background:#ffe7c7;border-radius:99px}
 .portal-page dl{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;font-size:15px}
 .portal-page :is(dt,dd){margin:0;padding:7px 0;color:#3d5165;border-top:1px solid #dbe5eb}
 .portal-page :is(dt:first-child,dt:first-child+dd){border:0}

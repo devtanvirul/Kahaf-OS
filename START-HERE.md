@@ -28,13 +28,14 @@ It is one ordinary OpenWrt package, `kahaf-admin`. A second form is a complete i
 | --- | --- |
 | Router | Cudy WR3000S V1 only. 256 MB memory, about 44 MB for programs and records, target `mediatek/filogic`, stock flash layout. |
 | System | OpenWrt 25.12.6 |
-| Package | `kahaf-admin` 0.71.0-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
+| Package | `kahaf-admin` 0.71.1-r1, needs `libopenssl`, `libsqlite3` and `ca-bundle` |
 | Languages | C11 for every program on the router, plain JavaScript, HTML and CSS without a framework for the pages. Python and Node.js only in tests. |
 | Records | SQLite files on the router |
 
 ## 2. State on 2027-01-02
 
 - docs/SETUP-BN.md, and the same as a PDF, is the owner's own guide from a reset to the last switch, asked for on 2027-01-01. Keep both in step with the buttons of the pages. Its pictures (docs/setup) come from the official OpenWrt 25.12.6 x86-64 root file system in a container with the sources of this package, setup/collect.png from tests/live_panel.sh serve with a made-up customer, never from the owner's router: the owner asked that nothing of theirs is used.
+- 0.71.1 corrects colours and sizes of the customer page inside the panel, reported by the owner. The page that customers see was right. See PREVIEW-LOOKS in BUGS.md.
 - 0.71.0 has a new look for the panel and the customer pages, with a moving picture and fonts that the router gives out itself. Everything else is as in 0.70.0. See [docs/PREMIUM.md](docs/PREMIUM.md). Public release [v0.71.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.71.0) of 2027-01-02.
 - 0.70.0 takes any amount for unpaid months: the oldest are cleared, the rest stays due, the last day is filled in. See [docs/PAY-NEXT-MONTH.md](docs/PAY-NEXT-MONTH.md). Public release [v0.70.0](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.70.0) on 2027-01-01. Tested with made-up data only.
 - 0.69.1 makes browsers fetch the LuCI pages again after a firmware update. Public release [v0.69.1](https://github.com/devtanvirul/kahaf-os/releases/tag/v0.69.1) on 2027-01-01, with the setup guide in Bengali as a PDF.
