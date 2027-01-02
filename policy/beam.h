@@ -34,5 +34,5 @@ static inline const char *sky_name(int hour)
     ".wifi circle{fill:var(--sig)}.wifi path{stroke-width:4;animation:bars 2.100s infinite}.wifi path:nth-of-type(2){animation-delay:.300s}.wifi path:nth-of-type(3){animation-delay:.600s}@keyframes bars{0%,8%{opacity:.18}26%,78%{opacity:1}100%{opacity:.18}}" \
     ".off{--sig:#ff8f9b}.off .rain,.off .ping,.off .go{display:none}.off .cone{opacity:.25;animation:none}.off .wave{animation-name:lost}@keyframes lost{0%{opacity:0;transform:translateX(10px) scale(.45)}14%,34%{opacity:1}62%,100%{opacity:0;transform:translateX(84px) scale(1.350)}}" \
     ".off .line{stroke:#fff;opacity:.3;stroke-dasharray:5 8}.off .wifi{opacity:.75}.off .wifi path{opacity:.35;animation:none}" \
-    ".sky:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 14px,transparent 110px),linear-gradient(180deg,#04102480,transparent 90px)}"
+    ".sky:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 14px,transparent 110px),linear-gradient(180deg,#041024b3,transparent 96px)}"
 #endif

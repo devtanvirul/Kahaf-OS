@@ -378,7 +378,7 @@ footer a{font-weight:500}
 /* Sign in. */
 .entry .sky>i{background-size:cover;background-position:50% 100%}
 .entry .sky b{left:auto;right:4vw;width:min(48vw,780px);transform:none}
-.entry .sky::after{background:linear-gradient(90deg,var(--veil),transparent 60%),linear-gradient(0deg,color-mix(in srgb,var(--fade) 70%,transparent),transparent 30%)}
+.entry .sky::after{background:linear-gradient(90deg,var(--veil),transparent 60%),linear-gradient(0deg,color-mix(in srgb,var(--fade) 70%,transparent),transparent 30%),linear-gradient(180deg,#041024b3,transparent 120px)}
 .entry form{padding:34px;color:#fff;--ink:#fff;--label:#e3edf7;--gray:#c4d4e5;--strong:#9be8f7;background:linear-gradient(160deg,#0e284bb8,#06142ac7);border:1px solid #ffffff33;border-radius:30px;box-shadow:0 1px 0 #ffffff40 inset,0 50px 90px -40px #000;-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
 .entry form>input{color:#fff;background:#ffffff14;border-color:#ffffff40}
 .entry form>button:not(.primary){color:#fff;background:#ffffff14;border-color:#ffffff38}
@@ -543,7 +543,7 @@ button.tile,.tile{gap:11px;min-height:66px;padding:10px 12px;font-size:12.5px;bo
 .sky.off .line{stroke:#fff;opacity:.3;stroke-dasharray:5 8}
 .sky.off .wifi{opacity:.75}
 .sky.off .wifi path{opacity:.35;animation:none}
-.preview-head>.sky::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 14px,transparent 110px),linear-gradient(180deg,#04102480,transparent 90px)}
+.preview-head>.sky::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fade) 14px,transparent 110px),linear-gradient(180deg,#041024b3,transparent 96px)}
 .preview-head>b{font-weight:600;text-shadow:0 1px 12px #04102480}
 .portal-page .preview-head :is(em,small){min-height:34px;padding:4px 13px;font-size:13.5px;font-weight:600;background:#fffffff2;box-shadow:0 10px 24px -12px #000a}
 .ticket{margin-bottom:14px;padding:22px 20px;background:linear-gradient(180deg,#fff,#f8fbfe);border-radius:26px;box-shadow:0 1px 0 #fff inset,0 30px 50px -28px #000b}
